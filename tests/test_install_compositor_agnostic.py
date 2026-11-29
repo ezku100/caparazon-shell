@@ -299,3 +299,10 @@ def test_the_installed_service_points_to_an_executable_launcher(tmp_path: Path) 
     launcher = Path(match.group(1).strip())
     assert launcher.is_file(), f"el lanzador no existe: {launcher}"
     assert os.access(launcher, os.X_OK), f"el lanzador no es ejecutable: {launcher}"
+
+
+def test_the_installer_clears_the_blocked_service_state() -> None:
+    """Un servicio que fallo en bucle queda bloqueado: el instalador lo limpia."""
+    contents = (REPOSITORY_ROOT / "install.sh").read_text(encoding="utf-8")
+
+    assert "reset-failed caparazon-shell.service" in contents

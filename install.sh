@@ -356,6 +356,9 @@ install_shell_service() {
         || echo "AVISO: no se pudo recargar systemd --user" >&2
     systemctl --user disable --now app-caparazon@autostart.service >/dev/null 2>&1 \
         || true
+    # Si el servicio fallo muchas veces, systemd lo bloquea ("start request
+    # repeated too quickly"): hay que limpiar ese estado antes de arrancarlo.
+    systemctl --user reset-failed caparazon-shell.service >/dev/null 2>&1 || true
     systemctl --user enable --now caparazon-shell.service \
         || echo "AVISO: no se pudo habilitar caparazon-shell.service" >&2
 }
@@ -618,6 +621,12 @@ case "$COMMAND" in
             echo "No se crea una copia en $SHELL_DIR"
             if [ -f "$EXISTING_SHELL_DIR/scripts/caparazon-shell" ]; then
                 chmod 755 "$EXISTING_SHELL_DIR/scripts/caparazon-shell"
+            else
+                # El lanzador lo ejecuta systemd como ExecStart: si falta,
+                # el servicio no arranca (203/EXEC).
+                mkdir -p "$EXISTING_SHELL_DIR/scripts"
+                install -m755 "$REPO/scripts/caparazon-shell" \
+                    "$EXISTING_SHELL_DIR/scripts/caparazon-shell"
             fi
             ACTIVE_SHELL_DIR="$EXISTING_SHELL_DIR"
         else
