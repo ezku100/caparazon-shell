@@ -15,6 +15,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -114,6 +115,63 @@ cat <<'EOF'
 ]}
 EOF
 echo "resumen de texto ignorado"
+"""
+
+FAKE_DDCUTIL = """#!/bin/sh
+case "$1" in
+  detect)
+    cat <<'EOF'
+Display 1
+   I2C bus:  /dev/i2c-4
+   DRM connector:           card1-HDMI-A-1
+   EDID synopsis:
+      Mfg id:               XMI
+      Model:                Mi Monitor
+   VCP version:         2.1
+EOF
+    exit 0 ;;
+  --bus)
+    shift 2
+    case "$1" in
+      getvcp)
+        value=100
+        if [ -n "$FAKE_DDC_VALUE_FILE" ] && [ -f "$FAKE_DDC_VALUE_FILE" ]; then
+          value=$(cat "$FAKE_DDC_VALUE_FILE")
+        fi
+        printf 'VCP code 0x10 (Brightness                    ): current value = %3s, max value =  100\\n' "$value"
+        exit 0 ;;
+      setvcp)
+        if [ -z "$FAKE_DDC_IGNORE" ] && [ -n "$FAKE_DDC_VALUE_FILE" ]; then
+          printf '%s\\n' "$3" > "$FAKE_DDC_VALUE_FILE"
+        fi
+        exit 0 ;;
+    esac ;;
+esac
+exit 1
+"""
+
+FAKE_XDG_USER_DIR = """#!/bin/sh
+case "$1" in
+  PICTURES) printf '%s\\n' "$FAKE_PICTURES" ;;
+  VIDEOS) printf '%s\\n' "$FAKE_VIDEOS" ;;
+  *) exit 1 ;;
+esac
+"""
+
+FAKE_SPECTACLE = """#!/bin/sh
+printf '%s\\n' "$*" >> "$FAKE_SPECTACLE_LOG"
+exit 0
+"""
+
+FAKE_NIRI_SCREENSHOT = """#!/bin/sh
+printf '%s\\n' "$*" >> "$FAKE_NIRI_LOG"
+exit 0
+"""
+
+FAKE_FLATPAK = """#!/bin/sh
+printf '%s\\n' "$*" >> "$FAKE_FLATPAK_LOG"
+trap 'exit 0' INT TERM
+while :; do sleep 1; done
 """
 
 
@@ -585,6 +643,12 @@ esac
 exit 1
 """
 
+FAKE_QDBUS_DOWN = """#!/bin/sh
+# Arranque de sesión en Plasma: qdbus6 existe, pero el servicio Solid
+# todavía no se ha registrado en el bus.
+exit 1
+"""
+
 NIRI_SESSION = {"NIRI_SOCKET": "/run/user/1000/niri.sock"}
 
 
@@ -648,6 +712,46 @@ def test_power_profile_falls_back_to_ppd_when_solid_is_missing(tmp_path: Path) -
     doc = json.loads(result.stdout)
     assert doc["backend"] == "ppd"
     assert doc["profile"] == "balanced"
+
+
+def test_power_profile_falls_back_to_ppd_when_solid_is_not_ready() -> None:
+    """En Plasma la shell arranca antes de que Solid esté en el bus.
+
+    qdbus6 existe, así que el backend Solid parecía disponible, pero el
+    servicio aún no responde. PPD ya está arriba y debe usarse en su lugar.
+    """
+    result = _run_cli(
+        ["power-profile"],
+        fake_bin={
+            "busctl": FAKE_BUSCTL_KWIN_OK,
+            "niri": FAKE_NIRI_FAIL,
+            "qdbus6": FAKE_QDBUS_DOWN,
+            "powerprofilesctl": FAKE_PPD,
+        },
+    )
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["backend"] == "ppd"
+    assert doc["profile"] == "balanced"
+    assert doc["choices"] == ["performance", "balanced", "power-saver"]
+
+
+def test_power_profile_sets_ppd_when_solid_is_not_ready(tmp_path: Path) -> None:
+    log = tmp_path / "ppd.log"
+    result = _run_cli(
+        ["power-profile", "--set", "power-saver"],
+        env_extra={"FAKE_PPD_LOG": str(log)},
+        fake_bin={
+            "busctl": FAKE_BUSCTL_KWIN_OK,
+            "niri": FAKE_NIRI_FAIL,
+            "qdbus6": FAKE_QDBUS_DOWN,
+            "powerprofilesctl": FAKE_PPD,
+        },
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "set power-saver" in log.read_text(encoding="utf-8")
 
 
 def test_power_profile_reads_solid() -> None:
@@ -1167,3 +1271,582 @@ def test_cursor_theme_set_needs_a_theme(tmp_path: Path) -> None:
     result = _run_cli(["cursor-theme", "--set"], env_extra=_cursor_theme_env(tmp_path))
 
     assert result.returncode == 2
+
+
+# --- brillo -------------------------------------------------------------------
+
+
+def test_brightness_reads_the_first_valid_ddc_display() -> None:
+    result = _run_cli(["brightness"], fake_bin={"ddcutil": FAKE_DDCUTIL})
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["available"] is True
+    assert doc["value"] == 100
+    assert doc["max"] == 100
+    assert doc["percent"] == 100
+    assert doc["display"] == "card1-HDMI-A-1"
+    assert doc["backend"] == "ddcutil"
+    assert doc["error"] is None
+
+
+def test_brightness_is_unavailable_without_ddcutil(tmp_path: Path) -> None:
+    result = _run_cli(["brightness"], path=_bare_path(tmp_path))
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["available"] is False
+    assert doc["value"] is None
+    assert doc["error"]
+
+
+def test_brightness_set_writes_and_verifies_the_value(tmp_path: Path) -> None:
+    value_file = tmp_path / "ddc-value"
+    value_file.write_text("100\n", encoding="utf-8")
+    result = _run_cli(
+        ["brightness", "--set", "42"],
+        env_extra={"FAKE_DDC_VALUE_FILE": str(value_file)},
+        fake_bin={"ddcutil": FAKE_DDCUTIL},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert value_file.read_text(encoding="utf-8").strip() == "42"
+    doc = json.loads(result.stdout)
+    assert doc["percent"] == 42
+
+
+def test_brightness_set_reports_a_monitor_that_ignores_the_write(tmp_path: Path) -> None:
+    value_file = tmp_path / "ddc-value"
+    value_file.write_text("100\n", encoding="utf-8")
+    result = _run_cli(
+        ["brightness", "--set", "42"],
+        env_extra={
+            "FAKE_DDC_VALUE_FILE": str(value_file),
+            "FAKE_DDC_IGNORE": "1",
+        },
+        fake_bin={"ddcutil": FAKE_DDCUTIL},
+    )
+
+    assert result.returncode == 1
+    assert "ignoró" in result.stderr
+    assert value_file.read_text(encoding="utf-8").strip() == "100"
+
+
+# --- captura ------------------------------------------------------------------
+
+
+def test_screenshot_kde_uses_spectacle_and_the_capturas_folder(tmp_path: Path) -> None:
+    pictures = tmp_path / "Pictures"
+    log = tmp_path / "spectacle.log"
+    result = _run_cli(
+        ["screenshot"],
+        env_extra={
+            "FAKE_PICTURES": str(pictures),
+            "FAKE_SPECTACLE_LOG": str(log),
+        },
+        fake_bin={
+            "busctl": FAKE_BUSCTL_KWIN_OK,
+            "niri": FAKE_NIRI_FAIL,
+            "xdg-user-dir": FAKE_XDG_USER_DIR,
+            "spectacle": FAKE_SPECTACLE,
+        },
+    )
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    path = Path(doc["path"])
+    assert path.parent == pictures / "Capturas"
+    assert path.name.startswith("Captura from ")
+    assert path.suffix == ".png"
+    assert path.parent.is_dir()
+    assert doc["compositor"] == "kwin"
+    args = log.read_text(encoding="utf-8")
+    assert "-b" in args
+    assert "-n" in args
+    assert "-f" in args
+    assert str(path) in args
+
+
+def test_screenshot_niri_uses_the_native_action(tmp_path: Path) -> None:
+    pictures = tmp_path / "Pictures"
+    log = tmp_path / "niri.log"
+    result = _run_cli(
+        ["screenshot"],
+        env_extra={
+            "NIRI_SOCKET": str(tmp_path / "niri.sock"),
+            "FAKE_PICTURES": str(pictures),
+            "FAKE_NIRI_LOG": str(log),
+        },
+        fake_bin={
+            "xdg-user-dir": FAKE_XDG_USER_DIR,
+            "niri": FAKE_NIRI_SCREENSHOT,
+        },
+    )
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    path = Path(doc["path"])
+    assert path.parent == pictures / "Capturas"
+    assert doc["compositor"] == "niri"
+    assert "msg action screenshot-screen" in log.read_text(encoding="utf-8")
+
+
+# --- grabación ----------------------------------------------------------------
+
+
+def test_record_start_status_and_stop(tmp_path: Path) -> None:
+    videos = tmp_path / "Videos"
+    cache = tmp_path / "cache"
+    log = tmp_path / "flatpak.log"
+    environ = {
+        "HOME": str(tmp_path),
+        "XDG_CACHE_HOME": str(cache),
+        "FAKE_VIDEOS": str(videos),
+        "FAKE_FLATPAK_LOG": str(log),
+    }
+    fake_bin = {
+        "busctl": FAKE_BUSCTL_KWIN_OK,
+        "niri": FAKE_NIRI_FAIL,
+        "xdg-user-dir": FAKE_XDG_USER_DIR,
+        "flatpak": FAKE_FLATPAK,
+    }
+
+    started = _run_cli(["record", "start"], env_extra=environ, fake_bin=fake_bin)
+    assert started.returncode == 0, started.stderr
+    doc = json.loads(started.stdout)
+    assert doc["recording"] is True
+    path = Path(doc["path"])
+    assert path.parent == videos / "Grabaciones"
+    assert path.name.startswith("Grabación from ")
+    assert path.suffix == ".mp4"
+    assert (cache / "caparazon" / "record.json").is_file()
+
+    status = _run_cli(["record", "status"], env_extra=environ)
+    assert status.returncode == 0, status.stderr
+    assert json.loads(status.stdout)["recording"] is True
+
+    stopped = _run_cli(["record", "stop"], env_extra=environ)
+    assert stopped.returncode == 0, stopped.stderr
+    assert json.loads(stopped.stdout)["recording"] is False
+    assert not (cache / "caparazon" / "record.json").exists()
+
+    args = log.read_text(encoding="utf-8")
+    assert "run --command=gpu-screen-recorder com.dec05eba.gpu_screen_recorder" in args
+    assert "-w DP-1" in args
+    assert "-f 60" in args
+    assert "-a default_output" in args
+    assert str(path) in args
+
+
+def test_record_start_uses_portal_without_an_active_output(tmp_path: Path) -> None:
+    videos = tmp_path / "Videos"
+    cache = tmp_path / "cache"
+    log = tmp_path / "flatpak.log"
+    environ = {
+        "HOME": str(tmp_path),
+        "XDG_CACHE_HOME": str(cache),
+        "FAKE_VIDEOS": str(videos),
+        "FAKE_FLATPAK_LOG": str(log),
+    }
+    fake_bin = {
+        "busctl": FAKE_BUSCTL_FAIL,
+        "niri": FAKE_NIRI_FAIL,
+        "xdg-user-dir": FAKE_XDG_USER_DIR,
+        "flatpak": FAKE_FLATPAK,
+    }
+
+    started = _run_cli(["record", "start"], env_extra=environ, fake_bin=fake_bin)
+    assert started.returncode == 0, started.stderr
+    assert "-w portal" in log.read_text(encoding="utf-8")
+
+    _run_cli(["record", "stop"], env_extra=environ)
+
+
+# ── Luz nocturna ──────────────────────────────────────────────────────
+
+
+def _nightlight_state_file(cache: Path) -> Path:
+    return cache / "caparazon" / "nightlight.json"
+
+
+def _fake_systemd_run(log: Path) -> str:
+    """systemd-run falso: registra los argumentos y ejecuta lo que va tras "--".
+
+    Escribe el pid del proceso lanzado en $FAKE_MAINPID_FILE, que es lo que
+    contesta el systemctl falso.
+    """
+    return (
+        "#!/bin/sh\n"
+        f"printf '%s\\n' \"$@\" > {log}\n"
+        'while [ "$1" != "--" ]; do shift; done\n'
+        "shift\n"
+        # systemd-run devuelve el control enseguida: el comando sigue vivo.
+        '"$@" >/dev/null 2>&1 &\n'
+        'echo $! > "$FAKE_MAINPID_FILE"\n'
+        "exit 0\n"
+    )
+
+
+def _fake_systemctl() -> str:
+    """systemctl falso: contesta el MainPID de la unidad."""
+    return (
+        "#!/bin/sh\n"
+        'case "$*" in\n'
+        '*MainPID*) cat "$FAKE_MAINPID_FILE" 2>/dev/null ;;\n'
+        "*) exit 0 ;;\n"
+        "esac\n"
+    )
+
+
+def _nightlight_env(cache: Path) -> dict[str, str]:
+    return {
+        "XDG_CACHE_HOME": str(cache),
+        "NIRI_SOCKET": "/tmp/niri-falso.sock",
+        # Los systemctl/systemd-run falsos se coordinan con este fichero
+        # (en un directorio que ya existe).
+        "FAKE_MAINPID_FILE": str(cache.parent / "mainpid"),
+    }
+
+
+def _pid_is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def _wait_until_dead(pid: int, *, timeout: float = 5.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not _pid_is_alive(pid):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_nightlight_status_without_state_is_off(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    result = _run_cli(
+        ["nightlight"],
+        env_extra=_nightlight_env(cache),
+        fake_bin={"wlsunset": "#!/bin/sh\nexit 0\n"},
+    )
+
+    assert result.returncode == 0, result.stderr
+    state = json.loads(result.stdout)
+    assert state["available"] is True
+    assert state["enabled"] is False
+    assert state["level"] == "off"
+    assert state["temperature"] == 0
+    assert state["backend"] is None
+    assert state["error"] is None
+
+
+def test_nightlight_level_starts_wlsunset_with_the_temperature(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    argv_log = tmp_path / "argv.txt"
+    fake = f"#!/bin/sh\nprintf '%s\\n' \"$@\" > {argv_log}\nsleep 20\n"
+    result = _run_cli(
+        ["nightlight", "--level", "medium"],
+        env_extra=_nightlight_env(cache),
+        fake_bin={
+            "wlsunset": fake,
+            "systemd-run": _fake_systemd_run(tmp_path / "systemd-run-args.txt"),
+            "systemctl": _fake_systemctl(),
+        },
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert argv_log.read_text(encoding="utf-8").split() == [
+        "-T", "3501", "-t", "3500", "-S", "06:00", "-s", "18:00",
+    ]
+    state = json.loads(_nightlight_state_file(cache).read_text(encoding="utf-8"))
+    assert state["backend"] == "wlsunset"
+    assert state["level"] == "medium"
+    assert state["temperature"] == 3500
+    assert isinstance(state["pid"], int)
+    os.kill(state["pid"], 15)
+
+
+def test_nightlight_off_kills_the_process_and_clears_state(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    fake = "#!/bin/sh\nsleep 30\n"
+    started = _run_cli(
+        ["nightlight", "--level", "soft"],
+        env_extra=_nightlight_env(cache),
+        fake_bin={
+            "wlsunset": fake,
+            "systemd-run": _fake_systemd_run(tmp_path / "systemd-run-args.txt"),
+            "systemctl": _fake_systemctl(),
+        },
+    )
+    assert started.returncode == 0, started.stderr
+    pid = json.loads(_nightlight_state_file(cache).read_text(encoding="utf-8"))["pid"]
+    assert _pid_is_alive(pid)
+
+    stopped = _run_cli(
+        ["nightlight", "--off"],
+        env_extra=_nightlight_env(cache),
+        fake_bin={
+            "wlsunset": fake,
+            "systemd-run": _fake_systemd_run(tmp_path / "systemd-run-args.txt"),
+            "systemctl": _fake_systemctl(),
+        },
+    )
+
+    assert stopped.returncode == 0, stopped.stderr
+    assert not _nightlight_state_file(cache).exists()
+    assert _wait_until_dead(pid)
+
+
+def test_nightlight_status_reports_a_dead_pid_as_off(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    path = _nightlight_state_file(cache)
+    path.parent.mkdir(parents=True)
+    dead = subprocess.Popen(["/bin/true"])
+    dead.wait()
+    path.write_text(
+        json.dumps(
+            {"backend": "wlsunset", "pid": dead.pid, "level": "soft", "temperature": 4000}
+        ),
+        encoding="utf-8",
+    )
+
+    result = _run_cli(
+        ["nightlight"],
+        env_extra=_nightlight_env(cache),
+        fake_bin={"wlsunset": "#!/bin/sh\nexit 0\n"},
+    )
+
+    assert result.returncode == 0, result.stderr
+    state = json.loads(result.stdout)
+    assert state["enabled"] is False
+    assert state["level"] == "off"
+    # El archivo se conserva: borrarlo puede pisar un "apply" en curso.
+    assert path.exists()
+
+
+def test_nightlight_unavailable_without_wlsunset(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    bare = _bare_path(tmp_path)
+    result = _run_cli(
+        ["nightlight"],
+        env_extra=_nightlight_env(cache),
+        path=bare,
+    )
+
+    assert result.returncode == 0, result.stderr
+    state = json.loads(result.stdout)
+    assert state["available"] is False
+    assert "wlsunset" in (state["error"] or "")
+
+    apply = _run_cli(
+        ["nightlight", "--level", "soft"],
+        env_extra=_nightlight_env(cache),
+        path=bare,
+    )
+    assert apply.returncode != 0
+    assert "wlsunset" in apply.stderr
+
+
+def _logging_fake(log: Path, name: str) -> str:
+    """Script que apunta sus argumentos en una línea: `nombre arg1 arg2`."""
+    return (
+        "#!/bin/sh\n"
+        f"{{ printf '{name}'; for a in \"$@\"; do printf ' %s' \"$a\"; done; printf '\\n'; }}"
+        f" >> '{log}'\n"
+    )
+
+
+def _kde_nightlight_fakes(log: Path, *, active: str = "false") -> dict[str, str]:
+    reader = (
+        "#!/bin/sh\n"
+        'case "$6" in\n'
+        f"  Active) echo {active} ;;\n"
+        "  Mode) echo 0 ;;\n"
+        "  NightTemperature) echo 6500 ;;\n"
+        "esac\n"
+    )
+    return {
+        "busctl": "#!/bin/sh\nexit 0\n",
+        "kreadconfig6": reader,
+        "kwriteconfig6": _logging_fake(log, "kwrite"),
+        "qdbus6": _logging_fake(log, "qdbus"),
+    }
+
+
+def test_nightlight_level_on_kde_writes_kwinrc(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    log = tmp_path / "calls.log"
+    result = _run_cli(
+        ["nightlight", "--level", "strong"],
+        env_extra={"XDG_CACHE_HOME": str(cache)},
+        fake_bin=_kde_nightlight_fakes(log),
+    )
+
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert "kwrite --file kwinrc --group NightColor --key Active true" in calls
+    assert "kwrite --file kwinrc --group NightColor --key Mode 3" in calls
+    assert (
+        "kwrite --file kwinrc --group NightColor --key NightTemperature 3000"
+        in calls
+    )
+    assert "qdbus org.kde.KWin /KWin reconfigure" in calls
+    state = json.loads(_nightlight_state_file(cache).read_text(encoding="utf-8"))
+    assert state["backend"] == "kwin"
+    assert state["level"] == "strong"
+    assert state["temperature"] == 3000
+    assert state["previous"] == {
+        "Active": "false",
+        "Mode": "0",
+        "NightTemperature": "6500",
+    }
+
+
+def test_nightlight_off_on_kde_restores_the_previous_config(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    log = tmp_path / "calls.log"
+    fakes = _kde_nightlight_fakes(log)
+    started = _run_cli(
+        ["nightlight", "--level", "soft"],
+        env_extra={"XDG_CACHE_HOME": str(cache)},
+        fake_bin=fakes,
+    )
+    assert started.returncode == 0, started.stderr
+    log.write_text("", encoding="utf-8")
+
+    stopped = _run_cli(
+        ["nightlight", "--off"],
+        env_extra={"XDG_CACHE_HOME": str(cache)},
+        fake_bin=fakes,
+    )
+
+    assert stopped.returncode == 0, stopped.stderr
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert "kwrite --file kwinrc --group NightColor --key Active false" in calls
+    assert "kwrite --file kwinrc --group NightColor --key Mode 0" in calls
+    assert (
+        "kwrite --file kwinrc --group NightColor --key NightTemperature 6500"
+        in calls
+    )
+    assert "qdbus org.kde.KWin /KWin reconfigure" in calls
+    assert not _nightlight_state_file(cache).exists()
+
+
+def test_nightlight_status_on_kde_reads_kwinrc(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    log = tmp_path / "calls.log"
+    fakes = _kde_nightlight_fakes(log, active="true")
+    fakes["kreadconfig6"] = (
+        "#!/bin/sh\n"
+        'case "$6" in\n'
+        "  Active) echo true ;;\n"
+        "  NightTemperature) echo 3500 ;;\n"
+        "esac\n"
+    )
+
+    result = _run_cli(
+        ["nightlight"],
+        env_extra={"XDG_CACHE_HOME": str(cache)},
+        fake_bin=fakes,
+    )
+
+    assert result.returncode == 0, result.stderr
+    state = json.loads(result.stdout)
+    assert state["available"] is True
+    assert state["enabled"] is True
+    assert state["level"] == "medium"
+    assert state["temperature"] == 3500
+    assert state["backend"] == "kwin"
+
+
+def test_nightlight_status_keeps_the_state_file_when_the_process_died(
+    tmp_path: Path,
+) -> None:
+    """El sondeo no borra el estado: puede pisar la escritura de otro proceso."""
+    cache = tmp_path / "cache"
+    state_file = _nightlight_state_file(cache)
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    # pid por encima del máximo del kernel: nunca puede existir.
+    state_file.write_text(
+        json.dumps(
+            {
+                "backend": "wlsunset",
+                "pid": 4194303,
+                "level": "soft",
+                "temperature": 4000,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = _run_cli(
+        ["nightlight"],
+        env_extra=_nightlight_env(cache),
+        fake_bin={"wlsunset": "#!/bin/sh\nexit 0\n"},
+    )
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["enabled"] is False
+    assert payload["level"] == "off"
+    assert state_file.is_file()
+
+
+def test_nightlight_state_is_replaced_not_rewritten(tmp_path: Path) -> None:
+    """La escritura es atómica: el archivo se sustituye, no se reescribe."""
+    cache = tmp_path / "cache"
+    env = _nightlight_env(cache)
+    fake = {
+        "wlsunset": "#!/bin/sh\nexit 0\n",
+        "systemd-run": _fake_systemd_run(tmp_path / "systemd-run-args.txt"),
+        "systemctl": _fake_systemctl(),
+    }
+
+    first = _run_cli(["nightlight", "--level", "soft"], env_extra=env, fake_bin=fake)
+    assert first.returncode == 0, first.stderr
+    state_file = _nightlight_state_file(cache)
+    first_inode = state_file.stat().st_ino
+
+    second = _run_cli(["nightlight", "--level", "medium"], env_extra=env, fake_bin=fake)
+    assert second.returncode == 0, second.stderr
+
+    assert state_file.stat().st_ino != first_inode
+
+
+def test_nightlight_runs_in_its_own_systemd_unit(tmp_path: Path) -> None:
+    """La luz nocturna debe vivir en su propia unidad.
+
+    Si compartiera cgroup con la shell, al reiniciar el servicio systemd se
+    lleva el proceso por delante y la luz se apaga sola.
+    """
+    cache = tmp_path / "cache"
+    argv_log = tmp_path / "argv.txt"
+    unit_log = tmp_path / "systemd-run-args.txt"
+    fake = f"#!/bin/sh\nprintf '%s\\n' \"$@\" > {argv_log}\nsleep 20\n"
+
+    result = _run_cli(
+        ["nightlight", "--level", "medium"],
+        env_extra=_nightlight_env(cache),
+        fake_bin={
+            "wlsunset": fake,
+            "systemd-run": _fake_systemd_run(unit_log),
+            "systemctl": _fake_systemctl(),
+        },
+    )
+
+    assert result.returncode == 0, result.stderr
+    unit_args = unit_log.read_text(encoding="utf-8").split()
+    assert "--user" in unit_args
+    assert any(arg.startswith("--unit=caparazon-nightlight") for arg in unit_args)
+    assert argv_log.read_text(encoding="utf-8").split() == [
+        "-T", "3501", "-t", "3500", "-S", "06:00", "-s", "18:00",
+    ]
+    state = json.loads(_nightlight_state_file(cache).read_text(encoding="utf-8"))
+    assert state["backend"] == "wlsunset"
+    assert state["level"] == "medium"
+    assert isinstance(state["pid"], int)
+    assert state["pid"] > 0
+    os.kill(state["pid"], 15)

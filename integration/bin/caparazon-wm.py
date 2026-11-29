@@ -14,6 +14,9 @@ Subcomandos estables (el QML sólo invoca estos):
   window-action    ciclo del dock: enfoca / minimiza / restaura
   workspace-switch cambia al escritorio N (1-based)
   power-profile    perfil energético actual (JSON) y --set para aplicarlo
+  brightness       brillo DDC/CI actual (JSON) y --set para aplicarlo
+  screenshot       captura de pantalla en ~/Pictures/Capturas
+  record           start|stop|status de GPU Screen Recorder
   icon-theme       tema de iconos actual (JSON) y --set para aplicarlo
   app-theme        tema de aplicaciones GTK/Qt en niri (JSON) y --set para aplicarlo
   cursor-theme     tema de cursor Xcursor actual (JSON) y --set para aplicarlo
@@ -33,11 +36,13 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
 from dataclasses import dataclass
 from dataclasses import replace
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -930,7 +935,14 @@ DEFAULT_POWER_PROFILE_ORDER: Final[tuple[PowerProfileBackend, ...]] = (
 
 
 def power_profile_provider(compositor: str) -> PowerProfileProvider | None:
-    """Primer motor disponible según el compositor de la sesión."""
+    """Primer motor disponible que además sabe listar sus perfiles.
+
+    Tener el binario no basta: al iniciar la sesión de Plasma la shell
+    arranca antes de que PowerDevil registre org.kde.Solid.PowerManagement,
+    mientras que power-profiles-daemon ya responde. Si el backend preferido
+    no puede leer sus perfiles se prueba el siguiente, en vez de devolver un
+    estado vacío que deja el chip del perfil muerto hasta reiniciar la shell.
+    """
     providers: dict[PowerProfileBackend, PowerProfileProvider] = {
         PowerProfileBackend.SOLID: SolidPowerProfile(),
         PowerProfileBackend.PPD: PpdPowerProfile(),
@@ -938,7 +950,10 @@ def power_profile_provider(compositor: str) -> PowerProfileProvider | None:
     order = POWER_PROFILE_ORDER.get(compositor, DEFAULT_POWER_PROFILE_ORDER)
     for backend in order:
         provider = providers[backend]
-        if provider.available():
+        if not provider.available():
+            continue
+        _, choices = provider.read()
+        if choices:
             return provider
     return None
 
@@ -981,6 +996,852 @@ def power_profile_apply(profile: str) -> int:
     if not provider.apply(profile):
         sys.stderr.write(f"power-profile: no se pudo aplicar el perfil: {profile}\n")
         return 1
+    return 0
+
+
+# --- brillo -------------------------------------------------------------------
+
+
+DDC_BRIGHTNESS_VCP: Final[str] = "10"
+_DDC_DISPLAY_HEADER = re.compile(r"^\s*Display\s+\d+\s*$")
+_DDC_INVALID_HEADER = re.compile(r"^\s*Invalid display\s*$")
+_DDC_BUS = re.compile(r"^\s*I2C bus:\s*(\S+)")
+_DDC_CONNECTOR = re.compile(r"^\s*DRM connector:\s*(\S+)")
+_DDC_MODEL = re.compile(r"^\s*Model:\s*(.+?)\s*$")
+_DDC_BRIGHTNESS = re.compile(
+    r"current value\s*=\s*(\d+)\s*,\s*max value\s*=\s*(\d+)"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class BrightnessDisplay:
+    """Monitor DDC/CI válido y su bus I2C."""
+
+    bus: str
+    connector: str
+
+    @property
+    def bus_number(self) -> str:
+        name = Path(self.bus).name
+        return name.removeprefix("i2c-") if name.startswith("i2c-") else name
+
+    @property
+    def label(self) -> str:
+        return self.connector or self.bus
+
+
+@dataclass(frozen=True, slots=True)
+class BrightnessState:
+    """Estado del brillo DDC/CI del primer monitor válido."""
+
+    available: bool
+    value: int | None
+    max_value: int | None
+    percent: int | None
+    display: str
+    backend: str
+    error: str | None
+
+    def to_json(self) -> str:
+        return json.dumps(
+            {
+                "available": self.available,
+                "value": self.value,
+                "max": self.max_value,
+                "percent": self.percent,
+                "display": self.display,
+                "backend": self.backend,
+                "error": self.error,
+            }
+        )
+
+
+def _brightness_unavailable(
+    error: str,
+    display: str = "",
+) -> BrightnessState:
+    return BrightnessState(
+        available=False,
+        value=None,
+        max_value=None,
+        percent=None,
+        display=display,
+        backend="ddcutil",
+        error=error,
+    )
+
+
+def _ddc_displays(raw: str) -> list[BrightnessDisplay]:
+    """Primer bloque de `ddcutil detect` con bus y sin marca de inválido."""
+    blocks: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+
+    def flush() -> None:
+        if current is None:
+            return
+        if current.get("bus") and not current.get("invalid"):
+            blocks.append(current)
+
+    for line in raw.splitlines():
+        if _DDC_DISPLAY_HEADER.match(line) or _DDC_INVALID_HEADER.match(line):
+            flush()
+            current = {
+                "bus": "",
+                "connector": "",
+                "invalid": bool(_DDC_INVALID_HEADER.match(line)),
+            }
+            continue
+        if current is None:
+            continue
+        if "does not support DDC/CI" in line:
+            current["invalid"] = True
+            continue
+        match = _DDC_BUS.match(line)
+        if match is not None:
+            current["bus"] = match.group(1)
+            continue
+        match = _DDC_CONNECTOR.match(line)
+        if match is not None:
+            current["connector"] = match.group(1)
+            continue
+        match = _DDC_MODEL.match(line)
+        if match is not None and not current.get("connector"):
+            current["connector"] = match.group(1).strip()
+    flush()
+
+    displays: list[BrightnessDisplay] = []
+    for block in blocks:
+        displays.append(
+            BrightnessDisplay(
+                bus=str(block["bus"]),
+                connector=str(block["connector"]),
+            )
+        )
+    return displays
+
+
+def _first_ddc_display(tool: str) -> BrightnessDisplay | None:
+    probe = run([tool, "detect"])
+    if probe.returncode != 0:
+        return None
+    displays = _ddc_displays(probe.stdout)
+    return displays[0] if displays else None
+
+
+def _ddc_read_brightness(
+    tool: str,
+    display: BrightnessDisplay,
+) -> tuple[int, int] | None:
+    probe = run(
+        [tool, "--bus", display.bus_number, "getvcp", DDC_BRIGHTNESS_VCP],
+    )
+    if probe.returncode != 0:
+        return None
+    match = _DDC_BRIGHTNESS.search(probe.stdout)
+    if match is None:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def brightness_state() -> BrightnessState:
+    tool = shutil.which("ddcutil")
+    if tool is None:
+        return _brightness_unavailable("ddcutil no está instalado")
+    display = _first_ddc_display(tool)
+    if display is None:
+        return _brightness_unavailable("no hay un monitor DDC/CI válido")
+    values = _ddc_read_brightness(tool, display)
+    if values is None:
+        return _brightness_unavailable(
+            "no se pudo leer el brillo por DDC/CI",
+            display.label,
+        )
+    value, max_value = values
+    if max_value <= 0:
+        return _brightness_unavailable(
+            "el monitor devolvió un máximo de brillo inválido",
+            display.label,
+        )
+    percent = round(value * 100 / max_value)
+    return BrightnessState(
+        available=True,
+        value=value,
+        max_value=max_value,
+        percent=percent,
+        display=display.label,
+        backend="ddcutil",
+        error=None,
+    )
+
+
+def brightness_apply(percent_text: str) -> int:
+    try:
+        percent = int(percent_text)
+    except ValueError:
+        sys.stderr.write("brightness: porcentaje inválido\n")
+        return 2
+    if not 0 <= percent <= 100:
+        sys.stderr.write("brightness: el porcentaje debe estar entre 0 y 100\n")
+        return 2
+
+    state = brightness_state()
+    if not state.available or state.max_value is None:
+        sys.stderr.write(f"brightness: {state.error or 'no disponible'}\n")
+        return 1
+
+    tool = shutil.which("ddcutil")
+    if tool is None:
+        sys.stderr.write("brightness: ddcutil no está instalado\n")
+        return 1
+    display = _first_ddc_display(tool)
+    if display is None:
+        sys.stderr.write("brightness: no hay un monitor DDC/CI válido\n")
+        return 1
+
+    raw = round(percent * state.max_value / 100)
+    applied = run(
+        [
+            tool,
+            "--bus",
+            display.bus_number,
+            "setvcp",
+            DDC_BRIGHTNESS_VCP,
+            str(raw),
+        ],
+    )
+    if applied.returncode != 0:
+        sys.stderr.write("brightness: el monitor rechazó el cambio\n")
+        return 1
+
+    after = brightness_state()
+    if not after.available or after.value is None:
+        sys.stderr.write(f"brightness: {after.error or 'no se pudo verificar'}\n")
+        return 1
+    if after.value != raw:
+        sys.stderr.write(
+            "brightness: el monitor ignoró el cambio "
+            f"(leído {after.value}, esperado {raw})\n",
+        )
+        return 1
+
+    print(after.to_json())
+    return 0
+
+
+# --- captura de pantalla ------------------------------------------------------
+
+
+def _xdg_user_dir(kind: str, fallback: Path) -> Path:
+    tool = shutil.which("xdg-user-dir")
+    if tool is not None:
+        probe = run([tool, kind])
+        value = probe.stdout.strip()
+        if probe.returncode == 0 and value:
+            return Path(value)
+    return fallback
+
+
+# ── Luz nocturna ─────────────────────────────────────────────────────
+
+NIGHTLIGHT_LEVELS: Final[Mapping[str, int]] = {
+    "soft": 4000,
+    "medium": 3500,
+    "strong": 3000,
+}
+# wlsunset exige -T > -t: con 1 K de diferencia la temperatura es constante
+# y el horario manual evita depender de la ubicación.
+NIGHTLIGHT_WLSUNSET_EXTRA: Final[tuple[str, ...]] = ("-S", "06:00", "-s", "18:00")
+
+
+NIGHTLIGHT_UNIT_PREFIX: Final[str] = "caparazon-nightlight"
+
+
+def _nightlight_unit_name() -> str:
+    return f"{NIGHTLIGHT_UNIT_PREFIX}-{os.getpid()}-{int(time.time())}"
+
+
+def _spawn_wlsunset(args: list[str]) -> tuple[int, str | None] | None:
+    """Lanza wlsunset en una unidad propia de systemd y devuelve su pid.
+
+    Si compartiera cgroup con la shell, al reiniciar el servicio systemd se
+    lleva el proceso por delante y la luz se apaga sola. El pid lo dice el
+    gestor (MainPID de la unidad): no se puede pedir al propio proceso con
+    "$$" porque systemd expande los "$" de la linea de comandos.
+    """
+    runner = shutil.which("systemd-run")
+    systemctl = shutil.which("systemctl")
+    if runner is None or systemctl is None:
+        return None
+    unit = _nightlight_unit_name()
+    try:
+        result = subprocess.run(  # noqa: S603
+            [runner, "--user", f"--unit={unit}", "--collect", "--quiet", "--", *args],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        try:
+            shown = subprocess.run(  # noqa: S603
+                [
+                    systemctl,
+                    "--user",
+                    "show",
+                    unit,
+                    "--property=MainPID",
+                    "--value",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            pid = int(shown.stdout.strip())
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pid = 0
+        if pid > 0:
+            return pid, unit
+        time.sleep(0.05)
+    return None
+
+
+def _nightlight_state_path() -> Path:
+    cache = os.environ.get("XDG_CACHE_HOME")
+    root = Path(cache) if cache else Path.home() / ".cache"
+    return root / "caparazon" / "nightlight.json"
+
+
+def _read_nightlight_state() -> dict[str, Any] | None:
+    try:
+        raw = _nightlight_state_path().read_text(encoding="utf-8")
+        state = json.loads(raw)
+    except (OSError, json.JSONDecodeError):
+        return None
+    return state if isinstance(state, dict) else None
+
+
+def _write_nightlight_state(state: Mapping[str, Any]) -> None:
+    path = _nightlight_state_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Escritura atómica: el sondeo del panel puede leer este archivo en
+    # cualquier momento y nunca debe ver un JSON a medias.
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(dict(state)) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _clear_nightlight_state() -> None:
+    try:
+        _nightlight_state_path().unlink()
+    except OSError:
+        pass
+
+
+def _nightlight_process_matches(pid: Any) -> bool:
+    """El pid puede haberse reutilizado: exige que el proceso sea wlsunset."""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        cmdline = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return False
+    return b"wlsunset" in cmdline
+
+
+def _nightlight_stop_pid(pid: Any) -> None:
+    if not _nightlight_process_matches(pid):
+        return
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+
+
+def _nightlight_level_for_temperature(temperature: int) -> str | None:
+    for level, value in NIGHTLIGHT_LEVELS.items():
+        if value == temperature:
+            return level
+    return None
+
+
+@dataclass(frozen=True)
+class NightLightState:
+    """Estado de la luz nocturna (niri con wlsunset, KDE con kwinrc)."""
+
+    available: bool
+    enabled: bool
+    level: str | None
+    temperature: int
+    backend: str | None
+    error: str | None
+
+    def to_json(self) -> str:
+        return json.dumps(
+            {
+                "available": self.available,
+                "enabled": self.enabled,
+                "level": self.level,
+                "temperature": self.temperature,
+                "backend": self.backend,
+                "error": self.error,
+            }
+        )
+
+
+def _nightlight_state_niri() -> NightLightState:
+    tool = shutil.which("wlsunset")
+    state = _read_nightlight_state()
+    if state and state.get("backend") == "wlsunset":
+        pid = state.get("pid")
+        if _nightlight_process_matches(pid):
+            level = state.get("level")
+            temperature = state.get("temperature")
+            return NightLightState(
+                available=True,
+                enabled=True,
+                level=level if isinstance(level, str) else "off",
+                temperature=temperature if isinstance(temperature, int) else 0,
+                backend="wlsunset",
+                error=None,
+            )
+        # Proceso muerto (o pid reutilizado): se informa apagado, pero el
+        # archivo se conserva. Borrarlo desde aquí puede pisar la escritura
+        # de un "apply" que está en curso en otro proceso.
+    return NightLightState(
+        available=tool is not None,
+        enabled=False,
+        level="off",
+        temperature=0,
+        backend=None,
+        error=None if tool else "wlsunset no está instalado",
+    )
+
+
+KDE_NIGHTLIGHT_GROUP: Final[str] = "NightColor"
+
+
+def _nightlight_kde_read(key: str) -> str | None:
+    tool = shutil.which("kreadconfig6")
+    if tool is None:
+        return None
+    probe = run(
+        [tool, "--file", "kwinrc", "--group", KDE_NIGHTLIGHT_GROUP, "--key", key]
+    )
+    if probe.returncode != 0:
+        return None
+    value = probe.stdout.strip()
+    return value or None
+
+
+def _nightlight_kde_write(key: str, value: str) -> bool:
+    tool = shutil.which("kwriteconfig6")
+    if tool is None:
+        return False
+    probe = run(
+        [
+            tool,
+            "--file",
+            "kwinrc",
+            "--group",
+            KDE_NIGHTLIGHT_GROUP,
+            "--key",
+            key,
+            value,
+        ]
+    )
+    return probe.returncode == 0
+
+
+def _nightlight_kde_reconfigure() -> None:
+    tool = shutil.which("qdbus6")
+    if tool is None:
+        return
+    run([tool, "org.kde.KWin", "/KWin", "reconfigure"])
+
+
+def _nightlight_state_kde() -> NightLightState:
+    writer = shutil.which("kwriteconfig6")
+    active = (_nightlight_kde_read("Active") or "").strip().lower()
+    enabled = active in {"true", "1"}
+    raw_temperature = _nightlight_kde_read("NightTemperature") or ""
+    try:
+        temperature = int(raw_temperature)
+    except ValueError:
+        temperature = 0
+    return NightLightState(
+        available=writer is not None,
+        enabled=enabled,
+        level=_nightlight_level_for_temperature(temperature) if enabled else "off",
+        temperature=temperature,
+        backend="kwin" if enabled else None,
+        error=None if writer else "kwriteconfig6 no está instalado",
+    )
+
+
+def _nightlight_apply_kde(level: str) -> int:
+    if shutil.which("kwriteconfig6") is None:
+        sys.stderr.write("nightlight: kwriteconfig6 no está instalado\n")
+        return 1
+    previous = {
+        "Active": _nightlight_kde_read("Active"),
+        "Mode": _nightlight_kde_read("Mode"),
+        "NightTemperature": _nightlight_kde_read("NightTemperature"),
+    }
+    temperature = NIGHTLIGHT_LEVELS[level]
+    written = (
+        _nightlight_kde_write("Active", "true")
+        and _nightlight_kde_write("Mode", "3")
+        and _nightlight_kde_write("NightTemperature", str(temperature))
+    )
+    if not written:
+        sys.stderr.write("nightlight: KWin rechazó la configuración\n")
+        return 1
+    _nightlight_kde_reconfigure()
+    _write_nightlight_state(
+        {
+            "backend": "kwin",
+            "level": level,
+            "temperature": temperature,
+            "previous": previous,
+        }
+    )
+    return 0
+
+
+def _nightlight_off_kde() -> int:
+    if shutil.which("kwriteconfig6") is None:
+        sys.stderr.write("nightlight: kwriteconfig6 no está instalado\n")
+        return 1
+    state = _read_nightlight_state()
+    previous = state.get("previous") if state else None
+    if state and state.get("backend") == "kwin" and isinstance(previous, dict):
+        active = previous.get("Active") or "false"
+        _nightlight_kde_write("Active", str(active))
+        mode = previous.get("Mode")
+        if mode:
+            _nightlight_kde_write("Mode", str(mode))
+        temperature = previous.get("NightTemperature")
+        if temperature:
+            _nightlight_kde_write("NightTemperature", str(temperature))
+    else:
+        _nightlight_kde_write("Active", "false")
+    _nightlight_kde_reconfigure()
+    _clear_nightlight_state()
+    return 0
+
+
+def nightlight_state() -> NightLightState:
+    if detect_compositor() == "niri":
+        return _nightlight_state_niri()
+    return _nightlight_state_kde()
+
+
+def nightlight_apply(level: str) -> int:
+    if level not in NIGHTLIGHT_LEVELS:
+        sys.stderr.write(
+            "nightlight: nivel desconocido (soft, medium o strong)\n"
+        )
+        return 2
+    if detect_compositor() != "niri":
+        return _nightlight_apply_kde(level)
+    tool = shutil.which("wlsunset")
+    if tool is None:
+        sys.stderr.write("nightlight: wlsunset no está instalado\n")
+        return 1
+    state = _read_nightlight_state()
+    if state:
+        _nightlight_stop_pid(state.get("pid"))
+    temperature = NIGHTLIGHT_LEVELS[level]
+    args = [
+        tool,
+        "-T",
+        str(temperature + 1),
+        "-t",
+        str(temperature),
+        *NIGHTLIGHT_WLSUNSET_EXTRA,
+    ]
+    spawned = _spawn_wlsunset(args)
+    unit: str | None = None
+    if spawned is not None:
+        pid, unit = spawned
+    else:
+        # Respaldo sin systemd: el proceso vive en el cgroup de quien lo
+        # lanza, así que un reinicio de la shell lo apagaría.
+        try:
+            proc = subprocess.Popen(  # noqa: S603
+                args,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            sys.stderr.write(f"nightlight: no se pudo lanzar wlsunset: {exc}\n")
+            return 1
+        pid = proc.pid
+    state: dict[str, Any] = {
+        "backend": "wlsunset",
+        "pid": pid,
+        "level": level,
+        "temperature": temperature,
+    }
+    if unit is not None:
+        state["unit"] = unit
+    _write_nightlight_state(state)
+    return 0
+
+
+def nightlight_off() -> int:
+    if detect_compositor() != "niri":
+        return _nightlight_off_kde()
+    state = _read_nightlight_state()
+    if state:
+        _nightlight_stop_pid(state.get("pid"))
+    _clear_nightlight_state()
+    return 0
+
+
+def _screenshot_path() -> Path:
+    pictures = _xdg_user_dir("PICTURES", Path.home() / "Pictures")
+    folder = pictures / "Capturas"
+    folder.mkdir(parents=True, exist_ok=True)
+    name = datetime.now().strftime("Captura from %Y-%m-%d %H-%M-%S.png")
+    return folder / name
+
+
+def screenshot() -> int:
+    compositor = detect_compositor()
+    path = _screenshot_path()
+    if compositor == "niri":
+        niri = shutil.which("niri")
+        if niri is None:
+            sys.stderr.write("screenshot: niri no está instalado\n")
+            return 1
+        result = run([niri, "msg", "action", "screenshot-screen"])
+    else:
+        spectacle = shutil.which("spectacle")
+        if spectacle is None:
+            sys.stderr.write("screenshot: spectacle no está instalado\n")
+            return 1
+        result = run([spectacle, "-b", "-n", "-f", "-o", str(path)])
+    if result.returncode != 0:
+        sys.stderr.write(f"screenshot: falló el capturador de {compositor}\n")
+        return 1
+    print(json.dumps({"path": str(path), "compositor": compositor}))
+    return 0
+
+
+# --- grabación de pantalla ----------------------------------------------------
+
+
+RECORD_APP: Final[str] = "com.dec05eba.gpu_screen_recorder"
+RECORD_COMMAND: Final[str] = "gpu-screen-recorder"
+
+
+def _record_state_path() -> Path:
+    cache = os.environ.get("XDG_CACHE_HOME")
+    root = Path(cache) if cache else Path.home() / ".cache"
+    return root / "caparazon" / "record.json"
+
+
+def _read_record_state() -> dict[str, Any] | None:
+    try:
+        raw = _record_state_path().read_text(encoding="utf-8")
+        state = json.loads(raw)
+    except (OSError, json.JSONDecodeError):
+        return None
+    return state if isinstance(state, dict) else None
+
+
+def _write_record_state(state: Mapping[str, Any]) -> None:
+    path = _record_state_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(dict(state)) + "\n", encoding="utf-8")
+
+
+def _clear_record_state() -> None:
+    _record_state_path().unlink(missing_ok=True)
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _record_live(state: Mapping[str, Any] | None) -> bool:
+    if not state:
+        return False
+    pid = state.get("pid")
+    return isinstance(pid, int) and _pid_alive(pid)
+
+
+def _record_output() -> str:
+    compositor = detect_compositor()
+    output = active_output_niri() if compositor == "niri" else active_output_kwin()
+    return output or "portal"
+
+
+def _record_command(output: str, path: Path) -> list[str] | None:
+    flatpak = shutil.which("flatpak")
+    if flatpak is None:
+        return None
+    return [
+        flatpak,
+        "run",
+        "--command=gpu-screen-recorder",
+        RECORD_APP,
+        "-w",
+        output,
+        "-f",
+        "60",
+        "-o",
+        str(path),
+        "-a",
+        "default_output",
+    ]
+
+
+def _spawn_record(command: list[str]) -> subprocess.Popen[bytes]:
+    return subprocess.Popen(  # noqa: S603
+        command,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def record_start() -> int:
+    state = _read_record_state()
+    if _record_live(state):
+        sys.stderr.write("record: ya hay una grabación en curso\n")
+        return 1
+    _clear_record_state()
+
+    if shutil.which("flatpak") is None:
+        sys.stderr.write("record: flatpak no está instalado\n")
+        return 1
+
+    videos = _xdg_user_dir("VIDEOS", Path.home() / "Videos")
+    folder = videos / "Grabaciones"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / datetime.now().strftime(
+        "Grabación from %Y-%m-%d %H-%M-%S.mp4"
+    )
+
+    output = _record_output()
+    command = _record_command(output, path)
+    if command is None:
+        sys.stderr.write("record: flatpak no está instalado\n")
+        return 1
+    process = _spawn_record(command)
+    time.sleep(0.4)
+    if process.poll() is not None and output != "portal":
+        output = "portal"
+        command = _record_command(output, path)
+        if command is None:
+            sys.stderr.write("record: flatpak no está instalado\n")
+            return 1
+        process = _spawn_record(command)
+        time.sleep(0.4)
+    if process.poll() is not None:
+        sys.stderr.write("record: no se pudo iniciar GPU Screen Recorder\n")
+        return 1
+
+    state = {
+        "pid": process.pid,
+        "pgid": os.getpgid(process.pid),
+        "path": str(path),
+        "started": time.time(),
+        "output": output,
+    }
+    _write_record_state(state)
+    print(
+        json.dumps(
+            {
+                "recording": True,
+                "pid": state["pid"],
+                "path": state["path"],
+                "started": state["started"],
+            }
+        )
+    )
+    return 0
+
+
+def record_stop() -> int:
+    state = _read_record_state()
+    if not _record_live(state):
+        _clear_record_state()
+        print(json.dumps({"recording": False}))
+        return 0
+
+    assert state is not None
+    pid = int(state["pid"])
+    pgid = int(state.get("pgid") or pid)
+    try:
+        os.killpg(pgid, signal.SIGINT)
+    except ProcessLookupError:
+        pass
+    except PermissionError:
+        os.kill(pid, signal.SIGINT)
+
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline and _pid_alive(pid):
+        time.sleep(0.1)
+    if _pid_alive(pid):
+        try:
+            os.killpg(pgid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline and _pid_alive(pid):
+            time.sleep(0.1)
+    if _pid_alive(pid):
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    _clear_record_state()
+    print(json.dumps({"recording": False, "path": state.get("path")}))
+    return 0
+
+
+def record_status() -> int:
+    state = _read_record_state()
+    if not _record_live(state):
+        _clear_record_state()
+        print(json.dumps({"recording": False}))
+        return 0
+    assert state is not None
+    print(
+        json.dumps(
+            {
+                "recording": True,
+                "pid": state.get("pid"),
+                "path": state.get("path"),
+                "started": state.get("started"),
+            }
+        )
+    )
     return 0
 
 
@@ -2989,8 +3850,9 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(
             "uso: caparazon-wm {detect|active-output|primary-output|monitors|"
             "workspaces|watch-workspaces|windows|watch-windows|"
-            "window-action|workspace-switch|power-profile|icon-theme|app-theme|"
-            "cursor-theme|keyboard-layout|theme|logout} [args]\n"
+            "window-action|workspace-switch|power-profile|brightness|nightlight|screenshot|"
+            "record|icon-theme|app-theme|cursor-theme|keyboard-layout|theme|"
+            "logout} [args]\n"
         )
         return 2
     cmd, rest = args[0], args[1:]
@@ -3060,6 +3922,48 @@ def main(argv: list[str] | None = None) -> int:
             return power_profile_apply(rest[1])
         sys.stderr.write("uso: caparazon-wm power-profile [--set <perfil>]\n")
         return 2
+    if cmd == "brightness":
+        if not rest:
+            print(brightness_state().to_json())
+            return 0
+        if rest[0] == "--set":
+            if len(rest) < 2:
+                sys.stderr.write("uso: caparazon-wm brightness --set <0-100>\n")
+                return 2
+            return brightness_apply(rest[1])
+        sys.stderr.write("uso: caparazon-wm brightness [--set <0-100>]\n")
+        return 2
+    if cmd == "nightlight":
+        if not rest:
+            print(nightlight_state().to_json())
+            return 0
+        if rest[0] == "--level":
+            if len(rest) < 2:
+                sys.stderr.write(
+                    "uso: caparazon-wm nightlight [--level soft|medium|strong|--off]\n"
+                )
+                return 2
+            return nightlight_apply(rest[1])
+        if rest[0] == "--off":
+            return nightlight_off()
+        sys.stderr.write(
+            "uso: caparazon-wm nightlight [--level soft|medium|strong|--off]\n"
+        )
+        return 2
+    if cmd == "screenshot":
+        if rest:
+            sys.stderr.write("uso: caparazon-wm screenshot\n")
+            return 2
+        return screenshot()
+    if cmd == "record":
+        if not rest or rest[0] not in {"start", "stop", "status"}:
+            sys.stderr.write("uso: caparazon-wm record start|stop|status\n")
+            return 2
+        if rest[0] == "start":
+            return record_start()
+        if rest[0] == "stop":
+            return record_stop()
+        return record_status()
     if cmd == "icon-theme":
         if not rest:
             print(icon_theme_state().to_json())
