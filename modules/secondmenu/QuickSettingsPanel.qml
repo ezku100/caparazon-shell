@@ -1,0 +1,917 @@
+import Quickshell
+import Quickshell.Bluetooth
+import Quickshell.Io
+import Quickshell.Networking
+import Quickshell.Services.Pipewire
+import Quickshell.Widgets
+import QtQuick
+import "../../theme"
+import "../icons"
+import "../icons/BarIcons.js" as BarIcons
+
+// Categoría "Configs rápidas" del menú secundario: cabecera con perfil y
+// reloj, sliders de volumen, micrófono y brillo, y tiles de las radios,
+// perfil de energía, capturas y grabación.
+//
+// El panel no habla con D-Bus de KDE: brillo, captura y grabación pasan por
+// `caparazon-wm`; el audio y las radios usan los servicios de Quickshell.
+Item {
+    id: root
+
+    // Estado global de la shell (no molestar, mantener despierto).
+    property var quickState: null
+
+    // Hay un menú secundario por pantalla, así que hay un panel por
+    // pantalla: sólo el que está en pantalla activa consulta y sondea.
+    property bool active: false
+
+    signal powerRequested()
+
+    readonly property var clockLocale: Qt.locale("es_MX")
+
+    // ── Audio ─────────────────────────────────────────────────────────
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var source: Pipewire.defaultAudioSource
+    readonly property real sinkVolume: root.sink && root.sink.audio
+        ? root.sink.audio.volume : 0
+    readonly property bool sinkMuted: root.sink && root.sink.audio
+        ? root.sink.audio.muted : false
+
+    // Dispositivos de audio para los submenús: sin monitores ni streams, el
+    // activo primero y luego por nombre visible.
+    property bool showSinks: false
+    property bool showSources: false
+    readonly property var sinkNodes: root.sortedNodes(
+        root.audioNodes(true), Pipewire.defaultAudioSink)
+    readonly property var sourceNodes: root.sortedNodes(
+        root.audioNodes(false), Pipewire.defaultAudioSource)
+    readonly property string checkIcon: IconResolver.firstOf([
+        "emblem-ok", "checkmark", "dialog-ok-apply"
+    ])
+    readonly property string chevronIcon: IconResolver.firstOf([
+        "pan-down", "go-down"
+    ])
+
+    // ── Luz nocturna ──────────────────────────────────────────────────
+    // Un clic recorre apagada → suave → media → fuerte (como el perfil).
+    readonly property var nightLightChoices: ["off", "soft", "medium", "strong"]
+    property string nightLightLevel: ""
+    property bool nightLightAvailable: true
+
+    function audioNodes(sinks) {
+        const all = Pipewire.nodes ? Pipewire.nodes.values : [];
+        // PwNodeType.AudioSink/AudioSource son combinaciones (Audio|Sink,
+        // Audio|Source): se comparan los bits sueltos para que un nodo
+        // duplex aparezca en las dos listas y un vídeo no aparezca en ninguna.
+        const flag = sinks ? PwNodeType.Sink : PwNodeType.Source;
+        return all.filter(function(node) {
+            if (node.isStream)
+                return false;
+            if (String(node.name).endsWith(".monitor"))
+                return false;
+            if ((node.type & PwNodeType.Audio) === 0)
+                return false;
+            return (node.type & flag) !== 0;
+        });
+    }
+
+    function sortedNodes(nodes, defaultNode) {
+        const copy = nodes.slice();
+        const defaultName = defaultNode ? defaultNode.name : "";
+        copy.sort(function(a, b) {
+            const aFirst = a.name === defaultName ? 0 : 1;
+            const bFirst = b.name === defaultName ? 0 : 1;
+            if (aFirst !== bFirst)
+                return aFirst - bFirst;
+            return String(a.description || a.name)
+                .localeCompare(String(b.description || b.name));
+        });
+        return copy;
+    }
+
+    // ── Radios ────────────────────────────────────────────────────────
+    readonly property var adapter: Bluetooth.defaultAdapter
+    readonly property var devices: Networking.devices
+        ? Networking.devices.values : []
+    readonly property var wifiDevice: {
+        for (let i = 0; i < root.devices.length; ++i) {
+            if (root.devices[i].type === DeviceType.Wifi)
+                return root.devices[i];
+        }
+        return null;
+    }
+    readonly property bool hasWifi: root.wifiDevice !== null
+    readonly property bool hasBluetooth: !!root.adapter
+    readonly property bool wifiOn: Networking.wifiEnabled
+    readonly property bool bluetoothOn: root.adapter
+        ? root.adapter.enabled : false
+    readonly property bool airplaneActive: !root.wifiOn && !root.bluetoothOn
+
+    readonly property string wifiNetwork: {
+        if (!root.wifiDevice)
+            return "";
+        const networks = root.wifiDevice.networks
+            ? root.wifiDevice.networks.values : [];
+        for (let i = 0; i < networks.length; ++i) {
+            if (networks[i].connected)
+                return networks[i].name;
+        }
+        return "";
+    }
+
+    readonly property int bluetoothCount: {
+        if (!root.adapter || !root.adapter.devices)
+            return 0;
+        const values = root.adapter.devices.values;
+        let count = 0;
+        for (let i = 0; i < values.length; ++i) {
+            if (values[i].connected)
+                count += 1;
+        }
+        return count;
+    }
+
+    // ── Estado global ─────────────────────────────────────────────────
+    readonly property bool keepAwake: root.quickState
+        ? root.quickState.keepAwake : false
+    readonly property bool doNotDisturb: root.quickState
+        ? root.quickState.doNotDisturb : false
+
+    // ── Brillo (CLI) ──────────────────────────────────────────────────
+    property bool brightnessAvailable: false
+    property real brightnessPercent: 0
+    property real brightnessPending: 0
+
+    // ── Perfil de energía (CLI) ───────────────────────────────────────
+    property string powerProfile: ""
+    property var powerChoices: []
+
+    // ── Grabación (CLI) ───────────────────────────────────────────────
+    property bool recording: false
+    property string recordPath: ""
+
+    // Último mensaje de la última acción.
+    property string statusMessage: ""
+    property bool statusIsError: false
+
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
+    }
+
+    ProfileService {
+        id: profile
+    }
+
+    // Los nodos de audio se quedan vivos mientras el panel está montado: sin
+    // seguimiento, Pipewire puede soltar el nodo y el valor deja de llegar.
+    PwObjectTracker {
+        objects: root.sink ? [root.sink] : []
+    }
+
+    PwObjectTracker {
+        objects: root.source ? [root.source] : []
+    }
+
+    function setStatus(message, isError) {
+        root.statusMessage = String(message || "");
+        root.statusIsError = isError === true;
+    }
+
+    function toggleWifi() {
+        Networking.wifiEnabled = !Networking.wifiEnabled;
+    }
+
+    function toggleBluetooth() {
+        if (!root.adapter)
+            return;
+        root.adapter.enabled = !root.adapter.enabled;
+    }
+
+    function toggleAirplane() {
+        const turnOff = root.wifiOn || root.bluetoothOn;
+        Networking.wifiEnabled = !turnOff;
+        if (root.adapter)
+            root.adapter.enabled = !turnOff;
+    }
+
+    function toggleKeepAwake() {
+        if (!root.quickState)
+            return;
+        root.quickState.keepAwake = !root.quickState.keepAwake;
+    }
+
+    function toggleDoNotDisturb() {
+        if (!root.quickState)
+            return;
+        root.quickState.doNotDisturb = !root.quickState.doNotDisturb;
+    }
+
+    function cyclePowerProfile() {
+        if (root.powerChoices.length === 0)
+            return;
+        let index = root.powerChoices.indexOf(root.powerProfile);
+        if (index < 0)
+            index = 0;
+        const next = root.powerChoices[
+            (index + 1) % root.powerChoices.length
+        ];
+        root.powerProfile = next;
+        Quickshell.execDetached(["caparazon-wm", "power-profile", "--set", next]);
+        profileRefresh.restart();
+    }
+
+    function applyBrightness(percent) {
+        if (!root.brightnessAvailable)
+            return;
+        const value = Math.max(0, Math.min(100, Math.round(percent)));
+        brightnessSet.command = [
+            "caparazon-wm", "brightness", "--set", String(value)
+        ];
+        brightnessSet.running = true;
+    }
+
+    function takeScreenshot() {
+        screenshot.running = true;
+    }
+
+    function toggleRecording() {
+        recordToggle.command = [
+            "caparazon-wm", "record", root.recording ? "stop" : "start"
+        ];
+        recordToggle.running = true;
+    }
+
+    function applyBrightnessState(payload) {
+        if (!payload || typeof payload !== "object")
+            return;
+        root.brightnessAvailable = payload.available === true;
+        // Una lectura anterior a la última escritura devolvería el valor
+        // viejo y el asa daría un salto atrás: se ignora mientras se
+        // arrastra o hay una escritura pendiente. La lectura posterior a la
+        // escritura final sí confirma el valor (o lo revierte si el monitor
+        // lo rechaza).
+        if (typeof payload.percent === "number" && !isNaN(payload.percent)
+                && !brightnessSlider.dragging && !brightnessSet.running
+                && !brightnessDebounce.running)
+            root.brightnessPercent = payload.percent;
+        if (!root.brightnessAvailable && payload.error)
+            root.setStatus(String(payload.error), true);
+    }
+
+    function nightLightSubtitle() {
+        switch (root.nightLightLevel) {
+        case "soft":
+            return "Suave · 4000 K";
+        case "medium":
+            return "Media · 3500 K";
+        case "strong":
+            return "Fuerte · 3000 K";
+        case "off":
+            return root.nightLightAvailable ? "Apagada" : "No disponible";
+        default:
+            return "No disponible";
+        }
+    }
+
+    function cycleNightLight() {
+        if (!root.nightLightAvailable)
+            return;
+        const index = root.nightLightChoices.indexOf(root.nightLightLevel);
+        const next = index < 0
+            ? "soft"
+            : root.nightLightChoices[(index + 1) % root.nightLightChoices.length];
+        root.nightLightLevel = next;
+        nightLightSet.command = next === "off"
+            ? ["caparazon-wm", "nightlight", "--off"]
+            : ["caparazon-wm", "nightlight", "--level", next];
+        nightLightSet.running = true;
+    }
+
+    function applyNightLightState(payload) {
+        if (!payload || typeof payload !== "object")
+            return;
+        root.nightLightAvailable = payload.available === true;
+        if (typeof payload.level === "string" && payload.level.length > 0)
+            root.nightLightLevel = payload.level;
+        if (!root.nightLightAvailable && payload.error)
+            root.setStatus(String(payload.error), true);
+    }
+
+    function applyPowerProfileState(payload) {
+        if (!payload || typeof payload !== "object")
+            return;
+        if (Array.isArray(payload.choices))
+            root.powerChoices = payload.choices;
+        if (typeof payload.profile === "string" && payload.profile.length > 0)
+            root.powerProfile = payload.profile;
+    }
+
+    // ── Lecturas por CLI ──────────────────────────────────────────────
+    Process {
+        id: brightnessQuery
+        command: ["caparazon-wm", "brightness"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = String(text || "").trim();
+                if (raw.length === 0)
+                    return;
+                try {
+                    root.applyBrightnessState(JSON.parse(raw));
+                } catch (e) {
+                    root.setStatus("No se pudo leer el brillo", true);
+                }
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.setStatus(message, true);
+            }
+        }
+    }
+
+    Process {
+        id: brightnessSet
+        onExited: (exitCode) => {
+            // Si el monitor rechaza la escritura se vuelve a leer el valor
+            // real y el slider vuelve a su sitio. El control sigue vivo:
+            // un rechazo no significa que el monitor vaya a seguir
+            // rechazando.
+            if (!brightnessQuery.running)
+                brightnessQuery.running = true;
+            if (exitCode !== 0)
+                root.setStatus("El monitor no aceptó el brillo", true);
+        }
+    }
+
+    Process {
+        id: profileQuery
+        command: ["caparazon-wm", "power-profile"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = String(text || "").trim();
+                if (raw.length === 0)
+                    return;
+                try {
+                    root.applyPowerProfileState(JSON.parse(raw));
+                } catch (e) {
+                    console.log("caparazon: fallo al parsear el perfil energético:", e);
+                }
+            }
+        }
+    }
+
+    Process {
+        id: screenshot
+        command: ["caparazon-wm", "screenshot"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = String(text || "").trim();
+                if (raw.length === 0)
+                    return;
+                try {
+                    const payload = JSON.parse(raw);
+                    root.setStatus("Captura guardada: " + String(payload.path || ""), false);
+                } catch (e) {
+                    root.setStatus("No se pudo guardar la captura", true);
+                }
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.setStatus(message, true);
+            }
+        }
+    }
+
+    Process {
+        id: recordToggle
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = String(text || "").trim();
+                if (raw.length === 0)
+                    return;
+                try {
+                    const payload = JSON.parse(raw);
+                    root.recording = payload.recording === true;
+                    root.recordPath = String(payload.path || "");
+                    root.setStatus(
+                        root.recording ? "Grabación en curso" : "Grabación detenida",
+                        false);
+                } catch (e) {
+                    root.setStatus("No se pudo cambiar la grabación", true);
+                }
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.setStatus(message, true);
+            }
+        }
+    }
+
+    Process {
+        id: recordStatus
+        command: ["caparazon-wm", "record", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = String(text || "").trim();
+                if (raw.length === 0)
+                    return;
+                try {
+                    const payload = JSON.parse(raw);
+                    root.recording = payload.recording === true;
+                    root.recordPath = String(payload.path || "");
+                } catch (e) {
+                    root.recording = false;
+                }
+            }
+        }
+    }
+
+    Process {
+        id: nightLightQuery
+        command: ["caparazon-wm", "nightlight"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = String(text || "").trim();
+                if (raw.length === 0)
+                    return;
+                try {
+                    root.applyNightLightState(JSON.parse(raw));
+                } catch (e) {
+                    // Lectura incompleta: el siguiente ciclo la repite.
+                }
+            }
+        }
+        // Si el CLI instalado está obsoleto ("comando desconocido") el panel
+        // lo dice en vez de quedarse en silencio sin hacer nada.
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.setStatus(message, true);
+            }
+        }
+    }
+
+    Process {
+        id: nightLightSet
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.setStatus(message, true);
+            }
+        }
+    }
+
+    Timer {
+        id: profileRefresh
+        interval: 250
+        repeat: true
+        onTriggered: {
+            // El CLI tarda más que el intervalo: si se reinicia en marcha, el
+            // proceso muere a medias y la salida llega truncada.
+            if (!profileQuery.running)
+                profileQuery.running = true;
+        }
+    }
+
+    Timer {
+        id: recordPoll
+        interval: 2000
+        repeat: true
+        onTriggered: {
+            if (root.recording && !recordStatus.running)
+                recordStatus.running = true;
+        }
+    }
+
+    // La luz nocturna se consulta una vez por segundo, sólo con el panel
+    // abierto: fuera de él no hay quien mire el tile.
+    Timer {
+        id: nightLightPoll
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.active
+        onTriggered: {
+            if (!nightLightQuery.running)
+                nightLightQuery.running = true;
+        }
+    }
+    // El arrastre emite un evento por píxel: la escritura se agrupa para no
+    // lanzar un proceso por cada paso.
+    Timer {
+        id: brightnessDebounce
+        interval: 120
+        onTriggered: {
+            if (brightnessSet.running) {
+                brightnessDebounce.restart();
+                return;
+            }
+            root.applyBrightness(root.brightnessPending);
+        }
+    }
+
+    // Las lecturas arrancan cuando el panel pasa a estar en pantalla: antes
+    // sólo se crearían duplicados por cada monitor.
+    onActiveChanged: {
+        if (root.active)
+            root.refresh();
+        else {
+            profileRefresh.running = false;
+            recordPoll.running = false;
+            root.showSinks = false;
+            root.showSources = false;
+        }
+    }
+
+    function refresh() {
+        brightnessQuery.running = true;
+        profileQuery.running = true;
+        recordStatus.running = true;
+        profileRefresh.running = true;
+        recordPoll.running = true;
+    }
+
+    Component.onCompleted: {
+        if (root.active)
+            root.refresh();
+    }
+
+    // ── Contenido ─────────────────────────────────────────────────────
+    Flickable {
+        id: scroll
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: body.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        clip: true
+
+        Column {
+            id: body
+            width: scroll.width
+            spacing: 12
+
+            // ── Cabecera: avatar, nombre, hora y fecha ────────────────
+            Item {
+                id: header
+                width: parent.width
+                height: 56
+
+                ClippingRectangle {
+                    id: avatarBox
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 48
+                    height: 48
+                    radius: 24
+                    color: Theme.m3Primary
+
+                    Image {
+                        id: avatarImage
+                        anchors.fill: parent
+                        source: profile.avatarSource
+                        fillMode: Image.PreserveAspectCrop
+                        visible: profile.avatarSource.length > 0
+                            && status === Image.Ready
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        visible: profile.avatarSource.length === 0
+                            || avatarImage.status !== Image.Ready
+                        text: (profile.userName || "?").charAt(0).toUpperCase()
+                        color: Theme.m3OnPrimary
+                        font.family: Theme.fontUI
+                        font.pixelSize: 20
+                        font.weight: Font.DemiBold
+                    }
+                }
+
+                Column {
+                    anchors.left: avatarBox.right
+                    anchors.leftMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 1
+
+                    Text {
+                        text: profile.userName
+                        color: Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 14
+                        font.weight: Font.DemiBold
+                    }
+
+                    Text {
+                        text: root.clockLocale.toString(
+                            clock.date, "dddd d 'de' MMMM")
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 11
+                    }
+                }
+
+                Column {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 1
+
+                    Text {
+                        anchors.right: parent.right
+                        text: root.clockLocale.toString(clock.date, "hh:mm AP")
+                        color: Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 28
+                        font.weight: Font.Light
+                    }
+
+                    Text {
+                        anchors.right: parent.right
+                        text: root.clockLocale.toString(clock.date, "dd/MM/yyyy")
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 11
+                    }
+                }
+            }
+
+            // ── Sliders ────────────────────────────────────────────────
+            Column {
+                width: parent.width
+                spacing: 8
+
+                QuickSlider {
+                    width: parent.width
+                    label: "Volumen"
+                    value: root.sinkVolume
+                    maximum: 1.5
+                    normalMaximum: 1
+                    iconSource: IconResolver.firstOf(BarIcons.volumeNames(
+                        root.sinkMuted, root.sinkVolume, false))
+                    expandable: true
+                    expanded: root.showSinks
+                    chevronSource: root.chevronIcon
+                    onToggled: {
+                        root.showSinks = !root.showSinks;
+                        root.showSources = false;
+                    }
+                    onMoved: (value) => {
+                        if (root.sink && root.sink.audio)
+                            root.sink.audio.volume = value;
+                    }
+                    onIconActivated: {
+                        if (root.sink && root.sink.audio)
+                            root.sink.audio.muted = !root.sink.audio.muted;
+                    }
+                }
+
+                AudioDeviceMenu {
+                    width: parent.width
+                    visible: root.showSinks
+                    height: visible ? implicitHeight : 0
+
+                    Behavior on height {
+                        NumberAnimation {
+                            duration: Theme.durFast
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    devices: root.sinkNodes
+                    defaultName: root.sink ? root.sink.name : ""
+                    checkSource: root.checkIcon
+                    onSelected: (node) => {
+                        Pipewire.preferredDefaultAudioSink = node;
+                        root.showSinks = false;
+                    }
+                }
+
+                QuickSlider {
+                    width: parent.width
+                    visible: !!root.source
+                    height: visible ? implicitHeight : 0
+                    label: "Micrófono"
+                    value: root.source && root.source.audio
+                        ? root.source.audio.volume : 0
+                    maximum: 1
+                    normalMaximum: 1
+                    iconSource: IconResolver.firstOf(BarIcons.volumeNames(
+                        root.source && root.source.audio
+                            ? root.source.audio.muted : false,
+                        root.source && root.source.audio
+                            ? root.source.audio.volume : 0,
+                        true))
+                    expandable: true
+                    expanded: root.showSources
+                    chevronSource: root.chevronIcon
+                    onToggled: {
+                        root.showSources = !root.showSources;
+                        root.showSinks = false;
+                    }
+                    onMoved: (value) => {
+                        if (root.source && root.source.audio)
+                            root.source.audio.volume = value;
+                    }
+                    onIconActivated: {
+                        if (root.source && root.source.audio)
+                            root.source.audio.muted = !root.source.audio.muted;
+                    }
+                }
+
+                AudioDeviceMenu {
+                    width: parent.width
+                    visible: root.showSources
+                    height: visible ? implicitHeight : 0
+
+                    Behavior on height {
+                        NumberAnimation {
+                            duration: Theme.durFast
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    devices: root.sourceNodes
+                    defaultName: root.source ? root.source.name : ""
+                    checkSource: root.checkIcon
+                    onSelected: (node) => {
+                        Pipewire.preferredDefaultAudioSource = node;
+                        root.showSources = false;
+                    }
+                }
+
+                QuickSlider {
+                    id: brightnessSlider
+                    width: parent.width
+                    label: "Brillo"
+                    available: root.brightnessAvailable
+                    unavailableText: "No disponible"
+                    value: root.brightnessPercent
+                    maximum: 100
+                    normalMaximum: 100
+                    iconSource: IconResolver.firstOf([
+                        "display-brightness", "brightness"
+                    ])
+                    onMoved: (value) => {
+                        // Optimista: el asa ya está donde el puntero, así que
+                        // al soltar no tiene que saltar a la lectura vieja.
+                        root.brightnessPercent = value;
+                        root.brightnessPending = value;
+                        brightnessDebounce.restart();
+                    }
+                }
+            }
+
+            // ── Tiles ──────────────────────────────────────────────────
+            Grid {
+                id: tileGrid
+                width: parent.width
+                columns: 2
+                spacing: 8
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    enabled: root.hasWifi
+                    iconSource: IconResolver.firstOf([
+                        "network-wireless-connected", "network-wireless"
+                    ])
+                    title: "WiFi"
+                    subtitle: !root.hasWifi
+                        ? "No disponible"
+                        : (root.wifiOn
+                            ? (root.wifiNetwork.length > 0
+                                ? root.wifiNetwork : "Sin red")
+                            : "Apagado")
+                    active: root.wifiOn
+                    onActivated: root.toggleWifi()
+                }
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    enabled: root.hasBluetooth
+                    iconSource: IconResolver.firstOf([
+                        "bluetooth-active", "bluetooth"
+                    ])
+                    title: "Bluetooth"
+                    subtitle: !root.hasBluetooth
+                        ? "No disponible"
+                        : (root.bluetoothOn
+                            ? (root.bluetoothCount === 1
+                                ? "1 dispositivo"
+                                : root.bluetoothCount + " dispositivos")
+                            : "Apagado")
+                    active: root.bluetoothOn
+                    onActivated: root.toggleBluetooth()
+                }
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    enabled: root.powerChoices.length > 0
+                    iconSource: IconResolver.firstOf(
+                        BarIcons.powerProfileNames(root.powerProfile))
+                    title: "Energía"
+                    subtitle: root.powerChoices.length === 0
+                        ? "No disponible"
+                        : (root.powerProfile.length > 0
+                            ? root.powerProfile : "Sin perfiles")
+                    active: root.powerProfile === "performance"
+                    onActivated: root.cyclePowerProfile()
+                }
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    enabled: root.hasWifi || root.hasBluetooth
+                    iconSource: IconResolver.firstOf([
+                        "airplane-mode", "network-offline"
+                    ])
+                    title: "Modo avión"
+                    subtitle: (root.hasWifi || root.hasBluetooth)
+                        ? (root.airplaneActive ? "Activo" : "Inactivo")
+                        : "No disponible"
+                    active: root.airplaneActive
+                    onActivated: root.toggleAirplane()
+                }
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    iconSource: IconResolver.firstOf([
+                        "preferences-desktop-screensaver", "video-keep-on"
+                    ])
+                    title: "Mantener despierto"
+                    subtitle: root.keepAwake ? "Activo" : "Inactivo"
+                    active: root.keepAwake
+                    onActivated: root.toggleKeepAwake()
+                }
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    iconSource: IconResolver.firstOf(BarIcons.nightLightNames())
+                    title: "Luz nocturna"
+                    subtitle: root.nightLightSubtitle()
+                    enabled: root.nightLightAvailable
+                    active: root.nightLightLevel === "soft"
+                        || root.nightLightLevel === "medium"
+                        || root.nightLightLevel === "strong"
+                    onActivated: root.cycleNightLight()
+                }
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    iconSource: IconResolver.firstOf([
+                        "notification-disabled", "do-not-disturb"
+                    ])
+                    title: "No molestar"
+                    subtitle: root.doNotDisturb ? "Activo" : "Inactivo"
+                    active: root.doNotDisturb
+                    onActivated: root.toggleDoNotDisturb()
+                }
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    iconSource: IconResolver.firstOf([
+                        "applets-screenshooter", "camera-photo"
+                    ])
+                    title: "Captura"
+                    subtitle: "Pantalla completa"
+                    onActivated: root.takeScreenshot()
+                }
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    iconSource: IconResolver.firstOf(["media-record", "record"])
+                    title: "Grabación"
+                    subtitle: root.recording ? "Grabando…" : "Iniciar"
+                    active: root.recording
+                    onActivated: root.toggleRecording()
+                }
+
+                QuickTile {
+                    width: (tileGrid.width - tileGrid.spacing) / 2
+                    iconSource: IconResolver.firstOf([
+                        "system-shutdown", "preferences-system-power"
+                    ])
+                    title: "Sesión"
+                    subtitle: "Bloquear, salir o apagar"
+                    onActivated: root.powerRequested()
+                }
+            }
+
+            Text {
+                width: parent.width
+                visible: root.statusMessage.length > 0
+                text: root.statusMessage
+                color: root.statusIsError ? Theme.m3Error : Theme.textDim
+                font.family: Theme.fontUI
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+}

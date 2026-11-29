@@ -36,6 +36,8 @@ PanelWindow {
     property int swapUsage: 0
     property int networkUsage: 0
     property var resources: null
+    // Estado global de la shell (no molestar, mantener despierto).
+    property var quickState: null
 
     readonly property var activeTrayMenu: trayMenuState ? trayMenuState.active : null
 
@@ -485,7 +487,11 @@ PanelWindow {
                     onActivated: bar.openSecondMenu("configs")
                 }
                 Clock { compact: bar.compactBar; onActivated: bar.openSecondMenu() }
-                NotificationChip { server: bar.notificationServer }
+                NotificationChip {
+                    server: bar.notificationServer
+                    suppressed: bar.quickState
+                        ? bar.quickState.doNotDisturb : false
+                }
                 MediaChip {}
             }
 
@@ -563,6 +569,9 @@ PanelWindow {
                     BluetoothIndicator {}
                     MicVolume {}
                     Volume {}
+                    QuickSettingsButton {
+                        onActivated: bar.openSecondMenu("rapidas")
+                    }
                     PowerButton {
                         onActivated: bar.openPowerMenu()
                     }
@@ -641,6 +650,8 @@ PanelWindow {
                     Layout.fillWidth: false
                     Layout.alignment: Qt.AlignHCenter
                     server: bar.notificationServer
+                    suppressed: bar.quickState
+                        ? bar.quickState.doNotDisturb : false
                     vertical: true
                 }
                 MediaChip {
@@ -685,6 +696,11 @@ PanelWindow {
                 Volume {
                     Layout.fillWidth: false
                     Layout.alignment: Qt.AlignHCenter
+                }
+                QuickSettingsButton {
+                    Layout.fillWidth: false
+                    Layout.alignment: Qt.AlignHCenter
+                    onActivated: bar.openSecondMenu("rapidas")
                 }
                 PowerButton {
                     Layout.fillWidth: false
@@ -854,6 +870,7 @@ PanelWindow {
             menuScreen: bar.modelData
             menuState: bar.secondMenuState
             notificationHistory: bar.notificationHistory
+            quickState: bar.quickState
             cpuUsage: bar.cpuUsage
             ramUsage: bar.ramUsage
             gpuUsage: bar.gpuUsage
@@ -862,6 +879,7 @@ PanelWindow {
             temperature: bar.resources ? bar.resources.temperature : 0
             metricSamples: bar.resources ? bar.resources.samples : []
             resources: bar.resources
+            onPowerRequested: bar.openPowerMenu()
         }
     }
 }

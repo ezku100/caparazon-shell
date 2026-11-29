@@ -2,6 +2,7 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
+import Quickshell.Wayland
 import QtQuick
 import "modules/bar"
 import "modules/appmenu"
@@ -187,6 +188,33 @@ ShellRoot {
         }
     }
 
+    // Estado global de los ajustes rápidos: "no molestar" silencia el chip
+    // de notificaciones y "mantener despierto" inhibe la inactividad.
+    property QtObject quickState: QtObject {
+        property bool doNotDisturb: false
+        property bool keepAwake: false
+    }
+
+    // Ventana auxiliar de 1×1 px. El protocolo de inactividad de Wayland
+    // exige una ventana visible asociada al inhibidor, así que se mapea una
+    // mínima en vez de usar la barra (que puede ocultarse).
+    PanelWindow {
+        id: keepAwakeWindow
+        visible: true
+        implicitWidth: 1
+        implicitHeight: 1
+        color: "transparent"
+        anchors { top: true; left: true }
+        exclusiveZone: 0
+        focusable: false
+    }
+
+    IdleInhibitor {
+        id: idleInhibitor
+        window: keepAwakeWindow
+        enabled: shellRoot.quickState.keepAwake
+    }
+
     // Pantalla donde abre el menú cuando se invoca por teclado: la última en
     // la que se abrió (si sigue conectada) o, si no, la primera.
     function appMenuScreen() {
@@ -359,6 +387,7 @@ ShellRoot {
             powerMenuState: shellRoot.powerMenuState
             appMenuState: shellRoot.appMenuState
             secondMenuState: shellRoot.secondMenuState
+            quickState: shellRoot.quickState
             clipboardHistory: clipboardHistoryService
             notificationHistory: notificationHistoryModel
             trayMenuState: shellRoot.trayMenuState

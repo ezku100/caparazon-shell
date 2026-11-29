@@ -1,6 +1,10 @@
 // Preferencias de sesión: bordes alrededor de ventanas que aceptan no-CSD.
 prefer-no-csd
 
+// Las capturas van a la carpeta de Capturas, la misma que usa el CLI en
+// Plasma; el directorio lo crea caparazon-wm antes de capturar.
+screenshot-path "~/Pictures/Capturas/Captura from %Y-%m-%d %H-%M-%S.png"
+
 // Tema de iconos de la shell: la categoría "Iconos" del menú escribe aquí.
 environment {
     CAPARAZON_ICON_THEME "Papirus-Dark"

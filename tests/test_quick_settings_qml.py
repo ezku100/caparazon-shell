@@ -1,0 +1,418 @@
+"""Contrato de la categoría "Configs rápidas" del menú secundario.
+
+El panel es QML puro: no se puede levantar en los tests, así que aquí se
+comprueba lo que no debe volver por descuido: que la categoría exista y sea la
+primera, que el botón de engranaje de la barra la abra, que el panel hable con
+`caparazon-wm` (y no con D-Bus de KDE), que el brillo use el CLI, que "no
+molestar" suppresses el chip de notificaciones y que "mantener despierto" use
+el protocolo Wayland de inactividad.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+
+SECOND_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "SecondMenu.qml"
+PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickSettingsPanel.qml"
+SLIDER = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickSlider.qml"
+TILE = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickTile.qml"
+MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "AudioDeviceMenu.qml"
+BUTTON = REPOSITORY_ROOT / "modules" / "bar" / "QuickSettingsButton.qml"
+BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
+CHIP = REPOSITORY_ROOT / "modules" / "bar" / "NotificationChip.qml"
+SHELL = REPOSITORY_ROOT / "shell.qml"
+BAR_ICONS = REPOSITORY_ROOT / "modules" / "icons" / "BarIcons.js"
+NIRI_CONFIG = REPOSITORY_ROOT / "integration" / "niri" / "config.kdl"
+
+BASE_CATEGORIES = re.compile(
+    r"baseCategories:\s*\[(.*?)\]",
+    re.DOTALL,
+)
+
+
+def base_categories() -> str:
+    """Cuerpo de la lista de categorías del menú secundario."""
+    contents = SECOND_MENU.read_text(encoding="utf-8")
+    match = BASE_CATEGORIES.search(contents)
+
+    assert match is not None, "SecondMenu.qml no declara baseCategories"
+    return match.group(1)
+
+
+def test_the_quick_settings_category_is_the_first_one() -> None:
+    """La categoría nueva va primera: es la que se abre desde el engranaje."""
+    categories = base_categories()
+    first = re.search(r"\{(.*?)\}", categories, re.DOTALL)
+
+    assert first is not None
+    assert 'key: "rapidas"' in first.group(1)
+
+
+def test_the_quick_settings_category_has_its_label_and_icon() -> None:
+    categories = base_categories()
+
+    assert 'label: "Configs rápidas"' in categories
+    assert 'icon: "preferences-system"' in categories
+
+
+def test_the_second_menu_loads_the_quick_settings_panel() -> None:
+    """El raíl tiene que saber qué panel pintar para esa categoría."""
+    contents = SECOND_MENU.read_text(encoding="utf-8")
+
+    assert 'root.category === "rapidas"' in contents
+    assert "quickComponent" in contents
+    assert "QuickSettingsPanel" in contents
+
+
+def test_the_second_menu_relays_the_power_request() -> None:
+    """El tile de sesión pide el menú de energía: lo propaga hacia arriba."""
+    contents = SECOND_MENU.read_text(encoding="utf-8")
+
+    assert "signal powerRequested()" in contents
+    assert "onPowerRequested: root.powerRequested()" in contents
+
+
+def test_the_quick_settings_panel_uses_the_cli() -> None:
+    """Brillo, captura y grabación pasan por `caparazon-wm`."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert '"caparazon-wm"' in contents
+    assert '"brightness"' in contents
+    assert '"screenshot"' in contents
+    assert '"record"' in contents
+
+
+def test_the_quick_settings_panel_does_not_talk_to_kde_directly() -> None:
+    """El panel es agnóstico: nada de D-Bus de KDE."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "qdbus6" not in contents
+    assert "org.kde" not in contents
+
+
+def test_the_quick_settings_panel_uses_pipewire_for_the_audio_sliders() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "Pipewire.defaultAudioSink" in contents
+    assert "Pipewire.defaultAudioSource" in contents
+
+
+def test_the_quick_settings_panel_uses_quickshell_for_the_radios() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "Networking.wifiEnabled" in contents
+    assert "Bluetooth.defaultAdapter" in contents
+
+
+def test_the_quick_settings_panel_marks_the_session_tile() -> None:
+    """El tile de sesión es el que abre el menú de energía."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "signal powerRequested()" in contents
+    assert "root.powerRequested()" in contents
+
+
+def test_the_panel_names_every_slider() -> None:
+    """Volumen, micrófono y brillo se identifican en el propio control."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert 'label: "Volumen"' in contents
+    assert 'label: "Micrófono"' in contents
+    assert 'label: "Brillo"' in contents
+
+
+def test_the_radio_tiles_are_always_shown() -> None:
+    """Red y Bluetooth siempre están: sin radio se muestran apagados."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "visible: root.hasWifi" not in contents
+    assert "visible: root.hasBluetooth" not in contents
+    assert "No disponible" in contents
+
+
+def test_the_power_tile_is_filled_on_performance() -> None:
+    """El perfil de energía en performance se pinta entero."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert 'active: root.powerProfile === "performance"' in contents
+
+
+def test_the_session_tile_shares_the_grid() -> None:
+    """Sesión es un tile más: no ocupa una fila entera aparte."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert contents.count("width: (tileGrid.width - tileGrid.spacing) / 2") >= 9
+
+
+def test_the_clock_uses_a_twelve_hour_format() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "hh:mm AP" in contents
+
+
+def test_the_slider_marks_the_overdrive_range() -> None:
+    """El tramo 100–150 % del volumen va en el color de exceso."""
+    contents = SLIDER.read_text(encoding="utf-8")
+
+    assert "Qt.darker(Theme.m3Primary, 1.6)" in contents
+    assert "normalMaximum" in contents
+
+
+def test_the_slider_reports_the_percentage() -> None:
+    contents = SLIDER.read_text(encoding="utf-8")
+
+    assert "signal moved(real value)" in contents
+    assert "percent" in contents
+
+
+def test_the_slider_measures_the_percentage_from_the_normal_maximum() -> None:
+    """El 100 % del volumen es 1.0, no el tope de 1.5: si no, marca 67 %."""
+    contents = SLIDER.read_text(encoding="utf-8")
+
+    assert "readonly property real percent: root.normalMaximum > 0" in contents
+    assert "Math.round((root.shownValue / root.normalMaximum) * 100)" in contents
+
+
+def test_the_slider_carries_a_label() -> None:
+    """Cada slider dice qué controla: sin eso no hay identificativo."""
+    contents = SLIDER.read_text(encoding="utf-8")
+
+    assert "property string label" in contents
+    assert "root.label" in contents
+
+
+def test_the_tile_paints_its_active_state() -> None:
+    contents = TILE.read_text(encoding="utf-8")
+
+    assert "Theme.m3Primary" in contents
+    assert "Theme.m3OnPrimary" in contents
+    assert "Theme.chip" in contents
+    assert "Theme.text" in contents
+
+
+def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
+    contents = BUTTON.read_text(encoding="utf-8")
+
+    assert "IconResolver.firstOf(" in contents
+    assert "BarIcons.quickSettingsNames()" in contents
+    assert "signal activated()" in contents
+
+
+def test_the_bar_opens_the_quick_settings_from_the_gear_button() -> None:
+    """El engranaje de la barra abre la categoría, no el calendario."""
+    contents = BAR.read_text(encoding="utf-8")
+
+    assert "QuickSettingsButton" in contents
+    assert 'openSecondMenu("rapidas")' in contents
+
+
+def test_the_gear_button_is_in_both_orientations() -> None:
+    """En horizontal y en vertical: el acceso es el mismo."""
+    contents = BAR.read_text(encoding="utf-8")
+
+    assert contents.count("QuickSettingsButton {") >= 2
+
+
+def test_the_shell_keeps_the_quick_state_globally() -> None:
+    """No molestar y mantener despierto son de toda la shell."""
+    contents = SHELL.read_text(encoding="utf-8")
+
+    assert "property QtObject quickState" in contents
+    assert "property bool doNotDisturb" in contents
+    assert "property bool keepAwake" in contents
+
+
+def test_the_shell_inhibits_the_idle_with_the_wayland_protocol() -> None:
+    """Mantener despierto usa IdleInhibitor sobre una ventana auxiliar."""
+    contents = SHELL.read_text(encoding="utf-8")
+
+    assert "import Quickshell.Wayland" in contents
+    assert "IdleInhibitor" in contents
+    assert "implicitWidth: 1" in contents
+    assert "implicitHeight: 1" in contents
+
+
+def test_do_not_disturb_suppresses_the_notification_chip() -> None:
+    """El chip se esconde, pero el historial sigue guardando."""
+    contents = CHIP.read_text(encoding="utf-8")
+
+    assert "property bool suppressed" in contents
+    assert "root.suppressed" in contents
+
+
+def test_the_bar_passes_the_disturbance_state_to_the_chip() -> None:
+    contents = BAR.read_text(encoding="utf-8")
+
+    assert "suppressed:" in contents
+
+
+def test_the_bar_icons_know_the_quick_settings_gear() -> None:
+    contents = BAR_ICONS.read_text(encoding="utf-8")
+
+    assert "function quickSettingsNames()" in contents
+    assert "preferences-system" in contents
+
+
+def test_niri_saves_the_screenshots_in_the_captures_folder() -> None:
+    """En niri la ruta la pone su config, no el CLI."""
+    contents = NIRI_CONFIG.read_text(encoding="utf-8")
+
+    assert "screenshot-path" in contents
+    assert "Capturas" in contents
+
+
+@pytest.mark.parametrize(
+    "path",
+    [PANEL, SLIDER, TILE, BUTTON],
+    ids=lambda path: path.name,
+)
+def test_the_new_components_resolve_their_icons_by_theme_name(path: Path) -> None:
+    """Ningún icono nuevo puede depender de un glifo o de un tema concreto."""
+    contents = path.read_text(encoding="utf-8")
+
+    assert "\\u{F" not in contents
+    assert "Theme.fontIcon" not in contents
+
+
+def test_only_the_panel_in_the_active_screen_queries_the_system() -> None:
+    """Hay un menú por monitor: consultar en los dos duplica procesos."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "property bool active: false" in contents
+    assert "onActiveChanged" in contents
+    assert "function refresh()" in contents
+
+
+def test_the_second_menu_marks_the_panel_as_active_only_when_visible() -> None:
+    contents = SECOND_MENU.read_text(encoding="utf-8")
+
+    assert "active: root.active" in contents
+
+
+def test_the_slider_follows_the_pointer_while_dragging() -> None:
+    """El brillo tarda cientos de ms en confirmar: si el asa espera la
+    lectura, se queda atrás y pega saltos al soltar."""
+    contents = SLIDER.read_text(encoding="utf-8")
+
+    assert "property bool dragging: false" in contents
+    assert "readonly property real shownValue" in contents
+    assert "root.dragging ? root.dragValue : root.value" in contents
+    assert "root.shownValue" in contents
+
+
+def test_the_slider_stops_animating_while_the_pointer_is_down() -> None:
+    contents = SLIDER.read_text(encoding="utf-8")
+
+    assert "enabled: !root.dragging" in contents
+
+
+def test_the_panel_does_not_let_a_stale_read_pull_the_brightness_back() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "root.brightnessPercent = value" in contents
+    assert "!brightnessSlider.dragging" in contents
+    assert "!brightnessSet.running" in contents
+    assert "!brightnessDebounce.running" in contents
+
+
+def test_the_slider_can_expand_a_device_list() -> None:
+    """Chevron opcional: sólo los sliders de audio lo llevan."""
+    contents = SLIDER.read_text(encoding="utf-8")
+
+    assert "property bool expandable: false" in contents
+    assert "property bool expanded: false" in contents
+    assert "property string chevronSource" in contents
+    assert "signal toggled()" in contents
+    assert "root.expanded ? 180 : 0" in contents
+    assert "root.toggled()" in contents
+
+
+def test_the_slider_percentage_makes_room_for_the_chevron() -> None:
+    contents = SLIDER.read_text(encoding="utf-8")
+
+    assert "anchors.right: root.expandable ? chevron.left : parent.right" in contents
+
+
+def test_the_device_menu_lists_devices_with_a_check() -> None:
+    assert MENU.exists(), "falta modules/secondmenu/AudioDeviceMenu.qml"
+    contents = MENU.read_text(encoding="utf-8")
+
+    assert "property var devices" in contents
+    assert "property string defaultName" in contents
+    assert "signal selected(var node)" in contents
+    assert "root.selected(modelData)" in contents
+    assert "No hay dispositivos" in contents
+
+
+def test_the_audio_sliders_offer_the_device_list() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "AudioDeviceMenu {" in contents
+    assert "property bool showSinks" in contents
+    assert "property bool showSources" in contents
+    assert "Pipewire.preferredDefaultAudioSink = node" in contents
+    assert "Pipewire.preferredDefaultAudioSource = node" in contents
+    assert contents.count("expandable: true") == 2
+
+
+def test_the_device_lists_filter_monitors_and_streams() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert 'endsWith(".monitor")' in contents
+    assert "isStream" in contents
+    assert "PwNodeType.Audio" in contents
+    assert "PwNodeType.Sink" in contents
+    assert "PwNodeType.Source" in contents
+
+
+def test_the_night_light_tile_cycles_levels() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "property string nightLightLevel" in contents
+    assert "property var nightLightChoices" in contents
+    assert 'command: ["caparazon-wm", "nightlight"]' in contents
+    assert '"nightlight", "--level", next' in contents
+    assert '"nightlight", "--off"' in contents
+    assert "Luz nocturna" in contents
+    assert "enabled: root.nightLightAvailable" in contents
+    assert "BarIcons.nightLightNames()" in contents
+
+
+def test_the_night_light_poll_only_runs_while_open() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "id: nightLightPoll" in contents
+    assert "interval: 1000" in contents
+    assert "running: root.active" in contents
+
+
+def test_bar_icons_offer_night_light_names() -> None:
+    contents = BAR_ICONS.read_text(encoding="utf-8")
+
+    assert "function nightLightNames()" in contents
+    assert '"night-light"' in contents
+
+
+def test_the_unavailable_cards_look_like_the_wifi_tile() -> None:
+    """Las tarjetas sin backend se apagan igual que el tile de WiFi."""
+    slider = SLIDER.read_text(encoding="utf-8")
+    tile = TILE.read_text(encoding="utf-8")
+
+    assert "opacity: root.available ? 1 : 0.55" not in slider
+    assert re.search(r"opacity: root\.available \? 1 : 0\.5\b", slider)
+    assert re.search(r"opacity: root\.enabled \? 1 : 0\.5\b", tile)
+
+
+def test_the_night_light_cli_errors_are_not_swallowed() -> None:
+    """Un CLI obsoleto ("comando desconocido") debe verse, no fallar en silencio."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    query = contents[contents.index("id: nightLightQuery"):contents.index("id: nightLightSet")]
+    assert "stderr: StdioCollector" in query
+    setter = contents[contents.index("id: nightLightSet"):contents.index("id: nightLightPoll")]
+    assert "stderr: StdioCollector" in setter

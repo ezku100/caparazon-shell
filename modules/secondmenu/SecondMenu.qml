@@ -20,6 +20,11 @@ PanelWindow {
     required property var menuScreen
     required property var screen
     property var notificationHistory: null
+    // Estado global de la shell (no molestar, mantener despierto).
+    property var quickState: null
+
+    // El tile de sesión pide el menú de energía: lo propaga a la barra.
+    signal powerRequested()
 
     // Métricas del monitor del sistema: llegan desde la barra.
     property int cpuUsage: 0
@@ -64,6 +69,7 @@ PanelWindow {
     readonly property string category: menuState ? menuState.category : "calendario"
 
     readonly property var baseCategories: [
+        { key: "rapidas", icon: "preferences-system", label: "Configs rápidas" },
         { key: "calendario", icon: "notifications", label: "Calendario" },
         { key: "musica", icon: "audio", label: "Música" },
         { key: "sistema", icon: "utilities-system-monitor", label: "Monitor del sistema" },
@@ -300,6 +306,8 @@ PanelWindow {
                     }
                 }
                 sourceComponent: {
+                    if (root.category === "rapidas")
+                        return quickComponent;
                     if (root.category === "niri-configs")
                         return niriConfigsComponent;
                     if (root.category === "configs")
@@ -309,6 +317,16 @@ PanelWindow {
                     if (root.category === "sistema")
                         return systemComponent;
                     return calendarComponent;
+                }
+            }
+
+            Component {
+                id: quickComponent
+                QuickSettingsPanel {
+                    anchors.fill: parent
+                    quickState: root.quickState
+                    active: root.active
+                    onPowerRequested: root.powerRequested()
                 }
             }
 

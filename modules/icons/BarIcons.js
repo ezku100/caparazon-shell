@@ -21,6 +21,10 @@ var SESSION = {
 
 var POWER_BUTTON = ["system-shutdown", "preferences-system-power"];
 
+// Engranaje de los ajustes rápidos: "preferences-system" resuelve en todos
+// los temas (no hay "settings-gear" en ninguno de ellos).
+var QUICK_SETTINGS = ["preferences-system", "preferences-system-symbolic"];
+
 var SPEAKER = {
     "muted": ["audio-volume-muted"],
     "low": ["audio-volume-low"],
@@ -42,6 +46,9 @@ var POWER_PROFILE = {
                     "battery-profile-performance", "battery-low"]
 };
 
+// Tile de luz nocturna: el icono no cambia con el nivel.
+var NIGHT_LIGHT = ["night-light", "redshift", "weather-clear-night", "contrast"];
+
 // Umbrales del chip de audio: los mismos que tenia la version con glifos.
 var SILENCE_LEVEL = 0.001;
 var LOW_LEVEL = 0.40;
@@ -60,6 +67,16 @@ function sessionNames(action) {
 // Nombres del boton de la barra que abre el menu de sesion.
 function powerButtonNames() {
     return copy(POWER_BUTTON);
+}
+
+// Nombres del engranaje de configs rapidas.
+function quickSettingsNames() {
+    return copy(QUICK_SETTINGS);
+}
+
+// Icono del tile de luz nocturna.
+function nightLightNames() {
+    return copy(NIGHT_LIGHT);
 }
 
 // Nombres del perfil de energia; un perfil desconocido se dibuja como

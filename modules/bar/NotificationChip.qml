@@ -13,6 +13,9 @@ Item {
     property var server: null
     // Vertical: sólo el icono, con el ancho de la barra.
     property bool vertical: false
+    // "No molestar": el chip no se dibuja, pero el historial sigue guardando
+    // las notificaciones en el servidor.
+    property bool suppressed: false
 
     readonly property var values: server && server.trackedNotifications
         ? server.trackedNotifications.values
@@ -20,7 +23,7 @@ Item {
     readonly property var notification: values && values.length > 0
         ? values[values.length - 1]
         : null
-    readonly property bool active: notification !== null
+    readonly property bool active: notification !== null && !root.suppressed
 
     // Icono de la app que lanzó el aviso; si no trae uno, el genérico de
     // notificación (firstOf nunca devuelve "" porque cae al icono genérico).
