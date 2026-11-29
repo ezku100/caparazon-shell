@@ -164,6 +164,11 @@ install_shell() {
     mkdir -p "$SHELL_DIR"
     cp -r "$REPO/shell.qml" "$REPO/modules" "$REPO/theme" \
         "$REPO/components" "$REPO/assets" "$SHELL_DIR/"
+    # El lanzador lo ejecuta systemd como ExecStart. Sin el, el servicio
+    # falla con 203/EXEC, entra en bucle de reinicios y systemd lo bloquea
+    # ("start of the service was attempted too often").
+    mkdir -p "$SHELL_DIR/scripts"
+    install -m755 "$REPO/scripts/caparazon-shell" "$SHELL_DIR/scripts/caparazon-shell"
 }
 
 install_bridge() {
@@ -335,6 +340,14 @@ install_shell_service() {
         "$REPO/integration/systemd/caparazon-shell.service.in" \
         > "$unit_path"
     chmod 644 "$unit_path"
+    # Si el lanzador no está, el servicio no puede arrancar: se avisa con
+    # el remedy, no con un 203/EXEC cinco minutos después.
+    if [ ! -x "$shell_path/scripts/caparazon-shell" ]; then
+        echo "ERROR: falta $shell_path/scripts/caparazon-shell o no es ejecutable." >&2
+        echo "       El servicio no arrancara hasta arreglarlo." >&2
+        echo "       Fix: install -m755 $REPO/scripts/caparazon-shell" \
+            "$shell_path/scripts/caparazon-shell" >&2
+    fi
     # El arranque deja de ser un .desktop de autostart: ahora lo manda
     # systemd, que sobrevive a una actualización del repo.
     stop_stale_app_units

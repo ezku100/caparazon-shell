@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -278,3 +279,23 @@ def test_the_installed_cli_is_not_older_than_the_repo() -> None:
             f"la copia instalada de caparazon-wm no conoce '{command}'; "
             "hay que reinstalarla (install.sh)"
         )
+
+
+def test_the_installed_service_points_to_an_executable_launcher(tmp_path: Path) -> None:
+    """El ExecStart debe existir y ser ejecutable.
+
+    Si el lanzador no está, systemd responde 203/EXEC, el servicio entra en
+    bucle de reinicios y acaba bloqueado ("attempted too often").
+    """
+    environ = isolated_environment(tmp_path, desktop="niri")
+
+    result = run_installer(environ, answers="y\n")
+
+    assert result.returncode == 0, result.stderr
+    unit = tmp_path / "home" / ".config" / "systemd" / "user" / "caparazon-shell.service"
+    text = unit.read_text(encoding="utf-8")
+    match = re.search(r"^ExecStart=(.+)$", text, re.MULTILINE)
+    assert match is not None, "la unidad no tiene ExecStart"
+    launcher = Path(match.group(1).strip())
+    assert launcher.is_file(), f"el lanzador no existe: {launcher}"
+    assert os.access(launcher, os.X_OK), f"el lanzador no es ejecutable: {launcher}"
