@@ -252,3 +252,29 @@ def test_installer_does_not_register_app_theme_templates(tmp_path: Path) -> None
     descriptors = tmp_path / "home" / ".config" / "accent-theme" / "templates.d"
     assert not descriptors.exists()
     assert "accent-theme" in result.stdout
+
+
+def test_the_installed_cli_is_not_older_than_the_repo() -> None:
+    """La copia instalada de caparazon-wm debe conocer los subcomandos del repo.
+
+    El panel invoca el binario del PATH, no el script del repo: si la copia
+    instalada está desfasada, la shell usa una versión antigua en silencio
+    (pasó con `nightlight`).
+    """
+    installed = shutil.which("caparazon-wm")
+    if installed is None:
+        pytest.skip("caparazon-wm no está instalado en el PATH")
+
+    # Sólo lecturas: ningún subcomando con efectos secundarios.
+    for command in ("detect", "brightness", "nightlight", "power-profile", "icon-theme"):
+        result = subprocess.run(  # noqa: S603
+            [installed, command],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        assert "comando desconocido" not in result.stderr, (
+            f"la copia instalada de caparazon-wm no conoce '{command}'; "
+            "hay que reinstalarla (install.sh)"
+        )
