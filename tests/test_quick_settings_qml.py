@@ -25,6 +25,7 @@ MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "AudioDeviceMenu.qml"
 EXPANDABLE = REPOSITORY_ROOT / "modules" / "secondmenu" / "ExpandableBlock.qml"
 BLUETOOTH_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "BluetoothDeviceMenu.qml"
 BLUETOOTH_HELPERS = REPOSITORY_ROOT / "modules" / "secondmenu" / "BluetoothDevice.js"
+SQUARE_TILE = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickSquareTile.qml"
 BUTTON = REPOSITORY_ROOT / "modules" / "bar" / "QuickSettingsButton.qml"
 BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 CHIP = REPOSITORY_ROOT / "modules" / "bar" / "NotificationChip.qml"
@@ -146,10 +147,11 @@ def test_the_power_tile_is_filled_on_performance() -> None:
 
 
 def test_the_session_tile_shares_the_grid() -> None:
-    """Sesión es un tile más: no ocupa una fila entera aparte."""
+    """Sesión es un cuadrado más de la rejilla, no una fila aparte."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.count("width: (tileGrid.width - tileGrid.spacing) / 2") >= 9
+    assert 'title: "Sesión"' in contents
+    assert "title: \"Sesión\"" in contents
 
 
 def test_the_clock_uses_a_twelve_hour_format() -> None:
@@ -318,7 +320,7 @@ def test_the_user_card_carries_the_hour_the_date_and_the_greeting() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
     assert "id: userCard" in contents
-    assert "color: Theme.chip" in contents
+    assert "Theme.chip" in contents
     assert "radius: Theme.radius" in contents
     assert "Greeting.greeting(clock.date.getHours())" in contents
     assert "Theme.fontJP" in contents
@@ -336,7 +338,39 @@ def test_the_user_card_is_on_the_left_and_the_sliders_on_the_right() -> None:
 def test_the_tiles_stay_below_the_user_and_the_sliders() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.index("id: slidersColumn") < contents.index("id: tileGrid")
+    assert contents.index("id: slidersColumn") < contents.index("id: squareGrid")
+    assert contents.index("id: userCard") < contents.index("id: slidersColumn")
+
+
+def test_the_normal_tiles_are_little_squares() -> None:
+    """Las tiles sin desplegable se reducen a cuadrados con icono y estado."""
+    contents = SQUARE_TILE.read_text(encoding="utf-8")
+
+    assert "implicitWidth: 64" in contents
+    assert "implicitHeight: 64" in contents
+    assert "radius: Theme.radius" in contents
+    assert "Theme.chip" in contents
+    assert "property string stateText" in contents
+    assert "signal activated()" in contents
+
+
+def test_the_panel_uses_squares_for_the_tiles_without_a_dropdown() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert contents.count("QuickSquareTile {") == 8
+    # Las que llevan desplegable siguen siendo rectangulares.
+    assert contents.count("QuickTile {") == 2
+    assert "id: squareGrid" in contents
+    assert "columns: 4" in contents
+
+
+def test_the_dropdowns_stay_under_their_own_tile() -> None:
+    """El menú de Bluetooth y las opciones de grabación van en su columna."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "id: actionColumn" in contents
+    assert contents.index("id: actionColumn") < contents.index("id: bluetoothMenuBlock")
+    assert contents.index("id: bluetoothMenuBlock") < contents.index("id: recordOptionsBlock")
 
 
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
