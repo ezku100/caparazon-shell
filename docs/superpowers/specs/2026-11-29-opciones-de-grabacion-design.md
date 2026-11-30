@@ -1,7 +1,7 @@
 # Opciones de grabación — diseño
 
 Fecha: 2026-11-29
-Estado: propuesto (pendiente de aprobación del usuario)
+Estado: implementado (2026-11-29)
 
 ## Objetivo
 
@@ -107,3 +107,43 @@ sí, salida por defecto).
 - Cambiar las opciones con una grabación ya en marcha: se aplican al siguiente
   inicio.
 - La ventana de ajustes de la propia aplicación de GPU Screen Recorder.
+
+## Estado (2026-11-29)
+
+Implementado en cinco commits (`6328c1c`, `b127d0f`, `0a248ff`, `6d1dbbc` y el
+de este estado). 964 tests en verde.
+
+### El CLI manda sobre las opciones
+
+`caparazon-wm record settings` devuelve el JSON y `caparazon-wm record set
+<clave> <valor>` valida y guarda. La configuración vive en
+`~/.config/caparazon/record.json`; el estado de la grabación en curso sigue en
+`~/.cache/caparazon/record.json`.
+
+Lo que se decidió al implementar y no estaba en el diseño:
+
+- **Las opciones que no valen caen al valor por defecto.** Un JSON roto, una
+  clave desconocida o un valor fuera del conjunto no rompen nada: la CLI los
+  ignora y sigue con los valores por defecto. Un `record set` con un valor
+  inválido no se guarda (código de salida 2).
+- **`available` es "hay flatpak"**, no "está la app instalada": es la misma
+  comprobación que hacía `record start`, y el bloque del panel se atenúa con
+  ella. Si el Flatpak estuviera pero la app no, el error sale por el stderr del
+  CLI, que el panel ya enseña.
+- **El bloque sin grabador se atenúa con un envoltorio**, no tocando
+  `SegmentedChoice` (componente compartido con la categoría Shell): un `Item`
+  a `opacity: 0.5` con un `MouseArea` que se traga los clics.
+
+### La tile
+
+`QuickTile` admite chevron (`expandable`, `expanded`, `chevronSource` y la
+señal `toggled`). El `MouseArea` del chevron va **después** del del cuerpo, así
+que el chevron despliega las opciones sin disparar la grabación. Las demás
+tiles no cambian de aspecto: sin `expandable` no se dibuja chevron ni cambia el
+margen del texto.
+
+### Lo que falta
+
+Las opciones que se dejaron fuera (modo de captura, calidad, carpeta de
+destino y búfer de replay) caben como filas nuevas: el bloque es una `Column`
+y el CLI acepta un flag más por opción.
