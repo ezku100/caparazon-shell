@@ -1768,6 +1768,25 @@ def _record_output() -> str:
     return output or "portal"
 
 
+def _record_option_flags(options: Mapping[str, str]) -> list[str]:
+    """Flags de GPU Screen Recorder según las opciones guardadas."""
+    flags: list[str] = []
+    resolution = options["resolution"]
+    if resolution == "1080p":
+        flags += ["-s", "1920x1080"]
+    elif resolution == "720p":
+        flags += ["-s", "1280x720"]
+    flags += ["-f", options["fps"]]
+    flags += ["-cursor", options["cursor"]]
+    flags += ["-k", options["codec"]]
+    audio = options["audio"]
+    if audio == "system":
+        flags += ["-a", "default_output"]
+    elif audio == "microphone":
+        flags += ["-a", "default_input"]
+    return flags
+
+
 def _record_command(output: str, path: Path) -> list[str] | None:
     flatpak = shutil.which("flatpak")
     if flatpak is None:
@@ -1779,12 +1798,9 @@ def _record_command(output: str, path: Path) -> list[str] | None:
         RECORD_APP,
         "-w",
         output,
-        "-f",
-        "60",
+        *_record_option_flags(record_options()),
         "-o",
         str(path),
-        "-a",
-        "default_output",
     ]
 
 

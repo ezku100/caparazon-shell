@@ -1462,6 +1462,67 @@ def test_record_start_uses_portal_without_an_active_output(tmp_path: Path) -> No
     _run_cli(["record", "stop"], env_extra=environ)
 
 
+def test_record_start_uses_the_saved_options(tmp_path: Path) -> None:
+    videos = tmp_path / "Videos"
+    cache = tmp_path / "cache"
+    log = tmp_path / "flatpak.log"
+    environ = {
+        "HOME": str(tmp_path),
+        "XDG_CACHE_HOME": str(cache),
+        "FAKE_VIDEOS": str(videos),
+        "FAKE_FLATPAK_LOG": str(log),
+    }
+    fake_bin = {
+        "busctl": FAKE_BUSCTL_KWIN_OK,
+        "niri": FAKE_NIRI_FAIL,
+        "xdg-user-dir": FAKE_XDG_USER_DIR,
+        "flatpak": FAKE_FLATPAK,
+    }
+
+    _run_cli(["record", "set", "resolution", "1080p"], env_extra=environ)
+    _run_cli(["record", "set", "cursor", "no"], env_extra=environ)
+    _run_cli(["record", "set", "codec", "vp9"], env_extra=environ)
+    _run_cli(["record", "set", "audio", "none"], env_extra=environ)
+    started = _run_cli(["record", "start"], env_extra=environ, fake_bin=fake_bin)
+
+    assert started.returncode == 0, started.stderr
+    args = log.read_text(encoding="utf-8")
+    assert "-s 1920x1080" in args
+    assert "-cursor no" in args
+    assert "-k vp9" in args
+    assert "-a default_output" not in args
+
+    _run_cli(["record", "stop"], env_extra=environ)
+
+
+def test_record_start_keeps_the_options_of_the_running_recording(tmp_path: Path) -> None:
+    """Cambiar una opción con la grabación en marcha no la altera."""
+    videos = tmp_path / "Videos"
+    cache = tmp_path / "cache"
+    log = tmp_path / "flatpak.log"
+    environ = {
+        "HOME": str(tmp_path),
+        "XDG_CACHE_HOME": str(cache),
+        "FAKE_VIDEOS": str(videos),
+        "FAKE_FLATPAK_LOG": str(log),
+    }
+    fake_bin = {
+        "busctl": FAKE_BUSCTL_KWIN_OK,
+        "niri": FAKE_NIRI_FAIL,
+        "xdg-user-dir": FAKE_XDG_USER_DIR,
+        "flatpak": FAKE_FLATPAK,
+    }
+
+    _run_cli(["record", "start"], env_extra=environ, fake_bin=fake_bin)
+    _run_cli(["record", "set", "codec", "av1"], env_extra=environ)
+
+    args = log.read_text(encoding="utf-8")
+    assert "-k h264" in args
+    assert "-k av1" not in args
+
+    _run_cli(["record", "stop"], env_extra=environ)
+
+
 def test_record_settings_returns_the_defaults(tmp_path: Path) -> None:
     environ = {"HOME": str(tmp_path)}
 
