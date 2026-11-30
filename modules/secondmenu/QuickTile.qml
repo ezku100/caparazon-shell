@@ -11,6 +11,9 @@ Rectangle {
     property string iconSource: ""
     property string title: ""
     property string subtitle: ""
+    // Icono a la izquierda del subtítulo (el dispositivo conectado en
+    // Bluetooth, por ejemplo). Vacío = sólo el texto, como antes.
+    property string subtitleIconSource: ""
     property bool active: false
     // Chevron opcional (sólo grabación): despliega las opciones de la tile.
     property bool expandable: false
@@ -98,24 +101,47 @@ Rectangle {
             elide: Text.ElideRight
         }
 
-        Text {
-            id: subtitle
+        Item {
+            id: subtitleRow
             width: parent.width
+            height: subtitle.implicitHeight
             visible: root.subtitle.length > 0
-            text: root.subtitle
-            color: root.subtitleColor
-            opacity: 1
-            font.family: Theme.fontUI
-            font.pixelSize: 10
-            elide: Text.ElideRight
 
-            // Al cambiar el subtítulo se funde en vez de saltar de golpe.
-            onTextChanged: {
-                if (root.subtitle.length === 0)
-                    return;
-                subtitleFade.from = 0;
-                subtitleFade.to = 1;
-                subtitleFade.restart();
+            IconImage {
+                id: subtitleIcon
+                visible: root.subtitleIconSource.length > 0
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                implicitSize: 12
+                source: root.subtitleIconSource
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1.0
+                    colorizationColor: root.subtitleColor
+                }
+            }
+
+            Text {
+                id: subtitle
+                anchors.left: subtitleIcon.visible ? subtitleIcon.right : parent.left
+                anchors.leftMargin: subtitleIcon.visible ? 6 : 0
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.subtitle
+                color: root.subtitleColor
+                opacity: 1
+                font.family: Theme.fontUI
+                font.pixelSize: 10
+                elide: Text.ElideRight
+
+                // Al cambiar el subtítulo se funde en vez de saltar de golpe.
+                onTextChanged: {
+                    if (root.subtitle.length === 0)
+                        return;
+                    subtitleFade.from = 0;
+                    subtitleFade.to = 1;
+                    subtitleFade.restart();
+                }
             }
         }
 

@@ -23,6 +23,8 @@ SLIDER = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickSlider.qml"
 TILE = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickTile.qml"
 MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "AudioDeviceMenu.qml"
 EXPANDABLE = REPOSITORY_ROOT / "modules" / "secondmenu" / "ExpandableBlock.qml"
+BLUETOOTH_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "BluetoothDeviceMenu.qml"
+BLUETOOTH_HELPERS = REPOSITORY_ROOT / "modules" / "secondmenu" / "BluetoothDevice.js"
 BUTTON = REPOSITORY_ROOT / "modules" / "bar" / "QuickSettingsButton.qml"
 BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 CHIP = REPOSITORY_ROOT / "modules" / "bar" / "NotificationChip.qml"
@@ -213,10 +215,10 @@ def test_the_expandable_block_fades_its_content_in() -> None:
 
 
 def test_every_dropdown_of_the_panel_uses_the_animated_block() -> None:
-    """Los tres desplegables (salidas, entradas y opciones de grabación)."""
+    """Los cuatro desplegables (audio, micrófono, Bluetooth y grabación)."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.count("ExpandableBlock {") == 3
+    assert contents.count("ExpandableBlock {") == 4
     assert "expanded: root.showSinks" in contents
     assert "expanded: root.showSources" in contents
     assert "expanded: root.recordOptionsOpen" in contents
@@ -264,6 +266,51 @@ def test_the_night_light_applies_the_last_level_and_confirms_at_once() -> None:
     assert "nightLightQuery.running = true" in contents
     # El Proceso de Quickshell avisa con onExited, no con onFinished.
     assert "onExited: (exitCode) =>" in contents
+
+
+def test_the_bluetooth_tile_shows_the_device_and_its_battery() -> None:
+    """La tile nombra el dispositivo conectado y lleva su icono."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "subtitle: root.bluetoothSubtitle()" in contents
+    assert "subtitleIconSource: root.bluetoothDeviceIcon()" in contents
+    assert "expanded: root.bluetoothMenuOpen" in contents
+    assert "chevronSource: root.chevronIcon" in contents
+    assert "BluetoothDevice.batteryText(" in contents
+    assert "BluetoothDevice.iconNames(" in contents
+
+
+def test_the_bluetooth_menu_scans_connects_and_disconnects() -> None:
+    """El menú escanea, conecta y desconecta; el estado del dispositivo manda."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "BluetoothDeviceMenu {" in contents
+    assert "onScanRequested: root.scanBluetooth()" in contents
+    assert "onActivated: (device) => root.toggleBluetoothDevice(device)" in contents
+    assert "device.connect()" in contents
+    assert "device.disconnect()" in contents
+    assert "root.adapter.discovering = true" in contents
+    # Al abrir el menú se escanea: si no, la lista sale vacía.
+    assert "if (root.bluetoothMenuOpen)" in contents
+
+
+def test_the_bluetooth_menu_lists_the_devices_with_their_icon() -> None:
+    contents = BLUETOOTH_MENU.read_text(encoding="utf-8")
+
+    assert "BluetoothDevice.batteryText(" in contents
+    assert "BluetoothDevice.iconNames(" in contents
+    assert "Escanear" in contents
+    assert "Escaneando" in contents
+    assert "signal activated(var device)" in contents
+    assert "signal scanRequested()" in contents
+
+
+def test_the_tile_accepts_an_icon_next_to_the_subtitle() -> None:
+    """El iconito del dispositivo va con el subtítulo, no en su sitio."""
+    contents = TILE.read_text(encoding="utf-8")
+
+    assert "property string subtitleIconSource" in contents
+    assert "source: root.subtitleIconSource" in contents
 
 
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
@@ -428,8 +475,9 @@ def test_the_audio_sliders_offer_the_device_list() -> None:
     assert "property bool showSources" in contents
     assert "Pipewire.preferredDefaultAudioSink = node" in contents
     assert "Pipewire.preferredDefaultAudioSource = node" in contents
-    # Los dos sliders de audio y la tile de grabación llevan su chevron.
-    assert contents.count("expandable: true") == 3
+    # Los dos sliders de audio y las tiles de grabación y Bluetooth llevan su
+    # chevron.
+    assert contents.count("expandable: true") == 4
 
 
 def test_the_device_lists_filter_monitors_and_streams() -> None:

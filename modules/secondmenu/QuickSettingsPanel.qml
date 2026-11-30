@@ -8,6 +8,7 @@ import QtQuick
 import "../../theme"
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
+import "./BluetoothDevice.js" as BluetoothDevice
 
 // Categoría "Configs rápidas" del menú secundario: cabecera con perfil y
 // reloj, sliders de volumen, micrófono y brillo, y tiles de las radios,
@@ -55,6 +56,7 @@ Item {
     // ── Luz nocturna ──────────────────────────────────────────────────
     // Un clic recorre apagada → suave → media → fuerte (como el perfil).
     readonly property var nightLightChoices: ["off", "soft", "medium", "strong"]
+    property bool bluetoothMenuOpen: false
     property string nightLightLevel: ""
     // Nivel pedido que todavía no ha llegado al compositor: si se pulsa otra
     // vez mientras se aplica, aquí espera su turno en vez de perderse.
@@ -134,6 +136,38 @@ Item {
         return count;
     }
 
+    // El dispositivo conectado: lo que muestra la tile con su icono y su
+    // batería.
+    readonly property var bluetoothDevice: {
+        if (!root.adapter || !root.adapter.devices)
+            return null;
+        const values = root.adapter.devices.values;
+        for (let i = 0; i < values.length; ++i) {
+            if (values[i].connected)
+                return values[i];
+        }
+        return null;
+    }
+
+    // Emparejados primero: son los que se vuelven a conectar solos.
+    readonly property var bluetoothDevices: {
+        if (!root.adapter || !root.adapter.devices)
+            return [];
+        const values = root.adapter.devices.values;
+        const paired = [];
+        const others = [];
+        for (let i = 0; i < values.length; ++i) {
+            if (values[i].bonded || values[i].paired)
+                paired.push(values[i]);
+            else
+                others.push(values[i]);
+        }
+        return paired.concat(others);
+    }
+
+    readonly property bool bluetoothDiscovering: root.adapter
+        ? root.adapter.discovering : false
+
     // ── Estado global ─────────────────────────────────────────────────
     readonly property bool keepAwake: root.quickState
         ? root.quickState.keepAwake : false
@@ -199,6 +233,46 @@ Item {
         if (!root.adapter)
             return;
         root.adapter.enabled = !root.adapter.enabled;
+    }
+
+    function bluetoothSubtitle() {
+        if (!root.hasBluetooth)
+            return "No disponible";
+        if (!root.bluetoothOn)
+            return "Apagado";
+        if (root.bluetoothDevice) {
+            const name = BluetoothDevice.deviceName(root.bluetoothDevice);
+            const battery = BluetoothDevice.batteryText(root.bluetoothDevice);
+            if (name.length === 0)
+                return "Conectado";
+            return battery.length > 0 ? name + " · " + battery : name;
+        }
+        if (root.bluetoothCount === 1)
+            return "1 dispositivo";
+        return root.bluetoothCount + " dispositivos";
+    }
+
+    function bluetoothDeviceIcon() {
+        if (!root.bluetoothDevice)
+            return "";
+        const names = BluetoothDevice.iconNames(root.bluetoothDevice);
+        return names.length > 0 ? IconResolver.firstOf(names) : "";
+    }
+
+    // Conectar o desconectar: el estado del dispositivo manda.
+    function toggleBluetoothDevice(device) {
+        if (!device)
+            return;
+        if (device.connected)
+            device.disconnect();
+        else
+            device.connect();
+    }
+
+    function scanBluetooth() {
+        if (!root.adapter || root.adapter.discovering)
+            return;
+        root.adapter.discovering = true;
     }
 
     function toggleAirplane() {
@@ -896,14 +970,19 @@ Item {
                         "bluetooth-active", "bluetooth"
                     ])
                     title: "Bluetooth"
-                    subtitle: !root.hasBluetooth
-                        ? "No disponible"
-                        : (root.bluetoothOn
-                            ? (root.bluetoothCount === 1
-                                ? "1 dispositivo"
-                                : root.bluetoothCount + " dispositivos")
-                            : "Apagado")
+                    subtitle: root.bluetoothSubtitle()
+                    subtitleIconSource: root.bluetoothDeviceIcon()
                     active: root.bluetoothOn
+                    expandable: true
+                    expanded: root.bluetoothMenuOpen
+                    chevronSource: root.chevronIcon
+                    onToggled: {
+                        root.bluetoothMenuOpen = !root.bluetoothMenuOpen;
+                        // Al abrir se escanea: si no, la lista sale vacia
+                        // porque BlueZ solo informa de lo que descubre.
+                        if (root.bluetoothMenuOpen)
+                            root.scanBluetooth();
+                    }
                     onActivated: root.toggleBluetooth()
                 }
 
@@ -1000,6 +1079,27 @@ Item {
                     title: "Sesión"
                     subtitle: "Bloquear, salir o apagar"
                     onActivated: root.powerRequested()
+                }
+            }
+
+            // ── Dispositivos Bluetooth ───────────────────────────────
+            ExpandableBlock {
+                id: bluetoothMenuBlock
+                width: parent.width
+                expanded: root.bluetoothMenuOpen
+
+                Column {
+                    width: parent.width
+                    spacing: 8
+
+                    BluetoothDeviceMenu {
+                        width: parent.width
+                        devices: root.bluetoothDevices
+                        discovering: root.bluetoothDiscovering
+                        checkSource: root.checkIcon
+                        onScanRequested: root.scanBluetooth()
+                        onActivated: (device) => root.toggleBluetoothDevice(device)
+                    }
                 }
             }
 
