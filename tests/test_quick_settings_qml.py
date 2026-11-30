@@ -380,6 +380,39 @@ def test_the_profile_card_is_as_tall_as_the_sliders() -> None:
     assert "userContent.implicitHeight + 24" in contents
 
 
+def test_the_tiles_do_not_repeat_what_the_colour_already_says() -> None:
+    """Ni "Inactivo" ni "Activo": el color del chip ya lo dice."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert '"Inactivo"' not in contents
+    assert '"Activo"' not in contents
+    assert '"Apagado"' not in contents
+    # "No disponible" sólo queda en el mensaje del slider sin backend.
+    assert contents.count('"No disponible"') == 1
+    assert "unavailableText" in contents
+
+
+def test_the_profile_card_uses_the_album_cover_blurred() -> None:
+    """El fondo de la tarjeta es la carátula del álbum, desenfocada."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert 'import "../music/ArtUrls.js" as ArtUrls' in contents
+    assert "root.cardBackgroundSource" in contents
+    assert "blurEnabled: true" in contents
+    # Un oscurecimiento ligero para que el texto resalte.
+    assert '"#66000000"' in contents
+
+
+def test_the_clock_comes_before_the_avatar() -> None:
+    """La tarjeta se reordena: el reloj arriba, el avatar debajo."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert contents.index("id: clockRow") < contents.index("id: userRow")
+    # Con elementos más grandes.
+    assert "font.pixelSize: 34" in contents
+    assert "width: 64" in contents
+
+
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
     contents = BUTTON.read_text(encoding="utf-8")
 

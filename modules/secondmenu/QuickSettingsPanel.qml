@@ -2,12 +2,15 @@ import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
 import Quickshell.Networking
+import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import Quickshell.Widgets
 import QtQuick
+import QtQuick.Effects
 import "../../theme"
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
+import "../music/ArtUrls.js" as ArtUrls
 import "./BluetoothDevice.js" as BluetoothDevice
 import "./Greeting.js" as Greeting
 
@@ -237,10 +240,9 @@ Item {
     }
 
     function bluetoothSubtitle() {
-        if (!root.hasBluetooth)
-            return "No disponible";
-        if (!root.bluetoothOn)
-            return "Apagado";
+        // Sin radio o apagada no dice nada: lo dice el color del chip.
+        if (!root.hasBluetooth || !root.bluetoothOn)
+            return "";
         if (root.bluetoothDevice) {
             const name = BluetoothDevice.deviceName(root.bluetoothDevice);
             const battery = BluetoothDevice.batteryText(root.bluetoothDevice);
@@ -367,22 +369,8 @@ Item {
             root.setStatus(String(payload.error), true);
     }
 
-    function nightLightSubtitle() {
-        switch (root.nightLightLevel) {
-        case "soft":
-            return "Suave · 4000 K";
-        case "medium":
-            return "Media · 3500 K";
-        case "strong":
-            return "Fuerte · 3000 K";
-        case "off":
-            return root.nightLightAvailable ? "Apagada" : "No disponible";
-        default:
-            return "No disponible";
-        }
-    }
-
-    // En el cuadrado no cabe el texto con los kelvin: se queda con el nivel.
+    // En la tile pequeña no cabe el texto con los kelvin: se queda con el
+    // nivel. Apagada no dice nada: lo dice el color del chip.
     function nightLightShortState() {
         switch (root.nightLightLevel) {
         case "soft":
@@ -391,10 +379,8 @@ Item {
             return "Media";
         case "strong":
             return "Fuerte";
-        case "off":
-            return root.nightLightAvailable ? "Apagada" : "No disponible";
         default:
-            return "No disponible";
+            return "";
         }
     }
 
@@ -742,6 +728,35 @@ Item {
             root.refresh();
     }
 
+    // ── Carátula del álbum para el fondo de la tarjeta de perfil ─────
+    // El reproductor que está sonando; si ninguno, el primero que haya.
+    readonly property var mprisPlayers: Mpris.players && Mpris.players.values
+        ? Mpris.players.values : []
+    readonly property var albumPlayer: {
+        const list = root.mprisPlayers;
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].isPlaying)
+                return list[i];
+        }
+        return list.length > 0 ? list[0] : null;
+    }
+    readonly property list<string> artCandidates: ArtUrls.artCandidates(root.albumPlayer)
+    property int artIndex: 0
+    readonly property string albumArt: root.artIndex < root.artCandidates.length
+        ? root.artCandidates[root.artIndex]
+        : ""
+    // Si la carátula no carga se pasa a la siguiente; si no hay ninguna, el
+    // fondo usa la imagen de perfil.
+    function artFailed(url) {
+        if (String(url || "") !== root.albumArt)
+            return;
+        if (root.artIndex < root.artCandidates.length - 1)
+            root.artIndex += 1;
+    }
+    readonly property string cardBackgroundSource: root.albumArt.length > 0
+        ? root.albumArt
+        : profile.avatarSource
+
     // La tile normal es un rectángulo pequeño: dos cuadrados de 64. Si el
     // panel es más estrecho, la tile se encoge para que quepan las cuatro
     // columnas sin desbordar.
@@ -770,13 +785,45 @@ Item {
 
                 Rectangle {
                     id: userCard
-                    width: 280
+                    width: 300
                     // La tarjeta ocupa lo mismo que los tres sliders: si el
                     // contenido no cabe, manda el contenido.
                     height: Math.max(
                         slidersColumn.height, userContent.implicitHeight + 24)
                     radius: Theme.radius
                     color: Theme.chip
+                    clip: true
+
+                    // Fondo: la carátula del álbum desenfocada; si no hay
+                    // ninguna, la imagen de perfil.
+                    Image {
+                        id: cardBackground
+                        anchors.fill: parent
+                        // Sobresale para que el desenfoque no muestre el
+                        // borde de la imagen.
+                        anchors.margins: -30
+                        source: root.cardBackgroundSource
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        smooth: true
+                        opacity: 0.75
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            blurEnabled: true
+                            blur: 1.0
+                            blurMax: 18
+                        }
+                        onStatusChanged: {
+                            if (status === Image.Error)
+                                root.artFailed(source);
+                        }
+                    }
+
+                    // Oscurecimiento: el texto tiene que leerse sobre la foto.
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#66000000"
+                    }
 
                     Column {
                         id: userContent
@@ -784,19 +831,50 @@ Item {
                         width: parent.width - 24
                         spacing: 10
 
+                        // Arriba el reloj, con la fecha al lado.
+                        Item {
+                            id: clockRow
+                            width: parent.width
+                            height: 42
+
+                            Text {
+                                id: clockText
+                                anchors.left: parent.left
+                                anchors.bottom: parent.bottom
+                                text: root.clockLocale.toString(clock.date, "hh:mm AP")
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 34
+                                font.weight: Font.Light
+                            }
+
+                            Text {
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 7
+                                text: root.clockLocale.toString(clock.date, "dd/MM/yyyy")
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                            }
+                        }
+
+                        // Debajo, el avatar grande con el nombre y el saludo.
                         Item {
                             id: userRow
                             width: parent.width
-                            height: 48
+                            height: 64
 
                             ClippingRectangle {
                                 id: avatarBox
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 48
-                                height: 48
-                                radius: 24
+                                width: 64
+                                height: 64
+                                radius: 32
                                 color: Theme.m3Primary
+                                border.width: 2
+                                border.color: Theme.m3OnPrimary
 
                                 Image {
                                     id: avatarImage
@@ -814,7 +892,7 @@ Item {
                                     text: (profile.userName || "?").charAt(0).toUpperCase()
                                     color: Theme.m3OnPrimary
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 20
+                                    font.pixelSize: 26
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -824,14 +902,14 @@ Item {
                                 anchors.leftMargin: 12
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: 1
+                                spacing: 2
 
                                 Text {
                                     width: parent.width
                                     text: profile.userName
                                     color: Theme.text
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 14
+                                    font.pixelSize: 16
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                 }
@@ -841,25 +919,10 @@ Item {
                                     text: Greeting.greeting(clock.date.getHours())
                                     color: Theme.textDim
                                     font.family: Theme.fontJP
-                                    font.pixelSize: 13
+                                    font.pixelSize: 15
                                     elide: Text.ElideRight
                                 }
                             }
-                        }
-
-                        Text {
-                            text: root.clockLocale.toString(clock.date, "hh:mm AP")
-                            color: Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 28
-                            font.weight: Font.Light
-                        }
-
-                        Text {
-                            text: root.clockLocale.toString(clock.date, "dd/MM/yyyy")
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 11
                         }
                     }
                 }
@@ -999,12 +1062,10 @@ Item {
                             "network-wireless-connected", "network-wireless"
                         ])
                         title: "WiFi"
-                        stateText: !root.hasWifi
-                            ? "No disponible"
-                            : (root.wifiOn
-                                ? (root.wifiNetwork.length > 0
-                                    ? root.wifiNetwork : "Sin red")
-                                : "Apagado")
+                        stateText: root.wifiOn
+                            ? (root.wifiNetwork.length > 0
+                                ? root.wifiNetwork : "Sin red")
+                            : ""
                         active: root.wifiOn
                         onActivated: root.toggleWifi()
                     }
@@ -1014,10 +1075,7 @@ Item {
                         iconSource: IconResolver.firstOf(
                             BarIcons.powerProfileNames(root.powerProfile))
                         title: "Energía"
-                        stateText: root.powerChoices.length === 0
-                            ? "No disponible"
-                            : (root.powerProfile.length > 0
-                                ? root.powerProfile : "Sin perfiles")
+                        stateText: root.powerProfile
                         active: root.powerProfile === "performance"
                         onActivated: root.cyclePowerProfile()
                     }
@@ -1028,9 +1086,6 @@ Item {
                             "airplane-mode", "network-offline"
                         ])
                         title: "Modo avión"
-                        stateText: (root.hasWifi || root.hasBluetooth)
-                            ? (root.airplaneActive ? "Activo" : "Inactivo")
-                            : "No disponible"
                         active: root.airplaneActive
                         onActivated: root.toggleAirplane()
                     }
@@ -1040,8 +1095,7 @@ Item {
                             "preferences-desktop-screensaver", "video-keep-on"
                         ])
                         title: "Despierto"
-                        stateText: root.keepAwake ? "Activo" : "Inactivo"
-                        active: root.keepAwake
+                            active: root.keepAwake
                         onActivated: root.toggleKeepAwake()
                     }
 
@@ -1061,8 +1115,7 @@ Item {
                             "notification-disabled", "do-not-disturb"
                         ])
                         title: "No molestar"
-                        stateText: root.doNotDisturb ? "Activo" : "Inactivo"
-                        active: root.doNotDisturb
+                            active: root.doNotDisturb
                         onActivated: root.toggleDoNotDisturb()
                     }
 
