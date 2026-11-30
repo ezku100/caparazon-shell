@@ -1462,6 +1462,87 @@ def test_record_start_uses_portal_without_an_active_output(tmp_path: Path) -> No
     _run_cli(["record", "stop"], env_extra=environ)
 
 
+def test_record_settings_returns_the_defaults(tmp_path: Path) -> None:
+    environ = {"HOME": str(tmp_path)}
+
+    result = _run_cli(["record", "settings"], env_extra=environ)
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["resolution"] == "native"
+    assert doc["fps"] == "60"
+    assert doc["cursor"] == "yes"
+    assert doc["codec"] == "h264"
+    assert doc["audio"] == "system"
+
+
+def test_record_set_saves_one_option(tmp_path: Path) -> None:
+    environ = {"HOME": str(tmp_path)}
+
+    result = _run_cli(["record", "set", "fps", "30"], env_extra=environ)
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["fps"] == "30"
+    stored = json.loads(
+        (tmp_path / ".config" / "caparazon" / "record.json").read_text(encoding="utf-8")
+    )
+    assert stored["fps"] == "30"
+    assert stored["resolution"] == "native"
+
+
+def test_record_set_rejects_an_unknown_value(tmp_path: Path) -> None:
+    environ = {"HOME": str(tmp_path)}
+
+    result = _run_cli(["record", "set", "fps", "120"], env_extra=environ)
+
+    assert result.returncode == 2
+    assert not (tmp_path / ".config" / "caparazon" / "record.json").exists()
+
+
+def test_record_settings_ignores_a_corrupted_file(tmp_path: Path) -> None:
+    """Un JSON roto o escrito a mano cae a los valores por defecto."""
+    config = tmp_path / ".config" / "caparazon"
+    config.mkdir(parents=True)
+    (config / "record.json").write_text("{no es json", encoding="utf-8")
+    environ = {"HOME": str(tmp_path)}
+
+    result = _run_cli(["record", "settings"], env_extra=environ)
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["fps"] == "60"
+    assert doc["resolution"] == "native"
+
+
+def test_record_settings_ignores_unknown_keys_and_values(tmp_path: Path) -> None:
+    config = tmp_path / ".config" / "caparazon"
+    config.mkdir(parents=True)
+    (config / "record.json").write_text(
+        json.dumps({"fps": "120", "inventada": "x", "codec": "vp9"}),
+        encoding="utf-8",
+    )
+    environ = {"HOME": str(tmp_path)}
+
+    result = _run_cli(["record", "settings"], env_extra=environ)
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["fps"] == "60"
+    assert doc["codec"] == "vp9"
+    assert "inventada" not in doc
+
+
+def test_record_settings_reports_when_flatpak_is_missing(tmp_path: Path) -> None:
+    environ = {"HOME": str(tmp_path)}
+
+    result = _run_cli(
+        ["record", "settings"], env_extra=environ, path=_bare_path(tmp_path)
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["available"] is False
+
+
 # ── Luz nocturna ──────────────────────────────────────────────────────
 
 

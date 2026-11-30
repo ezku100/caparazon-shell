@@ -1650,11 +1650,80 @@ def screenshot() -> int:
 RECORD_APP: Final[str] = "com.dec05eba.gpu_screen_recorder"
 RECORD_COMMAND: Final[str] = "gpu-screen-recorder"
 
+# Opciones de captura que el panel de Configs rápidas deja cambiar.
+RECORD_OPTION_VALUES: Final[dict[str, tuple[str, ...]]] = {
+    "resolution": ("native", "1080p", "720p"),
+    "fps": ("30", "60"),
+    "cursor": ("yes", "no"),
+    "codec": ("h264", "hevc", "vp9", "av1"),
+    "audio": ("system", "microphone", "none"),
+}
+
+RECORD_OPTION_DEFAULTS: Final[dict[str, str]] = {
+    "resolution": "native",
+    "fps": "60",
+    "cursor": "yes",
+    "codec": "h264",
+    "audio": "system",
+}
+
 
 def _record_state_path() -> Path:
     cache = os.environ.get("XDG_CACHE_HOME")
     root = Path(cache) if cache else Path.home() / ".cache"
     return root / "caparazon" / "record.json"
+
+
+def _record_settings_path() -> Path:
+    """Las opciones son configuración: van en ~/.config, no en la caché."""
+    xdg = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(xdg) / "caparazon" / "record.json"
+
+
+def record_options() -> dict[str, str]:
+    """Opciones guardadas; las unknown o inválidas caen al valor por defecto."""
+    options = dict(RECORD_OPTION_DEFAULTS)
+    try:
+        stored = json.loads(_record_settings_path().read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return options
+    if not isinstance(stored, dict):
+        return options
+    for key, allowed in RECORD_OPTION_VALUES.items():
+        value = stored.get(key)
+        if isinstance(value, str) and value in allowed:
+            options[key] = value
+    return options
+
+
+def _record_settings_payload() -> dict[str, Any]:
+    payload: dict[str, Any] = {"available": shutil.which("flatpak") is not None}
+    payload.update(record_options())
+    return payload
+
+
+def record_settings() -> int:
+    """Imprime las opciones de grabación y si hay grabador disponible."""
+    print(json.dumps(_record_settings_payload()))
+    return 0
+
+
+def record_set(key: str, value: str) -> int:
+    """Guarda una opción de grabación; un valor inválido no se guarda."""
+    allowed = RECORD_OPTION_VALUES.get(key)
+    if allowed is None:
+        sys.stderr.write(f"record: opción desconocida: {key}\n")
+        return 2
+    if value not in allowed:
+        sys.stderr.write(f"record: valor inválido para {key}: {value}\n")
+        return 2
+    options = record_options()
+    options[key] = value
+    path = _record_settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_write_text(path, json.dumps(options) + "\n")
+    print(json.dumps(_record_settings_payload()))
+    return 0
 
 
 def _read_record_state() -> dict[str, Any] | None:
@@ -3956,13 +4025,23 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return screenshot()
     if cmd == "record":
-        if not rest or rest[0] not in {"start", "stop", "status"}:
-            sys.stderr.write("uso: caparazon-wm record start|stop|status\n")
+        if not rest or rest[0] not in {"start", "stop", "status", "settings", "set"}:
+            sys.stderr.write(
+                "uso: caparazon-wm record "
+                "start|stop|status|settings|set <clave> <valor>\n"
+            )
             return 2
         if rest[0] == "start":
             return record_start()
         if rest[0] == "stop":
             return record_stop()
+        if rest[0] == "settings":
+            return record_settings()
+        if rest[0] == "set":
+            if len(rest) < 3:
+                sys.stderr.write("uso: caparazon-wm record set <clave> <valor>\n")
+                return 2
+            return record_set(rest[1], rest[2])
         return record_status()
     if cmd == "icon-theme":
         if not rest:
