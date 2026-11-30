@@ -23,6 +23,28 @@ Rectangle {
     // "No disponible" se ve igual en todas, como en la de WiFi.
     readonly property bool accented: root.active && root.available
 
+    // Los colores del icono y de los textos siguen al fondo. Sin animar
+    // ellos, el chip se fundía mientras el icono saltaba de golpe: se veía
+    // el desajuste, sobre todo al cambiar el nivel de la luz nocturna.
+    // No son de sólo lectura: un Behavior asigna el valor que anima.
+    property color iconColor: root.accented ? Theme.m3OnPrimary : Theme.iconTint
+    property color textColor: root.accented ? Theme.m3OnPrimary : Theme.text
+    property color subtitleColor: root.accented
+        ? Qt.alpha(Theme.m3OnPrimary, 0.75)
+        : Theme.textDim
+
+    Behavior on iconColor {
+        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+    }
+
+    Behavior on textColor {
+        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+    }
+
+    Behavior on subtitleColor {
+        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+    }
+
     signal activated()
     signal toggled()
 
@@ -54,7 +76,7 @@ Rectangle {
         layer.enabled: true
         layer.effect: MultiEffect {
             colorization: 1.0
-            colorizationColor: root.accented ? Theme.m3OnPrimary : Theme.iconTint
+            colorizationColor: root.iconColor
         }
     }
 
@@ -69,7 +91,7 @@ Rectangle {
         Text {
             width: parent.width
             text: root.title
-            color: root.accented ? Theme.m3OnPrimary : Theme.text
+            color: root.textColor
             font.family: Theme.fontUI
             font.pixelSize: 12
             font.weight: Font.DemiBold
@@ -77,14 +99,30 @@ Rectangle {
         }
 
         Text {
+            id: subtitle
             width: parent.width
             visible: root.subtitle.length > 0
             text: root.subtitle
-            color: root.accented ? Theme.m3OnPrimary : Theme.textDim
-            opacity: root.accented ? 0.75 : 1
+            color: root.subtitleColor
+            opacity: 1
             font.family: Theme.fontUI
             font.pixelSize: 10
             elide: Text.ElideRight
+
+            // Al cambiar el subtítulo se funde en vez de saltar de golpe.
+            onTextChanged: {
+                if (root.subtitle.length === 0)
+                    return;
+                subtitleFade.from = 0;
+                subtitleFade.to = 1;
+                subtitleFade.restart();
+            }
+        }
+
+        NumberAnimation on opacity {
+            id: subtitleFade
+            duration: Theme.durFast
+            easing.type: Easing.OutCubic
         }
     }
 

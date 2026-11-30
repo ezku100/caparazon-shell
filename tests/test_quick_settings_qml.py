@@ -222,6 +222,50 @@ def test_every_dropdown_of_the_panel_uses_the_animated_block() -> None:
     assert "expanded: root.recordOptionsOpen" in contents
 
 
+def test_the_tile_animates_its_icon_and_texts_with_the_background() -> None:
+    """El icono saltaba de color mientras el chip se fundía: eso se notaba.
+
+    Sobre todo en la luz nocturna, donde el icono y el subtítulo cambian con
+    el nivel y el fondo tarda lo mismo en fundirse.
+    """
+    contents = TILE.read_text(encoding="utf-8")
+
+    assert "property color iconColor:" in contents
+    assert "property color textColor:" in contents
+    assert "property color subtitleColor:" in contents
+    assert "Behavior on iconColor" in contents
+    assert "Behavior on textColor" in contents
+    assert "Behavior on subtitleColor" in contents
+    assert "colorizationColor: root.iconColor" in contents
+
+
+def test_the_tile_fades_its_subtitle_when_it_changes() -> None:
+    """El subtítulo cambia al cyclar el nivel: se funde en vez de saltar."""
+    contents = TILE.read_text(encoding="utf-8")
+
+    assert "onTextChanged:" in contents
+    assert "NumberAnimation on opacity" in contents
+    assert "subtitleFade.restart()" in contents
+
+
+def test_the_night_light_applies_the_last_level_and_confirms_at_once() -> None:
+    """El nivel no debe volver atrás ni esperar al poll de un segundo.
+
+    Un ``Process`` vivo no reinicia con ``setCommand``: la pulsación se
+    perdía y el estado pintado a la espera volvía al anterior.
+    """
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "property string nightLightPending" in contents
+    assert "root.nightLightPending = next" in contents
+    assert "if (!nightLightSet.running)" in contents
+    assert "function applyNightLight(level)" in contents
+    assert "root.applyNightLight(root.nightLightPending)" in contents
+    assert "nightLightQuery.running = true" in contents
+    # El Proceso de Quickshell avisa con onExited, no con onFinished.
+    assert "onExited: (exitCode) =>" in contents
+
+
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
     contents = BUTTON.read_text(encoding="utf-8")
 
@@ -404,7 +448,7 @@ def test_the_night_light_tile_cycles_levels() -> None:
     assert "property string nightLightLevel" in contents
     assert "property var nightLightChoices" in contents
     assert 'command: ["caparazon-wm", "nightlight"]' in contents
-    assert '"nightlight", "--level", next' in contents
+    assert '"nightlight", "--level", level' in contents
     assert '"nightlight", "--off"' in contents
     assert "Luz nocturna" in contents
     assert "available: root.nightLightAvailable" in contents

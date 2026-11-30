@@ -56,6 +56,9 @@ Item {
     // Un clic recorre apagada → suave → media → fuerte (como el perfil).
     readonly property var nightLightChoices: ["off", "soft", "medium", "strong"]
     property string nightLightLevel: ""
+    // Nivel pedido que todavía no ha llegado al compositor: si se pulsa otra
+    // vez mientras se aplica, aquí espera su turno en vez de perderse.
+    property string nightLightPending: ""
     property bool nightLightAvailable: true
 
     function audioNodes(sinks) {
@@ -312,9 +315,18 @@ Item {
             ? "soft"
             : root.nightLightChoices[(index + 1) % root.nightLightChoices.length];
         root.nightLightLevel = next;
-        nightLightSet.command = next === "off"
+        root.nightLightPending = next;
+        // Un proceso vivo no reinicia con setCommand: si ya hay uno en marcha,
+        // el nivel espera a que termine (se aplica el último).
+        if (!nightLightSet.running)
+            root.applyNightLight(next);
+    }
+
+    function applyNightLight(level) {
+        root.nightLightPending = "";
+        nightLightSet.command = level === "off"
             ? ["caparazon-wm", "nightlight", "--off"]
-            : ["caparazon-wm", "nightlight", "--level", next];
+            : ["caparazon-wm", "nightlight", "--level", level];
         nightLightSet.running = true;
     }
 
@@ -322,7 +334,10 @@ Item {
         if (!payload || typeof payload !== "object")
             return;
         root.nightLightAvailable = payload.available === true;
-        if (typeof payload.level === "string" && payload.level.length > 0)
+        // Mientras hay un nivel en camino, el que se ve es ese: el poll no
+        // debe devolver la tile al nivel anterior.
+        if (typeof payload.level === "string" && payload.level.length > 0
+                && root.nightLightPending === "" && !nightLightSet.running)
             root.nightLightLevel = payload.level;
         if (!root.nightLightAvailable && payload.error)
             root.setStatus(String(payload.error), true);
@@ -493,6 +508,17 @@ Item {
 
     Process {
         id: nightLightSet
+        onExited: (exitCode) => {
+            // El backend manda: si quedó una pulsación sin aplicar se lanza
+            // ahora, y si no, se consulta el estado real de inmediato (el poll
+            // tarda un segundo y dejaba la tile anticuada).
+            if (exitCode === 0 && root.nightLightPending !== "") {
+                root.applyNightLight(root.nightLightPending);
+                return;
+            }
+            root.nightLightPending = "";
+            nightLightQuery.running = true;
+        }
         stderr: StdioCollector {
             onStreamFinished: {
                 const message = String(text || "").trim();
