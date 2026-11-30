@@ -22,6 +22,7 @@ PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickSettingsPanel.qml"
 SLIDER = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickSlider.qml"
 TILE = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickTile.qml"
 MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "AudioDeviceMenu.qml"
+EXPANDABLE = REPOSITORY_ROOT / "modules" / "secondmenu" / "ExpandableBlock.qml"
 BUTTON = REPOSITORY_ROOT / "modules" / "bar" / "QuickSettingsButton.qml"
 BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 CHIP = REPOSITORY_ROOT / "modules" / "bar" / "NotificationChip.qml"
@@ -193,6 +194,32 @@ def test_the_tile_paints_its_active_state() -> None:
     assert "Theme.m3OnPrimary" in contents
     assert "Theme.chip" in contents
     assert "Theme.text" in contents
+
+
+def test_the_expandable_block_fades_its_content_in() -> None:
+    """Al abrir, el alto crece y el contenido se funde: no aparece de golpe.
+
+    Con ``visible`` atado al estado, al cerrar el bloque se corta en seco y
+    al abrir el contenido salta dentro de un hueco que ya está abierto.
+    """
+    contents = EXPANDABLE.read_text(encoding="utf-8")
+
+    assert "property bool expanded: false" in contents
+    assert "property real progress:" in contents
+    assert "Behavior on progress" in contents
+    assert "height: holder.implicitHeight * root.progress" in contents
+    assert "opacity: root.progress" in contents
+    assert "clip: true" in contents
+
+
+def test_every_dropdown_of_the_panel_uses_the_animated_block() -> None:
+    """Los tres desplegables (salidas, entradas y opciones de grabación)."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert contents.count("ExpandableBlock {") == 3
+    assert "expanded: root.showSinks" in contents
+    assert "expanded: root.showSources" in contents
+    assert "expanded: root.recordOptionsOpen" in contents
 
 
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:

@@ -753,23 +753,19 @@ Item {
                     }
                 }
 
-                AudioDeviceMenu {
+                ExpandableBlock {
                     width: parent.width
-                    visible: root.showSinks
-                    height: visible ? implicitHeight : 0
+                    expanded: root.showSinks
 
-                    Behavior on height {
-                        NumberAnimation {
-                            duration: Theme.durFast
-                            easing.type: Easing.OutCubic
+                    AudioDeviceMenu {
+                        width: parent.width
+                        devices: root.sinkNodes
+                        defaultName: root.sink ? root.sink.name : ""
+                        checkSource: root.checkIcon
+                        onSelected: (node) => {
+                            Pipewire.preferredDefaultAudioSink = node;
+                            root.showSinks = false;
                         }
-                    }
-                    devices: root.sinkNodes
-                    defaultName: root.sink ? root.sink.name : ""
-                    checkSource: root.checkIcon
-                    onSelected: (node) => {
-                        Pipewire.preferredDefaultAudioSink = node;
-                        root.showSinks = false;
                     }
                 }
 
@@ -805,23 +801,19 @@ Item {
                     }
                 }
 
-                AudioDeviceMenu {
+                ExpandableBlock {
                     width: parent.width
-                    visible: root.showSources
-                    height: visible ? implicitHeight : 0
+                    expanded: root.showSources
 
-                    Behavior on height {
-                        NumberAnimation {
-                            duration: Theme.durFast
-                            easing.type: Easing.OutCubic
+                    AudioDeviceMenu {
+                        width: parent.width
+                        devices: root.sourceNodes
+                        defaultName: root.source ? root.source.name : ""
+                        checkSource: root.checkIcon
+                        onSelected: (node) => {
+                            Pipewire.preferredDefaultAudioSource = node;
+                            root.showSources = false;
                         }
-                    }
-                    devices: root.sourceNodes
-                    defaultName: root.source ? root.source.name : ""
-                    checkSource: root.checkIcon
-                    onSelected: (node) => {
-                        Pipewire.preferredDefaultAudioSource = node;
-                        root.showSources = false;
                     }
                 }
 
@@ -986,135 +978,131 @@ Item {
             }
 
             // ── Opciones de grabación ────────────────────────────────
-            Column {
+            ExpandableBlock {
                 id: recordOptionsBlock
                 width: parent.width
-                spacing: 8
-                visible: root.recordOptionsOpen
-                height: visible ? implicitHeight : 0
+                expanded: root.recordOptionsOpen
 
-                Behavior on height {
-                    NumberAnimation {
-                        duration: Theme.durFast
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
-                Text {
+                Column {
                     width: parent.width
-                    text: "Opciones de grabación"
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 11
-                }
+                    spacing: 8
 
-                // Sin GPU Screen Recorder el bloque se atenúa y no responde.
-                Item {
-                    width: parent.width
-                    height: recordOptionRows.implicitHeight
-
-                    opacity: root.recordAvailable ? 1 : 0.5
-
-                    Column {
-                        id: recordOptionRows
+                    Text {
                         width: parent.width
-                        spacing: 8
-
-                        Text {
-                            width: parent.width
-                            text: "Resolución"
-                            color: Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                        }
-
-                        SegmentedChoice {
-                            width: parent.width
-                            options: [
-                                { key: "native", label: "Nativa" },
-                                { key: "1080p", label: "1080p" },
-                                { key: "720p", label: "720p" }
-                            ]
-                            value: root.recordOptions.resolution
-                            onPicked: (key) => root.setRecordOption("resolution", key)
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: "Fotogramas por segundo"
-                            color: Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                        }
-
-                        SegmentedChoice {
-                            width: parent.width
-                            options: [
-                                { key: "30", label: "30" },
-                                { key: "60", label: "60" }
-                            ]
-                            value: root.recordOptions.fps
-                            onPicked: (key) => root.setRecordOption("fps", key)
-                        }
-
-                        ToggleRow {
-                            width: parent.width
-                            label: "Capturar el cursor"
-                            value: root.recordOptions.cursor === "yes"
-                            onToggled: root.setRecordOption("cursor",
-                                root.recordOptions.cursor === "yes" ? "no" : "yes")
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: "Códec"
-                            color: Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                        }
-
-                        SegmentedChoice {
-                            width: parent.width
-                            options: [
-                                { key: "h264", label: "H.264" },
-                                { key: "hevc", label: "HEVC" },
-                                { key: "vp9", label: "VP9" },
-                                { key: "av1", label: "AV1" }
-                            ]
-                            value: root.recordOptions.codec
-                            onPicked: (key) => root.setRecordOption("codec", key)
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: "Audio"
-                            color: Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                        }
-
-                        SegmentedChoice {
-                            width: parent.width
-                            options: [
-                                { key: "system", label: "Sistema" },
-                                { key: "microphone", label: "Micrófono" },
-                                { key: "none", label: "Sin audio" }
-                            ]
-                            value: root.recordOptions.audio
-                            onPicked: (key) => root.setRecordOption("audio", key)
-                        }
+                        text: "Opciones de grabación"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 11
                     }
 
-                    // Se traga los clics cuando no hay grabador: sin él las
-                    // opciones se ven, pero no hacen nada.
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: !root.recordAvailable
-                        cursorShape: Qt.ArrowCursor
+                    // Sin GPU Screen Recorder el bloque se atenúa y no responde.
+                    Item {
+                        width: parent.width
+                        height: recordOptionRows.implicitHeight
+
+                        opacity: root.recordAvailable ? 1 : 0.5
+
+                        Column {
+                            id: recordOptionRows
+                            width: parent.width
+                            spacing: 8
+
+                            Text {
+                                width: parent.width
+                                text: "Resolución"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+
+                            SegmentedChoice {
+                                width: parent.width
+                                options: [
+                                    { key: "native", label: "Nativa" },
+                                    { key: "1080p", label: "1080p" },
+                                    { key: "720p", label: "720p" }
+                                ]
+                                value: root.recordOptions.resolution
+                                onPicked: (key) => root.setRecordOption("resolution", key)
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: "Fotogramas por segundo"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+
+                            SegmentedChoice {
+                                width: parent.width
+                                options: [
+                                    { key: "30", label: "30" },
+                                    { key: "60", label: "60" }
+                                ]
+                                value: root.recordOptions.fps
+                                onPicked: (key) => root.setRecordOption("fps", key)
+                            }
+
+                            ToggleRow {
+                                width: parent.width
+                                label: "Capturar el cursor"
+                                value: root.recordOptions.cursor === "yes"
+                                onToggled: root.setRecordOption("cursor",
+                                    root.recordOptions.cursor === "yes" ? "no" : "yes")
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: "Códec"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+
+                            SegmentedChoice {
+                                width: parent.width
+                                options: [
+                                    { key: "h264", label: "H.264" },
+                                    { key: "hevc", label: "HEVC" },
+                                    { key: "vp9", label: "VP9" },
+                                    { key: "av1", label: "AV1" }
+                                ]
+                                value: root.recordOptions.codec
+                                onPicked: (key) => root.setRecordOption("codec", key)
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: "Audio"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+
+                            SegmentedChoice {
+                                width: parent.width
+                                options: [
+                                    { key: "system", label: "Sistema" },
+                                    { key: "microphone", label: "Micrófono" },
+                                    { key: "none", label: "Sin audio" }
+                                ]
+                                value: root.recordOptions.audio
+                                onPicked: (key) => root.setRecordOption("audio", key)
+                            }
+                        }
+
+                        // Se traga los clics cuando no hay grabador: sin él las
+                        // opciones se ven, pero no hacen nada.
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !root.recordAvailable
+                            cursorShape: Qt.ArrowCursor
+                        }
                     }
                 }
             }
