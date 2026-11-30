@@ -783,46 +783,59 @@ Item {
                 width: parent.width
                 spacing: 12
 
-                Rectangle {
+                // ClippingRectangle y no Rectangle: en Qt Quick, `clip`
+                // recorta al rectángulo y no al radio, así que la carátula
+                // del fondo se salía por las esquinas. Éste sí recorta con
+                // el radio.
+                ClippingRectangle {
                     id: userCard
                     width: 300
                     // La tarjeta ocupa lo mismo que los tres sliders: si el
                     // contenido no cabe, manda el contenido.
                     height: Math.max(
                         slidersColumn.height, userContent.implicitHeight + 24)
-                    radius: 24
+                    radius: 28
                     color: Theme.chip
-                    clip: true
 
-                    // Fondo: la carátula del álbum desenfocada; si no hay
-                    // ninguna, la imagen de perfil.
-                    Image {
-                        id: cardBackground
+                    // El fondo va en su propio recorte: la imagen lleva un
+                    // efecto de capa y, sin recortar, se salía por las
+                    // esquinas.
+                    ClippingRectangle {
                         anchors.fill: parent
-                        // Sobresale para que el desenfoque no muestre el
-                        // borde de la imagen.
-                        anchors.margins: -30
-                        source: root.cardBackgroundSource
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        smooth: true
-                        opacity: 0.75
-                        layer.enabled: true
-                        layer.effect: MultiEffect {
-                            blurEnabled: true
-                            blur: 1.0
-                            blurMax: 18
-                        }
-                        onStatusChanged: {
-                            if (status === Image.Error)
-                                root.artFailed(source);
-                        }
-                    }
+                        radius: 28
+                        color: "transparent"
 
-                    // Oscurecimiento: el texto tiene que leerse sobre la foto.
-                    Rectangle {
-                        anchors.fill: parent
-                        color: "#66000000"
+                        // Fondo: la carátula del álbum desenfocada; si no hay
+                        // ninguna, la imagen de perfil.
+                        Image {
+                            id: cardBackground
+                            anchors.fill: parent
+                            // Sobresale para que el desenfoque no muestre el
+                            // borde de la imagen.
+                            anchors.margins: -30
+                            source: root.cardBackgroundSource
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            smooth: true
+                            opacity: 0.75
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                blurEnabled: true
+                                blur: 1.0
+                                blurMax: 18
+                            }
+                            onStatusChanged: {
+                                if (status === Image.Error)
+                                    root.artFailed(source);
+                            }
+                        }
+
+                        // Oscurecimiento: el texto tiene que leerse sobre la
+                        // foto.
+                        Rectangle {
+                            anchors.fill: parent
+                            color: "#66000000"
+                        }
                     }
 
                     Column {

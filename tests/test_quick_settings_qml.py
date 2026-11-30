@@ -322,7 +322,7 @@ def test_the_user_card_carries_the_hour_the_date_and_the_greeting() -> None:
     assert "id: userCard" in contents
     assert "Theme.chip" in contents
     # Bordes redondos: la tarjeta ya no usa el radio del tema.
-    assert "radius: 24" in contents
+    assert "radius: 28" in contents
     assert "Greeting.greeting(clock.date.getHours())" in contents
     assert "Theme.fontJP" in contents
     assert '"hh:mm AP"' in contents
@@ -415,8 +415,12 @@ def test_the_clock_comes_before_the_avatar() -> None:
     assert "font.pixelSize: 34" in contents
     assert "font.weight: Font.Bold" in contents
     assert "width: 64" in contents
-    # Bordes bien redondos.
-    assert "radius: 24" in contents
+    # Bordes bien redondos: ClippingRectangle recorta con el radio (un
+    # Rectangle normal sólo recortaría al rectángulo y la carátula del
+    # fondo se saldría por las esquinas).
+    assert "radius: 28" in contents
+    # El recorte va en la tarjeta y en su fondo.
+    assert contents.count("ClippingRectangle {") >= 2
 
 
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
