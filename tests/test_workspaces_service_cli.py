@@ -20,6 +20,21 @@ def test_workspaces_service_has_no_kwin_direct() -> None:
     assert "VirtualDesktopManager" not in contents
 
 
+def test_the_service_only_falls_back_to_the_cache_when_the_cli_failed() -> None:
+    """El caché local es para cuando el CLI falla, no para pisar su estado.
+
+    Sin esta puerta, una sesión de niri cuyo CLI responde vacío pintaba los
+    seis escritorios que el daemon de KDE dejó hace días en el caché.
+    """
+    contents = SERVICE.read_text(encoding="utf-8")
+
+    assert "property bool queryOk: false" in contents
+    assert "root.queryOk = true" in contents
+    assert "(root.queryOk ? [] : stateAdapter.desktops)" in contents
+    assert '(root.queryOk ? "" : stateAdapter.current)' in contents
+    assert "if (root.queryOk)" in contents
+
+
 def test_workspaces_service_keeps_public_api() -> None:
     contents = SERVICE.read_text(encoding="utf-8")
     assert "readonly property var desks" in contents

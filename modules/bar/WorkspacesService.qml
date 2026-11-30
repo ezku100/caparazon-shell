@@ -16,16 +16,20 @@ Item {
     property var queriedPerOutput: ({})
     property var queriedPerOutputDesktops: ({})
     property string queriedFocusedScreen: ""
+    // El CLI respondió: su estado es la verdad. El caché local (que escribe
+    // el daemon de KDE) sólo entra cuando el CLI falla; si no, una sesión de
+    // niri pintaría los escritorios que KDE dejó hace días ahí.
+    property bool queryOk: false
 
     readonly property var desks: queriedDesks.length > 0
         ? queriedDesks
-        : stateAdapter.desktops
+        : (root.queryOk ? [] : stateAdapter.desktops)
     readonly property string currentId: queriedCurrentId.length > 0
         ? queriedCurrentId
-        : stateAdapter.current
+        : (root.queryOk ? "" : stateAdapter.current)
 
     readonly property bool occupancyKnown:
-        queriedOccupied.length > 0 || stateFile.loaded
+        queriedOccupied.length > 0 || (stateFile.loaded && !root.queryOk)
 
     FileView {
         id: stateFile
@@ -52,6 +56,8 @@ Item {
             return queriedOccupiedPerOutput[screenName];
         if (queriedOccupied.length > 0)
             return queriedOccupied;
+        if (root.queryOk)
+            return [];
         const perScreen = stateAdapter.occupiedPerOutput;
         if (screenName && perScreen && perScreen[screenName] !== undefined)
             return perScreen[screenName];
@@ -63,6 +69,8 @@ Item {
         if (screenName && queried && Array.isArray(queried[screenName])
                 && queried[screenName].length > 0)
             return queried[screenName];
+        if (root.queryOk)
+            return root.desks;
         const cached = stateAdapter.perOutputDesktops;
         if (screenName && cached && Array.isArray(cached[screenName])
                 && cached[screenName].length > 0)
@@ -73,7 +81,7 @@ Item {
     function screenCurrentId(screenName) {
         const map = queriedPerOutput && Object.keys(queriedPerOutput).length > 0
             ? queriedPerOutput
-            : stateAdapter.perOutput;
+            : (root.queryOk ? ({}) : stateAdapter.perOutput);
         if (screenName && map && typeof map[screenName] === "string"
                 && map[screenName].length > 0)
             return map[screenName];
@@ -81,7 +89,8 @@ Item {
     }
 
     function screenFocused(screenName) {
-        const focused = queriedFocusedScreen || stateAdapter.focusedScreen;
+        const focused = queriedFocusedScreen
+            || (root.queryOk ? "" : stateAdapter.focusedScreen);
         return focused === ""
             || screenName === ""
             || focused === screenName;
@@ -95,6 +104,7 @@ Item {
     function applyState(doc) {
         if (!doc || typeof doc !== "object")
             return;
+        root.queryOk = true;
         if (Array.isArray(doc.desktops))
             root.queriedDesks = doc.desktops;
         if (typeof doc.current === "string")
