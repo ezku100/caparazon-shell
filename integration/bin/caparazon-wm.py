@@ -1681,7 +1681,7 @@ def _record_settings_path() -> Path:
 
 
 def record_options() -> dict[str, str]:
-    """Opciones guardadas; las unknown o inválidas caen al valor por defecto."""
+    """Opciones guardadas; las desconocidas o inválidas caen al valor por defecto."""
     options = dict(RECORD_OPTION_DEFAULTS)
     try:
         stored = json.loads(_record_settings_path().read_text(encoding="utf-8"))
