@@ -321,7 +321,8 @@ def test_the_user_card_carries_the_hour_the_date_and_the_greeting() -> None:
 
     assert "id: userCard" in contents
     assert "Theme.chip" in contents
-    assert "radius: Theme.radius" in contents
+    # Bordes redondos: la tarjeta ya no usa el radio del tema.
+    assert "radius: 24" in contents
     assert "Greeting.greeting(clock.date.getHours())" in contents
     assert "Theme.fontJP" in contents
     assert '"hh:mm AP"' in contents
@@ -408,9 +409,14 @@ def test_the_clock_comes_before_the_avatar() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
     assert contents.index("id: clockRow") < contents.index("id: userRow")
+    # La fecha va debajo del reloj, no al lado.
+    assert contents.index("id: clockRow") < contents.index('"dd/MM/yyyy"')
     # Con elementos más grandes.
     assert "font.pixelSize: 34" in contents
+    assert "font.weight: Font.Bold" in contents
     assert "width: 64" in contents
+    # Bordes bien redondos.
+    assert "radius: 24" in contents
 
 
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:

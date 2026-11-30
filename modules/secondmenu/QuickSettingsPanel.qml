@@ -790,7 +790,7 @@ Item {
                     // contenido no cabe, manda el contenido.
                     height: Math.max(
                         slidersColumn.height, userContent.implicitHeight + 24)
-                    radius: Theme.radius
+                    radius: 24
                     color: Theme.chip
                     clip: true
 
@@ -831,7 +831,7 @@ Item {
                         width: parent.width - 24
                         spacing: 10
 
-                        // Arriba el reloj, con la fecha al lado.
+                        // Arriba el reloj, en bold; la fecha debajo.
                         Item {
                             id: clockRow
                             width: parent.width
@@ -845,18 +845,17 @@ Item {
                                 color: Theme.text
                                 font.family: Theme.fontUI
                                 font.pixelSize: 34
-                                font.weight: Font.Light
+                                font.weight: Font.Bold
                             }
+                        }
 
-                            Text {
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 7
-                                text: root.clockLocale.toString(clock.date, "dd/MM/yyyy")
-                                color: Theme.textDim
-                                font.family: Theme.fontUI
-                                font.pixelSize: 12
-                            }
+                        Text {
+                            width: parent.width
+                            text: root.clockLocale.toString(clock.date, "dd/MM/yyyy")
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
                         }
 
                         // Debajo, el avatar grande con el nombre y el saludo.
