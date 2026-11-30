@@ -313,6 +313,32 @@ def test_the_tile_accepts_an_icon_next_to_the_subtitle() -> None:
     assert "source: root.subtitleIconSource" in contents
 
 
+def test_the_user_card_carries_the_hour_the_date_and_the_greeting() -> None:
+    """El usuario va en una tarjeta con su estilo, no suelto arriba."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "id: userCard" in contents
+    assert "color: Theme.chip" in contents
+    assert "radius: Theme.radius" in contents
+    assert "Greeting.greeting(clock.date.getHours())" in contents
+    assert "Theme.fontJP" in contents
+    assert '"hh:mm AP"' in contents
+    assert '"dd/MM/yyyy"' in contents
+
+
+def test_the_user_card_is_on_the_left_and_the_sliders_on_the_right() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert contents.index("id: userCard") < contents.index("id: slidersColumn")
+    assert "width: parent.width - userCard.width - parent.spacing" in contents
+
+
+def test_the_tiles_stay_below_the_user_and_the_sliders() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert contents.index("id: slidersColumn") < contents.index("id: tileGrid")
+
+
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
     contents = BUTTON.read_text(encoding="utf-8")
 

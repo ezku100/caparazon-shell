@@ -9,6 +9,7 @@ import "../../theme"
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
 import "./BluetoothDevice.js" as BluetoothDevice
+import "./Greeting.js" as Greeting
 
 // Categoría "Configs rápidas" del menú secundario: cabecera con perfil y
 // reloj, sliders de volumen, micrófono y brillo, y tiles de las radios,
@@ -740,117 +741,132 @@ Item {
             width: scroll.width
             spacing: 12
 
-            // ── Cabecera: avatar, nombre, hora y fecha ────────────────
-            Item {
-                id: header
+            // ── Usuario a la izquierda, sliders a la derecha ──────────
+            Row {
                 width: parent.width
-                height: 56
+                spacing: 12
 
-                ClippingRectangle {
-                    id: avatarBox
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 48
-                    height: 48
-                    radius: 24
-                    color: Theme.m3Primary
+                Rectangle {
+                    id: userCard
+                    width: 240
+                    height: userContent.implicitHeight + 24
+                    radius: Theme.radius
+                    color: Theme.chip
 
-                    Image {
-                        id: avatarImage
+                    Column {
+                        id: userContent
                         anchors.fill: parent
-                        source: profile.avatarSource
-                        fillMode: Image.PreserveAspectCrop
-                        visible: profile.avatarSource.length > 0
-                            && status === Image.Ready
-                    }
+                        anchors.margins: 12
+                        spacing: 10
 
-                    Text {
-                        anchors.centerIn: parent
-                        visible: profile.avatarSource.length === 0
-                            || avatarImage.status !== Image.Ready
-                        text: (profile.userName || "?").charAt(0).toUpperCase()
-                        color: Theme.m3OnPrimary
-                        font.family: Theme.fontUI
-                        font.pixelSize: 20
-                        font.weight: Font.DemiBold
+                        Item {
+                            id: userRow
+                            width: parent.width
+                            height: 48
+
+                            ClippingRectangle {
+                                id: avatarBox
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 48
+                                height: 48
+                                radius: 24
+                                color: Theme.m3Primary
+
+                                Image {
+                                    id: avatarImage
+                                    anchors.fill: parent
+                                    source: profile.avatarSource
+                                    fillMode: Image.PreserveAspectCrop
+                                    visible: profile.avatarSource.length > 0
+                                        && status === Image.Ready
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: profile.avatarSource.length === 0
+                                        || avatarImage.status !== Image.Ready
+                                    text: (profile.userName || "?").charAt(0).toUpperCase()
+                                    color: Theme.m3OnPrimary
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 20
+                                    font.weight: Font.DemiBold
+                                }
+                            }
+
+                            Column {
+                                anchors.left: avatarBox.right
+                                anchors.leftMargin: 12
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 1
+
+                                Text {
+                                    width: parent.width
+                                    text: profile.userName
+                                    color: Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 14
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: Greeting.greeting(clock.date.getHours())
+                                    color: Theme.textDim
+                                    font.family: Theme.fontJP
+                                    font.pixelSize: 13
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: root.clockLocale.toString(clock.date, "hh:mm AP")
+                            color: Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 28
+                            font.weight: Font.Light
+                        }
+
+                        Text {
+                            text: root.clockLocale.toString(clock.date, "dd/MM/yyyy")
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 11
+                        }
                     }
                 }
 
                 Column {
-                    anchors.left: avatarBox.right
-                    anchors.leftMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 1
+                    id: slidersColumn
+                    width: parent.width - userCard.width - parent.spacing
+                    spacing: 8
 
-                    Text {
-                        text: profile.userName
-                        color: Theme.text
-                        font.family: Theme.fontUI
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                    }
-
-                    Text {
-                        text: root.clockLocale.toString(
-                            clock.date, "dddd d 'de' MMMM")
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 11
-                    }
-                }
-
-                Column {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 1
-
-                    Text {
-                        anchors.right: parent.right
-                        text: root.clockLocale.toString(clock.date, "hh:mm AP")
-                        color: Theme.text
-                        font.family: Theme.fontUI
-                        font.pixelSize: 28
-                        font.weight: Font.Light
-                    }
-
-                    Text {
-                        anchors.right: parent.right
-                        text: root.clockLocale.toString(clock.date, "dd/MM/yyyy")
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 11
-                    }
-                }
-            }
-
-            // ── Sliders ────────────────────────────────────────────────
-            Column {
-                width: parent.width
-                spacing: 8
-
-                QuickSlider {
-                    width: parent.width
-                    label: "Volumen"
-                    value: root.sinkVolume
-                    maximum: 1.5
-                    normalMaximum: 1
-                    iconSource: IconResolver.firstOf(BarIcons.volumeNames(
-                        root.sinkMuted, root.sinkVolume, false))
-                    expandable: true
-                    expanded: root.showSinks
-                    chevronSource: root.chevronIcon
-                    onToggled: {
-                        root.showSinks = !root.showSinks;
-                        root.showSources = false;
-                    }
-                    onMoved: (value) => {
-                        if (root.sink && root.sink.audio)
-                            root.sink.audio.volume = value;
-                    }
-                    onIconActivated: {
-                        if (root.sink && root.sink.audio)
-                            root.sink.audio.muted = !root.sink.audio.muted;
-                    }
+                    QuickSlider {
+                        width: parent.width
+                        label: "Volumen"
+                        value: root.sinkVolume
+                        maximum: 1.5
+                        normalMaximum: 1
+                        iconSource: IconResolver.firstOf(BarIcons.volumeNames(
+                            root.sinkMuted, root.sinkVolume, false))
+                        expandable: true
+                        expanded: root.showSinks
+                        chevronSource: root.chevronIcon
+                        onToggled: {
+                            root.showSinks = !root.showSinks;
+                            root.showSources = false;
+                        }
+                        onMoved: (value) => {
+                            if (root.sink && root.sink.audio)
+                                root.sink.audio.volume = value;
+                        }
+                        onIconActivated: {
+                            if (root.sink && root.sink.audio)
+                                root.sink.audio.muted = !root.sink.audio.muted;
+                        }
                 }
 
                 ExpandableBlock {
@@ -937,6 +953,7 @@ Item {
                         brightnessDebounce.restart();
                     }
                 }
+            }
             }
 
             // ── Tiles ──────────────────────────────────────────────────
