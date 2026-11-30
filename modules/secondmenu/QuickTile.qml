@@ -12,6 +12,10 @@ Rectangle {
     property string title: ""
     property string subtitle: ""
     property bool active: false
+    // Chevron opcional (sólo grabación): despliega las opciones de la tile.
+    property bool expandable: false
+    property bool expanded: false
+    property string chevronSource: ""
     // Sin backend la cápsula no hace nada: se apaga y no responde.
     property bool available: true
     // Una cápsula apagada no se pinta de acento, aunque su estado sea
@@ -20,6 +24,7 @@ Rectangle {
     readonly property bool accented: root.active && root.available
 
     signal activated()
+    signal toggled()
 
     implicitHeight: 56
     radius: Theme.radius
@@ -57,7 +62,7 @@ Rectangle {
         anchors.left: icon.right
         anchors.leftMargin: 10
         anchors.right: parent.right
-        anchors.rightMargin: 10
+        anchors.rightMargin: root.expandable ? 34 : 10
         anchors.verticalCenter: parent.verticalCenter
         spacing: 1
 
@@ -83,10 +88,41 @@ Rectangle {
         }
     }
 
+    IconImage {
+        id: chevron
+        visible: root.expandable
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        implicitSize: 14
+        source: root.chevronSource
+        rotation: root.expanded ? 180 : 0
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            colorization: 1.0
+            colorizationColor: Theme.iconTint
+        }
+
+        Behavior on rotation {
+            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        }
+    }
+
     MouseArea {
         anchors.fill: parent
         enabled: root.enabled
         cursorShape: Qt.PointingHandCursor
         onClicked: root.activated()
+    }
+
+    // Va después del MouseArea del cuerpo para quedar encima: el clic en el
+    // chevron despliega las opciones y no dispara la acción de la tile.
+    MouseArea {
+        anchors.fill: chevron
+        anchors.margins: -6
+        visible: root.expandable
+        enabled: root.enabled
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.toggled()
     }
 }

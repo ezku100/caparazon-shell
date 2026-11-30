@@ -438,3 +438,13 @@ def test_the_panel_marks_the_unavailable_tiles_with_available() -> None:
     assert "available: root.nightLightAvailable" in contents
     assert "enabled: root.hasWifi" not in contents
     assert "enabled: root.nightLightAvailable" not in contents
+
+
+def test_a_tile_can_have_a_chevron() -> None:
+    contents = TILE.read_text(encoding="utf-8")
+
+    assert "property bool expandable: false" in contents
+    assert "property bool expanded: false" in contents
+    assert "property string chevronSource" in contents
+    assert "signal toggled()" in contents
+    assert "root.expanded ? 180 : 0" in contents
