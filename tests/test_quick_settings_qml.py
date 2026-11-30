@@ -357,7 +357,8 @@ def test_the_audio_sliders_offer_the_device_list() -> None:
     assert "property bool showSources" in contents
     assert "Pipewire.preferredDefaultAudioSink = node" in contents
     assert "Pipewire.preferredDefaultAudioSource = node" in contents
-    assert contents.count("expandable: true") == 2
+    # Los dos sliders de audio y la tile de grabación llevan su chevron.
+    assert contents.count("expandable: true") == 3
 
 
 def test_the_device_lists_filter_monitors_and_streams() -> None:
@@ -448,3 +449,21 @@ def test_a_tile_can_have_a_chevron() -> None:
     assert "property string chevronSource" in contents
     assert "signal toggled()" in contents
     assert "root.expanded ? 180 : 0" in contents
+
+
+def test_the_recording_tile_opens_its_options() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert 'command: ["caparazon-wm", "record", "settings"]' in contents
+    assert '["caparazon-wm", "record", "set", key, value]' in contents
+    assert "recordOptionsOpen" in contents
+    assert "Opciones de grabación" in contents
+
+
+def test_the_recording_options_cover_the_agreed_choices() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    for label in ("Nativa", "1080p", "720p", "H.264", "HEVC", "VP9", "AV1",
+                  "Sistema", "Micrófono", "Sin audio"):
+        assert label in contents
+    assert 'root.setRecordOption("cursor"' in contents

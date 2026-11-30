@@ -149,6 +149,16 @@ Item {
     // ── Grabación (CLI) ───────────────────────────────────────────────
     property bool recording: false
     property string recordPath: ""
+    // Opciones de captura: las guarda el CLI, el panel sólo las pinta.
+    property var recordOptions: ({
+        resolution: "native",
+        fps: "60",
+        cursor: "yes",
+        codec: "h264",
+        audio: "system"
+    })
+    property bool recordOptionsOpen: false
+    property bool recordAvailable: false
 
     // Último mensaje de la última acción.
     property string statusMessage: ""
@@ -240,6 +250,26 @@ Item {
             "caparazon-wm", "record", root.recording ? "stop" : "start"
         ];
         recordToggle.running = true;
+    }
+
+    // ── Opciones de grabación ──────────────────────────────────────────
+
+    function setRecordOption(key, value) {
+        recordSet.command = ["caparazon-wm", "record", "set", key, value];
+        recordSet.running = true;
+    }
+
+    function applyRecordSettings(payload) {
+        if (!payload || typeof payload !== "object")
+            return;
+        root.recordAvailable = payload.available === true;
+        const options = {};
+        for (const key of ["resolution", "fps", "cursor", "codec", "audio"]) {
+            if (typeof payload[key] === "string")
+                options[key] = payload[key];
+        }
+        if (Object.keys(options).length > 0)
+            root.recordOptions = options;
     }
 
     function applyBrightnessState(payload) {
@@ -472,6 +502,53 @@ Item {
         }
     }
 
+    Process {
+        id: recordSettingsQuery
+        command: ["caparazon-wm", "record", "settings"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = String(text || "").trim();
+                if (raw.length === 0)
+                    return;
+                try {
+                    root.applyRecordSettings(JSON.parse(raw));
+                } catch (e) {
+                    root.setStatus("No se pudieron leer las opciones de grabación", true);
+                }
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.setStatus(message, true);
+            }
+        }
+    }
+
+    Process {
+        id: recordSet
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = String(text || "").trim();
+                if (raw.length === 0)
+                    return;
+                try {
+                    root.applyRecordSettings(JSON.parse(raw));
+                } catch (e) {
+                    root.setStatus("No se pudo guardar la opción", true);
+                }
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.setStatus(message, true);
+            }
+        }
+    }
+
     Timer {
         id: profileRefresh
         interval: 250
@@ -540,6 +617,7 @@ Item {
         recordStatus.running = true;
         profileRefresh.running = true;
         recordPoll.running = true;
+        recordSettingsQuery.running = true;
     }
 
     Component.onCompleted: {
@@ -889,6 +967,10 @@ Item {
                     title: "Grabación"
                     subtitle: root.recording ? "Grabando…" : "Iniciar"
                     active: root.recording
+                    expandable: true
+                    expanded: root.recordOptionsOpen
+                    chevronSource: root.chevronIcon
+                    onToggled: root.recordOptionsOpen = !root.recordOptionsOpen
                     onActivated: root.toggleRecording()
                 }
 
@@ -900,6 +982,140 @@ Item {
                     title: "Sesión"
                     subtitle: "Bloquear, salir o apagar"
                     onActivated: root.powerRequested()
+                }
+            }
+
+            // ── Opciones de grabación ────────────────────────────────
+            Column {
+                id: recordOptionsBlock
+                width: parent.width
+                spacing: 8
+                visible: root.recordOptionsOpen
+                height: visible ? implicitHeight : 0
+
+                Behavior on height {
+                    NumberAnimation {
+                        duration: Theme.durFast
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                Text {
+                    width: parent.width
+                    text: "Opciones de grabación"
+                    color: Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 11
+                }
+
+                // Sin GPU Screen Recorder el bloque se atenúa y no responde.
+                Item {
+                    width: parent.width
+                    height: recordOptionRows.implicitHeight
+
+                    opacity: root.recordAvailable ? 1 : 0.5
+
+                    Column {
+                        id: recordOptionRows
+                        width: parent.width
+                        spacing: 8
+
+                        Text {
+                            width: parent.width
+                            text: "Resolución"
+                            color: Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+
+                        SegmentedChoice {
+                            width: parent.width
+                            options: [
+                                { key: "native", label: "Nativa" },
+                                { key: "1080p", label: "1080p" },
+                                { key: "720p", label: "720p" }
+                            ]
+                            value: root.recordOptions.resolution
+                            onPicked: (key) => root.setRecordOption("resolution", key)
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: "Fotogramas por segundo"
+                            color: Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+
+                        SegmentedChoice {
+                            width: parent.width
+                            options: [
+                                { key: "30", label: "30" },
+                                { key: "60", label: "60" }
+                            ]
+                            value: root.recordOptions.fps
+                            onPicked: (key) => root.setRecordOption("fps", key)
+                        }
+
+                        ToggleRow {
+                            width: parent.width
+                            label: "Capturar el cursor"
+                            value: root.recordOptions.cursor === "yes"
+                            onToggled: root.setRecordOption("cursor",
+                                root.recordOptions.cursor === "yes" ? "no" : "yes")
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: "Códec"
+                            color: Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+
+                        SegmentedChoice {
+                            width: parent.width
+                            options: [
+                                { key: "h264", label: "H.264" },
+                                { key: "hevc", label: "HEVC" },
+                                { key: "vp9", label: "VP9" },
+                                { key: "av1", label: "AV1" }
+                            ]
+                            value: root.recordOptions.codec
+                            onPicked: (key) => root.setRecordOption("codec", key)
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: "Audio"
+                            color: Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+
+                        SegmentedChoice {
+                            width: parent.width
+                            options: [
+                                { key: "system", label: "Sistema" },
+                                { key: "microphone", label: "Micrófono" },
+                                { key: "none", label: "Sin audio" }
+                            ]
+                            value: root.recordOptions.audio
+                            onPicked: (key) => root.setRecordOption("audio", key)
+                        }
+                    }
+
+                    // Se traga los clics cuando no hay grabador: sin él las
+                    // opciones se ven, pero no hacen nada.
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !root.recordAvailable
+                        cursorShape: Qt.ArrowCursor
+                    }
                 }
             }
 
