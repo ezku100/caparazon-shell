@@ -3,9 +3,9 @@ import QtQuick
 import QtQuick.Effects
 import "../../theme"
 
-// Tile compacto de Configs rápidas: un cuadrado con el icono, el nombre y el
-// estado. Las que llevan desplegable o slider no caben en un cuadrado y
-// siguen siendo rectangulares.
+// Tile compacto de Configs rápidas: un rectángulo pequeño con el icono, el
+// nombre y el estado. Las que llevan desplegable o slider no caben así y
+// siguen siendo rectangulares y anchas.
 Rectangle {
     id: root
 
@@ -40,8 +40,10 @@ Rectangle {
 
     signal activated()
 
-    implicitWidth: 64
-    implicitHeight: 64
+    // El ancho lo fija la rejilla del panel; la altura es la de una tile
+    // normal, así que cabe el icono encima del texto.
+    implicitWidth: 128
+    implicitHeight: 56
     radius: Theme.radius
     enabled: root.available
     color: root.accented
@@ -63,8 +65,8 @@ Rectangle {
         id: icon
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: 8
-        implicitSize: 20
+        anchors.topMargin: 5
+        implicitSize: 18
         source: root.iconSource
         layer.enabled: true
         layer.effect: MultiEffect {
@@ -77,12 +79,12 @@ Rectangle {
         id: titleText
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: icon.bottom
-        anchors.topMargin: 4
+        anchors.topMargin: 2
         width: parent.width - 8
         text: root.title
         color: root.textColor
         font.family: Theme.fontUI
-        font.pixelSize: 10
+        font.pixelSize: 11
         font.weight: Font.DemiBold
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
@@ -92,7 +94,6 @@ Rectangle {
         visible: root.stateText.length > 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: titleText.bottom
-        anchors.topMargin: 1
         width: parent.width - 6
         text: root.stateText
         color: root.stateColor

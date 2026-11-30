@@ -742,6 +742,12 @@ Item {
             root.refresh();
     }
 
+    // La tile normal es un rectángulo pequeño: dos cuadrados de 64. Si el
+    // panel es más estrecho, la tile se encoge para que quepan las cuatro
+    // columnas sin desbordar.
+    readonly property int miniTileWidth: Math.min(
+        128, Math.floor((body.width - 3 * 8) / 4))
+
     // ── Contenido ─────────────────────────────────────────────────────
     Flickable {
         id: scroll
@@ -764,15 +770,18 @@ Item {
 
                 Rectangle {
                     id: userCard
-                    width: 4 * 64 + 3 * 8
-                    height: userContent.implicitHeight + 24
+                    width: 280
+                    // La tarjeta ocupa lo mismo que los tres sliders: si el
+                    // contenido no cabe, manda el contenido.
+                    height: Math.max(
+                        slidersColumn.height, userContent.implicitHeight + 24)
                     radius: Theme.radius
                     color: Theme.chip
 
                     Column {
                         id: userContent
-                        anchors.fill: parent
-                        anchors.margins: 12
+                        anchors.centerIn: parent
+                        width: parent.width - 24
                         spacing: 10
 
                         Item {
@@ -973,17 +982,18 @@ Item {
             }
 
             // ── Tarjetas ───────────────────────────────────────────────
-            Row {
-                width: parent.width
-                spacing: 12
+            Column {
+                id: tileBlock
+                width: 4 * root.miniTileWidth + 3 * 8
+                anchors.left: parent.left
+                spacing: 8
 
                 Grid {
-                    id: squareGrid
+                    id: miniGrid
                     columns: 4
                     spacing: 8
-                    width: 4 * 64 + 3 * 8
 
-                    QuickSquareTile {
+                    QuickMiniTile {
                         available: root.hasWifi
                         iconSource: IconResolver.firstOf([
                             "network-wireless-connected", "network-wireless"
@@ -999,7 +1009,7 @@ Item {
                         onActivated: root.toggleWifi()
                     }
 
-                    QuickSquareTile {
+                    QuickMiniTile {
                         available: root.powerChoices.length > 0
                         iconSource: IconResolver.firstOf(
                             BarIcons.powerProfileNames(root.powerProfile))
@@ -1012,7 +1022,7 @@ Item {
                         onActivated: root.cyclePowerProfile()
                     }
 
-                    QuickSquareTile {
+                    QuickMiniTile {
                         available: root.hasWifi || root.hasBluetooth
                         iconSource: IconResolver.firstOf([
                             "airplane-mode", "network-offline"
@@ -1025,7 +1035,7 @@ Item {
                         onActivated: root.toggleAirplane()
                     }
 
-                    QuickSquareTile {
+                    QuickMiniTile {
                         iconSource: IconResolver.firstOf([
                             "preferences-desktop-screensaver", "video-keep-on"
                         ])
@@ -1035,7 +1045,7 @@ Item {
                         onActivated: root.toggleKeepAwake()
                     }
 
-                    QuickSquareTile {
+                    QuickMiniTile {
                         iconSource: IconResolver.firstOf(BarIcons.nightLightNames())
                         title: "Luz nocturna"
                         stateText: root.nightLightShortState()
@@ -1046,7 +1056,7 @@ Item {
                         onActivated: root.cycleNightLight()
                     }
 
-                    QuickSquareTile {
+                    QuickMiniTile {
                         iconSource: IconResolver.firstOf([
                             "notification-disabled", "do-not-disturb"
                         ])
@@ -1056,7 +1066,7 @@ Item {
                         onActivated: root.toggleDoNotDisturb()
                     }
 
-                    QuickSquareTile {
+                    QuickMiniTile {
                         iconSource: IconResolver.firstOf([
                             "applets-screenshooter", "camera-photo"
                         ])
@@ -1064,7 +1074,7 @@ Item {
                         onActivated: root.takeScreenshot()
                     }
 
-                    QuickSquareTile {
+                    QuickMiniTile {
                         iconSource: IconResolver.firstOf([
                             "system-shutdown", "preferences-system-power"
                         ])
@@ -1074,193 +1084,202 @@ Item {
 
                 }
 
-                Column {
-                    id: actionColumn
-                    width: parent.width - squareGrid.width - parent.spacing
+                // Las tiles con desplegable van debajo, a media anchura
+                // cada una: sus menús salen justo debajo de ellas.
+                Row {
+                    width: parent.width
                     spacing: 8
 
-                    QuickTile {
-                        width: parent.width
-                        available: root.hasBluetooth
-                        iconSource: IconResolver.firstOf([
-                            "bluetooth-active", "bluetooth"
-                        ])
-                        title: "Bluetooth"
-                        subtitle: root.bluetoothSubtitle()
-                        subtitleIconSource: root.bluetoothDeviceIcon()
-                        active: root.bluetoothOn
-                        expandable: true
-                        expanded: root.bluetoothMenuOpen
-                        chevronSource: root.chevronIcon
-                        onToggled: {
-                            root.bluetoothMenuOpen = !root.bluetoothMenuOpen;
-                            // Al abrir se escanea: si no, la lista sale vacia
-                            // porque BlueZ solo informa de lo que descubre.
-                            if (root.bluetoothMenuOpen)
-                                root.scanBluetooth();
-                        }
-                        onActivated: root.toggleBluetooth()
-                    }
+                    Column {
+                        width: (parent.width - parent.spacing) / 2
+                        spacing: 8
 
-                    QuickTile {
-                        width: parent.width
-                        iconSource: IconResolver.firstOf(["media-record", "record"])
-                        title: "Grabación"
-                        subtitle: root.recording ? "Grabando…" : "Iniciar"
-                        active: root.recording
-                        expandable: true
-                        expanded: root.recordOptionsOpen
-                        chevronSource: root.chevronIcon
-                        onToggled: root.recordOptionsOpen = !root.recordOptionsOpen
-                        onActivated: root.toggleRecording()
-                    }
-
-                    // ── Dispositivos Bluetooth ───────────────────────────────
-                    ExpandableBlock {
-                        id: bluetoothMenuBlock
-                        width: parent.width
-                        expanded: root.bluetoothMenuOpen
-
-                        Column {
+                        QuickTile {
                             width: parent.width
-                            spacing: 8
-
-                            BluetoothDeviceMenu {
-                                width: parent.width
-                                devices: root.bluetoothDevices
-                                discovering: root.bluetoothDiscovering
-                                checkSource: root.checkIcon
-                                onScanRequested: root.scanBluetooth()
-                                onActivated: (device) => root.toggleBluetoothDevice(device)
+                            available: root.hasBluetooth
+                            iconSource: IconResolver.firstOf([
+                                "bluetooth-active", "bluetooth"
+                            ])
+                            title: "Bluetooth"
+                            subtitle: root.bluetoothSubtitle()
+                            subtitleIconSource: root.bluetoothDeviceIcon()
+                            active: root.bluetoothOn
+                            expandable: true
+                            expanded: root.bluetoothMenuOpen
+                            chevronSource: root.chevronIcon
+                            onToggled: {
+                                root.bluetoothMenuOpen = !root.bluetoothMenuOpen;
+                                // Al abrir se escanea: si no, la lista sale vacia
+                                // porque BlueZ solo informa de lo que descubre.
+                                if (root.bluetoothMenuOpen)
+                                    root.scanBluetooth();
                             }
+                            onActivated: root.toggleBluetooth()
                         }
-                    }
 
-                    // ── Opciones de grabación ────────────────────────────────
-                    ExpandableBlock {
-                        id: recordOptionsBlock
-                        width: parent.width
-                        expanded: root.recordOptionsOpen
-
-                        Column {
+                        ExpandableBlock {
+                            id: bluetoothMenuBlock
                             width: parent.width
-                            spacing: 8
+                            expanded: root.bluetoothMenuOpen
 
-                            Text {
+                            Column {
                                 width: parent.width
-                                text: "Opciones de grabación"
-                                color: Theme.textDim
-                                font.family: Theme.fontUI
-                                font.pixelSize: 11
-                            }
+                                spacing: 8
 
-                            // Sin GPU Screen Recorder el bloque se atenúa y no responde.
-                            Item {
-                                width: parent.width
-                                height: recordOptionRows.implicitHeight
-
-                                opacity: root.recordAvailable ? 1 : 0.5
-
-                                Column {
-                                    id: recordOptionRows
+                                BluetoothDeviceMenu {
                                     width: parent.width
-                                    spacing: 8
+                                    devices: root.bluetoothDevices
+                                    discovering: root.bluetoothDiscovering
+                                    checkSource: root.checkIcon
+                                    onScanRequested: root.scanBluetooth()
+                                    onActivated: (device) => root.toggleBluetoothDevice(device)
+                                }
+                            }
+                        }
+                    }
 
-                                    Text {
-                                        width: parent.width
-                                        text: "Resolución"
-                                        color: Theme.text
-                                        font.family: Theme.fontUI
-                                        font.pixelSize: 12
-                                        font.weight: Font.DemiBold
-                                    }
+                    Column {
+                        width: (parent.width - parent.spacing) / 2
+                        spacing: 8
 
-                                    SegmentedChoice {
-                                        width: parent.width
-                                        options: [
-                                            { key: "native", label: "Nativa" },
-                                            { key: "1080p", label: "1080p" },
-                                            { key: "720p", label: "720p" }
-                                        ]
-                                        value: root.recordOptions.resolution
-                                        onPicked: (key) => root.setRecordOption("resolution", key)
-                                    }
+                        QuickTile {
+                            width: parent.width
+                            iconSource: IconResolver.firstOf(["media-record", "record"])
+                            title: "Grabación"
+                            subtitle: root.recording ? "Grabando…" : "Iniciar"
+                            active: root.recording
+                            expandable: true
+                            expanded: root.recordOptionsOpen
+                            chevronSource: root.chevronIcon
+                            onToggled: root.recordOptionsOpen = !root.recordOptionsOpen
+                            onActivated: root.toggleRecording()
+                        }
 
-                                    Text {
-                                        width: parent.width
-                                        text: "Fotogramas por segundo"
-                                        color: Theme.text
-                                        font.family: Theme.fontUI
-                                        font.pixelSize: 12
-                                        font.weight: Font.DemiBold
-                                    }
+                        ExpandableBlock {
+                            id: recordOptionsBlock
+                            width: parent.width
+                            expanded: root.recordOptionsOpen
 
-                                    SegmentedChoice {
-                                        width: parent.width
-                                        options: [
-                                            { key: "30", label: "30" },
-                                            { key: "60", label: "60" }
-                                        ]
-                                        value: root.recordOptions.fps
-                                        onPicked: (key) => root.setRecordOption("fps", key)
-                                    }
+                            Column {
+                                width: parent.width
+                                spacing: 8
 
-                                    ToggleRow {
-                                        width: parent.width
-                                        label: "Capturar el cursor"
-                                        value: root.recordOptions.cursor === "yes"
-                                        onToggled: root.setRecordOption("cursor",
-                                            root.recordOptions.cursor === "yes" ? "no" : "yes")
-                                    }
-
-                                    Text {
-                                        width: parent.width
-                                        text: "Códec"
-                                        color: Theme.text
-                                        font.family: Theme.fontUI
-                                        font.pixelSize: 12
-                                        font.weight: Font.DemiBold
-                                    }
-
-                                    SegmentedChoice {
-                                        width: parent.width
-                                        options: [
-                                            { key: "h264", label: "H.264" },
-                                            { key: "hevc", label: "HEVC" },
-                                            { key: "vp9", label: "VP9" },
-                                            { key: "av1", label: "AV1" }
-                                        ]
-                                        value: root.recordOptions.codec
-                                        onPicked: (key) => root.setRecordOption("codec", key)
-                                    }
-
-                                    Text {
-                                        width: parent.width
-                                        text: "Audio"
-                                        color: Theme.text
-                                        font.family: Theme.fontUI
-                                        font.pixelSize: 12
-                                        font.weight: Font.DemiBold
-                                    }
-
-                                    SegmentedChoice {
-                                        width: parent.width
-                                        options: [
-                                            { key: "system", label: "Sistema" },
-                                            { key: "microphone", label: "Micrófono" },
-                                            { key: "none", label: "Sin audio" }
-                                        ]
-                                        value: root.recordOptions.audio
-                                        onPicked: (key) => root.setRecordOption("audio", key)
-                                    }
+                                Text {
+                                    width: parent.width
+                                    text: "Opciones de grabación"
+                                    color: Theme.textDim
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 11
                                 }
 
-                                // Se traga los clics cuando no hay grabador: sin él las
-                                // opciones se ven, pero no hacen nada.
-                                MouseArea {
-                                    anchors.fill: parent
-                                    enabled: !root.recordAvailable
-                                    cursorShape: Qt.ArrowCursor
+                                // Sin GPU Screen Recorder el bloque se atenúa y no responde.
+                                Item {
+                                    width: parent.width
+                                    height: recordOptionRows.implicitHeight
+
+                                    opacity: root.recordAvailable ? 1 : 0.5
+
+                                    Column {
+                                        id: recordOptionRows
+                                        width: parent.width
+                                        spacing: 8
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Resolución"
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 12
+                                            font.weight: Font.DemiBold
+                                        }
+
+                                        SegmentedChoice {
+                                            width: parent.width
+                                            options: [
+                                                { key: "native", label: "Nativa" },
+                                                { key: "1080p", label: "1080p" },
+                                                { key: "720p", label: "720p" }
+                                            ]
+                                            value: root.recordOptions.resolution
+                                            onPicked: (key) => root.setRecordOption("resolution", key)
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Fotogramas por segundo"
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 12
+                                            font.weight: Font.DemiBold
+                                        }
+
+                                        SegmentedChoice {
+                                            width: parent.width
+                                            options: [
+                                                { key: "30", label: "30" },
+                                                { key: "60", label: "60" }
+                                            ]
+                                            value: root.recordOptions.fps
+                                            onPicked: (key) => root.setRecordOption("fps", key)
+                                        }
+
+                                        ToggleRow {
+                                            width: parent.width
+                                            label: "Capturar el cursor"
+                                            value: root.recordOptions.cursor === "yes"
+                                            onToggled: root.setRecordOption("cursor",
+                                                root.recordOptions.cursor === "yes" ? "no" : "yes")
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Códec"
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 12
+                                            font.weight: Font.DemiBold
+                                        }
+
+                                        SegmentedChoice {
+                                            width: parent.width
+                                            options: [
+                                                { key: "h264", label: "H.264" },
+                                                { key: "hevc", label: "HEVC" },
+                                                { key: "vp9", label: "VP9" },
+                                                { key: "av1", label: "AV1" }
+                                            ]
+                                            value: root.recordOptions.codec
+                                            onPicked: (key) => root.setRecordOption("codec", key)
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Audio"
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 12
+                                            font.weight: Font.DemiBold
+                                        }
+
+                                        SegmentedChoice {
+                                            width: parent.width
+                                            options: [
+                                                { key: "system", label: "Sistema" },
+                                                { key: "microphone", label: "Micrófono" },
+                                                { key: "none", label: "Sin audio" }
+                                            ]
+                                            value: root.recordOptions.audio
+                                            onPicked: (key) => root.setRecordOption("audio", key)
+                                        }
+                                    }
+
+                                    // Se traga los clics cuando no hay grabador: sin él las
+                                    // opciones se ven, pero no hacen nada.
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        enabled: !root.recordAvailable
+                                        cursorShape: Qt.ArrowCursor
+                                    }
                                 }
                             }
                         }

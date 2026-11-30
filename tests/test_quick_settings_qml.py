@@ -25,7 +25,7 @@ MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "AudioDeviceMenu.qml"
 EXPANDABLE = REPOSITORY_ROOT / "modules" / "secondmenu" / "ExpandableBlock.qml"
 BLUETOOTH_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "BluetoothDeviceMenu.qml"
 BLUETOOTH_HELPERS = REPOSITORY_ROOT / "modules" / "secondmenu" / "BluetoothDevice.js"
-SQUARE_TILE = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickSquareTile.qml"
+MINI_TILE = REPOSITORY_ROOT / "modules" / "secondmenu" / "QuickMiniTile.qml"
 BUTTON = REPOSITORY_ROOT / "modules" / "bar" / "QuickSettingsButton.qml"
 BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 CHIP = REPOSITORY_ROOT / "modules" / "bar" / "NotificationChip.qml"
@@ -338,29 +338,29 @@ def test_the_user_card_is_on_the_left_and_the_sliders_on_the_right() -> None:
 def test_the_tiles_stay_below_the_user_and_the_sliders() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.index("id: slidersColumn") < contents.index("id: squareGrid")
+    assert contents.index("id: slidersColumn") < contents.index("id: tileBlock")
     assert contents.index("id: userCard") < contents.index("id: slidersColumn")
 
 
-def test_the_normal_tiles_are_little_squares() -> None:
-    """Las tiles sin desplegable se reducen a cuadrados con icono y estado."""
-    contents = SQUARE_TILE.read_text(encoding="utf-8")
+def test_the_normal_tiles_are_small_rectangles() -> None:
+    """Las tiles sin desplegable son rectángulos de dos cuadrados de ancho."""
+    contents = MINI_TILE.read_text(encoding="utf-8")
 
-    assert "implicitWidth: 64" in contents
-    assert "implicitHeight: 64" in contents
+    assert "implicitWidth: 128" in contents
+    assert "implicitHeight: 56" in contents
     assert "radius: Theme.radius" in contents
     assert "Theme.chip" in contents
     assert "property string stateText" in contents
     assert "signal activated()" in contents
 
 
-def test_the_panel_uses_squares_for_the_tiles_without_a_dropdown() -> None:
+def test_the_panel_uses_the_small_tiles_for_the_ones_without_a_dropdown() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.count("QuickSquareTile {") == 8
-    # Las que llevan desplegable siguen siendo rectangulares.
+    assert contents.count("QuickMiniTile {") == 8
+    # Las que llevan desplegable siguen siendo rectangulares y anchas.
     assert contents.count("QuickTile {") == 2
-    assert "id: squareGrid" in contents
+    assert "id: miniGrid" in contents
     assert "columns: 4" in contents
 
 
@@ -368,9 +368,16 @@ def test_the_dropdowns_stay_under_their_own_tile() -> None:
     """El menú de Bluetooth y las opciones de grabación van en su columna."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert "id: actionColumn" in contents
-    assert contents.index("id: actionColumn") < contents.index("id: bluetoothMenuBlock")
+    assert contents.index("id: miniGrid") < contents.index("id: bluetoothMenuBlock")
     assert contents.index("id: bluetoothMenuBlock") < contents.index("id: recordOptionsBlock")
+
+
+def test_the_profile_card_is_as_tall_as_the_sliders() -> None:
+    """La tarjeta del usuario ocupa lo mismo que los tres sliders."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "slidersColumn.height" in contents
+    assert "userContent.implicitHeight + 24" in contents
 
 
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
