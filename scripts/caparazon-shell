@@ -22,6 +22,48 @@ done
 
 export QT_SCALE_FACTOR="$scale"
 
+# Al inicio de sesión el socket de Wayland puede tardar: si Quickshell
+# arranca antes, muere con "no Qt platform plugin could be initialized" y
+# systemd reinicia la unit, dejando el arranque a medias.
+wait_for_wayland() {
+    runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    deadline=$(( $(date +%s) + 60 ))
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+        if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "$runtime/$WAYLAND_DISPLAY" ]; then
+            return 0
+        fi
+        if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+            for sock in "$runtime"/wayland-*; do
+                if [ -S "$sock" ]; then
+                    WAYLAND_DISPLAY="$(basename "$sock")"
+                    export WAYLAND_DISPLAY
+                fi
+            done
+        fi
+        sleep 0.2
+    done
+    return 0
+}
+
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -z "${DISPLAY:-}" ]; then
+    wait_for_wayland
+fi
+
+# niri deja su socket en el runtime dir. El servicio puede arrancar antes de
+# que la sesión lo importe en el entorno: sin él, el CLI responde como si la
+# sesión fuera de KDE y la barra se queda sin escritorios ni monitor
+# principal.
+if [ -z "${NIRI_SOCKET:-}" ]; then
+    runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    for sock in "$runtime"/niri.*.sock; do
+        if [ -S "$sock" ]; then
+            NIRI_SOCKET="$sock"
+            export NIRI_SOCKET
+            break
+        fi
+    done
+fi
+
 cli="$(command -v caparazon-wm 2>/dev/null || true)"
 if [ -z "$cli" ] && [ -x "$HOME/.local/bin/caparazon-wm" ]; then
     cli="$HOME/.local/bin/caparazon-wm"
@@ -49,33 +91,6 @@ case "$compositor" in
 esac
 
 export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-kde}"
-
-# Al inicio de sesión el socket de Wayland puede tardar: si Quickshell
-# arranca antes, muere con "no Qt platform plugin could be initialized" y
-# systemd reinicia la unit, dejando el arranque a medias.
-wait_for_wayland() {
-    runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-    deadline=$(( $(date +%s) + 60 ))
-    while [ "$(date +%s)" -lt "$deadline" ]; do
-        if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "$runtime/$WAYLAND_DISPLAY" ]; then
-            return 0
-        fi
-        if [ -z "${WAYLAND_DISPLAY:-}" ]; then
-            for sock in "$runtime"/wayland-*; do
-                if [ -S "$sock" ]; then
-                    WAYLAND_DISPLAY="$(basename "$sock")"
-                    export WAYLAND_DISPLAY
-                fi
-            done
-        fi
-        sleep 0.2
-    done
-    return 0
-}
-
-if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -z "${DISPLAY:-}" ]; then
-    wait_for_wayland
-fi
 
 # Bajo systemd la shell va en primer plano: systemd la gestiona y la puede
 # reiniciar. Fuera de systemd se daemoniza, como siempre.

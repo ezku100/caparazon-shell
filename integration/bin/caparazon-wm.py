@@ -67,6 +67,36 @@ def run(cmd: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProcess
     )
 
 
+def _discover_niri_socket() -> str:
+    """El socket de niri cuando el entorno no lo trae.
+
+    El servicio de la shell arranca al inicio de la sesión y a veces lo hace
+    antes de que niri importe NIRI_SOCKET en el entorno del gestor de systemd.
+    Sin esa variable el CLI se creería en KDE y devolvería el estado vacío:
+    ni escritorios ni monitor principal. niri deja su socket en el runtime
+    dir, así que se busca ahí. Poner la variable en os.environ hace que los
+    subprocesos siguientes (niri msg ...) ya la hereden.
+    """
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    try:
+        candidates = sorted(
+            Path(runtime).glob("niri.*.sock"),
+            key=lambda path: path.stat().st_mtime,
+            reverse=True,
+        )
+    except OSError:
+        return ""
+    for candidate in candidates:
+        try:
+            if not candidate.exists():
+                continue
+        except OSError:
+            continue
+        os.environ["NIRI_SOCKET"] = str(candidate)
+        return str(candidate)
+    return ""
+
+
 def detect_compositor() -> str:
     if os.environ.get("NIRI_SOCKET"):
         return "niri"
@@ -86,6 +116,10 @@ def detect_compositor() -> str:
         )
         if probe.returncode == 0:
             return "kwin"
+    # Sin NIRI_SOCKET en el entorno: el servicio de la shell pudo arrancar
+    # antes de que niri la importase. Se localiza el socket en el runtime
+    # dir para no responder como si la sesión fuera de KDE.
+    _discover_niri_socket()
     niri = shutil.which("niri")
     if niri:
         ver = run([niri, "msg", "version"], timeout=3.0)

@@ -179,6 +179,81 @@ def test_cli_file_exists() -> None:
     assert CLI.is_file(), f"falta {CLI}"
 
 
+# niri real necesita NIRI_SOCKET: sin él no responde. El socket se busca en
+# el runtime dir cuando el entorno no lo trae.
+FAKE_NIRI_NEEDS_SOCKET = """#!/bin/sh
+if [ -z "${NIRI_SOCKET:-}" ]; then
+    echo "niri: falta NIRI_SOCKET" >&2
+    exit 1
+fi
+case "$*" in
+    *"msg version"*)
+        echo "niri 25.11"
+        exit 0
+        ;;
+    *"msg --json workspaces"*)
+        echo '[{"id":1,"idx":1,"name":"1","output":"DP-1","is_active":true,"is_focused":true}]'
+        exit 0
+        ;;
+    *"msg --json windows"*)
+        echo '[]'
+        exit 0
+        ;;
+    *"msg --json outputs"*)
+        echo '{"DP-1":{"name":"DP-1","is_active":true,"is_focused":true,"active_mode":{"width":1920,"height":1080},"logical":{"x":0,"y":0,"width":1920,"height":1080}}}'
+        exit 0
+        ;;
+esac
+exit 0
+"""
+
+
+def _runtime_with_niri_socket(tmp_path: Path) -> str:
+    runtime = tmp_path / "runtime"
+    runtime.mkdir(exist_ok=True)
+    (runtime / "niri.wayland-1.123.sock").touch()
+    return str(runtime)
+
+
+def test_detect_finds_the_niri_socket_in_the_runtime_dir(tmp_path: Path) -> None:
+    """El servicio puede arrancar sin NIRI_SOCKET: niri se localiza igual."""
+    result = _run_cli(
+        ["detect"],
+        env_extra={"XDG_RUNTIME_DIR": _runtime_with_niri_socket(tmp_path)},
+        fake_bin={"busctl": FAKE_BUSCTL_FAIL, "niri": FAKE_NIRI_NEEDS_SOCKET},
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "niri"
+
+
+def test_workspaces_read_niri_without_the_socket_in_the_environment(
+    tmp_path: Path,
+) -> None:
+    """Sin NIRI_SOCKET los workspaces salían vacíos y la shell se rompía."""
+    result = _run_cli(
+        ["workspaces"],
+        env_extra={"XDG_RUNTIME_DIR": _runtime_with_niri_socket(tmp_path)},
+        fake_bin={"busctl": FAKE_BUSCTL_FAIL, "niri": FAKE_NIRI_NEEDS_SOCKET},
+    )
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["desktops"] == [{"pos": 0, "id": "1", "name": "1"}]
+    assert doc["focusedScreen"] == "DP-1"
+
+
+def test_primary_output_reads_niri_without_the_socket_in_the_environment(
+    tmp_path: Path,
+) -> None:
+    """El monitor principal también salía vacío: la barra iba a la pantalla."""
+    result = _run_cli(
+        ["primary-output"],
+        env_extra={"XDG_RUNTIME_DIR": _runtime_with_niri_socket(tmp_path)},
+        fake_bin={"busctl": FAKE_BUSCTL_FAIL, "niri": FAKE_NIRI_NEEDS_SOCKET},
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "DP-1"
+
+
 def test_detect_prefers_niri_socket() -> None:
     result = _run_cli(
         ["detect"],
