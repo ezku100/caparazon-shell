@@ -778,7 +778,7 @@ Item {
 
                 QuickTile {
                     width: (tileGrid.width - tileGrid.spacing) / 2
-                    enabled: root.hasWifi
+                    available: root.hasWifi
                     iconSource: IconResolver.firstOf([
                         "network-wireless-connected", "network-wireless"
                     ])
@@ -795,7 +795,7 @@ Item {
 
                 QuickTile {
                     width: (tileGrid.width - tileGrid.spacing) / 2
-                    enabled: root.hasBluetooth
+                    available: root.hasBluetooth
                     iconSource: IconResolver.firstOf([
                         "bluetooth-active", "bluetooth"
                     ])
@@ -813,7 +813,7 @@ Item {
 
                 QuickTile {
                     width: (tileGrid.width - tileGrid.spacing) / 2
-                    enabled: root.powerChoices.length > 0
+                    available: root.powerChoices.length > 0
                     iconSource: IconResolver.firstOf(
                         BarIcons.powerProfileNames(root.powerProfile))
                     title: "Energía"
@@ -827,7 +827,7 @@ Item {
 
                 QuickTile {
                     width: (tileGrid.width - tileGrid.spacing) / 2
-                    enabled: root.hasWifi || root.hasBluetooth
+                    available: root.hasWifi || root.hasBluetooth
                     iconSource: IconResolver.firstOf([
                         "airplane-mode", "network-offline"
                     ])
@@ -855,7 +855,7 @@ Item {
                     iconSource: IconResolver.firstOf(BarIcons.nightLightNames())
                     title: "Luz nocturna"
                     subtitle: root.nightLightSubtitle()
-                    enabled: root.nightLightAvailable
+                    available: root.nightLightAvailable
                     active: root.nightLightLevel === "soft"
                         || root.nightLightLevel === "medium"
                         || root.nightLightLevel === "strong"

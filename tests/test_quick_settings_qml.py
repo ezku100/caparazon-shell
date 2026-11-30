@@ -379,7 +379,7 @@ def test_the_night_light_tile_cycles_levels() -> None:
     assert '"nightlight", "--level", next' in contents
     assert '"nightlight", "--off"' in contents
     assert "Luz nocturna" in contents
-    assert "enabled: root.nightLightAvailable" in contents
+    assert "available: root.nightLightAvailable" in contents
     assert "BarIcons.nightLightNames()" in contents
 
 
@@ -405,7 +405,7 @@ def test_the_unavailable_cards_look_like_the_wifi_tile() -> None:
 
     assert "opacity: root.available ? 1 : 0.55" not in slider
     assert re.search(r"opacity: root\.available \? 1 : 0\.5\b", slider)
-    assert re.search(r"opacity: root\.enabled \? 1 : 0\.5\b", tile)
+    assert re.search(r"opacity: root\.available \? 1 : 0\.5\b", tile)
 
 
 def test_the_night_light_cli_errors_are_not_swallowed() -> None:
@@ -416,3 +416,25 @@ def test_the_night_light_cli_errors_are_not_swallowed() -> None:
     assert "stderr: StdioCollector" in query
     setter = contents[contents.index("id: nightLightSet"):contents.index("id: nightLightPoll")]
     assert "stderr: StdioCollector" in setter
+
+
+def test_an_unavailable_tile_is_not_painted_as_active() -> None:
+    """Sin backend la cápsula se apaga: el "No disponible" se ve como el WiFi."""
+    contents = TILE.read_text(encoding="utf-8")
+
+    assert "readonly property bool accented: root.active && root.available" in contents
+    assert "color: root.accented" in contents
+    assert "opacity: root.available ? 1 : 0.5" in contents
+
+
+def test_the_panel_marks_the_unavailable_tiles_with_available() -> None:
+    """El panel declara la disponibilidad; el componente la pinta y la bloquea."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "available: root.hasWifi" in contents
+    assert "available: root.hasBluetooth" in contents
+    assert "available: root.powerChoices.length > 0" in contents
+    assert "available: root.hasWifi || root.hasBluetooth" in contents
+    assert "available: root.nightLightAvailable" in contents
+    assert "enabled: root.hasWifi" not in contents
+    assert "enabled: root.nightLightAvailable" not in contents
