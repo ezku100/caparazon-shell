@@ -860,11 +860,9 @@ Item {
         ? root.albumArt
         : profile.avatarSource
 
-    // La tile normal es un rectángulo pequeño: dos cuadrados de 64. Si el
-    // panel es más estrecho, la tile se encoge para que quepan las cuatro
-    // columnas sin desbordar.
-    readonly property int miniTileWidth: Math.min(
-        128, Math.floor((body.width - 3 * 8) / 4))
+    // Las mini-tiles reparten el ancho de la categoría en cuatro columnas:
+    // sin tope fijo, cada una ocupa lo que le toca del espacio completo.
+    readonly property real miniTileWidth: (body.width - 3 * 8) / 4
 
     // ── Contenido ─────────────────────────────────────────────────────
     Flickable {
@@ -1176,94 +1174,13 @@ Item {
             // ── Tarjetas ───────────────────────────────────────────────
             Column {
                 id: tileBlock
-                width: 4 * root.miniTileWidth + 3 * 8
-                anchors.left: parent.left
+                width: parent.width
                 spacing: 8
 
-                Grid {
-                    id: miniGrid
-                    columns: 4
-                    spacing: 8
-
-                    QuickMiniTile {
-                        iconSource: IconResolver.firstOf([
-                            "preferences-desktop-theme", "applications-graphics"
-                        ])
-                        title: "Estilo"
-                        stateText: StyleCycle.label(ThemeStyle.style)
-                        onActivated: root.cycleStyle()
-                    }
-
-                    QuickMiniTile {
-                        available: root.powerChoices.length > 0
-                        iconSource: IconResolver.firstOf(
-                            BarIcons.powerProfileNames(root.powerProfile))
-                        title: "Energía"
-                        stateText: root.powerProfile
-                        active: root.powerProfile === "performance"
-                        onActivated: root.cyclePowerProfile()
-                    }
-
-                    QuickMiniTile {
-                        available: root.hasWifi || root.hasBluetooth
-                        iconSource: IconResolver.firstOf([
-                            "airplane-mode", "network-offline"
-                        ])
-                        title: "Modo avión"
-                        active: root.airplaneActive
-                        onActivated: root.toggleAirplane()
-                    }
-
-                    QuickMiniTile {
-                        iconSource: IconResolver.firstOf([
-                            "preferences-desktop-screensaver", "video-keep-on"
-                        ])
-                        title: "Despierto"
-                            active: root.keepAwake
-                        onActivated: root.toggleKeepAwake()
-                    }
-
-                    QuickMiniTile {
-                        iconSource: IconResolver.firstOf(BarIcons.nightLightNames())
-                        title: "Luz nocturna"
-                        stateText: root.nightLightShortState()
-                        available: root.nightLightAvailable
-                        active: root.nightLightLevel === "soft"
-                            || root.nightLightLevel === "medium"
-                            || root.nightLightLevel === "strong"
-                        onActivated: root.cycleNightLight()
-                    }
-
-                    QuickMiniTile {
-                        iconSource: IconResolver.firstOf([
-                            "notification-disabled", "do-not-disturb"
-                        ])
-                        title: "No molestar"
-                            active: root.doNotDisturb
-                        onActivated: root.toggleDoNotDisturb()
-                    }
-
-                    QuickMiniTile {
-                        iconSource: IconResolver.firstOf([
-                            "applets-screenshooter", "camera-photo"
-                        ])
-                        title: "Captura"
-                        onActivated: root.takeScreenshot()
-                    }
-
-                    QuickMiniTile {
-                        iconSource: IconResolver.firstOf([
-                            "system-shutdown", "preferences-system-power"
-                        ])
-                        title: "Sesión"
-                        onActivated: root.powerRequested()
-                    }
-
-                }
-
-                // Las tiles con desplegable van debajo, a media anchura
+                // Las tiles con desplegable van arriba, a un tercio del ancho
                 // cada una: sus menús salen justo debajo de ellas.
                 Row {
+                    id: wideTilesRow
                     width: parent.width
                     spacing: 8
 
@@ -1310,6 +1227,45 @@ Item {
                                     checkSource: root.checkIcon
                                     onScanRequested: root.scanBluetooth()
                                     onActivated: (device) => root.toggleBluetoothDevice(device)
+                                }
+                            }
+                        }
+                    }
+
+                    // La red: con WiFi, el tile abre el desplegable con las
+                    // redes; sin WiFi, enciende y apaga la conexión por cable.
+                    Column {
+                        width: (parent.width - 2 * parent.spacing) / 3
+                        spacing: 8
+
+                        QuickTile {
+                            width: parent.width
+                            available: root.hasWifi || root.hasWired
+                            iconSource: root.networkIcon()
+                            title: root.networkTitle()
+                            subtitle: root.networkSubtitle()
+                            active: root.networkActive()
+                            expandable: root.hasWifi
+                            expanded: root.networkMenuOpen
+                            chevronSource: root.chevronIcon
+                            onToggled: root.networkMenuOpen = !root.networkMenuOpen
+                            onActivated: root.toggleNetworkTile()
+                        }
+
+                        ExpandableBlock {
+                            id: networkMenuBlock
+                            width: parent.width
+                            expanded: root.networkMenuOpen
+
+                            Column {
+                                width: parent.width
+                                spacing: 8
+
+                                WifiNetworkMenu {
+                                    width: parent.width
+                                    networks: root.wifiNetworks
+                                    checkSource: root.checkIcon
+                                    onActivated: (network) => root.toggleNetwork(network)
                                 }
                             }
                         }
@@ -1461,45 +1417,97 @@ Item {
                             }
                         }
                     }
+                }
 
-                    // La red: con WiFi, el tile abre el desplegable con las
-                    // redes; sin WiFi, enciende y apaga la conexión por cable.
-                    Column {
-                        width: (parent.width - 2 * parent.spacing) / 3
-                        spacing: 8
+                // Y debajo las pequeñas, en cuatro columnas que reparten el
+                // mismo ancho que la tarjeta y los sliders de arriba.
+                Grid {
+                    id: miniGrid
+                    columns: 4
+                    spacing: 8
 
-                        QuickTile {
-                            width: parent.width
-                            available: root.hasWifi || root.hasWired
-                            iconSource: root.networkIcon()
-                            title: root.networkTitle()
-                            subtitle: root.networkSubtitle()
-                            active: root.networkActive()
-                            expandable: root.hasWifi
-                            expanded: root.networkMenuOpen
-                            chevronSource: root.chevronIcon
-                            onToggled: root.networkMenuOpen = !root.networkMenuOpen
-                            onActivated: root.toggleNetworkTile()
-                        }
-
-                        ExpandableBlock {
-                            id: networkMenuBlock
-                            width: parent.width
-                            expanded: root.networkMenuOpen
-
-                            Column {
-                                width: parent.width
-                                spacing: 8
-
-                                WifiNetworkMenu {
-                                    width: parent.width
-                                    networks: root.wifiNetworks
-                                    checkSource: root.checkIcon
-                                    onActivated: (network) => root.toggleNetwork(network)
-                                }
-                            }
-                        }
+                    QuickMiniTile {
+                        width: root.miniTileWidth
+                        iconSource: IconResolver.firstOf([
+                            "preferences-desktop-theme", "applications-graphics"
+                        ])
+                        title: "Estilo"
+                        stateText: StyleCycle.label(ThemeStyle.style)
+                        onActivated: root.cycleStyle()
                     }
+
+                    QuickMiniTile {
+                        width: root.miniTileWidth
+                        available: root.powerChoices.length > 0
+                        iconSource: IconResolver.firstOf(
+                            BarIcons.powerProfileNames(root.powerProfile))
+                        title: "Energía"
+                        stateText: root.powerProfile
+                        active: root.powerProfile === "performance"
+                        onActivated: root.cyclePowerProfile()
+                    }
+
+                    QuickMiniTile {
+                        width: root.miniTileWidth
+                        available: root.hasWifi || root.hasBluetooth
+                        iconSource: IconResolver.firstOf([
+                            "airplane-mode", "network-offline"
+                        ])
+                        title: "Modo avión"
+                        active: root.airplaneActive
+                        onActivated: root.toggleAirplane()
+                    }
+
+                    QuickMiniTile {
+                        width: root.miniTileWidth
+                        iconSource: IconResolver.firstOf([
+                            "preferences-desktop-screensaver", "video-keep-on"
+                        ])
+                        title: "Despierto"
+                            active: root.keepAwake
+                        onActivated: root.toggleKeepAwake()
+                    }
+
+                    QuickMiniTile {
+                        width: root.miniTileWidth
+                        iconSource: IconResolver.firstOf(BarIcons.nightLightNames())
+                        title: "Luz nocturna"
+                        stateText: root.nightLightShortState()
+                        available: root.nightLightAvailable
+                        active: root.nightLightLevel === "soft"
+                            || root.nightLightLevel === "medium"
+                            || root.nightLightLevel === "strong"
+                        onActivated: root.cycleNightLight()
+                    }
+
+                    QuickMiniTile {
+                        width: root.miniTileWidth
+                        iconSource: IconResolver.firstOf([
+                            "notification-disabled", "do-not-disturb"
+                        ])
+                        title: "No molestar"
+                            active: root.doNotDisturb
+                        onActivated: root.toggleDoNotDisturb()
+                    }
+
+                    QuickMiniTile {
+                        width: root.miniTileWidth
+                        iconSource: IconResolver.firstOf([
+                            "applets-screenshooter", "camera-photo"
+                        ])
+                        title: "Captura"
+                        onActivated: root.takeScreenshot()
+                    }
+
+                    QuickMiniTile {
+                        width: root.miniTileWidth
+                        iconSource: IconResolver.firstOf([
+                            "system-shutdown", "preferences-system-power"
+                        ])
+                        title: "Sesión"
+                        onActivated: root.powerRequested()
+                    }
+
                 }
             }
 

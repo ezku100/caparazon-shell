@@ -374,8 +374,48 @@ def test_the_style_tile_replaces_the_wifi_one_in_the_grid() -> None:
     assert "stateText: StyleCycle.label(ThemeStyle.style)" in contents
     assert "onActivated: root.cycleStyle()" in contents
     # El WiFi ya no está en la rejilla: vive en la fila de las anchas.
-    grid = contents[contents.index("id: miniGrid"):contents.index("// Las tiles con desplegable")]
+    grid = contents[contents.index("id: miniGrid"):]
     assert "title: \"WiFi\"" not in grid
+
+
+def test_the_wide_tiles_go_above_the_small_grid() -> None:
+    """Las tres tiles grandes abren la categoría; las pequeñas van debajo."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "id: wideTilesRow" in contents
+    assert contents.index("id: wideTilesRow") < contents.index("id: miniGrid")
+
+
+def test_the_wide_tiles_keep_their_order() -> None:
+    """Bluetooth, red y grabación, en ese orden."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert contents.index('title: "Bluetooth"') < contents.index(
+        "title: root.networkTitle()")
+    assert contents.index("title: root.networkTitle()") < contents.index(
+        'title: "Grabación"')
+
+
+def test_the_tiles_fill_the_width_of_the_category() -> None:
+    """El bloque de tiles ocupa lo mismo que la tarjeta y los sliders."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    block = re.search(r"id: tileBlock\s*\n\s*width: ([^\n]+)", contents)
+    assert block is not None
+    assert block.group(1).strip() == "parent.width"
+
+
+def test_the_small_tiles_share_the_width_without_a_cap() -> None:
+    """Las cuatro columnas reparten el ancho entero: sin tope de 128."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    width = re.search(
+        r"readonly property (?:int|real) miniTileWidth: ([^\n]+)", contents)
+    assert width is not None
+    assert "body.width" in width.group(1)
+    assert "Math.min" not in width.group(1)
+    # Y cada mini-tile toma el ancho de su columna.
+    assert contents.count("width: root.miniTileWidth") == 8
 
 
 def test_the_network_tile_shows_the_wifi_or_the_wired_connection() -> None:
@@ -410,12 +450,16 @@ def test_the_wifi_menu_lists_the_networks_and_connects_to_them() -> None:
 
 
 def test_the_dropdowns_stay_under_their_own_tile() -> None:
-    """El menú de Bluetooth y las opciones de grabación van en su columna."""
+    """Cada menú desplegable va debajo de su propia tile, en su columna."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.index("id: miniGrid") < contents.index("id: bluetoothMenuBlock")
-    assert contents.index("id: bluetoothMenuBlock") < contents.index("id: recordOptionsBlock")
-    assert contents.index("id: recordOptionsBlock") < contents.index("id: networkMenuBlock")
+    row = contents[contents.index("id: wideTilesRow"):contents.index("id: miniGrid")]
+    assert row.index('title: "Bluetooth"') < row.index("id: bluetoothMenuBlock")
+    assert row.index("title: root.networkTitle()") < row.index("id: networkMenuBlock")
+    assert row.index('title: "Grabación"') < row.index("id: recordOptionsBlock")
+    # Y las columnas van en el mismo orden que sus tiles.
+    assert row.index("id: bluetoothMenuBlock") < row.index("id: networkMenuBlock")
+    assert row.index("id: networkMenuBlock") < row.index("id: recordOptionsBlock")
 
 
 def test_the_profile_card_is_as_tall_as_the_sliders() -> None:
