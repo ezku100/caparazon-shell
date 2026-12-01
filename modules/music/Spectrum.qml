@@ -148,39 +148,29 @@ Item {
 
 
     // ── Modo onda ─────────────────────────────────────────────────────
-    // El relleno y el trazo van en Shapes separados: en el mismo Shape el
-    // relleno se dibujaba por encima de la onda y la tapaba a medias.
-    // Con el renderer geométrico (el de serie) el relleno sigue la misma
-    // polilínea que el trazo, así que la abarca entera.
-    Shape {
-        id: waveFillShape
-        anchors.fill: parent
-        visible: root.waveStyle && root.hasActivity
-
-        ShapePath {
-            fillColor: Qt.alpha(Theme.m3Primary, 0.08)
-
-            PathPolyline {
-                path: root.waveFill
-            }
-        }
-    }
-
+    // Una sola ShapePath con relleno y trazo: así el relleno sigue
+    // exactamente la misma curva que la onda y no se sale de ella. Con el
+    // renderer de curvas la onda sale redondeada y no lineal; el renderer
+    // de geometría unía los puntos en línea recta.
     Shape {
         id: wave
         anchors.fill: parent
         // Sin actividad no se dibuja: una onda plana en el fondo parece un
         // fallo de pintada.
         visible: root.waveStyle && root.hasActivity
+        preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
+            // El relleno es casi transparente: el color de acento del tema
+            // es un lila pálido y con más alfa parecía un fondo blanco.
+            fillColor: Qt.alpha(Theme.m3Primary, 0.05)
             strokeColor: Theme.m3Primary
             strokeWidth: 1.5
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
 
             PathPolyline {
-                path: root.waveStroke
+                path: root.waveFill
             }
         }
     }

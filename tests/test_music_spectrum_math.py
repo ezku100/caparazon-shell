@@ -94,15 +94,15 @@ def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
     assert "readonly property list<point> waveFill" in spectrum
     assert "path: root.waveStroke" in spectrum
     assert "path: root.waveFill" in spectrum
-    # Relleno y trazo en Shapes separados: en el mismo, el relleno tapaba la
-    # onda a medias.
-    assert "id: waveFillShape" in spectrum
-    assert "id: wave" in spectrum
-    # Con el renderer de serie el relleno sigue la misma polilínea que el
-    # trazo y la abarca entera.
-    assert "preferredRendererType" not in spectrum
-    # El color de énfasis del tema y algo más de transparencia.
-    assert "Qt.alpha(Theme.m3Primary, 0.08)" in spectrum
+    # Una sola ShapePath con relleno y trazo: el relleno sigue la misma
+    # curva que la onda y no se sale de ella.
+    assert "id: waveFillShape" not in spectrum
+    assert "preferredRendererType: Shape.CurveRenderer" in spectrum
+    assert "path: root.waveFill" in spectrum
+    # El color de énfasis del tema, con el relleno casi transparente: el
+    # acento del tema es un lila pálido y con más alfa parecía un fondo
+    # blanco.
+    assert "Qt.alpha(Theme.m3Primary, 0.05)" in spectrum
     assert "strokeColor: Theme.m3Primary" in spectrum
     # La curva se interpola para que salga redondeada.
     assert "const steps = (count - 1) * 2" in spectrum
