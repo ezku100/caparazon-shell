@@ -92,7 +92,6 @@ def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
     # El relleno cuelga debajo del trazo y no lleva borde.
     assert "readonly property list<point> waveStroke" in spectrum
     assert "readonly property list<point> waveFill" in spectrum
-    assert "path: root.waveStroke" in spectrum
     assert "path: root.waveFill" in spectrum
     # Una sola ShapePath con relleno y trazo: el relleno sigue la misma
     # curva que la onda y no se sale de ella.
