@@ -81,7 +81,7 @@ def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
     spectrum = SPECTRUM.read_text(encoding="utf-8")
 
     assert "property bool waveStyle: false" in spectrum
-    assert "readonly property list<point> wavePoints" in spectrum
+    assert "readonly property list<point> waveStroke" in spectrum
     assert "PathPolyline" in spectrum
     # Las barras se esconden en el modo onda.
     assert "visible: !root.waveStyle" in spectrum
@@ -89,7 +89,8 @@ def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
     assert "anchors.leftMargin: 14" not in spectrum
     assert "root.waveStyle && root.hasActivity" in spectrum
     assert "readonly property bool hasActivity" in spectrum
-    # El trazo va aparte del relleno: así no se ve ningún borde.
+    # Sólo el trazo de la onda: el relleno debajo parecía un fondo blanco.
     assert "readonly property list<point> waveStroke" in spectrum
     assert "path: root.waveStroke" in spectrum
-    assert "path: root.wavePoints" in spectrum
+    assert "fillColor" not in spectrum
+    assert "wavePoints" not in spectrum

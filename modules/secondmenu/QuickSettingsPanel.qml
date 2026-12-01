@@ -785,11 +785,7 @@ Item {
                 width: parent.width
                 spacing: 12
 
-                // ClippingRectangle y no Rectangle: en Qt Quick, `clip`
-                // recorta al rectángulo y no al radio, así que la carátula
-                // del fondo se salía por las esquinas. Éste sí recorta con
-                // el radio.
-                ClippingRectangle {
+                Rectangle {
                     id: userCard
                     width: 300
                     // La tarjeta ocupa lo mismo que los tres sliders: si el
@@ -841,12 +837,15 @@ Item {
                     }
 
                     // La onda del audio va detrás del perfil y de la hora,
-                    // pero por delante del fondo. Translúcida para no
-                    // competir con el texto.
+                    // pero por delante del fondo. Fuera de la máscara del
+                    // fondo para que llegue a todo el ancho: dentro, el radio
+                    // de la tarjeta la cortaba por las esquinas.
                     Spectrum {
                         id: cardWaves
-                        anchors.fill: parent
-                        anchors.margins: 8
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: parent.height / 2
                         waveStyle: true
                         active: root.active
                         playing: root.albumPlayer

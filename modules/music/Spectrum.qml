@@ -127,17 +127,6 @@ Item {
         return pts;
     }
 
-    // El relleno usa la misma curva cerrada por abajo; el borde recto no se
-    // ve porque ese trazo no lleva stroke.
-    readonly property list<point> wavePoints: {
-        const pts = root.waveStroke.slice();
-        if (pts.length < 2)
-            return pts;
-        pts.push(Qt.point(wave.width, wave.height));
-        pts.push(Qt.point(0, wave.height));
-        pts.push(pts[0]);
-        return pts;
-    }
 
     // ── Modo onda ─────────────────────────────────────────────────────
     Shape {
@@ -148,17 +137,8 @@ Item {
         visible: root.waveStyle && root.hasActivity
         preferredRendererType: Shape.CurveRenderer
 
-        // El relleno cierra por abajo, pero sin trazo: así no se ve ningún
-        // borde del gráfico, sólo la onda.
-        ShapePath {
-            fillColor: Qt.alpha(Theme.m3Primary, 0.16)
-
-            PathPolyline {
-                path: root.wavePoints
-            }
-        }
-
-        // El trazo es sólo la onda: nace del borde inferior y sube.
+        // Sólo el trazo de la onda. Con relleno la mancha de color bajo la
+        // curva parecía un fondo blanco tapando la carátula.
         ShapePath {
             strokeColor: Theme.m3Primary
             strokeWidth: 1.5

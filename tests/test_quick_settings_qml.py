@@ -432,6 +432,11 @@ def test_the_profile_card_has_the_audio_wave_behind() -> None:
     assert "waveStyle: true" in contents
     # Translúcida: no puede competir con el texto.
     assert "opacity: 0.4" in contents
+    # A todo el ancho de la tarjeta y a media altura, y fuera de la máscara
+    # del fondo: dentro, el radio la cortaba por las esquinas.
+    assert "anchors.left: parent.left" in contents
+    assert "anchors.right: parent.right" in contents
+    assert "height: parent.height / 2" in contents
     # Va después del fondo y antes del contenido de la tarjeta.
     assert contents.index("id: cardBackground") < contents.index("id: cardWaves")
     assert contents.index("id: cardWaves") < contents.index("id: userContent")
