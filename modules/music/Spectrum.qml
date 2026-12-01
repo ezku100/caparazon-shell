@@ -111,9 +111,9 @@ Item {
         return false;
     }
 
-    // Puntos de la onda: uno por banda, con el nivel suavizado. Se cierra
-    // por abajo para que el relleno forme la curva.
-    readonly property list<point> wavePoints: {
+    // La onda: un punto por banda, con el nivel suavizado. Los extremos
+    // tocan el borde inferior, de donde nace.
+    readonly property list<point> waveStroke: {
         const count = root.barCount;
         const pts = [];
         if (count < 2 || wave.width <= 0)
@@ -124,8 +124,17 @@ Item {
             const level = i < root.levels.length ? root.levels[i] : 0;
             pts.push(Qt.point((i * w) / (count - 1), h - level * h * 0.9));
         }
-        pts.push(Qt.point(w, h));
-        pts.push(Qt.point(0, h));
+        return pts;
+    }
+
+    // El relleno usa la misma curva cerrada por abajo; el borde recto no se
+    // ve porque ese trazo no lleva stroke.
+    readonly property list<point> wavePoints: {
+        const pts = root.waveStroke.slice();
+        if (pts.length < 2)
+            return pts;
+        pts.push(Qt.point(wave.width, wave.height));
+        pts.push(Qt.point(0, wave.height));
         pts.push(pts[0]);
         return pts;
     }
@@ -134,21 +143,30 @@ Item {
     Shape {
         id: wave
         anchors.fill: parent
-        anchors.bottomMargin: 6
         // Sin actividad no se dibuja: una onda plana en el fondo parece un
         // fallo de pintada.
         visible: root.waveStyle && root.hasActivity
         preferredRendererType: Shape.CurveRenderer
 
+        // El relleno cierra por abajo, pero sin trazo: así no se ve ningún
+        // borde del gráfico, sólo la onda.
+        ShapePath {
+            fillColor: Qt.alpha(Theme.m3Primary, 0.16)
+
+            PathPolyline {
+                path: root.wavePoints
+            }
+        }
+
+        // El trazo es sólo la onda: nace del borde inferior y sube.
         ShapePath {
             strokeColor: Theme.m3Primary
             strokeWidth: 1.5
-            fillColor: Qt.alpha(Theme.m3Primary, 0.16)
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
 
             PathPolyline {
-                path: root.wavePoints
+                path: root.waveStroke
             }
         }
     }

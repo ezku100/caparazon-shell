@@ -89,3 +89,7 @@ def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
     assert "anchors.leftMargin: 14" not in spectrum
     assert "root.waveStyle && root.hasActivity" in spectrum
     assert "readonly property bool hasActivity" in spectrum
+    # El trazo va aparte del relleno: así no se ve ningún borde.
+    assert "readonly property list<point> waveStroke" in spectrum
+    assert "path: root.waveStroke" in spectrum
+    assert "path: root.wavePoints" in spectrum
