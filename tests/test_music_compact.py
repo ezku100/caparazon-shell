@@ -20,6 +20,17 @@ def contents(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def test_the_cover_falls_back_to_the_profile_picture() -> None:
+    """Sin carátula del álbum, la portada es la imagen de perfil."""
+    panel = contents(MUSIC_PANEL)
+
+    assert "ProfileService {" in panel
+    assert "profile.avatarSource" in panel
+    assert "root.coverSource" in panel
+    # El cover pinta la fuente de reserva, no la carátula pelada.
+    assert "source: root.coverSource" in panel
+
+
 def test_the_settings_file_exists() -> None:
     """El modo se recuerda en un servicio propio."""
     assert MUSIC_SETTINGS.is_file()

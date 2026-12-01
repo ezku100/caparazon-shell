@@ -22,6 +22,11 @@ import "../music/ArtUrls.js" as ArtUrls
 Item {
     id: root
 
+    // ── Perfil del usuario ─────────────────────────────────────────────
+    ProfileService {
+        id: profile
+    }
+
     // ── Reproductor MPRIS ─────────────────────────────────────────────
     readonly property list<MprisPlayer> players: Mpris.players && Mpris.players.values ? Mpris.players.values : []
     readonly property list<MprisPlayer> candidates: {
@@ -114,6 +119,12 @@ Item {
     readonly property string artUrl: artIndex < artCandidates.length
         ? artCandidates[artIndex]
         : ""
+
+    // Sin carátula del álbum se usa la imagen de perfil, para que el panel
+    // de música nunca se quede sin portada.
+    readonly property string coverSource: root.artUrl !== ""
+        ? root.artUrl
+        : profile.avatarSource
 
     // Si una carátula no carga, se pasa a la siguiente.
     function artFailed(url) {
@@ -708,7 +719,7 @@ Item {
                             Image {
                                 id: coverImage
                                 anchors.fill: parent
-                                source: root.artUrl
+                                source: root.coverSource
                                 // Decodifica solo al tamaño que se pinta: el
                                 // arte nativo de 3000 px costaba ~36 MB por
                                 // carátula. 512 de tope cubre cualquier stage.
@@ -720,7 +731,7 @@ Item {
                                 smooth: true
                                 asynchronous: true
                                 cache: false
-                                visible: status === Image.Ready && root.artUrl !== ""
+                                visible: status === Image.Ready
 
                                 onStatusChanged: {
                                     if (status === Image.Error)
