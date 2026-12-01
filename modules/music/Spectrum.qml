@@ -112,7 +112,8 @@ Item {
     }
 
     // La onda: un punto por banda, con el nivel suavizado. Los extremos
-    // tocan el borde inferior, de donde nace.
+    // tocan el borde inferior, de donde nace. Se interpola el doble de
+    // puntos para que la curva quede redondeada y no angulosa.
     readonly property list<point> waveStroke: {
         const count = root.barCount;
         const pts = [];
@@ -120,10 +121,28 @@ Item {
             return pts;
         const w = wave.width;
         const h = wave.height;
-        for (let i = 0; i < count; ++i) {
-            const level = i < root.levels.length ? root.levels[i] : 0;
-            pts.push(Qt.point((i * w) / (count - 1), h - level * h * 0.9));
+        const steps = (count - 1) * 2;
+        for (let s = 0; s <= steps; ++s) {
+            const pos = s / 2;
+            const i = Math.floor(pos);
+            const frac = pos - i;
+            const a = i < root.levels.length ? root.levels[i] : 0;
+            const b = i + 1 < root.levels.length ? root.levels[i + 1] : a;
+            const level = a + (b - a) * frac;
+            pts.push(Qt.point((s * w) / steps, h - level * h * 0.9));
         }
+        return pts;
+    }
+
+    // El relleno es la misma onda cerrada por abajo: cuelga de la curva y
+    // no se ve ningún borde porque este trazo no lleva stroke.
+    readonly property list<point> waveFill: {
+        const pts = root.waveStroke.slice();
+        if (pts.length < 2)
+            return pts;
+        pts.push(Qt.point(wave.width, wave.height));
+        pts.push(Qt.point(0, wave.height));
+        pts.push(pts[0]);
         return pts;
     }
 
@@ -137,8 +156,17 @@ Item {
         visible: root.waveStyle && root.hasActivity
         preferredRendererType: Shape.CurveRenderer
 
-        // Sólo el trazo de la onda. Con relleno la mancha de color bajo la
-        // curva parecía un fondo blanco tapando la carátula.
+        // El relleno va debajo y sin trazo: si comparte trazo, el borde
+        // recto de abajo se veía y parecía un marco.
+        ShapePath {
+            fillColor: Qt.alpha(Theme.m3Primary, 0.12)
+
+            PathPolyline {
+                path: root.waveFill
+            }
+        }
+
+        // Y encima el trazo de la onda, con las puntas redondeadas.
         ShapePath {
             strokeColor: Theme.m3Primary
             strokeWidth: 1.5

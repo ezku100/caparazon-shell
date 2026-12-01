@@ -89,8 +89,10 @@ def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
     assert "anchors.leftMargin: 14" not in spectrum
     assert "root.waveStyle && root.hasActivity" in spectrum
     assert "readonly property bool hasActivity" in spectrum
-    # Sólo el trazo de la onda: el relleno debajo parecía un fondo blanco.
+    # El relleno cuelga debajo del trazo y no lleva borde.
     assert "readonly property list<point> waveStroke" in spectrum
+    assert "readonly property list<point> waveFill" in spectrum
     assert "path: root.waveStroke" in spectrum
-    assert "fillColor" not in spectrum
-    assert "wavePoints" not in spectrum
+    assert "path: root.waveFill" in spectrum
+    # La curva se interpola para que salga redondeada.
+    assert "const steps = (count - 1) * 2" in spectrum

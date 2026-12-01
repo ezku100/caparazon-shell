@@ -834,24 +834,24 @@ Item {
                             anchors.fill: parent
                             color: "#66000000"
                         }
-                    }
 
-                    // La onda del audio va detrás del perfil y de la hora,
-                    // pero por delante del fondo. Fuera de la máscara del
-                    // fondo para que llegue a todo el ancho: dentro, el radio
-                    // de la tarjeta la cortaba por las esquinas.
-                    Spectrum {
-                        id: cardWaves
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: parent.height / 2
-                        waveStyle: true
-                        active: root.active
-                        playing: root.albumPlayer
-                            ? root.albumPlayer.isPlaying
-                            : false
-                        opacity: 0.4
+                        // La onda del audio: por delante del fondo y detrás
+                        // del perfil y de la hora. Dentro de este recorte
+                        // para que el radio de la tarjeta no la deje
+                        // pintada fuera en las esquinas.
+                        Spectrum {
+                            id: cardWaves
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: parent.height / 2
+                            waveStyle: true
+                            active: root.active
+                            playing: root.albumPlayer
+                                ? root.albumPlayer.isPlaying
+                                : false
+                            opacity: 0.4
+                        }
                     }
 
                     Column {

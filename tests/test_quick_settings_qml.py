@@ -440,6 +440,9 @@ def test_the_profile_card_has_the_audio_wave_behind() -> None:
     # Va después del fondo y antes del contenido de la tarjeta.
     assert contents.index("id: cardBackground") < contents.index("id: cardWaves")
     assert contents.index("id: cardWaves") < contents.index("id: userContent")
+    # Y dentro del recorte con radio, para no salirse por las esquinas.
+    assert contents.index("id: cardWaves") < contents.index("id: userContent")
+    assert "radius: 28" in contents
 
 
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
