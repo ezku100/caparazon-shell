@@ -150,29 +150,39 @@ Item {
 
 
     // ── Modo onda ─────────────────────────────────────────────────────
-    // Relleno y trazo van en trazos separados del mismo Shape: el relleno
-    // se cierra por abajo con una recta, pero como no lleva trazo ese
-    // borde no se ve. El trazo dibuja sólo la onda, así que tampoco saca
-    // líneas rectas en los laterales.
+    // Relleno y trazo van en Shapes separados, no en dos ShapePath del
+    // mismo Shape: ahí el orden de dibujado no es el que se declara y el
+    // relleno se ponía encima de la onda tapándola. Como son dos Items
+    // hermanos, el de abajo se pinta primero.
+    //
+    // El relleno se cierra por abajo con una recta, pero como no lleva
+    // trazo ese borde no se ve. El trazo dibuja sólo la onda, así que
+    // tampoco saca líneas rectas en los laterales.
     Shape {
-        id: wave
+        id: waveFillShape
         anchors.fill: parent
-        // Sin actividad no se dibuja: una onda plana en el fondo parece un
-        // fallo de pintada.
         visible: root.waveStyle && root.hasActivity
 
-        // El relleno: la curva cerrada por abajo, del color de acento y
-        // translúcido.
         ShapePath {
-            fillColor: Qt.alpha(Theme.m3Primary, 0.12)
+            // El color de acento del tema, translúcido. El trazo se anula
+            // explícitamente: por defecto el ShapePath pinta un borde.
+            fillColor: Qt.alpha(Theme.m3Primary, 0.18)
+            strokeColor: "transparent"
 
             PathPolyline {
                 path: root.waveFill
             }
         }
+    }
 
-        // El trazo: sólo la onda.
+    Shape {
+        id: wave
+        anchors.fill: parent
+        visible: root.waveStyle && root.hasActivity
+
         ShapePath {
+            // Sólo la onda, en el color de acento. Sin relleno.
+            fillColor: "transparent"
             strokeColor: Theme.m3Primary
             strokeWidth: 1.5
             capStyle: ShapePath.RoundCap
