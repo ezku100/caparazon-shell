@@ -7,6 +7,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
+import "../profile"
 import "../../theme"
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons

@@ -3,6 +3,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
+import "../profile"
 import "../../theme"
 import "../icons"
 import "../music"

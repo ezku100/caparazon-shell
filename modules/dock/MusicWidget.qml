@@ -5,11 +5,17 @@ import QtQuick
 import QtQuick.Shapes
 import "../../theme"
 import "../music/ArtUrls.js" as ArtUrls
+import "../profile"
 
 // Widget compacto de reproducción dentro del dock.
 // El cover gira solo mientras el reproductor está reproduciendo.
 Item {
     id: root
+
+    // Perfil del usuario: si no hay carátula, su imagen hace de portada.
+    ProfileService {
+        id: profile
+    }
 
     // Se emite al pulsar la carátula o el título: el dock abre con esto el
     // menú secundario en la categoría Música.
@@ -103,6 +109,12 @@ Item {
     readonly property string artUrl: artIndex < artCandidates.length
         ? artCandidates[artIndex]
         : ""
+
+    // Sin carátula del álbum se usa la imagen de perfil, para que el widget
+    // no se quede con el nota musical.
+    readonly property string coverSource: root.artUrl !== ""
+        ? root.artUrl
+        : profile.avatarSource
     readonly property string trackTitle: player ? (player.trackTitle || "") : ""
     readonly property string trackArtist: player
         ? (player.trackArtist || player.identity || "")
@@ -233,7 +245,7 @@ Item {
                 Image {
                     id: coverImage
                     anchors.fill: parent
-                    source: root.artUrl
+                    source: root.coverSource
                     sourceSize.width: 34
                     sourceSize.height: 34
                     fillMode: Image.PreserveAspectCrop
@@ -242,7 +254,7 @@ Item {
                     // pistas distintas; sin caché no se queda la carátula vieja.
                     cache: false
                     mipmap: true
-                    visible: root.artUrl !== "" && status === Image.Ready
+                    visible: status === Image.Ready
 
                     onStatusChanged: {
                         if (status !== Image.Error)
@@ -267,7 +279,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    visible: !root.artUrl || coverImage.status !== Image.Ready
+                    visible: !coverImage.visible
                     text: "♪"
                     color: Theme.textDim
                     font.family: Theme.fontUI

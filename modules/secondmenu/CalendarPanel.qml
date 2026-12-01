@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Widgets
 import QtQuick
+import "../profile"
 import "../../theme"
 import "../icons"
 import "CalendarMath.js" as Cal

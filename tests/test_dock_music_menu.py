@@ -20,6 +20,16 @@ def contents(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def test_the_dock_cover_falls_back_to_the_profile_picture() -> None:
+    """Sin carátula del álbum, la del widget es la imagen de perfil."""
+    widget = contents(MUSIC_WIDGET)
+
+    assert 'import "../profile"' in widget
+    assert "profile.avatarSource" in widget
+    assert "root.coverSource" in widget
+    assert "source: root.coverSource" in widget
+
+
 def test_music_widget_emits_activated_signal() -> None:
     """El widget de música expone la señal activated para avisar de un clic."""
     assert "signal activated()" in contents(MUSIC_WIDGET)
