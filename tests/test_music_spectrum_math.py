@@ -19,6 +19,9 @@ HARNESS = REPOSITORY_ROOT / "tests" / "support" / "spectrum_math_harness.js"
 SPECTRUM_MATH = REPOSITORY_ROOT / "modules" / "music" / "SpectrumMath.js"
 
 
+SPECTRUM = REPOSITORY_ROOT / "modules" / "music" / "Spectrum.qml"
+
+
 @dataclass(frozen=True, slots=True)
 class SpectrumCase:
     """Resultado de un escenario del espectro."""
@@ -71,3 +74,14 @@ def test_the_spectrum_math_contract(case_id: str) -> None:
 def test_the_spectrum_math_module_exists() -> None:
     """La lógica del espectro vive en un módulo propio."""
     assert SPECTRUM_MATH.is_file()
+
+
+def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
+    """El modo onda dibuja una curva suave y esconde las barras."""
+    spectrum = SPECTRUM.read_text(encoding="utf-8")
+
+    assert "property bool waveStyle: false" in spectrum
+    assert "readonly property list<point> wavePoints" in spectrum
+    assert "PathPolyline" in spectrum
+    # Las barras se esconden en el modo onda.
+    assert "visible: !root.waveStyle" in spectrum

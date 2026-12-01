@@ -423,6 +423,20 @@ def test_the_clock_comes_before_the_avatar() -> None:
     assert contents.count("ClippingRectangle {") >= 2
 
 
+def test_the_profile_card_has_the_audio_wave_behind() -> None:
+    """La onda del audio va detrás del perfil y la hora, sobre el fondo."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert 'import "../music"' in contents
+    assert "id: cardWaves" in contents
+    assert "waveStyle: true" in contents
+    # Translúcida: no puede competir con el texto.
+    assert "opacity: 0.4" in contents
+    # Va después del fondo y antes del contenido de la tarjeta.
+    assert contents.index("id: cardBackground") < contents.index("id: cardWaves")
+    assert contents.index("id: cardWaves") < contents.index("id: userContent")
+
+
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
     contents = BUTTON.read_text(encoding="utf-8")
 

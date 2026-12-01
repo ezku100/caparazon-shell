@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Shapes
 import "../../theme"
 import "SpectrumMath.js" as SpectrumMath
 
@@ -24,6 +25,10 @@ Item {
     property bool playing: false
 
     property int barCount: SpectrumMath.BARS
+
+    // Modo onda: una curva suave en vez de barras. Se usa de fondo en la
+    // tarjeta de perfil, así que va translúcida.
+    property bool waveStyle: false
 
     // Niveles suavizados del último frame, de 0 a 1. Es `list<real>` y no
     // `property var` por el mismo motivo que la lista de bytes: guardado en
@@ -96,11 +101,54 @@ Item {
             root.barCount, SpectrumMath.ATTACK, SpectrumMath.RELEASE)
     }
 
+    // Puntos de la onda: uno por banda, con el nivel suavizado. Se cierra
+    // por abajo para que el relleno forme la curva.
+    readonly property list<point> wavePoints: {
+        const count = root.barCount;
+        const pts = [];
+        if (count < 2 || wave.width <= 0)
+            return pts;
+        const w = wave.width;
+        const h = wave.height;
+        for (let i = 0; i < count; ++i) {
+            const level = i < root.levels.length ? root.levels[i] : 0;
+            pts.push(Qt.point((i * w) / (count - 1), h - level * h * 0.9));
+        }
+        pts.push(Qt.point(w, h));
+        pts.push(Qt.point(0, h));
+        pts.push(pts[0]);
+        return pts;
+    }
+
+    // ── Modo onda ─────────────────────────────────────────────────────
+    Shape {
+        id: wave
+        anchors.fill: parent
+        anchors.leftMargin: 14
+        anchors.rightMargin: 14
+        anchors.bottomMargin: 8
+        visible: root.waveStyle
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: Theme.m3Primary
+            strokeWidth: 1.5
+            fillColor: Qt.alpha(Theme.m3Primary, 0.16)
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: root.wavePoints
+            }
+        }
+    }
+
     Row {
         anchors.fill: parent
         anchors.leftMargin: 16
         anchors.rightMargin: 16
         spacing: 3
+        visible: !root.waveStyle
 
         Repeater {
             model: root.barCount

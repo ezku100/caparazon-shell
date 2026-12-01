@@ -11,6 +11,7 @@ import "../profile"
 import "../../theme"
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
+import "../music"
 import "../music/ArtUrls.js" as ArtUrls
 import "./BluetoothDevice.js" as BluetoothDevice
 import "./Greeting.js" as Greeting
@@ -837,6 +838,21 @@ Item {
                             anchors.fill: parent
                             color: "#66000000"
                         }
+                    }
+
+                    // La onda del audio va detrás del perfil y de la hora,
+                    // pero por delante del fondo. Translúcida para no
+                    // competir con el texto.
+                    Spectrum {
+                        id: cardWaves
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        waveStyle: true
+                        active: root.active
+                        playing: root.albumPlayer
+                            ? root.albumPlayer.isPlaying
+                            : false
+                        opacity: 0.4
                     }
 
                     Column {
