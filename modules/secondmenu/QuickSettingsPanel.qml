@@ -15,6 +15,7 @@ import "../music"
 import "../music/ArtUrls.js" as ArtUrls
 import "./BluetoothDevice.js" as BluetoothDevice
 import "./Greeting.js" as Greeting
+import "./StyleCycle.js" as StyleCycle
 
 // Categoría "Configs rápidas" del menú secundario: cabecera con perfil y
 // reloj, sliders de volumen, micrófono y brillo, y tiles de las radios,
@@ -233,6 +234,13 @@ Item {
 
     function toggleWifi() {
         Networking.wifiEnabled = !Networking.wifiEnabled;
+    }
+
+    // ── Estilo ────────────────────────────────────────────────────────
+    // Cambiar de estilo con un toque: al siguiente disponible.
+    function cycleStyle() {
+        ThemeStyle.setAutoStyle(false);
+        ThemeStyle.setStyle(StyleCycle.next(ThemeStyle.style, ThemeStyle.styles));
     }
 
     function toggleBluetooth() {
@@ -1085,17 +1093,12 @@ Item {
                     spacing: 8
 
                     QuickMiniTile {
-                        available: root.hasWifi
                         iconSource: IconResolver.firstOf([
-                            "network-wireless-connected", "network-wireless"
+                            "preferences-desktop-theme", "applications-graphics"
                         ])
-                        title: "WiFi"
-                        stateText: root.wifiOn
-                            ? (root.wifiNetwork.length > 0
-                                ? root.wifiNetwork : "Sin red")
-                            : ""
-                        active: root.wifiOn
-                        onActivated: root.toggleWifi()
+                        title: "Estilo"
+                        stateText: StyleCycle.label(ThemeStyle.style)
+                        onActivated: root.cycleStyle()
                     }
 
                     QuickMiniTile {
@@ -1365,6 +1368,7 @@ Item {
                             }
                         }
                     }
+
                 }
             }
 

@@ -365,6 +365,18 @@ def test_the_panel_uses_the_small_tiles_for_the_ones_without_a_dropdown() -> Non
     assert "columns: 4" in contents
 
 
+def test_the_style_tile_replaces_the_wifi_one_in_the_grid() -> None:
+    """El cambio rápido de estilo ocupa el hueco que dejó el WiFi."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert 'title: "Estilo"' in contents
+    assert "stateText: StyleCycle.label(ThemeStyle.style)" in contents
+    assert "onActivated: root.cycleStyle()" in contents
+    # El WiFi ya no está en la rejilla: vive en la fila de las anchas.
+    grid = contents[contents.index("id: miniGrid"):contents.index("// Las tiles con desplegable")]
+    assert "title: \"WiFi\"" not in grid
+
+
 def test_the_dropdowns_stay_under_their_own_tile() -> None:
     """El menú de Bluetooth y las opciones de grabación van en su columna."""
     contents = PANEL.read_text(encoding="utf-8")
