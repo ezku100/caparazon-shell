@@ -85,3 +85,7 @@ def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
     assert "PathPolyline" in spectrum
     # Las barras se esconden en el modo onda.
     assert "visible: !root.waveStyle" in spectrum
+    # La onda va a todo el ancho y se oculta si no hay actividad.
+    assert "anchors.leftMargin: 14" not in spectrum
+    assert "root.waveStyle && root.hasActivity" in spectrum
+    assert "readonly property bool hasActivity" in spectrum

@@ -101,6 +101,16 @@ Item {
             root.barCount, SpectrumMath.ATTACK, SpectrumMath.RELEASE)
     }
 
+    // Hay actividad si alguna banda está por encima del suelo. Sin música
+    // los niveles caen a cero y la onda desaparece.
+    readonly property bool hasActivity: {
+        for (let i = 0; i < root.levels.length; ++i) {
+            if (root.levels[i] > 0.01)
+                return true;
+        }
+        return false;
+    }
+
     // Puntos de la onda: uno por banda, con el nivel suavizado. Se cierra
     // por abajo para que el relleno forme la curva.
     readonly property list<point> wavePoints: {
@@ -124,10 +134,10 @@ Item {
     Shape {
         id: wave
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        anchors.bottomMargin: 8
-        visible: root.waveStyle
+        anchors.bottomMargin: 6
+        // Sin actividad no se dibuja: una onda plana en el fondo parece un
+        // fallo de pintada.
+        visible: root.waveStyle && root.hasActivity
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
