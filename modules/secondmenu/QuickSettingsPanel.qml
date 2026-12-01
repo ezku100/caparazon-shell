@@ -815,7 +815,7 @@ Item {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             smooth: true
-                            opacity: 0.75
+                            opacity: 0.95
                             layer.enabled: true
                             layer.effect: MultiEffect {
                                 blurEnabled: true
@@ -828,11 +828,11 @@ Item {
                             }
                         }
 
-                        // Oscurecimiento: el texto tiene que leerse sobre la
-                        // foto.
+                        // Oscurecimiento: sólo lo justo para que el texto
+                        // se lea sobre la foto sin taparla.
                         Rectangle {
                             anchors.fill: parent
-                            color: "#66000000"
+                            color: "#3D000000"
                         }
 
                         // La onda del audio: por delante del fondo y detrás

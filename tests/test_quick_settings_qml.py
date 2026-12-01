@@ -400,8 +400,8 @@ def test_the_profile_card_uses_the_album_cover_blurred() -> None:
     assert 'import "../music/ArtUrls.js" as ArtUrls' in contents
     assert "root.cardBackgroundSource" in contents
     assert "blurEnabled: true" in contents
-    # Un oscurecimiento ligero para que el texto resalte.
-    assert '"#66000000"' in contents
+    # Un oscurecimiento ligero para que el texto resalte sin tapar la foto.
+    assert '"#3D000000"' in contents
 
 
 def test_the_clock_comes_before_the_avatar() -> None:

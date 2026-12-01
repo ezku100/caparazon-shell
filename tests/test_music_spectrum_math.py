@@ -93,15 +93,14 @@ def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
     assert "readonly property list<point> waveStroke" in spectrum
     assert "readonly property list<point> waveFill" in spectrum
     assert "path: root.waveFill" in spectrum
-    # Una sola ShapePath con relleno y trazo: el relleno sigue la misma
-    # curva que la onda y no se sale de ella.
-    assert "id: waveFillShape" not in spectrum
-    assert "preferredRendererType: Shape.CurveRenderer" in spectrum
+    # Relleno y trazo en trazos separados: el relleno se cierra por abajo
+    # pero sin trazo, y el trazo dibuja sólo la onda. Así no se ven bordes
+    # rectos ni abajo ni en los laterales.
     assert "path: root.waveFill" in spectrum
-    # El color de énfasis del tema, con el relleno casi transparente: el
-    # acento del tema es un lila pálido y con más alfa parecía un fondo
-    # blanco.
-    assert "Qt.alpha(Theme.m3Primary, 0.05)" in spectrum
+    assert "path: root.waveStroke" in spectrum
+    # El relleno y el trazo usan el color de acento del tema.
+    assert "Qt.alpha(Theme.m3Primary, 0.12)" in spectrum
     assert "strokeColor: Theme.m3Primary" in spectrum
-    # La curva se interpola para que salga redondeada.
-    assert "const steps = (count - 1) * 2" in spectrum
+    # La curva se suaviza con Catmull-Rom: con el renderer de geometría los
+    # puntos se unían en línea recta y la onda no salía redondeada.
+    assert "SpectrumMath.smoothCurve(levels, 6)" in spectrum

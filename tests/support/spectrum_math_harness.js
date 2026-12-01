@@ -37,6 +37,7 @@ const {
     smooth,
     nextLevels,
     mixColor,
+    smoothCurve,
 } = context;
 
 // Redondea para comparar floats sin que 0.4500000000000001 rompa el caso.
@@ -68,6 +69,39 @@ const cases = [
         detail: "un byte a 255 es nivel uno",
         run: () => levelFromByte(255),
         expected: 1,
+    },
+    {
+        id: "curve-ends",
+        detail: "la curva suave empieza y acaba en los valores dados",
+        run: () => {
+            const curve = smoothCurve([0, 1, 0], 8);
+            return rounded(curve[0]) + ":" + rounded(curve[curve.length - 1]);
+        },
+        expected: "0:0",
+    },
+    {
+        id: "curve-passes-through",
+        detail: "la curva suave pasa por los puntos que le dan",
+        run: () => {
+            const curve = smoothCurve([0, 0.5, 1], 4);
+            // El punto central cae en el tramo, no en un extremo.
+            const middle = curve[Math.floor(curve.length / 2)];
+            return middle > 0.2 && middle < 0.8;
+        },
+        expected: true,
+    },
+    {
+        id: "curve-clamped",
+        detail: "la curva suave no se sale del rango 0..1",
+        run: () => smoothCurve([0, 1, 0, 1], 16)
+            .every((v) => v >= 0 && v <= 1),
+        expected: true,
+    },
+    {
+        id: "curve-empty",
+        detail: "sin niveles la curva está vacía",
+        run: () => smoothCurve([], 8).length,
+        expected: 0,
     },
     {
         id: "byte-mid",

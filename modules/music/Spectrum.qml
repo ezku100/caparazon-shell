@@ -111,25 +111,27 @@ Item {
         return false;
     }
 
-    // La onda: un punto por banda, con el nivel suavizado. Los extremos
-    // tocan el borde inferior, de donde nace. Se interpola el doble de
-    // puntos para que la curva quede redondeada y no angulosa.
+    // La onda: la curva de los niveles, suavizada con Catmull-Rom para que
+    // salga redondeada. Los extremos tocan el borde inferior, de donde nace.
     readonly property list<point> waveStroke: {
-        const count = root.barCount;
         const pts = [];
-        if (count < 2 || wave.width <= 0)
+        if (root.barCount < 2 || wave.width <= 0)
             return pts;
+
+        // Los niveles que falten cuentan como cero.
+        const levels = [];
+        for (let i = 0; i < root.barCount; ++i)
+            levels.push(i < root.levels.length ? root.levels[i] : 0);
+
+        const curve = SpectrumMath.smoothCurve(levels, 6);
+        if (curve.length < 2)
+            return pts;
+
         const w = wave.width;
         const h = wave.height;
-        const steps = (count - 1) * 2;
-        for (let s = 0; s <= steps; ++s) {
-            const pos = s / 2;
-            const i = Math.floor(pos);
-            const frac = pos - i;
-            const a = i < root.levels.length ? root.levels[i] : 0;
-            const b = i + 1 < root.levels.length ? root.levels[i + 1] : a;
-            const level = a + (b - a) * frac;
-            pts.push(Qt.point((s * w) / steps, h - level * h * 0.9));
+        for (let i = 0; i < curve.length; ++i) {
+            pts.push(Qt.point(
+                (i * w) / (curve.length - 1), h - curve[i] * h * 0.9));
         }
         return pts;
     }
@@ -148,29 +150,36 @@ Item {
 
 
     // ── Modo onda ─────────────────────────────────────────────────────
-    // Una sola ShapePath con relleno y trazo: así el relleno sigue
-    // exactamente la misma curva que la onda y no se sale de ella. Con el
-    // renderer de curvas la onda sale redondeada y no lineal; el renderer
-    // de geometría unía los puntos en línea recta.
+    // Relleno y trazo van en trazos separados del mismo Shape: el relleno
+    // se cierra por abajo con una recta, pero como no lleva trazo ese
+    // borde no se ve. El trazo dibuja sólo la onda, así que tampoco saca
+    // líneas rectas en los laterales.
     Shape {
         id: wave
         anchors.fill: parent
         // Sin actividad no se dibuja: una onda plana en el fondo parece un
         // fallo de pintada.
         visible: root.waveStyle && root.hasActivity
-        preferredRendererType: Shape.CurveRenderer
 
+        // El relleno: la curva cerrada por abajo, del color de acento y
+        // translúcido.
         ShapePath {
-            // El relleno es casi transparente: el color de acento del tema
-            // es un lila pálido y con más alfa parecía un fondo blanco.
-            fillColor: Qt.alpha(Theme.m3Primary, 0.05)
+            fillColor: Qt.alpha(Theme.m3Primary, 0.12)
+
+            PathPolyline {
+                path: root.waveFill
+            }
+        }
+
+        // El trazo: sólo la onda.
+        ShapePath {
             strokeColor: Theme.m3Primary
             strokeWidth: 1.5
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
 
             PathPolyline {
-                path: root.waveFill
+                path: root.waveStroke
             }
         }
     }

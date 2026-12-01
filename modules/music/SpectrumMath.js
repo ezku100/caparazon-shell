@@ -147,3 +147,54 @@ function mixColor(from, to, index, count) {
         a: start.a + (end.a - start.a) * ratio,
     };
 }
+
+// Curva suave para la onda del fondo. Interpola los niveles con una spline
+// de Catmull-Rom: pasa por los puntos y sale redondeada, sin los ángulos
+// que deja unir el renderer de geometría. Se recorta a 0..1 para que la
+// onda no se salga de la tarjeta.
+function smoothCurve(values, samples) {
+    const out = [];
+    const list = values || [];
+    const n = list.length;
+    if (n === 0)
+        return out;
+
+    const steps = Math.max(1, Math.floor(Number(samples) || 1));
+
+    if (n === 1) {
+        for (let i = 0; i <= steps; ++i)
+            out.push(clamp01(list[0]));
+        return out;
+    }
+
+    for (let i = 0; i < n - 1; ++i) {
+        const p0 = list[Math.max(0, i - 1)];
+        const p1 = list[i];
+        const p2 = list[i + 1];
+        const p3 = list[Math.min(n - 1, i + 2)];
+        for (let s = 0; s < steps; ++s) {
+            const t = s / steps;
+            const t2 = t * t;
+            const t3 = t2 * t;
+            const value = 0.5 * ((2 * p1)
+                + (-p0 + p2) * t
+                + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+            out.push(clamp01(value));
+        }
+    }
+    out.push(clamp01(list[n - 1]));
+    return out;
+}
+
+// Un valor dentro del rango 0..1.
+function clamp01(value) {
+    const v = Number(value);
+    if (!isFinite(v))
+        return 0;
+    if (v < 0)
+        return 0;
+    if (v > 1)
+        return 1;
+    return v;
+}
