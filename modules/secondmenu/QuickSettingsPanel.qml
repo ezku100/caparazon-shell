@@ -16,6 +16,7 @@ import "../music/ArtUrls.js" as ArtUrls
 import "./BluetoothDevice.js" as BluetoothDevice
 import "./Greeting.js" as Greeting
 import "./StyleCycle.js" as StyleCycle
+import "./WifiNetworks.js" as WifiNetworks
 
 // Categoría "Configs rápidas" del menú secundario: cabecera con perfil y
 // reloj, sliders de volumen, micrófono y brillo, y tiles de las radios,
@@ -64,6 +65,7 @@ Item {
     // Un clic recorre apagada → suave → media → fuerte (como el perfil).
     readonly property var nightLightChoices: ["off", "soft", "medium", "strong"]
     property bool bluetoothMenuOpen: false
+    property bool networkMenuOpen: false
     property string nightLightLevel: ""
     // Nivel pedido que todavía no ha llegado al compositor: si se pulsa otra
     // vez mientras se aplica, aquí espera su turno en vez de perderse.
@@ -126,9 +128,34 @@ Item {
             ? root.wifiDevice.networks.values : [];
         for (let i = 0; i < networks.length; ++i) {
             if (networks[i].connected)
-                return networks[i].name;
+                return WifiNetworks.connectedName(networks[i]);
         }
         return "";
+    }
+
+    // La conexión por cable, para cuando no hay WiFi.
+    readonly property var wiredDevice: {
+        for (let i = 0; i < root.devices.length; ++i) {
+            if (root.devices[i].type === DeviceType.Wired)
+                return root.devices[i];
+        }
+        return null;
+    }
+    readonly property bool hasWired: root.wiredDevice !== null
+    readonly property bool wiredConnected: root.wiredDevice
+        ? root.wiredDevice.connected : false
+    readonly property var wiredNetwork: {
+        if (!root.wiredDevice || !root.wiredDevice.networks)
+            return null;
+        const networks = root.wiredDevice.networks.values;
+        return networks.length > 0 ? networks[0] : null;
+    }
+
+    // Las redes WiFi que ve el dispositivo.
+    readonly property var wifiNetworks: {
+        if (!root.wifiDevice || !root.wifiDevice.networks)
+            return [];
+        return root.wifiDevice.networks.values;
     }
 
     readonly property int bluetoothCount: {
@@ -234,6 +261,72 @@ Item {
 
     function toggleWifi() {
         Networking.wifiEnabled = !Networking.wifiEnabled;
+    }
+
+    // ── Red ───────────────────────────────────────────────────────────
+    // El tile de red muestra el WiFi si lo hay; si no, la conexión por
+    // cable, que se enciende y se apaga.
+    function networkTitle() {
+        return root.hasWifi ? "WiFi" : "Red";
+    }
+
+    function networkSubtitle() {
+        if (root.hasWifi) {
+            if (!root.wifiOn)
+                return "";
+            return root.wifiNetwork.length > 0 ? root.wifiNetwork : "Sin red";
+        }
+        if (!root.hasWired)
+            return "";
+        return root.wiredConnected ? "Conectado" : "Sin conexión";
+    }
+
+    function networkIcon() {
+        if (root.hasWifi) {
+            return IconResolver.firstOf([
+                "network-wireless-connected", "network-wireless"
+            ]);
+        }
+        return IconResolver.firstOf([
+            "network-wired", "network-workgroup"
+        ]);
+    }
+
+    function networkActive() {
+        return root.hasWifi ? root.wifiOn : root.wiredConnected;
+    }
+
+    // Encender o apagar la conexión por cable.
+    function toggleWired() {
+        if (!root.wiredDevice)
+            return;
+        if (root.wiredConnected) {
+            root.wiredDevice.disconnect();
+            return;
+        }
+        if (root.wiredNetwork)
+            root.wiredNetwork.connect();
+    }
+
+    // El tile de red: su radio si hay WiFi, si no la conexión por cable.
+    function toggleNetworkTile() {
+        if (root.hasWifi) {
+            root.toggleWifi();
+            return;
+        }
+        root.toggleWired();
+    }
+
+    // Conectar o desconectar una red WiFi.
+    function toggleNetwork(network) {
+        if (!network)
+            return;
+        if (network.connected) {
+            if (root.wifiDevice)
+                root.wifiDevice.disconnect();
+            return;
+        }
+        network.connect();
     }
 
     // ── Estilo ────────────────────────────────────────────────────────
@@ -1175,7 +1268,7 @@ Item {
                     spacing: 8
 
                     Column {
-                        width: (parent.width - parent.spacing) / 2
+                        width: (parent.width - 2 * parent.spacing) / 3
                         spacing: 8
 
                         QuickTile {
@@ -1223,7 +1316,7 @@ Item {
                     }
 
                     Column {
-                        width: (parent.width - parent.spacing) / 2
+                        width: (parent.width - 2 * parent.spacing) / 3
                         spacing: 8
 
                         QuickTile {
@@ -1369,6 +1462,44 @@ Item {
                         }
                     }
 
+                    // La red: con WiFi, el tile abre el desplegable con las
+                    // redes; sin WiFi, enciende y apaga la conexión por cable.
+                    Column {
+                        width: (parent.width - 2 * parent.spacing) / 3
+                        spacing: 8
+
+                        QuickTile {
+                            width: parent.width
+                            available: root.hasWifi || root.hasWired
+                            iconSource: root.networkIcon()
+                            title: root.networkTitle()
+                            subtitle: root.networkSubtitle()
+                            active: root.networkActive()
+                            expandable: root.hasWifi
+                            expanded: root.networkMenuOpen
+                            chevronSource: root.chevronIcon
+                            onToggled: root.networkMenuOpen = !root.networkMenuOpen
+                            onActivated: root.toggleNetworkTile()
+                        }
+
+                        ExpandableBlock {
+                            id: networkMenuBlock
+                            width: parent.width
+                            expanded: root.networkMenuOpen
+
+                            Column {
+                                width: parent.width
+                                spacing: 8
+
+                                WifiNetworkMenu {
+                                    width: parent.width
+                                    networks: root.wifiNetworks
+                                    checkSource: root.checkIcon
+                                    onActivated: (network) => root.toggleNetwork(network)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

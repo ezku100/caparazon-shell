@@ -217,13 +217,14 @@ def test_the_expandable_block_fades_its_content_in() -> None:
 
 
 def test_every_dropdown_of_the_panel_uses_the_animated_block() -> None:
-    """Los cuatro desplegables (audio, micrófono, Bluetooth y grabación)."""
+    """Los cinco desplegables (audio, micrófono, Bluetooth, grabación y redes)."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.count("ExpandableBlock {") == 4
+    assert contents.count("ExpandableBlock {") == 5
     assert "expanded: root.showSinks" in contents
     assert "expanded: root.showSources" in contents
     assert "expanded: root.recordOptionsOpen" in contents
+    assert "expanded: root.networkMenuOpen" in contents
 
 
 def test_the_tile_animates_its_icon_and_texts_with_the_background() -> None:
@@ -360,7 +361,7 @@ def test_the_panel_uses_the_small_tiles_for_the_ones_without_a_dropdown() -> Non
 
     assert contents.count("QuickMiniTile {") == 8
     # Las que llevan desplegable siguen siendo rectangulares y anchas.
-    assert contents.count("QuickTile {") == 2
+    assert contents.count("QuickTile {") == 3
     assert "id: miniGrid" in contents
     assert "columns: 4" in contents
 
@@ -377,12 +378,44 @@ def test_the_style_tile_replaces_the_wifi_one_in_the_grid() -> None:
     assert "title: \"WiFi\"" not in grid
 
 
+def test_the_network_tile_shows_the_wifi_or_the_wired_connection() -> None:
+    """El tile de red es el WiFi si lo hay; si no, la conexión por cable."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "readonly property var wiredDevice" in contents
+    assert "DeviceType.Wired" in contents
+    assert 'return root.hasWifi ? "WiFi" : "Red"' in contents
+    assert "return root.wiredConnected ? \"Conectado\" : \"Sin conexión\"" in contents
+    # Sin WiFi no hay desplegable: ese tile sólo enciende y apaga.
+    assert "expandable: root.hasWifi" in contents
+
+
+def test_the_network_tile_turns_the_wired_connection_on_and_off() -> None:
+    """Con el cable hay que poder apagar y prender la conexión."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "function toggleWired()" in contents
+    assert "root.wiredDevice.disconnect()" in contents
+    assert "root.wiredNetwork.connect()" in contents
+
+
+def test_the_wifi_menu_lists_the_networks_and_connects_to_them() -> None:
+    """El desplegable del WiFi muestra las redes y se conecta a ellas."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "readonly property var wifiNetworks" in contents
+    assert "WifiNetworkMenu {" in contents
+    assert "networks: root.wifiNetworks" in contents
+    assert "onActivated: (network) => root.toggleNetwork(network)" in contents
+
+
 def test_the_dropdowns_stay_under_their_own_tile() -> None:
     """El menú de Bluetooth y las opciones de grabación van en su columna."""
     contents = PANEL.read_text(encoding="utf-8")
 
     assert contents.index("id: miniGrid") < contents.index("id: bluetoothMenuBlock")
     assert contents.index("id: bluetoothMenuBlock") < contents.index("id: recordOptionsBlock")
+    assert contents.index("id: recordOptionsBlock") < contents.index("id: networkMenuBlock")
 
 
 def test_the_profile_card_is_as_tall_as_the_sliders() -> None:
