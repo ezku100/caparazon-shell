@@ -40,8 +40,8 @@ Rectangle {
 
     signal activated()
 
-    // El ancho lo fija la rejilla del panel; la altura es la de una tile
-    // normal, así que cabe el icono encima del texto.
+    // El ancho y el alto los fija la rejilla del panel: esta última estira
+    // las tiles en vertical para llenar la categoría.
     implicitWidth: 128
     implicitHeight: 56
     radius: Theme.radius
@@ -61,46 +61,56 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
     }
 
-    IconImage {
-        id: icon
+    // El contenido va en un bloque centrado: la rejilla estira las tiles en
+    // alto para llenar la categoría y el icono con sus textos no puede
+    // quedar pegado al borde de arriba.
+    Column {
+        id: content
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: 5
-        implicitSize: 18
-        source: root.iconSource
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            colorization: 1.0
-            colorizationColor: root.iconColor
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
+        spacing: 2
+
+        Item {
+            width: parent.width
+            height: 18
+
+            IconImage {
+                id: icon
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                implicitSize: 18
+                source: root.iconSource
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1.0
+                    colorizationColor: root.iconColor
+                }
+            }
         }
-    }
 
-    Text {
-        id: titleText
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: icon.bottom
-        anchors.topMargin: 2
-        width: parent.width - 8
-        text: root.title
-        color: root.textColor
-        font.family: Theme.fontUI
-        font.pixelSize: 11
-        font.weight: Font.DemiBold
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-    }
+        Text {
+            id: titleText
+            width: parent.width - 8
+            text: root.title
+            color: root.textColor
+            font.family: Theme.fontUI
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+        }
 
-    Text {
-        visible: root.stateText.length > 0
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: titleText.bottom
-        width: parent.width - 6
-        text: root.stateText
-        color: root.stateColor
-        font.family: Theme.fontUI
-        font.pixelSize: 9
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
+        Text {
+            visible: root.stateText.length > 0
+            width: parent.width - 6
+            text: root.stateText
+            color: root.stateColor
+            font.family: Theme.fontUI
+            font.pixelSize: 9
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+        }
     }
 
     MouseArea {

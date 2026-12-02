@@ -418,6 +418,65 @@ def test_the_small_tiles_share_the_width_without_a_cap() -> None:
     assert contents.count("width: root.miniTileWidth") == 8
 
 
+def test_the_small_tiles_grow_to_fill_the_menu() -> None:
+    """Las mini-tiles se estiran en alto hasta llenar el submenú."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    height = re.search(
+        r"readonly property (?:int|real) miniTileHeight: ([^\n]+)", contents)
+    assert height is not None
+    # El alto sale del sitio que queda en el submenú, no de una constante.
+    assert "scroll.height" in height.group(1)
+    # Y hay un mínimo: si el submenú es pequeño, la tile no se aplana.
+    assert "Math.max" in height.group(1)
+    # Cada mini-tile toma el alto calculado.
+    assert contents.count("height: root.miniTileHeight") == 8
+
+
+def test_the_small_tiles_split_the_free_height_in_two_rows() -> None:
+    """El alto libre se reparte entre las dos filas de la rejilla."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    height = re.search(
+        r"readonly property (?:int|real) miniTileHeight: ([^\n]+)", contents)
+    assert height is not None
+    # Dos filas: el alto libre se divide entre las dos.
+    assert "/ 2" in height.group(1)
+
+
+def test_the_fixed_height_reads_the_real_rows() -> None:
+    """El alto libre se mide con las filas de verdad.
+
+    Los ids de QML no son propiedades del objeto raíz: `root.headerRow` es
+    undefined y el cálculo se quedaba a cero, con tiles enormes.
+    """
+    contents = PANEL.read_text(encoding="utf-8")
+
+    fixed = re.search(
+        r"readonly property (?:int|real) fixedHeight: ([^\n]+)", contents)
+    assert fixed is not None
+    assert "headerRow.height" in fixed.group(1)
+    assert "wideTilesRow.height" in fixed.group(1)
+    assert "root.headerRow" not in fixed.group(1)
+    assert "root.wideTilesRow" not in fixed.group(1)
+
+    status = re.search(
+        r"readonly property (?:int|real) statusReserve: ([^\n]+)", contents)
+    assert status is not None
+    assert "statusText.visible" in status.group(1)
+    assert "root.statusText" not in status.group(1)
+
+
+def test_the_tile_content_is_centered_vertically() -> None:
+    """Con la tile alta, el icono y los textos van en el centro."""
+    contents = MINI_TILE.read_text(encoding="utf-8")
+
+    # El contenido no cuelga del borde de arriba: va en un bloque centrado.
+    assert "anchors.verticalCenter: parent.verticalCenter" in contents
+    # Y ese bloque agrupa icono, título y estado.
+    assert "id: content" in contents
+
+
 def test_the_network_tile_shows_the_wifi_or_the_wired_connection() -> None:
     """El tile de red es el WiFi si lo hay; si no, la conexión por cable."""
     contents = PANEL.read_text(encoding="utf-8")

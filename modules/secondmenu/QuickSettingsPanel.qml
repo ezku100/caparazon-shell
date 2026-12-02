@@ -864,6 +864,18 @@ Item {
     // sin tope fijo, cada una ocupa lo que le toca del espacio completo.
     readonly property real miniTileWidth: (body.width - 3 * 8) / 4
 
+    // Lo que ocupa el submenú antes de la rejilla: la tarjeta de perfil con
+    // los sliders y la fila de las tiles grandes.
+    readonly property real fixedHeight: headerRow.height + body.spacing + wideTilesRow.height + tileBlock.spacing
+
+    // El mensaje de estado va al final: si está, deja su sitio y el hueco
+    // entre bloques.
+    readonly property real statusReserve: statusText.visible ? statusText.height + body.spacing : 0
+
+    // El alto libre se reparte entre las dos filas de la rejilla. El mínimo
+    // evita que una tile se aplane si el submenú sale muy corto.
+    readonly property real miniTileHeight: Math.max(56, Math.floor((scroll.height - root.fixedHeight - miniGrid.spacing - root.statusReserve) / 2))
+
     // ── Contenido ─────────────────────────────────────────────────────
     Flickable {
         id: scroll
@@ -881,6 +893,7 @@ Item {
 
             // ── Usuario a la izquierda, sliders a la derecha ──────────
             Row {
+                id: headerRow
                 width: parent.width
                 spacing: 12
 
@@ -1428,6 +1441,7 @@ Item {
 
                     QuickMiniTile {
                         width: root.miniTileWidth
+                        height: root.miniTileHeight
                         iconSource: IconResolver.firstOf([
                             "preferences-desktop-theme", "applications-graphics"
                         ])
@@ -1438,6 +1452,7 @@ Item {
 
                     QuickMiniTile {
                         width: root.miniTileWidth
+                        height: root.miniTileHeight
                         available: root.powerChoices.length > 0
                         iconSource: IconResolver.firstOf(
                             BarIcons.powerProfileNames(root.powerProfile))
@@ -1449,6 +1464,7 @@ Item {
 
                     QuickMiniTile {
                         width: root.miniTileWidth
+                        height: root.miniTileHeight
                         available: root.hasWifi || root.hasBluetooth
                         iconSource: IconResolver.firstOf([
                             "airplane-mode", "network-offline"
@@ -1460,6 +1476,7 @@ Item {
 
                     QuickMiniTile {
                         width: root.miniTileWidth
+                        height: root.miniTileHeight
                         iconSource: IconResolver.firstOf([
                             "preferences-desktop-screensaver", "video-keep-on"
                         ])
@@ -1470,6 +1487,7 @@ Item {
 
                     QuickMiniTile {
                         width: root.miniTileWidth
+                        height: root.miniTileHeight
                         iconSource: IconResolver.firstOf(BarIcons.nightLightNames())
                         title: "Luz nocturna"
                         stateText: root.nightLightShortState()
@@ -1482,6 +1500,7 @@ Item {
 
                     QuickMiniTile {
                         width: root.miniTileWidth
+                        height: root.miniTileHeight
                         iconSource: IconResolver.firstOf([
                             "notification-disabled", "do-not-disturb"
                         ])
@@ -1492,6 +1511,7 @@ Item {
 
                     QuickMiniTile {
                         width: root.miniTileWidth
+                        height: root.miniTileHeight
                         iconSource: IconResolver.firstOf([
                             "applets-screenshooter", "camera-photo"
                         ])
@@ -1501,6 +1521,7 @@ Item {
 
                     QuickMiniTile {
                         width: root.miniTileWidth
+                        height: root.miniTileHeight
                         iconSource: IconResolver.firstOf([
                             "system-shutdown", "preferences-system-power"
                         ])
@@ -1512,6 +1533,7 @@ Item {
             }
 
             Text {
+                id: statusText
                 width: parent.width
                 visible: root.statusMessage.length > 0
                 text: root.statusMessage
