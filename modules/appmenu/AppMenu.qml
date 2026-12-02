@@ -229,8 +229,16 @@ PanelWindow {
         root.close();
         if (typeof entry.execute === "function")
             entry.execute();
-        else if (entry.id)
-            Quickshell.execDetached(["gio", "launch", String(entry.id)]);
+        else if (entry.id) {
+            // gio launch no busca en las rutas XDG: trata su argumento como
+            // una ruta. El id de DesktopEntries no lleva extensión, así que
+            // hay que añadírsela para que encuentre la entrada.
+            const desktopId = String(entry.id);
+            const withExtension = desktopId.endsWith(".desktop")
+                ? desktopId
+                : desktopId + ".desktop";
+            Quickshell.execDetached(["gio", "launch", withExtension]);
+        }
     }
 
     function insertEmoji(emoji) {
