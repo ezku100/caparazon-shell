@@ -64,6 +64,32 @@ if [ -z "${NIRI_SOCKET:-}" ]; then
     done
 fi
 
+# El compositor no siempre exporta su entorno al gestor de sesión: niri, por
+# ejemplo, sólo lo deja en la sesión del terminal. Sin XDG_SESSION_TYPE las
+# apps que lanza el menú heredan un entorno sin sesión y Electron cae a la
+# plataforma X11, donde muere con "Missing X server or $DISPLAY". GTK avisa
+# "cannot open display". Por eso el lanzador reconstruye lo que hace falta,
+# igual que hace con WAYLAND_DISPLAY y NIRI_SOCKET más abajo.
+if [ -z "${XDG_SESSION_TYPE:-}" ]; then
+    if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+        XDG_SESSION_TYPE="wayland"
+    else
+        XDG_SESSION_TYPE="x11"
+    fi
+    export XDG_SESSION_TYPE
+fi
+
+if [ -z "${XDG_CURRENT_DESKTOP:-}" ]; then
+    if [ -n "${NIRI_SOCKET:-}" ]; then
+        XDG_CURRENT_DESKTOP="niri"
+    elif [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+        XDG_CURRENT_DESKTOP="wayland"
+    else
+        XDG_CURRENT_DESKTOP="KDE"
+    fi
+    export XDG_CURRENT_DESKTOP
+fi
+
 cli="$(command -v caparazon-wm 2>/dev/null || true)"
 if [ -z "$cli" ] && [ -x "$HOME/.local/bin/caparazon-wm" ]; then
     cli="$HOME/.local/bin/caparazon-wm"
