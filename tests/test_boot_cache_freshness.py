@@ -1,0 +1,49 @@
+"""El caché de ventanas no debe cruzar reinicios del equipo.
+
+Al arrancar, ~/.cache/ezku-desktops.json todavía contiene las ventanas de la
+sesión anterior. El dock las mostraba hasta que se abría una app nueva. El
+caché lleva la marca del arranque (bootId) y el puente reintenta su primer
+push por si KWin carga el script antes que el demonio.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+CLI = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-wm.py"
+DAEMON = REPOSITORY_ROOT / "integration" / "bin" / "ezku-desktops-daemon.py"
+BRIDGE = (
+    REPOSITORY_ROOT
+    / "integration"
+    / "kwin"
+    / "ezkudesktops"
+    / "contents"
+    / "code"
+    / "main.js"
+)
+
+
+def test_cli_has_boot_freshness_guard() -> None:
+    contents = CLI.read_text(encoding="utf-8")
+    assert "def current_boot_id" in contents
+    assert "def windows_cache_is_current" in contents
+    # windows_state_kwin corta antes de leer active/windows si el caché es viejo
+    body = contents[contents.index("def windows_state_kwin") :]
+    assert "windows_cache_is_current(data)" in body
+    assert '"appId": ""' in body
+
+
+def test_daemon_stamps_boot_and_drops_old_windows() -> None:
+    contents = DAEMON.read_text(encoding="utf-8")
+    assert 'state["bootId"] = current_boot_id()' in contents
+    assert 'data.pop("windows", None)' in contents
+    assert 'data.pop("active", None)' in contents
+
+
+def test_bridge_retries_the_initial_push() -> None:
+    contents = BRIDGE.read_text(encoding="utf-8")
+    assert "bootPushTimer" in contents
+    assert "bootPushAttempts" in contents
+    # deja de reintentar en algún momento; no es un bucle eterno
+    assert "bootPushAttempts > 20" in contents

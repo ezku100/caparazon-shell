@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pytest
+
 if TYPE_CHECKING:
     from types import ModuleType
-
-    import pytest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CLI = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-wm.py"
@@ -27,12 +28,24 @@ def _load_cli() -> ModuleType:
     return module
 
 
-def _write_cache(home: Path, windows: object) -> Path:
+def _boot_id() -> str:
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text(
+            encoding="utf-8"
+        ).strip()
+    except OSError:
+        return ""
+
+
+def _write_cache(
+    home: Path, windows: object, *, boot_id: str | None = None
+) -> Path:
     cache = home / ".cache" / "ezku-desktops.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(
         json.dumps(
             {
+                "bootId": _boot_id() if boot_id is None else boot_id,
                 "active": {"class": "kitty", "caption": "Terminal"},
                 "windows": windows,
             }
@@ -66,6 +79,54 @@ def test_windows_state_kwin_keeps_bridge_dict_support(
     cli = _load_cli()
 
     assert cli.windows_state_kwin()["appIds"] == ["kitty", "dolphin"]
+
+
+def test_windows_state_kwin_ignores_cache_from_previous_boot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Tras reiniciar, el caché viejo no debe pintar apps fantasma en el dock."""
+    if not _boot_id():
+        pytest.skip("sin /proc/sys/kernel/random/boot_id")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _write_cache(tmp_path, ["kitty"], boot_id="arranque-anterior")
+    cli = _load_cli()
+
+    assert cli.windows_state_kwin() == {
+        "appId": "",
+        "title": "",
+        "appIds": [],
+    }
+
+
+def test_windows_state_kwin_accepts_legacy_cache_from_this_boot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un demonio anterior (sin bootId) sigue sirviendo si escribió ahora."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _write_cache(tmp_path, ["kitty"], boot_id="")
+    cli = _load_cli()
+
+    assert cli.windows_state_kwin()["appIds"] == ["kitty"]
+
+
+def test_windows_state_kwin_ignores_legacy_cache_from_previous_boot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sin bootId, la fecha del archivo delata un caché de antes de arrancar."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    cache = _write_cache(tmp_path, ["kitty"], boot_id="")
+    cli = _load_cli()
+    started = cli.boot_time()
+    if started <= 0:
+        pytest.skip("sin btime en /proc/stat")
+    old = started - 120
+    os.utime(cache, (old, old))
+
+    assert cli.windows_state_kwin() == {
+        "appId": "",
+        "title": "",
+        "appIds": [],
+    }
 
 
 def test_windows_cache_signature_changes_with_contents(tmp_path: Path) -> None:

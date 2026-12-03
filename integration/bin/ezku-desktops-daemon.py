@@ -29,7 +29,17 @@ INTROSPECT = f"""<node>
 state = {"current": None, "desktops": [], "active": {}, "windows": [], "perOutput": {}, "focusedScreen": "", "occupiedPerOutput": {}}
 
 
+def current_boot_id():
+    """Marca del arranque; el caché no debe cruzar reinicios."""
+    try:
+        with open("/proc/sys/kernel/random/boot_id", encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
 def save():
+    state["bootId"] = current_boot_id()
     try:
         tmp = CACHE + ".tmp"
         with open(tmp, "w") as f:
@@ -43,8 +53,14 @@ def load():
     try:
         with open(CACHE) as f:
             data = json.load(f)
-        if isinstance(data, dict) and isinstance(data.get("desktops"), list):
-            state.update(data)
+        if isinstance(data, dict):
+            # Ventanas y foco de un arranque anterior ya no existen. Se
+            # descartan para que el dock no arranque con apps fantasma.
+            if data.get("bootId") != current_boot_id():
+                data.pop("windows", None)
+                data.pop("active", None)
+            if isinstance(data.get("desktops"), list):
+                state.update(data)
     except (OSError, ValueError):
         pass
 

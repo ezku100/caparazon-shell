@@ -216,3 +216,21 @@ try {
 } catch (e) {}
 
 push();
+
+// Al inicio de la sesión KWin puede cargar este script antes de que el
+// demonio esté escuchando: el push inicial se pierde y el caché se queda con
+// las ventanas del arranque anterior. Se reintenta durante un rato; en cuanto
+// el demonio responde el estado queda fresco sin esperar a abrir una app.
+var bootPushTimer = null;
+var bootPushAttempts = 0;
+try {
+    bootPushTimer = new QTimer();
+    bootPushTimer.interval = 2000;
+    bootPushTimer.singleShot = false;
+    bootPushTimer.timeout.connect(function () {
+        bootPushAttempts += 1;
+        if (bootPushAttempts > 20) { bootPushTimer.stop(); return; }
+        push();
+    });
+    bootPushTimer.start();
+} catch (e) {}

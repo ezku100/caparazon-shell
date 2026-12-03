@@ -26,6 +26,15 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CLI = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-wm.py"
 
 
+def _boot_id() -> str:
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text(
+            encoding="utf-8"
+        ).strip()
+    except OSError:
+        return ""
+
+
 def _write_exec(path: Path, body: str) -> None:
     path.write_text(body, encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
@@ -627,6 +636,7 @@ def test_windows_state_kwin_keeps_one_entry_per_window(tmp_path: Path) -> None:
     (home / ".cache" / "ezku-desktops.json").write_text(
         json.dumps(
             {
+                "bootId": _boot_id(),
                 "active": {"class": "firefox", "caption": "Mozilla"},
                 "windows": ["firefox", "firefox", "org.kde.dolphin"],
             }

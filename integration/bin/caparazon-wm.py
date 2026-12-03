@@ -548,6 +548,55 @@ def windows_cache_signature(path: Path | None = None) -> str:
         return ""
 
 
+def current_boot_id() -> str:
+    """Identificador del arranque actual.
+
+    El caché vive en ~/.cache y sobrevive al reinicio. Sin esta marca, la
+    primera lectura tras arrancar devolvería las ventanas de la sesión
+    anterior y el dock las mostraría hasta que se abriera otra app.
+    """
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text(
+            encoding="utf-8"
+        ).strip()
+    except OSError:
+        return ""
+
+
+def boot_time() -> float:
+    """Segundos epoch del arranque según /proc/stat (0 si no se sabe)."""
+    try:
+        lines = Path("/proc/stat").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return 0.0
+    for line in lines:
+        if line.startswith("btime "):
+            try:
+                return float(line.split()[1])
+            except (IndexError, ValueError):
+                return 0.0
+    return 0.0
+
+
+def windows_cache_is_current(data: Mapping[str, Any]) -> bool:
+    """El caché pertenece a este arranque (o no se puede saber)."""
+    boot_id = current_boot_id()
+    cached = str(data.get("bootId") or "")
+    if boot_id and cached:
+        return cached == boot_id
+    # Caché de un demonio anterior, sin marca de arranque: se compara la
+    # fecha del archivo con la del arranque. Así una actualización con el
+    # demonio viejo en marcha no deja el dock vacío, y tras reiniciar el
+    # archivo viejo se descarta igualmente.
+    started = boot_time()
+    if started <= 0.0:
+        return True
+    try:
+        return windows_cache_path().stat().st_mtime >= started
+    except OSError:
+        return False
+
+
 def windows_state_kwin() -> dict[str, Any]:
     """Lee el estado que el bridge KWin publica en el caché del compositor."""
     app_id = ""
@@ -556,6 +605,10 @@ def windows_state_kwin() -> dict[str, Any]:
     try:
         with open(windows_cache_path(), encoding="utf-8") as fh:
             data = json.load(fh)
+        if not windows_cache_is_current(data):
+            # Todavía no publicó nada en este arranque: no hay ventanas que
+            # mostrar. El puente reintenta y el watcher avisará del cambio.
+            return {"appId": "", "title": "", "appIds": []}
         active = data.get("active") or {}
         if isinstance(active, dict):
             app_id = str(active.get("class") or "")
