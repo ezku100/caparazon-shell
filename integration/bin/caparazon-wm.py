@@ -3560,8 +3560,16 @@ APP_THEME_TOKENS: Final[tuple[tuple[str, str], ...]] = (
     ("fgErrorContainer", "on_error_container"),
 )
 
-APP_THEME_STYLES: Final[tuple[str, ...]] = ("material", "oled", "perla")
-APP_THEME_HEX_RE: Final[re.Pattern[str]] = re.compile(r"^#[0-9a-f]{6}$")
+APP_THEME_STYLES: Final[tuple[str, ...]] = (
+    "material",
+    "oled",
+    "perla",
+    "ghost",
+    "mamba-negra",
+)
+# Los hex pueden venir en mayúsculas: las paletas con superficies fijas
+# (#FAF9F6, #0F0F0F...) las escribe el motor tal cual.
+APP_THEME_HEX_RE: Final[re.Pattern[str]] = re.compile(r"^#[0-9a-fA-F]{6}$")
 APP_THEME_OWN_OUTPUTS: Final[dict[str, str]] = {
     "caparazon-app-gtk3": ".config/gtk-3.0/colors.css",
     "caparazon-app-gtk4": ".config/gtk-4.0/colors.css",
@@ -3610,6 +3618,8 @@ def app_theme_paths(environ: Mapping[str, str]) -> AppThemePaths:
         "material": "colors.json",
         "oled": "colors-oled.json",
         "perla": "colors-perla.json",
+        "ghost": "colors-ghost.json",
+        "mamba-negra": "colors-mamba-negra.json",
     }[style]
     return AppThemePaths(
         home=home,

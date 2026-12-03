@@ -9,10 +9,12 @@ import "../icons"
 /*
   Configs de Caparazón Shell — estilo, monitores y posición.
 
-  Las tres paletas las genera accent-theme con el acento de KDE: Material usa
-  los roles oscuros tal cual, OLED parte de ellos y sube la saturación, y
-  Perla usa los roles claros. El panel sólo cambia ThemeStyle; MatugenPalette
-  lee la paleta elegida y el resto de la interfaz se repinta sola.
+  Las cinco paletas las genera accent-theme con el acento de KDE: Material usa
+  los roles oscuros tal cual, OLED parte de ellos y sube la saturación, Perla
+  usa los roles claros, Ghost parte de Perla con superficies blancas puras y
+  Mamba Negra parte de OLED sin el boost de saturación. El panel sólo cambia
+  ThemeStyle; MatugenPalette lee la paleta elegida y el resto de la interfaz
+  se repinta sola.
 
   El modo del dock (dinámico o anclado) vive en la clave "dockPinned" de
   dock.json, el mismo archivo que lee el dock; se parchea con python3 para
@@ -53,6 +55,16 @@ Flickable {
             key: "perla",
             label: "Perla",
             note: "Blanco perla con acentos en tono claro."
+        },
+        {
+            key: "ghost",
+            label: "Ghost",
+            note: "Blanco puro con los acentos de Perla."
+        },
+        {
+            key: "mamba-negra",
+            label: "Mamba Negra",
+            note: "Negro OLED con el acento saturado de Perla."
         }
     ]
 
@@ -64,6 +76,10 @@ Flickable {
             list.push("oled");
         if (perlaFile.loaded)
             list.push("perla");
+        if (ghostFile.loaded)
+            list.push("ghost");
+        if (mambaNegraFile.loaded)
+            list.push("mamba-negra");
         return list;
     }
 
@@ -72,11 +88,15 @@ Flickable {
     property bool materialFailed: false
     property bool oledFailed: false
     property bool perlaFailed: false
+    property bool ghostFailed: false
+    property bool mambaNegraFailed: false
 
     readonly property bool palettesSettled:
         (materialFile.loaded || root.materialFailed)
             && (oledFile.loaded || root.oledFailed)
             && (perlaFile.loaded || root.perlaFailed)
+            && (ghostFile.loaded || root.ghostFailed)
+            && (mambaNegraFile.loaded || root.mambaNegraFailed)
 
     // La fila de cada estilo enseña las muestras de su propia paleta. Se
     // resuelve con una función para que el Repeater no se reconstruya cada
@@ -86,10 +106,14 @@ Flickable {
             return oledAdapter;
         if (key === "perla")
             return perlaAdapter;
+        if (key === "ghost")
+            return ghostAdapter;
+        if (key === "mamba-negra")
+            return mambaNegraAdapter;
         return materialAdapter;
     }
 
-    // El regreso a Material sólo puede decidirse cuando las tres paletas
+    // El regreso a Material sólo puede decidirse cuando las cinco paletas
     // están resueltas: durante la carga una paleta ausente se ve igual que
     // una pendiente y pisaría el estilo guardado al abrir el panel.
     function reconcileActiveStyle() {
@@ -948,6 +972,38 @@ Flickable {
 
         JsonAdapter {
             id: perlaAdapter
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+        }
+    }
+
+    FileView {
+        id: ghostFile
+        path: ThemeStyle.palettePathFor("ghost")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.ghostFailed = true
+
+        JsonAdapter {
+            id: ghostAdapter
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+        }
+    }
+
+    FileView {
+        id: mambaNegraFile
+        path: ThemeStyle.palettePathFor("mamba-negra")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.mambaNegraFailed = true
+
+        JsonAdapter {
+            id: mambaNegraAdapter
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"

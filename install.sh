@@ -27,17 +27,25 @@ ACCENT_THEME_BIN="$BIN_DIR/accent-theme"
 ACCENT_THEME_DESCRIPTOR="$REPO/integration/theme/accent-theme.toml"
 ACCENT_THEME_DESCRIPTOR_OLED="$REPO/integration/theme/accent-theme-oled.toml"
 ACCENT_THEME_DESCRIPTOR_PERLA="$REPO/integration/theme/accent-theme-perla.toml"
+ACCENT_THEME_DESCRIPTOR_GHOST="$REPO/integration/theme/accent-theme-ghost.toml"
+ACCENT_THEME_DESCRIPTOR_MAMBA_NEGRA="$REPO/integration/theme/accent-theme-mamba-negra.toml"
 ACCENT_THEME_TOKENS="$REPO/integration/theme/required-tokens.txt"
 ACCENT_THEME_TEMPLATE_DIR="$CONFIG_HOME/accent-theme/templates/caparazon-shell"
 ACCENT_THEME_TEMPLATE_DIR_OLED="$CONFIG_HOME/accent-theme/templates/caparazon-shell-oled"
 ACCENT_THEME_TEMPLATE_DIR_PERLA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-perla"
+ACCENT_THEME_TEMPLATE_DIR_GHOST="$CONFIG_HOME/accent-theme/templates/caparazon-shell-ghost"
+ACCENT_THEME_TEMPLATE_DIR_MAMBA_NEGRA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-mamba-negra"
 ACCENT_THEME_INSTALLED_DESCRIPTOR="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_OLED="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-oled.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_PERLA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-perla.toml"
+ACCENT_THEME_INSTALLED_DESCRIPTOR_GHOST="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-ghost.toml"
+ACCENT_THEME_INSTALLED_DESCRIPTOR_MAMBA_NEGRA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-mamba-negra.toml"
 ACCENT_THEME_PALETTES=(
     "$HOME/.cache/caparazon/colors.json"
     "$HOME/.cache/caparazon/colors-oled.json"
     "$HOME/.cache/caparazon/colors-perla.json"
+    "$HOME/.cache/caparazon/colors-ghost.json"
+    "$HOME/.cache/caparazon/colors-mamba-negra.json"
 )
 # Dependencias que hacen falta en cualquier compositor.
 REQUIRED_THEME_DEPENDENCIES=(matugen python3 inotifywait flock git)
@@ -500,6 +508,10 @@ register_caparazon_theme() {
         --descriptor "$ACCENT_THEME_DESCRIPTOR_OLED"
     "$ACCENT_THEME_BIN" register --app caparazon-shell-perla \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_PERLA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-ghost \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_GHOST"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-mamba-negra \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_MAMBA_NEGRA"
     "$ACCENT_THEME_BIN" generate
 }
 
@@ -575,10 +587,14 @@ install_theme() {
 remove_caparazon_theme() {
     rm -f "$ACCENT_THEME_INSTALLED_DESCRIPTOR" \
         "$ACCENT_THEME_INSTALLED_DESCRIPTOR_OLED" \
-        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_PERLA"
+        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_PERLA" \
+        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_GHOST" \
+        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_MAMBA_NEGRA"
     rm -rf "$ACCENT_THEME_TEMPLATE_DIR" \
         "$ACCENT_THEME_TEMPLATE_DIR_OLED" \
-        "$ACCENT_THEME_TEMPLATE_DIR_PERLA"
+        "$ACCENT_THEME_TEMPLATE_DIR_PERLA" \
+        "$ACCENT_THEME_TEMPLATE_DIR_GHOST" \
+        "$ACCENT_THEME_TEMPLATE_DIR_MAMBA_NEGRA"
     rm -rf "$APP_THEME_CONFIG_DIR"
     rm -f "$CONFIG_HOME/caparazon/app-theme.json"
     rm -f "${ACCENT_THEME_PALETTES[@]}"

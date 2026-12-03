@@ -12,15 +12,19 @@ PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "ShellConfigPanel.qml"
 SECOND_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "SecondMenu.qml"
 
 
-def test_theme_style_knows_the_three_styles() -> None:
+def test_theme_style_knows_the_five_styles() -> None:
     contents = THEME_STYLE.read_text(encoding="utf-8")
 
     for name in (
         "material",
         "oled",
         "perla",
+        "ghost",
+        "mamba-negra",
         "colors-oled.json",
         "colors-perla.json",
+        "colors-ghost.json",
+        "colors-mamba-negra.json",
     ):
         assert name in contents
 
@@ -79,7 +83,7 @@ def test_the_panel_patches_only_the_dock_mode() -> None:
 
 
 def test_the_style_fallback_waits_for_the_palettes_to_settle() -> None:
-    """El regreso a Material espera a que las tres paletas se resuelvan.
+    """El regreso a Material espera a que las cinco paletas se resuelvan.
 
     Durante la carga una paleta pendiente se ve igual que una ausente:
     decidir antes pisaba el estilo guardado (OLED volvía a Material) al

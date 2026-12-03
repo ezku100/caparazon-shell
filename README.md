@@ -599,29 +599,40 @@ Para ver el estado del motor:
 
 ### Estilos de color
 
-La shell trae tres estilos y se cambian en vivo desde **Configs de Caparazón Shell**
+La shell trae cinco estilos y se cambian en vivo desde **Configs de Caparazón Shell**
 (kanji 猫) en el menú secundario: **Material** (roles oscuros tal cual),
-**OLED** (negro puro con los mismos tokens) y **Perla** (roles claros para
-fondos claros). El estilo activo se guarda en `~/.config/caparazon/style.json`
+**OLED** (negro puro con los mismos tokens), **Perla** (roles claros para
+fondos claros), **Ghost** (Perla con las superficies en blanco puro) y
+**Mamba Negra** (el negro de OLED con el acento saturado de Perla).
+El estilo activo se guarda en `~/.config/caparazon/style.json`
 y `theme/ThemeStyle.qml` decide qué paleta lee `MatugenPalette.qml`:
 
 ```text
-~/.cache/caparazon/colors.json         # Material
-~/.cache/caparazon/colors-oled.json    # OLED
-~/.cache/caparazon/colors-perla.json   # Perla
+~/.cache/caparazon/colors.json             # Material
+~/.cache/caparazon/colors-oled.json        # OLED
+~/.cache/caparazon/colors-perla.json       # Perla
+~/.cache/caparazon/colors-ghost.json       # Ghost
+~/.cache/caparazon/colors-mamba-negra.json # Mamba Negra
 ```
 
 Cada paleta se genera con el acento de KDE, así que un cambio de acento repinta
-los tres estilos. OLED parte de los mismos roles que Material y aplica un boost
+los cinco estilos. OLED parte de los mismos roles que Material y aplica un boost
 de saturación (`saturation = 1.45` en su descriptor) para que los acentos se
 distingan sobre negro puro; Perla usa los roles claros (`.light`) para los
-acentos y los oscuros para el texto.
+acentos y los oscuros para el texto. Ghost repite las superficies de Perla en
+blanco puro (`#FFFFFF`) y conserva sus acentos; Mamba Negra repite el negro de
+OLED pero toma el acento de Perla (los roles `.light`, el tono saturado) y sin
+boost de saturación: el azul del foco queda intenso y no lavado.
 
 ```text
-integration/theme/quickshell-oled.json      # tokens del estilo OLED
-integration/theme/quickshell-perla.json     # tokens del estilo Perla
-integration/theme/accent-theme-oled.toml    # descriptor con saturation
-integration/theme/accent-theme-perla.toml   # descriptor del estilo Perla
+integration/theme/quickshell-oled.json        # tokens del estilo OLED
+integration/theme/quickshell-perla.json       # tokens del estilo Perla
+integration/theme/quickshell-ghost.json       # tokens del estilo Ghost
+integration/theme/quickshell-mamba-negra.json # tokens del estilo Mamba Negra
+integration/theme/accent-theme-oled.toml      # descriptor con saturation
+integration/theme/accent-theme-perla.toml     # descriptor del estilo Perla
+integration/theme/accent-theme-ghost.toml     # descriptor del estilo Ghost
+integration/theme/accent-theme-mamba-negra.toml # descriptor de Mamba Negra
 ```
 
 Si una paleta no está generada (por ejemplo, tras actualizar desde una versión

@@ -113,6 +113,8 @@ _STYLE_PALETTE_FILES = {
     "material": "colors.json",
     "oled": "colors-oled.json",
     "perla": "colors-perla.json",
+    "ghost": "colors-ghost.json",
+    "mamba-negra": "colors-mamba-negra.json",
 }
 
 _BASE_PALETTE = {
@@ -247,6 +249,18 @@ def test_app_theme_state_reports_invalid_palette(tmp_path: Path) -> None:
     assert payload["error"]
     assert len(payload["tokens"]) == 17
     assert all(item["hex"] == "" for item in payload["tokens"])
+
+
+def test_app_theme_state_accepts_uppercase_hex(tmp_path: Path) -> None:
+    """Las superficies fijas se escriben en mayúsculas: valen igual."""
+    environ, home = _app_theme_env(tmp_path, style="perla")
+    _write_app_theme_palette(home, "perla", surface="#FAF9F6")
+    result = _run_app_theme_cli(["app-theme"], env_extra=environ)
+    payload = _state_payload(result.stdout)
+
+    assert payload["error"] == ""
+    surface = next(item for item in payload["tokens"] if item["name"] == "surface")
+    assert surface["hex"] == "#faf9f6"
 
 
 def test_app_theme_state_reads_selection(tmp_path: Path) -> None:
@@ -820,6 +834,8 @@ def test_app_theme_set_preserves_shell_and_kde_files(tmp_path: Path) -> None:
         home / ".cache" / "caparazon" / "colors.json",
         home / ".cache" / "caparazon" / "colors-oled.json",
         home / ".cache" / "caparazon" / "colors-perla.json",
+        home / ".cache" / "caparazon" / "colors-ghost.json",
+        home / ".cache" / "caparazon" / "colors-mamba-negra.json",
         home / ".config" / "kdeglobals",
         home / ".config" / "accent-theme" / "matugen.toml",
     ]

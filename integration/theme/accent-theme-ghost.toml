@@ -1,0 +1,3 @@
+name = "caparazon-shell-ghost"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-ghost/quickshell-ghost.json"
+output_path = "~/.cache/caparazon/colors-ghost.json"

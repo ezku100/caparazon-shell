@@ -344,13 +344,15 @@ def load_descriptor(filename: str) -> dict[str, object]:
     )
 
 
-def test_the_three_templates_share_the_same_tokens() -> None:
+def test_the_templates_share_the_same_tokens() -> None:
     tokens = set(TOKENS_FILE.read_text(encoding="utf-8").split())
 
     for name in (
         "quickshell-matugen.json",
         "quickshell-oled.json",
         "quickshell-perla.json",
+        "quickshell-ghost.json",
+        "quickshell-mamba-negra.json",
     ):
         template = cast(
             "dict[str, str]",
@@ -359,19 +361,29 @@ def test_the_three_templates_share_the_same_tokens() -> None:
         assert set(template) == tokens, name
 
 
-def test_the_three_descriptors_cover_the_three_styles() -> None:
+def test_the_descriptors_cover_the_five_styles() -> None:
     material = load_descriptor("accent-theme.toml")
     oled = load_descriptor("accent-theme-oled.toml")
     perla = load_descriptor("accent-theme-perla.toml")
+    ghost = load_descriptor("accent-theme-ghost.toml")
+    mamba = load_descriptor("accent-theme-mamba-negra.toml")
 
     assert material["name"] == "caparazon-shell-matugen"
     assert oled["name"] == "caparazon-shell-oled"
     assert perla["name"] == "caparazon-shell-perla"
+    assert ghost["name"] == "caparazon-shell-ghost"
+    assert mamba["name"] == "caparazon-shell-mamba-negra"
     assert oled["saturation"] == 1.45
     assert "saturation" not in material
     assert "saturation" not in perla
+    # Ghost y Mamba Negra no suben la saturación: Mamba usa la misma
+    # intensidad de acento que Perla.
+    assert "saturation" not in ghost
+    assert "saturation" not in mamba
     assert oled["output_path"] == "~/.cache/caparazon/colors-oled.json"
     assert perla["output_path"] == "~/.cache/caparazon/colors-perla.json"
+    assert ghost["output_path"] == "~/.cache/caparazon/colors-ghost.json"
+    assert mamba["output_path"] == "~/.cache/caparazon/colors-mamba-negra.json"
 
 
 def test_the_oled_and_perla_templates_use_their_own_backgrounds() -> None:
@@ -397,6 +409,87 @@ def test_the_oled_and_perla_templates_use_their_own_backgrounds() -> None:
         "fgErrorContainer",
     )
     assert all(perla[key].endswith(".light.hex}}") for key in accent_keys)
+
+
+def test_ghost_is_perla_with_pure_white_surfaces() -> None:
+    """Ghost: las superficies pasan de casi blanco a blanco puro."""
+    perla = cast(
+        "dict[str, str]",
+        json.loads((THEME_DIR / "quickshell-perla.json").read_text(encoding="utf-8")),
+    )
+    ghost = cast(
+        "dict[str, str]",
+        json.loads((THEME_DIR / "quickshell-ghost.json").read_text(encoding="utf-8")),
+    )
+
+    surfaces = (
+        "surface",
+        "surfaceContainerLowest",
+        "surfaceContainerLow",
+        "surfaceContainer",
+        "surfaceContainerHigh",
+        "surfaceContainerHighest",
+    )
+    assert all(ghost[key] == "#FFFFFF" for key in surfaces)
+    assert perla["surface"] == "#FAF9F6"
+    # El texto, los contornos y los acentos son los de Perla.
+    for key in ("fgSurface", "fgSurfaceVariant", "outline", "outlineVariant"):
+        assert ghost[key] == perla[key]
+    for key in (
+        "primary",
+        "fgPrimary",
+        "secondary",
+        "tertiary",
+        "error",
+        "errorContainer",
+        "fgErrorContainer",
+    ):
+        assert ghost[key] == perla[key]
+
+
+def test_mamba_negra_is_oled_with_perla_accent_intensity() -> None:
+    """Mamba Negra: superficies de OLED y acentos saturados de Perla."""
+    oled = cast(
+        "dict[str, str]",
+        json.loads((THEME_DIR / "quickshell-oled.json").read_text(encoding="utf-8")),
+    )
+    perla = cast(
+        "dict[str, str]",
+        json.loads((THEME_DIR / "quickshell-perla.json").read_text(encoding="utf-8")),
+    )
+    mamba = cast(
+        "dict[str, str]",
+        json.loads(
+            (THEME_DIR / "quickshell-mamba-negra.json").read_text(encoding="utf-8")
+        ),
+    )
+
+    surfaces = (
+        "surface",
+        "surfaceContainerLowest",
+        "surfaceContainerLow",
+        "surfaceContainer",
+        "surfaceContainerHigh",
+        "surfaceContainerHighest",
+        "fgSurface",
+        "fgSurfaceVariant",
+        "outline",
+        "outlineVariant",
+    )
+    assert all(mamba[key] == oled[key] for key in surfaces)
+    accent_keys = (
+        "primary",
+        "fgPrimary",
+        "secondary",
+        "tertiary",
+        "error",
+        "errorContainer",
+        "fgErrorContainer",
+    )
+    # El acento es el de Perla (tono saturado), no el `.dark` de OLED.
+    assert all(mamba[key] == perla[key] for key in accent_keys)
+    assert mamba["primary"] == "{{colors.primary.light.hex}}"
+    assert mamba["surface"] == "#000000"
 
 
 def test_qml_reads_exactly_the_contract_tokens() -> None:
@@ -430,14 +523,24 @@ def test_installer_validates_the_generated_palette() -> None:
     assert "caparazon/colors.json" in contents
 
 
-def test_installer_registers_and_validates_the_three_palettes() -> None:
+def test_installer_registers_and_validates_the_five_palettes() -> None:
     contents = INSTALLER.read_text(encoding="utf-8")
 
-    for descriptor in ("accent-theme-oled.toml", "accent-theme-perla.toml"):
+    for descriptor in (
+        "accent-theme-oled.toml",
+        "accent-theme-perla.toml",
+        "accent-theme-ghost.toml",
+        "accent-theme-mamba-negra.toml",
+    ):
         assert descriptor in contents
-    for palette in ("colors-oled.json", "colors-perla.json"):
+    for palette in (
+        "colors-oled.json",
+        "colors-perla.json",
+        "colors-ghost.json",
+        "colors-mamba-negra.json",
+    ):
         assert palette in contents
-    assert contents.count("register --app caparazon-shell") == 3
+    assert contents.count("register --app caparazon-shell") == 5
 
 
 def test_palette_read_errors_are_visible() -> None:
@@ -468,6 +571,21 @@ def test_isolated_install_registers_the_palette(tmp_path: Path) -> None:
     assert (
         home / ".config" / "accent-theme" / "templates.d" / "caparazon-shell.toml"
     ).is_file()
+    for app in ("oled", "perla", "ghost", "mamba-negra"):
+        assert (
+            home
+            / ".config"
+            / "accent-theme"
+            / "templates.d"
+            / f"caparazon-shell-{app}.toml"
+        ).is_file()
+        palette = home / ".cache" / "caparazon" / f"colors-{app}.json"
+        assert palette.is_file(), palette
+        generated = cast(
+            "dict[str, str]",
+            json.loads(palette.read_text(encoding="utf-8")),
+        )
+        assert set(generated) == set(tokens)
     assert (
         home / ".local" / "share" / "accent-theme" / "source" / "install.sh"
     ).is_file()
@@ -488,5 +606,14 @@ def test_isolated_uninstall_removes_the_registration(tmp_path: Path) -> None:
         home / ".config" / "accent-theme" / "templates.d" / "caparazon-shell.toml"
     ).exists()
     assert not (home / ".cache" / "caparazon" / "colors.json").exists()
+    for app in ("oled", "perla", "ghost", "mamba-negra"):
+        assert not (
+            home
+            / ".config"
+            / "accent-theme"
+            / "templates.d"
+            / f"caparazon-shell-{app}.toml"
+        ).exists()
+        assert not (home / ".cache" / "caparazon" / f"colors-{app}.json").exists()
     marker = home / ".local" / "share" / "accent-theme" / "fake-engine-marker"
     assert marker.read_text(encoding="utf-8").strip() == "desinstalado"
