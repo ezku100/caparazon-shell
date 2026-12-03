@@ -1933,11 +1933,12 @@ def test_nightlight_level_on_kde_writes_kwinrc(tmp_path: Path) -> None:
     assert "kwrite --file kwinrc --group NightColor --key Active true --notify" in calls
     assert "kwrite --file kwinrc --group NightColor --key Mode 0" in calls
     assert (
-        "kwrite --file kwinrc --group NightColor --key NightTemperature 3000"
+        "kwrite --file kwinrc --group NightColor --key NightTemperature 3000 --notify"
         in calls
     )
-    assert "qdbus org.kde.KWin /Plugins UnloadPlugin nightlight" in calls
-    assert "qdbus org.kde.KWin /Plugins LoadPlugin nightlight" in calls
+    # Aplicar no debe recargar el plugin: al no reparsear kwinrc, aplicaría la
+    # configuración anterior y el nivel se quedaría un paso atrás.
+    assert not any("Plugins" in call for call in calls)
     state = json.loads(_nightlight_state_file(cache).read_text(encoding="utf-8"))
     assert state["backend"] == "kwin"
     assert state["level"] == "strong"
@@ -1978,8 +1979,6 @@ def test_nightlight_off_on_kde_restores_mode_and_forces_off(tmp_path: Path) -> N
         "kwrite --file kwinrc --group NightColor --key NightTemperature 6500"
         in calls
     )
-    assert "qdbus org.kde.KWin /Plugins UnloadPlugin nightlight" in calls
-    assert "qdbus org.kde.KWin /Plugins LoadPlugin nightlight" in calls
     assert not _nightlight_state_file(cache).exists()
 
 
@@ -2015,6 +2014,32 @@ def test_nightlight_off_on_kde_forces_off_even_if_it_was_on_before(
         "kwrite --file kwinrc --group NightColor --key Active true --notify"
         not in calls
     )
+
+
+def test_nightlight_reapplying_keeps_the_original_previous(tmp_path: Path) -> None:
+    """Cambiar de nivel estando encendida no pisa la config original de KDE."""
+    cache = tmp_path / "cache"
+    log = tmp_path / "calls.log"
+    fakes = _kde_nightlight_fakes(log)
+    first = _run_cli(
+        ["nightlight", "--level", "soft"],
+        env_extra={"XDG_CACHE_HOME": str(cache)},
+        fake_bin=fakes,
+    )
+    assert first.returncode == 0, first.stderr
+    second = _run_cli(
+        ["nightlight", "--level", "strong"],
+        env_extra={"XDG_CACHE_HOME": str(cache)},
+        fake_bin=fakes,
+    )
+    assert second.returncode == 0, second.stderr
+    state = json.loads(_nightlight_state_file(cache).read_text(encoding="utf-8"))
+    assert state["level"] == "strong"
+    assert state["previous"] == {
+        "Active": "false",
+        "Mode": "0",
+        "NightTemperature": "6500",
+    }
 
 
 def test_nightlight_uses_constant_mode_3_on_old_kwin(tmp_path: Path) -> None:

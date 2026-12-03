@@ -1517,8 +1517,8 @@ def _nightlight_kde_write(key: str, value: str, *, notify: bool = False) -> bool
         key,
         value,
     ]
-    # --notify es solo una pista barata por si KWin escucha el cambio; quien
-    # aplica de verdad la configuración es _nightlight_kde_reconfigure().
+    # --notify emite la señal que KConfigWatcher escucha: KWin reparsea kwinrc
+    # y aplica el cambio. Sin ella el archivo cambia pero la pantalla no.
     if notify:
         args.append("--notify")
     probe = run(args)
@@ -1550,22 +1550,6 @@ def _kwin_constant_mode() -> str:
     return "0"
 
 
-def _nightlight_kde_reconfigure() -> None:
-    """Recarga el plugin NightLight para que relea kwinrc.
-
-    KWin 6.7 ignora "org.kde.KWin /KWin reconfigure" para NightColor y su
-    KConfigWatcher no reacciona de forma fiable a kwriteconfig6. Descargar y
-    volver a cargar el plugin sí aplica los valores al instante.
-    """
-    tool = shutil.which("qdbus6")
-    if tool is None:
-        return
-    run([tool, "org.kde.KWin", "/Plugins", "UnloadPlugin", "nightlight"])
-    # KWin necesita un instante para soltar el plugin antes de recargarlo.
-    time.sleep(0.3)
-    run([tool, "org.kde.KWin", "/Plugins", "LoadPlugin", "nightlight"])
-
-
 def _nightlight_state_kde() -> NightLightState:
     writer = shutil.which("kwriteconfig6")
     active = (_nightlight_kde_read("Active") or "").strip().lower()
@@ -1589,21 +1573,32 @@ def _nightlight_apply_kde(level: str) -> int:
     if shutil.which("kwriteconfig6") is None:
         sys.stderr.write("nightlight: kwriteconfig6 no está instalado\n")
         return 1
-    previous = {
-        "Active": _nightlight_kde_read("Active"),
-        "Mode": _nightlight_kde_read("Mode"),
-        "NightTemperature": _nightlight_kde_read("NightTemperature"),
-    }
+    state = _read_nightlight_state()
+    previous = state.get("previous") if state else None
+    # Si ya venía de un encendido nuestro, se conserva la config original de
+    # KDE en vez de sobrescribirla con el nivel filtrado actual.
+    if not (
+        state
+        and state.get("backend") == "kwin"
+        and isinstance(previous, dict)
+    ):
+        previous = {
+            "Active": _nightlight_kde_read("Active"),
+            "Mode": _nightlight_kde_read("Mode"),
+            "NightTemperature": _nightlight_kde_read("NightTemperature"),
+        }
     temperature = NIGHTLIGHT_LEVELS[level]
     written = (
         _nightlight_kde_write("Mode", _kwin_constant_mode())
-        and _nightlight_kde_write("NightTemperature", str(temperature))
+        # La temperatura siempre cambia al cambiar de nivel, así que su
+        # --notify garantiza el reparseo aunque Active ya fuera true (KWin
+        # ignora la señal si el valor de Active no cambia).
+        and _nightlight_kde_write("NightTemperature", str(temperature), notify=True)
         and _nightlight_kde_write("Active", "true", notify=True)
     )
     if not written:
         sys.stderr.write("nightlight: KWin rechazó la configuración\n")
         return 1
-    _nightlight_kde_reconfigure()
     _write_nightlight_state(
         {
             "backend": "kwin",
@@ -1636,7 +1631,6 @@ def _nightlight_off_kde() -> int:
         if temperature is not None:
             _nightlight_kde_write("NightTemperature", str(temperature))
     _nightlight_kde_write("Active", "false", notify=True)
-    _nightlight_kde_reconfigure()
     _clear_nightlight_state()
     return 0
 
