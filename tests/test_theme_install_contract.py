@@ -259,6 +259,57 @@ def test_installer_registers_the_global_menu_shortcut(tmp_path: Path) -> None:
     assert "_launch=Meta" in shortcuts
 
 
+def test_installer_frees_meta_from_the_plasma_launcher(tmp_path: Path) -> None:
+    """Meta no puede estar en dos acciones: KGlobalAccel no dispara ninguna."""
+    if shutil.which("git") is None:
+        pytest.skip("git no disponible")
+    engine = make_fake_engine(tmp_path)
+    environ = isolated_environment(tmp_path, engine_repository=engine)
+    home = tmp_path / "home"
+    config = home / ".config"
+    config.mkdir(parents=True)
+    shortcuts = config / "kglobalshortcutsrc"
+    shortcuts.write_text(
+        "[plasmashell]\n"
+        "activate application launcher=Meta\\tAlt+F1,Meta\\tAlt+F1,Lanzador\n"
+        "other action=Ctrl+Space,Ctrl+Space,Otra\n",
+        encoding="utf-8",
+    )
+
+    result = run_installer("instalar", environ)
+
+    assert result.returncode == 0, result.stderr
+    content = shortcuts.read_text(encoding="utf-8")
+    assert "activate application launcher=Alt+F1," in content
+    assert "_launch=Meta" in content
+    # El resto de atajos de plasmashell no se toca.
+    assert "other action=Ctrl+Space,Ctrl+Space,Otra" in content
+
+
+def test_installer_keeps_a_custom_plasma_launcher_shortcut(tmp_path: Path) -> None:
+    """Si el lanzador ya no usa Meta, no se le cambia el atajo."""
+    if shutil.which("git") is None:
+        pytest.skip("git no disponible")
+    engine = make_fake_engine(tmp_path)
+    environ = isolated_environment(tmp_path, engine_repository=engine)
+    home = tmp_path / "home"
+    config = home / ".config"
+    config.mkdir(parents=True)
+    shortcuts = config / "kglobalshortcutsrc"
+    shortcuts.write_text(
+        "[plasmashell]\n"
+        "activate application launcher=Ctrl+Space,Ctrl+Space,Lanzador\n",
+        encoding="utf-8",
+    )
+
+    result = run_installer("instalar", environ)
+
+    assert result.returncode == 0, result.stderr
+    content = shortcuts.read_text(encoding="utf-8")
+    assert "activate application launcher=Ctrl+Space,Ctrl+Space,Lanzador" in content
+    assert "_launch=Meta" in content
+
+
 def test_template_publishes_every_required_token() -> None:
     template = cast(
         "dict[str, str]",

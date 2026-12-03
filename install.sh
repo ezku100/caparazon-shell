@@ -435,6 +435,32 @@ bind_shortcut_key() {
         printf '\n%s\n_launch=%s\n' "$MENU_SHORTCUT_SECTION" "$MENU_SHORTCUT_KEY" \
             >> "$file"
     fi
+    free_meta_for_caparazon "$file"
+}
+
+# KGlobalAccel no dispara ninguna de las dos acciones cuando dos comparten el
+# mismo atajo. plasmashell usa Meta por defecto para su lanzador, así que se
+# queda solo con Alt+F1 y Meta pasa a ser exclusivo del menú de Caparazón.
+free_meta_for_caparazon() {
+    local file="$1"
+    local line current
+    line="$(grep -m1 '^activate application launcher=' "$file" 2>/dev/null || true)"
+    current="${line#*=}"
+    current="${current%%,*}"
+    if [ -n "$current" ] && ! printf '%s' "$current" | grep -q "Meta"; then
+        return 0
+    fi
+    if [ -n "$line" ]; then
+        sed -i 's|^\(activate application launcher=\)[^,]*|\1Alt+F1|' "$file"
+    fi
+    # Aplicarlo en caliente evita reiniciar KWin o cerrar la sesión.
+    if command -v gdbus >/dev/null 2>&1; then
+        gdbus call --session \
+            --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.setShortcutKeys \
+            "['plasmashell','activate application launcher','','']" \
+            "[([150994992,0,0,0],)]" 4 >/dev/null 2>&1 || true
+    fi
 }
 
 remove_shortcut() {
