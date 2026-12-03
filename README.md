@@ -602,7 +602,7 @@ Para ver el estado del motor:
 La shell trae cinco estilos y se cambian en vivo desde **Configs de Caparazón Shell**
 (kanji 猫) en el menú secundario: **Material** (roles oscuros tal cual),
 **OLED** (negro puro con los mismos tokens), **Perla** (roles claros para
-fondos claros), **Ghost** (Perla con las superficies en blanco puro) y
+fondos claros), **Ghost** (base blanca pura con las cápsulas en un blanco casi igual) y
 **Mamba Negra** (el negro de OLED con el acento saturado de Perla).
 El estilo activo se guarda en `~/.config/caparazon/style.json`
 y `theme/ThemeStyle.qml` decide qué paleta lee `MatugenPalette.qml`:
@@ -620,9 +620,11 @@ los cinco estilos. OLED parte de los mismos roles que Material y aplica un boost
 de saturación (`saturation = 1.45` en su descriptor) para que los acentos se
 distingan sobre negro puro; Perla usa los roles claros (`.light`) para los
 acentos y los oscuros para el texto. Ghost repite las superficies de Perla en
-blanco puro (`#FFFFFF`) y conserva sus acentos; Mamba Negra repite el negro de
-OLED pero toma el acento de Perla (los roles `.light`, el tono saturado) y sin
-boost de saturación: el azul del foco queda intenso y no lavado.
+blanco puro (`#FFFFFF`) y conserva sus acentos, pero sus contenedores bajan un
+poco de tono (`#F8F7F4` → `#E2E0DA`) para que la cápsula de la barra y del
+dock se distingan sobre el blanco; Mamba Negra repite el negro de OLED pero
+toma el acento de Perla (los roles `.light`, el tono saturado) y sin boost de
+saturación: el azul del foco queda intenso y no lavado.
 
 ```text
 integration/theme/quickshell-oled.json        # tokens del estilo OLED

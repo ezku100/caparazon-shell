@@ -59,7 +59,7 @@ Flickable {
         {
             key: "ghost",
             label: "Ghost",
-            note: "Blanco puro con los acentos de Perla."
+            note: "Base blanca pura con las cápsulas en un blanco casi igual."
         },
         {
             key: "mamba-negra",

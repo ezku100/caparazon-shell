@@ -411,8 +411,8 @@ def test_the_oled_and_perla_templates_use_their_own_backgrounds() -> None:
     assert all(perla[key].endswith(".light.hex}}") for key in accent_keys)
 
 
-def test_ghost_is_perla_with_pure_white_surfaces() -> None:
-    """Ghost: las superficies pasan de casi blanco a blanco puro."""
+def test_ghost_keeps_a_white_base_but_the_capsule_stands_out() -> None:
+    """Ghost: la base es blanco puro, la cápsula un blanco apenas distinto."""
     perla = cast(
         "dict[str, str]",
         json.loads((THEME_DIR / "quickshell-perla.json").read_text(encoding="utf-8")),
@@ -422,16 +422,26 @@ def test_ghost_is_perla_with_pure_white_surfaces() -> None:
         json.loads((THEME_DIR / "quickshell-ghost.json").read_text(encoding="utf-8")),
     )
 
-    surfaces = (
-        "surface",
+    # La base sí es blanco puro.
+    assert ghost["surface"] == "#FFFFFF"
+    assert ghost["surfaceContainerLowest"] == "#FFFFFF"
+    assert perla["surface"] == "#FAF9F6"
+
+    # La cápsula (surfaceContainer) no puede ser blanco: se perdería.
+    assert ghost["surfaceContainer"] != "#FFFFFF"
+    assert ghost["surfaceContainer"] != ghost["surface"]
+
+    # Los contenedores bajan de tono para que chips y hover se distingan.
+    scale = (
         "surfaceContainerLowest",
         "surfaceContainerLow",
         "surfaceContainer",
         "surfaceContainerHigh",
         "surfaceContainerHighest",
     )
-    assert all(ghost[key] == "#FFFFFF" for key in surfaces)
-    assert perla["surface"] == "#FAF9F6"
+    values = [ghost[key] for key in scale]
+    assert values == sorted(values, reverse=True), values
+
     # El texto, los contornos y los acentos son los de Perla.
     for key in ("fgSurface", "fgSurfaceVariant", "outline", "outlineVariant"):
         assert ghost[key] == perla[key]
