@@ -569,7 +569,8 @@ def windows_state_kwin() -> dict[str, Any]:
                     cid = w
                 else:
                     continue
-                if cid and cid not in app_ids:
+                # Sin deduplicar: el dock cuenta ventanas, no apps distintas.
+                if cid:
                     app_ids.append(cid)
     except (OSError, ValueError):
         pass
@@ -599,7 +600,8 @@ def windows_state_niri() -> dict[str, Any]:
                 if not isinstance(w, dict):
                     continue
                 cid = str(w.get("app_id") or "")
-                if cid and cid not in app_ids:
+                # Sin deduplicar: el dock cuenta ventanas, no apps distintas.
+                if cid:
                     app_ids.append(cid)
     except json.JSONDecodeError:
         pass
@@ -658,33 +660,54 @@ def watch_windows() -> int:
 # --- acción del dock ---------------------------------------------------------
 
 
+def _shell_root_candidates() -> list[Path]:
+    """Carpetas donde puede vivir la shell activa.
+
+    El CLI se instala copiado en ~/.local/bin, así que no se puede deducir la
+    shell desde __file__. caparazon-shell-path conoce la unit viva; el resto
+    son respaldos.
+    """
+    roots: list[Path] = []
+    env_root = os.environ.get("CAPARAZON_SHELL_DIR")
+    if env_root:
+        roots.append(Path(env_root))
+    helper = shutil.which("caparazon-shell-path")
+    if helper is not None:
+        probe = run([helper])
+        value = (probe.stdout or "").strip()
+        if probe.returncode == 0 and value:
+            roots.append(Path(value))
+    config_home = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(config_home) if config_home else Path.home() / ".config"
+    roots.append(base / "quickshell" / "caparazon")
+    return roots
+
+
+def _kwin_window_action_script() -> Path | None:
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    candidates = [repo_root / "modules" / "bar" / "KWinWindowAction.js"]
+    for root in _shell_root_candidates():
+        candidates.append(root / "modules" / "bar" / "KWinWindowAction.js")
+    candidates.append(
+        Path.home()
+        / ".local"
+        / "share"
+        / "caparazon-shell"
+        / "modules"
+        / "bar"
+        / "KWinWindowAction.js"
+    )
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
+
+
 def window_action_kwin(active: str, candidates: list[str]) -> int:
     """Camino histórico: plantilla KWinWindowAction.js + gdbus Scripting."""
-    script = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "modules",
-        "bar",
-        "KWinWindowAction.js",
-    )
-    # Ruta relativa al repo si existe; si no, ruta shellPath equivalente.
-    if not os.path.isfile(script):
-        script = os.path.expanduser(
-            "~/.local/share/caparazon-shell/modules/bar/KWinWindowAction.js"
-        )
-    if not os.path.isfile(script):
-        # Último recurso: buscar junto al CLI instalado no es fiable; salir 1.
-        # El install.sh copia el repo completo vía quickshell -p.
-        alt = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)),
-            "..",
-            "..",
-            "modules",
-            "bar",
-            "KWinWindowAction.js",
-        )
-        script = os.path.normpath(alt)
-    if not os.path.isfile(script):
-        sys.stderr.write(f"caparazon-wm: no encuentro KWinWindowAction.js\n")
+    script = _kwin_window_action_script()
+    if script is None:
+        sys.stderr.write("caparazon-wm: no encuentro KWinWindowAction.js\n")
         return 1
 
     target = "|".join(candidates)
@@ -1480,30 +1503,67 @@ def _nightlight_kde_read(key: str) -> str | None:
     return value or None
 
 
-def _nightlight_kde_write(key: str, value: str) -> bool:
+def _nightlight_kde_write(key: str, value: str, *, notify: bool = False) -> bool:
     tool = shutil.which("kwriteconfig6")
     if tool is None:
         return False
-    probe = run(
-        [
-            tool,
-            "--file",
-            "kwinrc",
-            "--group",
-            KDE_NIGHTLIGHT_GROUP,
-            "--key",
-            key,
-            value,
-        ]
-    )
+    args = [
+        tool,
+        "--file",
+        "kwinrc",
+        "--group",
+        KDE_NIGHTLIGHT_GROUP,
+        "--key",
+        key,
+        value,
+    ]
+    # --notify es solo una pista barata por si KWin escucha el cambio; quien
+    # aplica de verdad la configuración es _nightlight_kde_reconfigure().
+    if notify:
+        args.append("--notify")
+    probe = run(args)
     return probe.returncode == 0
 
 
+def _kwin_version_tuple() -> tuple[int, int] | None:
+    for name in ("kwin_wayland", "kwin_x11"):
+        tool = shutil.which(name)
+        if tool is None:
+            continue
+        probe = run([tool, "--version"])
+        match = re.search(r"(\d+)\.(\d+)", probe.stdout or "")
+        if match:
+            return int(match.group(1)), int(match.group(2))
+    return None
+
+
+def _kwin_constant_mode() -> str:
+    """Valor de NightColor/Mode para temperatura constante.
+
+    KWin 6.3 y anteriores usaban cuatro modos (Constant=3); desde 6.5 el
+    enum se redujo a Constant=0 / DarkLight=1. Si no se puede averiguar la
+    versión se asume la moderna, que es la que corre Plasma 6 actual.
+    """
+    version = _kwin_version_tuple()
+    if version is not None and version < (6, 5):
+        return "3"
+    return "0"
+
+
 def _nightlight_kde_reconfigure() -> None:
+    """Recarga el plugin NightLight para que relea kwinrc.
+
+    KWin 6.7 ignora "org.kde.KWin /KWin reconfigure" para NightColor y su
+    KConfigWatcher no reacciona de forma fiable a kwriteconfig6. Descargar y
+    volver a cargar el plugin sí aplica los valores al instante.
+    """
     tool = shutil.which("qdbus6")
     if tool is None:
         return
-    run([tool, "org.kde.KWin", "/KWin", "reconfigure"])
+    run([tool, "org.kde.KWin", "/Plugins", "UnloadPlugin", "nightlight"])
+    # KWin necesita un instante para soltar el plugin antes de recargarlo.
+    time.sleep(0.3)
+    run([tool, "org.kde.KWin", "/Plugins", "LoadPlugin", "nightlight"])
 
 
 def _nightlight_state_kde() -> NightLightState:
@@ -1536,9 +1596,9 @@ def _nightlight_apply_kde(level: str) -> int:
     }
     temperature = NIGHTLIGHT_LEVELS[level]
     written = (
-        _nightlight_kde_write("Active", "true")
-        and _nightlight_kde_write("Mode", "3")
+        _nightlight_kde_write("Mode", _kwin_constant_mode())
         and _nightlight_kde_write("NightTemperature", str(temperature))
+        and _nightlight_kde_write("Active", "true", notify=True)
     )
     if not written:
         sys.stderr.write("nightlight: KWin rechazó la configuración\n")
@@ -1561,17 +1621,21 @@ def _nightlight_off_kde() -> int:
         return 1
     state = _read_nightlight_state()
     previous = state.get("previous") if state else None
+    # Se devuelven Mode y NightTemperature a lo que hubiera antes, pero Active
+    # se fuerza a false SIEMPRE: si KDE ya la tenía encendida, restaurar el
+    # valor anterior la dejaba encendida y el botón de apagar no hacía nada.
     if state and state.get("backend") == "kwin" and isinstance(previous, dict):
-        active = previous.get("Active") or "false"
-        _nightlight_kde_write("Active", str(active))
         mode = previous.get("Mode")
-        if mode:
-            _nightlight_kde_write("Mode", str(mode))
+        if mode is not None:
+            mode = str(mode)
+            # No dejar un Mode inválido para la versión actual de KWin.
+            if _kwin_constant_mode() == "0" and mode not in {"0", "1"}:
+                mode = "1"
+            _nightlight_kde_write("Mode", mode)
         temperature = previous.get("NightTemperature")
-        if temperature:
+        if temperature is not None:
             _nightlight_kde_write("NightTemperature", str(temperature))
-    else:
-        _nightlight_kde_write("Active", "false")
+    _nightlight_kde_write("Active", "false", notify=True)
     _nightlight_kde_reconfigure()
     _clear_nightlight_state()
     return 0

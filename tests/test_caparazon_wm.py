@@ -620,6 +620,30 @@ esac
     assert json.loads(lines[0])["appIds"] == []
 
 
+def test_windows_state_kwin_keeps_one_entry_per_window(tmp_path: Path) -> None:
+    """El dock cuenta ventanas abiertas: appIds no debe deduplicar."""
+    home = tmp_path / "home"
+    (home / ".cache").mkdir(parents=True)
+    (home / ".cache" / "ezku-desktops.json").write_text(
+        json.dumps(
+            {
+                "active": {"class": "firefox", "caption": "Mozilla"},
+                "windows": ["firefox", "firefox", "org.kde.dolphin"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = _run_cli(
+        ["windows"],
+        env_extra={"HOME": str(home)},
+        fake_bin={"busctl": FAKE_BUSCTL_FAIL},
+    )
+    assert result.returncode == 0, result.stderr
+    state = json.loads(result.stdout)
+    assert state["appId"] == "firefox"
+    assert state["appIds"] == ["firefox", "firefox", "org.kde.dolphin"]
+
+
 # --- window-action -------------------------------------------------------------
 
 FAKE_GDBUS = """#!/bin/sh
@@ -653,13 +677,13 @@ def test_window_action_kwin_uses_scripting_and_template(tmp_path: Path) -> None:
         fake_bin={"gdbus": FAKE_GDBUS, "niri": FAKE_NIRI_FAIL},
         env_extra={"FAKE_GDBUS_LOG": env_log},
     )
-    # sin KWinWindowAction.js en PATH relativo puede fallar; aceptar 0 o 1
-    # siempre que se intentara Scripting (o que el js falte documentado).
-    assert result.returncode in (0, 1), result.stderr
-    if log.exists():
-        calls = log.read_text(encoding="utf-8")
-        assert "loadScript" in calls
-        assert "caparazon-window-action" in calls
+    # La plantilla vive en el repo junto al CLI, así que debe encontrarse.
+    assert result.returncode == 0, result.stderr
+    assert log.exists(), "no se llamó a gdbus"
+    calls = log.read_text(encoding="utf-8")
+    assert "unloadScript" in calls
+    assert "loadScript" in calls
+    assert "caparazon-window-action" in calls
 
 
 def test_window_action_niri_focuses_unfocused_candidate(tmp_path: Path) -> None:
@@ -1890,6 +1914,8 @@ def _kde_nightlight_fakes(log: Path, *, active: str = "false") -> dict[str, str]
         "kreadconfig6": reader,
         "kwriteconfig6": _logging_fake(log, "kwrite"),
         "qdbus6": _logging_fake(log, "qdbus"),
+        # KWin 6.5+ usa Constant=0; el CLI lo consulta para elegir el Mode.
+        "kwin_wayland": "#!/bin/sh\necho 'kwin 6.7.5'\n",
     }
 
 
@@ -1904,13 +1930,14 @@ def test_nightlight_level_on_kde_writes_kwinrc(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     calls = log.read_text(encoding="utf-8").splitlines()
-    assert "kwrite --file kwinrc --group NightColor --key Active true" in calls
-    assert "kwrite --file kwinrc --group NightColor --key Mode 3" in calls
+    assert "kwrite --file kwinrc --group NightColor --key Active true --notify" in calls
+    assert "kwrite --file kwinrc --group NightColor --key Mode 0" in calls
     assert (
         "kwrite --file kwinrc --group NightColor --key NightTemperature 3000"
         in calls
     )
-    assert "qdbus org.kde.KWin /KWin reconfigure" in calls
+    assert "qdbus org.kde.KWin /Plugins UnloadPlugin nightlight" in calls
+    assert "qdbus org.kde.KWin /Plugins LoadPlugin nightlight" in calls
     state = json.loads(_nightlight_state_file(cache).read_text(encoding="utf-8"))
     assert state["backend"] == "kwin"
     assert state["level"] == "strong"
@@ -1922,7 +1949,7 @@ def test_nightlight_level_on_kde_writes_kwinrc(tmp_path: Path) -> None:
     }
 
 
-def test_nightlight_off_on_kde_restores_the_previous_config(tmp_path: Path) -> None:
+def test_nightlight_off_on_kde_restores_mode_and_forces_off(tmp_path: Path) -> None:
     cache = tmp_path / "cache"
     log = tmp_path / "calls.log"
     fakes = _kde_nightlight_fakes(log)
@@ -1942,14 +1969,70 @@ def test_nightlight_off_on_kde_restores_the_previous_config(tmp_path: Path) -> N
 
     assert stopped.returncode == 0, stopped.stderr
     calls = log.read_text(encoding="utf-8").splitlines()
-    assert "kwrite --file kwinrc --group NightColor --key Active false" in calls
+    assert (
+        "kwrite --file kwinrc --group NightColor --key Active false --notify"
+        in calls
+    )
     assert "kwrite --file kwinrc --group NightColor --key Mode 0" in calls
     assert (
         "kwrite --file kwinrc --group NightColor --key NightTemperature 6500"
         in calls
     )
-    assert "qdbus org.kde.KWin /KWin reconfigure" in calls
+    assert "qdbus org.kde.KWin /Plugins UnloadPlugin nightlight" in calls
+    assert "qdbus org.kde.KWin /Plugins LoadPlugin nightlight" in calls
     assert not _nightlight_state_file(cache).exists()
+
+
+def test_nightlight_off_on_kde_forces_off_even_if_it_was_on_before(
+    tmp_path: Path,
+) -> None:
+    """Si KDE ya la tenía encendida, apagar debe apagarla, no restaurarla."""
+    cache = tmp_path / "cache"
+    log = tmp_path / "calls.log"
+    fakes = _kde_nightlight_fakes(log, active="true")
+    started = _run_cli(
+        ["nightlight", "--level", "soft"],
+        env_extra={"XDG_CACHE_HOME": str(cache)},
+        fake_bin=fakes,
+    )
+    assert started.returncode == 0, started.stderr
+    log.write_text("", encoding="utf-8")
+
+    stopped = _run_cli(
+        ["nightlight", "--off"],
+        env_extra={"XDG_CACHE_HOME": str(cache)},
+        fake_bin=fakes,
+    )
+
+    assert stopped.returncode == 0, stopped.stderr
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert (
+        "kwrite --file kwinrc --group NightColor --key Active false --notify"
+        in calls
+    )
+    # No debe reaparecer un Active true restaurado del estado anterior.
+    assert (
+        "kwrite --file kwinrc --group NightColor --key Active true --notify"
+        not in calls
+    )
+
+
+def test_nightlight_uses_constant_mode_3_on_old_kwin(tmp_path: Path) -> None:
+    """KWin 6.3 y anteriores usan Constant=3."""
+    cache = tmp_path / "cache"
+    log = tmp_path / "calls.log"
+    fakes = _kde_nightlight_fakes(log)
+    fakes["kwin_wayland"] = "#!/bin/sh\necho 'kwin 6.3.5'\n"
+
+    result = _run_cli(
+        ["nightlight", "--level", "medium"],
+        env_extra={"XDG_CACHE_HOME": str(cache)},
+        fake_bin=fakes,
+    )
+
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert "kwrite --file kwinrc --group NightColor --key Mode 3" in calls
 
 
 def test_nightlight_status_on_kde_reads_kwinrc(tmp_path: Path) -> None:
