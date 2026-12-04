@@ -235,10 +235,43 @@ install_niri_config() {
     fi
 }
 
+# Elige el tema de iconos que debe usar la shell en niri.
+#
+# Si el config ya fija un tema y ese tema está instalado, se respeta (aunque
+# viva en un snippet incluido). Si no, se prueba el tema de KDE, luego
+# Papirus-Dark y luego los temas habituales: el primero instalado gana. Así el
+# instalador nunca deja la shell con un tema inexistente (p. ej. Reversal-dark)
+# y, cuando hay KDE, la shell sigue el mismo tema que el escritorio.
+resolve_niri_icon_theme() {
+    local state="$1"
+    local kde_theme="${2:-}"
+    python3 - "$state" "$kde_theme" <<'PY'
+import json
+import sys
+
+try:
+    state = json.loads(sys.argv[1])
+except json.JSONDecodeError:
+    raise SystemExit(0) from None
+kde_theme = sys.argv[2].strip()
+themes = set(state.get("themes", []))
+current = state.get("current", "")
+if state.get("configured") and current in themes:
+    raise SystemExit(0)
+for candidate in (kde_theme, "Papirus-Dark", "Tela-circle-dark", "Adwaita", "breeze"):
+    if candidate and candidate in themes:
+        print(candidate)
+        raise SystemExit(0)
+if themes:
+    print(sorted(themes)[0])
+PY
+}
+
 install_niri_icon_theme() {
     # El tema de iconos lo fija el config de niri. En Plasma lo pone KDE y no
     # se toca nada: aquí sólo es para niri, donde nadie lo configura y la shell
-    # se quedaría sin iconos.
+    # se quedaría sin iconos. Si el config ya trae un tema que no existe (p. ej.
+    # un dotfile viejo con Reversal-dark), se sustituye por uno instalado.
     if is_kde_session; then
         return 0
     fi
@@ -246,15 +279,26 @@ install_niri_icon_theme() {
     if [ ! -f "$target" ]; then
         return 0
     fi
-    if grep -q "CAPARAZON_ICON_THEME" "$target"; then
+    local cli="$REPO/integration/bin/caparazon-wm.py"
+    local state kde_theme chosen
+    if ! state="$(python3 "$cli" icon-theme 2>/dev/null)"; then
+        echo "AVISO: no se pudo leer el tema de iconos de niri."
         return 0
     fi
-    if ! python3 "$REPO/integration/bin/caparazon-wm.py" \
-        icon-theme --set Papirus-Dark 2>/dev/null; then
-        echo "AVISO: no se pudo poner el tema de iconos por defecto (Papirus-Dark)."
+    kde_theme=""
+    if command -v kreadconfig6 >/dev/null 2>&1; then
+        kde_theme="$(kreadconfig6 --file kdeglobals --group Icons --key Theme \
+            2>/dev/null || true)"
+    fi
+    chosen="$(resolve_niri_icon_theme "$state" "$kde_theme" 2>/dev/null || true)"
+    if [ -z "$chosen" ]; then
         return 0
     fi
-    echo "Tema de iconos por defecto: Papirus-Dark"
+    if python3 "$cli" icon-theme --set "$chosen" 2>/dev/null; then
+        echo "Tema de iconos de niri: $chosen"
+    else
+        echo "AVISO: no se pudo aplicar el tema de iconos '$chosen'."
+    fi
 }
 
 update_branch() {

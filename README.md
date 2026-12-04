@@ -81,6 +81,11 @@ sudo apt install niri quickshell power-profiles-daemon papirus-icon-theme \
   wl-clipboard xdg-desktop-portal-gnome gnome-keyring python3 python3-dateutil
 ```
 
+Si el config de niri ya fija un tema de iconos que no está instalado (por
+ejemplo un dotfile viejo con `Reversal-dark`), `install.sh` lo sustituye por
+uno real: primero el tema de KDE (`kdeglobals`), luego `Papirus-Dark` y luego
+`Adwaita`/`breeze`. La shell nunca se queda sin iconos por un tema inexistente.
+
 El portal se instala **sin sus recommends**, porque `xdg-desktop-portal-gnome`
 arrastra `gnome-shell`, `gnome-settings-daemon` y `papers` (el escritorio
 GNOME entero, que aquí no hace falta). Con `--no-install-recommends` sólo

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -158,7 +160,24 @@ def _package_installed(name: str) -> bool:
     return result.returncode == 0 and result.stdout.startswith("ii")
 
 
-def test_the_installer_sets_the_default_icon_theme_on_niri(tmp_path: Path) -> None:
+def icon_theme_state(environ: dict[str, str]) -> dict[str, object]:
+    """El JSON de `caparazon-wm icon-theme` dentro del HOME aislado."""
+    cli = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-wm.py"
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, str(cli), "icon-theme"],
+        capture_output=True,
+        text=True,
+        env=environ,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_the_installer_sets_an_installed_icon_theme_on_niri(
+    tmp_path: Path,
+) -> None:
     if shutil.which("bash") is None:
         pytest.skip("bash no disponible")
     environ = isolated_environment(tmp_path, desktop="niri")
@@ -169,7 +188,91 @@ def test_the_installer_sets_the_default_icon_theme_on_niri(tmp_path: Path) -> No
     config = tmp_path / "home" / ".config" / "niri" / "config.kdl"
     assert config.is_file()
     assert "CAPARAZON_ICON_THEME" in config.read_text(encoding="utf-8")
-    assert "Papirus-Dark" in config.read_text(encoding="utf-8")
+    state = icon_theme_state(environ)
+    assert state["current"] in state["themes"]
+
+
+def test_the_installer_replaces_an_icon_theme_that_is_not_installed(
+    tmp_path: Path,
+) -> None:
+    """Un dotfile viejo con Reversal-dark dejaba la shell sin iconos."""
+    if shutil.which("bash") is None:
+        pytest.skip("bash no disponible")
+    environ = isolated_environment(tmp_path, desktop="niri")
+    config = tmp_path / "home" / ".config" / "niri" / "config.kdl"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(
+        'environment {\n    CAPARAZON_ICON_THEME "Reversal-dark"\n}\n',
+        encoding="utf-8",
+    )
+
+    result = run_installer(environ, answers="y\n")
+
+    assert result.returncode == 0, result.stderr
+    written = config.read_text(encoding="utf-8")
+    assert "Reversal-dark" not in written
+    state = icon_theme_state(environ)
+    assert state["current"] in state["themes"]
+    assert state["configured"] is True
+
+
+def test_the_installer_replaces_a_missing_theme_in_an_included_snippet(
+    tmp_path: Path,
+) -> None:
+    """El Reversal-dark del config modular se corrige en su propio snippet."""
+    if shutil.which("bash") is None:
+        pytest.skip("bash no disponible")
+    environ = isolated_environment(tmp_path, desktop="niri")
+    niri = tmp_path / "home" / ".config" / "niri"
+    snippets = niri / "config.d"
+    snippets.mkdir(parents=True, exist_ok=True)
+    root = niri / "config.kdl"
+    root.write_text('include "config.d/40-environment.kdl"\n', encoding="utf-8")
+    snippet = snippets / "40-environment.kdl"
+    snippet.write_text(
+        "environment {\n"
+        '    CAPARAZON_ICON_THEME "Reversal-dark"\n'
+        '    QS_ICON_THEME "Reversal-dark"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
+    result = run_installer(environ, answers="y\n")
+
+    assert result.returncode == 0, result.stderr
+    written = snippet.read_text(encoding="utf-8")
+    assert "Reversal-dark" not in written
+    assert "CAPARAZON_ICON_THEME" in written
+    assert "CAPARAZON_ICON_THEME" not in root.read_text(encoding="utf-8")
+    state = icon_theme_state(environ)
+    assert state["current"] in state["themes"]
+
+
+def test_the_installer_respects_the_theme_in_an_included_snippet(
+    tmp_path: Path,
+) -> None:
+    """El tema puede vivir en config.d/: no se pisa con el valor por defecto."""
+    if shutil.which("bash") is None:
+        pytest.skip("bash no disponible")
+    environ = isolated_environment(tmp_path, desktop="niri")
+    niri = tmp_path / "home" / ".config" / "niri"
+    snippets = niri / "config.d"
+    snippets.mkdir(parents=True, exist_ok=True)
+    (niri / "config.kdl").write_text(
+        'include "config.d/40-environment.kdl"\n',
+        encoding="utf-8",
+    )
+    snippet = snippets / "40-environment.kdl"
+    snippet.write_text(
+        'environment {\n    CAPARAZON_ICON_THEME "Adwaita"\n}\n',
+        encoding="utf-8",
+    )
+
+    result = run_installer(environ, answers="y\n")
+
+    assert result.returncode == 0, result.stderr
+    assert "Adwaita" in snippet.read_text(encoding="utf-8")
+    assert "Papirus-Dark" not in (niri / "config.kdl").read_text(encoding="utf-8")
 
 
 def test_the_installer_keeps_the_icon_theme_the_user_already_has(
