@@ -1,9 +1,13 @@
-"""El menú central lanza las apps con un id que gio pueda resolver.
+"""Las apps se lanzan con openapp.sh, que resuelve el .desktop por su id.
 
-`gio launch` no busca en las rutas XDG: trata su argumento como una ruta y
-falla con "No se pudo cargar". El id que da DesktopEntries no lleva la
-extensión (es "heroic", no "heroic.desktop"), así que el respaldo del menú
-nunca encontraba la entrada y la app no abría.
+`gio launch` trata su argumento como una RUTA, no como un id de .desktop:
+`gio launch nuvio.desktop` busca `./nuvio.desktop` en el directorio actual y
+falla con "No se pudo cargar «...»: No existe el archivo". Añadir la extensión
+no arregla nada: el problema no es el nombre, es que gio no busca en las rutas
+XDG de aplicaciones (ni en las de Flatpak, que viven fuera de ellas).
+
+Por eso el dock y el menú central delegan en `openapp.sh`, que busca el
+archivo en todas las rutas de aplicaciones y le pasa a gio la ruta completa.
 
 El camino normal es `entry.execute()`, que sí funciona; este contrato vigila
 el respaldo, que se usa cuando una entrada no trae el método.
@@ -16,33 +20,99 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 APP_MENU = REPOSITORY_ROOT / "modules" / "appmenu" / "AppMenu.qml"
+DOCK = REPOSITORY_ROOT / "modules" / "dock" / "Dock.qml"
+OPEN_APP = REPOSITORY_ROOT / "modules" / "secondmenu" / "openapp.sh"
 
 
-def launch_function() -> str:
-    contents = APP_MENU.read_text(encoding="utf-8")
-    match = re.search(
-        r"function launchEntry\(entry\)[^{]*\{(.*?)\n    \}", contents, re.DOTALL
+def _function_body(source: str, name: str) -> str:
+    pattern = (
+        "function " + name + r"\([^)]*\)[^{]*\{(.*?)\n    \}"
     )
-    assert match is not None, "no se encuentra launchEntry en el menú central"
+    match = re.search(pattern, source, re.DOTALL)
+    assert match is not None, f"no se encuentra {name}"
     return match.group(1)
 
 
-def test_the_fallback_launch_resolves_the_desktop_file() -> None:
-    """El respaldo de gio necesita el nombre con extensión .desktop."""
-    body = launch_function()
+def launch_function() -> str:
+    return _function_body(APP_MENU.read_text(encoding="utf-8"), "launchEntry")
 
-    assert "gio" in body, "el menú debe seguir teniendo un respaldo con gio"
-    # El id de DesktopEntries no lleva extensión: hay que añadirsela.
-    assert re.search(r'"\.desktop"', body), (
-        "el respaldo debe pasar el id con la extensión .desktop"
+
+def dock_launch_function() -> str:
+    return _function_body(DOCK.read_text(encoding="utf-8"), "launch")
+
+
+def _strip_comments(source: str) -> str:
+    """Deja el código sin comentarios: los tests miran lo que se ejecuta."""
+    without_block = re.sub(r"/\*.*?\*/", "", source, flags=re.DOTALL)
+    return re.sub(r"//.*", "", without_block)
+
+
+def test_the_app_menu_delegates_in_openapp() -> None:
+    """El menú central lanza con openapp.sh, no con gio y un id pelado."""
+    body = _strip_comments(launch_function())
+
+    assert "openAppScript" in body, (
+        "el menú debe lanzar con openapp.sh: gio launch trata el id como ruta"
+    )
+    assert "gio" not in body, (
+        "gio launch no busca en las rutas XDG: deja de usarse en el respaldo"
     )
 
 
-def test_the_fallback_does_not_launch_a_bare_id() -> None:
-    """Un id pelado no lo resuelve gio: siempre falla."""
+def test_the_app_menu_still_adds_the_desktop_extension() -> None:
+    """openapp.sh recibe el id con extensión; el script también la tolera."""
     body = launch_function()
 
-    # No vale String(entry.id) a secas como argumento de gio.
-    assert not re.search(r'"gio",\s*"launch",\s*String\(entry\.id\)\s*\)', body), (
-        "gio no busca en las rutas XDG: el id necesita la extensión .desktop"
+    assert re.search(r'"\.desktop"', body), (
+        "el id debe llegar con la extensión .desktop"
+    )
+
+
+def test_the_dock_delegates_in_openapp() -> None:
+    """El dock lanza las apps ancladas con openapp.sh."""
+    body = _strip_comments(dock_launch_function())
+
+    assert "openAppScript" in body, (
+        "el dock debe lanzar con openapp.sh: gio launch trata el id como ruta"
+    )
+    assert not re.search(r'"gio",\s*"launch"', body), (
+        "el dock no debe llamar a gio launch con el id pelado"
+    )
+
+
+def test_both_callers_resolve_the_same_script() -> None:
+    """Dock y menú apuntan al mismo openapp.sh, no a dos copias."""
+    for source in (APP_MENU.read_text(encoding="utf-8"), DOCK.read_text(encoding="utf-8")):
+        assert "secondmenu/openapp.sh" in source, (
+            "el script debe resolverse desde el módulo de la segunda barra"
+        )
+
+
+def test_openapp_is_executable() -> None:
+    """El script se invoca directamente: tiene que ser ejecutable."""
+    assert OPEN_APP.exists(), "falta modules/secondmenu/openapp.sh"
+    assert OPEN_APP.stat().st_mode & 0o111, "openapp.sh no es ejecutable"
+
+
+def test_openapp_resolves_the_file_before_launching() -> None:
+    """openapp.sh busca el .desktop y le pasa la ruta, no el id."""
+    contents = OPEN_APP.read_text(encoding="utf-8")
+
+    # Tiene que recorrer las rutas de aplicaciones, incluidas las de Flatpak.
+    assert "/usr/share/applications" in contents
+    assert "flatpak/exports/share/applications" in contents, (
+        "las entradas de Flatpak viven fuera de las rutas XDG estándar"
+    )
+    # Y lanzar con la ruta completa: "$dir/$entry.desktop".
+    assert re.search(r'gio launch "\$dir/\$entry\.desktop"', contents), (
+        "gio launch necesita la ruta completa del .desktop"
+    )
+
+
+def test_openapp_validates_the_entry() -> None:
+    """El id puede venir de fuera: se valida antes de tocar el sistema."""
+    contents = OPEN_APP.read_text(encoding="utf-8")
+
+    assert re.search(r"\^?\[A-Za-z0-9\._-\]\+\$", contents) or "A-Za-z0-9._-" in contents, (
+        "la entrada debe validarse: nada de rutas ni metacaracteres"
     )

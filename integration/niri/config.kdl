@@ -3,7 +3,10 @@ prefer-no-csd
 
 // Las capturas van a la carpeta de Capturas, la misma que usa el CLI en
 // Plasma; el directorio lo crea caparazon-wm antes de capturar.
-screenshot-path "~/Pictures/Capturas/Captura from %Y-%m-%d %H-%M-%S.png"
+// La ruta sale de XDG_PICTURES_DIR, que en esta máquina es ~/Imágenes: con
+// ~/Pictures las capturas de niri y las del CLI acabarían en carpetas
+// distintas.
+screenshot-path "~/Imágenes/Capturas/Captura from %Y-%m-%d %H-%M-%S.png"
 
 // Tema de iconos de la shell: la categoría "Iconos" del menú escribe aquí.
 environment {
@@ -50,10 +53,26 @@ window-rule {
 // Atajos de teclado. La shell se maneja por IPC (caparazon-shell-ipc), así que
 // sus menús se abren igual que en Plasma. Las teclas que niri ya trae por
 // defecto se redeclaran aquí sólo cuando cambian de sentido.
+//
+// Importante: niri NO rellena los atajos por defecto cuando la config define
+// un bloque binds {}; este bloque los sustituye por completo. Por eso aquí
+// están también los que no cambian de sentido (capturas, volumen, monitores,
+// salir de la sesión), que si no se quedarían sin tecla.
 binds {
     // --- Ventanas ---
     Mod+Q repeat=false { close-window; }
     Mod+D { maximize-column; }
+    Mod+Shift+F { fullscreen-window; }
+    Mod+C { center-column; }
+    Mod+Ctrl+C { center-visible-columns; }
+    Mod+V { toggle-window-floating; }
+    Mod+Shift+V { switch-focus-between-floating-and-tiling; }
+    Mod+BracketLeft { consume-or-expel-window-left; }
+    Mod+BracketRight { consume-or-expel-window-right; }
+    Mod+R { switch-preset-column-width; }
+    Mod+Shift+R { switch-preset-column-width-back; }
+    Mod+Minus { set-column-width "-10%"; }
+    Mod+Equal { set-column-width "+10%"; }
 
     // --- Escritorios: Meta+N cambia de escritorio, Meta+Shift+N mueve la ventana ---
     Mod+1 { focus-workspace 1; }
@@ -74,6 +93,26 @@ binds {
     Mod+Shift+7 { move-window-to-workspace 7; }
     Mod+Shift+8 { move-window-to-workspace 8; }
     Mod+Shift+9 { move-window-to-workspace 9; }
+    // La columna entera se va a otro escritorio; la ventana sola, con
+    // Meta+Shift+N.
+    Mod+Ctrl+1 { move-column-to-workspace 1; }
+    Mod+Ctrl+2 { move-column-to-workspace 2; }
+    Mod+Ctrl+3 { move-column-to-workspace 3; }
+    Mod+Ctrl+4 { move-column-to-workspace 4; }
+    Mod+Ctrl+5 { move-column-to-workspace 5; }
+    Mod+Ctrl+6 { move-column-to-workspace 6; }
+    Mod+Ctrl+7 { move-column-to-workspace 7; }
+    Mod+Ctrl+8 { move-column-to-workspace 8; }
+    Mod+Ctrl+9 { move-column-to-workspace 9; }
+    // Escritorio anterior/siguiente.
+    Mod+Page_Down { focus-workspace-down; }
+    Mod+Page_Up { focus-workspace-up; }
+    Mod+U { focus-workspace-down; }
+    Mod+I { focus-workspace-up; }
+    Mod+Shift+Page_Down { move-workspace-down; }
+    Mod+Shift+Page_Up { move-workspace-up; }
+    Mod+Shift+U { move-workspace-down; }
+    Mod+Shift+I { move-workspace-up; }
 
     // --- Mover la ventana dentro del mismo escritorio (cambiarla de lado) ---
     // En niri el foco va con Meta+Ctrl+flechas: aquí se invierte el sentido
@@ -88,6 +127,16 @@ binds {
     Mod+Ctrl+Up { focus-window-up; }
     Mod+Ctrl+Down { focus-window-down; }
 
+    // --- Monitores ---
+    Mod+Shift+Left { focus-monitor-left; }
+    Mod+Shift+Right { focus-monitor-right; }
+    Mod+Shift+Up { focus-monitor-up; }
+    Mod+Shift+Down { focus-monitor-down; }
+    Mod+Ctrl+Shift+Left { move-column-to-monitor-left; }
+    Mod+Ctrl+Shift+Right { move-column-to-monitor-right; }
+    Mod+Ctrl+Shift+Up { move-column-to-monitor-up; }
+    Mod+Ctrl+Shift+Down { move-column-to-monitor-down; }
+
     // --- Menús de Caparazón ---
     Mod+Space { spawn "caparazon-shell-ipc" "menu" "toggle"; }
     Mod+Shift+C { spawn "caparazon-shell-ipc" "menu2" "open" "calendario"; }
@@ -96,14 +145,47 @@ binds {
     Mod+Shift+S { spawn "caparazon-shell-ipc" "menu2" "open" "configs"; }
 
     // --- Sesión y monitor ---
+    // Meta+Shift+E abre el menú de sesión de Caparazón, que incluye
+    // "cerrar sesión". Esta es la vía de escape para salir de niri sin
+    // pasar por la shell, por si el compositor queda colgado.
     Mod+Shift+E { spawn "caparazon-shell-ipc" "power" "toggle"; }
+    Ctrl+Alt+Delete { quit; }
     Mod+Shift+P { power-off-monitors; }
+
+    // --- Capturas ---
+    Print { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print { screenshot-window show-pointer=true; }
+
+    // --- Volumen y multimedia ---
+    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05+ -l 1.0"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05-"; }
+    XF86AudioMute allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    XF86AudioMicMute allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+    XF86AudioPlay allow-when-locked=true { spawn-sh "playerctl play-pause"; }
+    XF86AudioStop allow-when-locked=true { spawn-sh "playerctl stop"; }
+    XF86AudioPrev allow-when-locked=true { spawn-sh "playerctl previous"; }
+    XF86AudioNext allow-when-locked=true { spawn-sh "playerctl next"; }
+
+    // --- Brillo ---
+    // El brillo va por DDC/CI (ddcutil), que es lo que usa el CLI de la
+    // shell: se leen y escriben porcentajes, no pasos. El JSON trae el
+    // porcentaje en "percent"; "value" es la cuenta cruda del monitor.
+    // El CLI sólo acepta 0-100, así que el paso se satura en los extremos.
+    XF86MonBrightnessUp { spawn-sh "p=$(caparazon-wm brightness | sed -n 's/.*\"percent\"[[:space:]]*:[[:space:]]*\\([0-9]*\\).*/\\1/p'); p=$(( p + 5 )); [ \"$p\" -gt 100 ] && p=100; caparazon-wm brightness --set \"$p\""; }
+    XF86MonBrightnessDown { spawn-sh "p=$(caparazon-wm brightness | sed -n 's/.*\"percent\"[[:space:]]*:[[:space:]]*\\([0-9]*\\).*/\\1/p'); p=$(( p - 5 )); [ \"$p\" -lt 0 ] && p=0; caparazon-wm brightness --set \"$p\""; }
 
     // --- Terminal y overlay de atajos ---
     Mod+T { spawn "kitty"; }
     Mod+O repeat=false { toggle-overview; }
     Mod+Shift+Slash { show-hotkey-overlay; }
+    // Escape para desactivar el inhibidor de atajos (apps de escritorio
+    // remoto pueden secuestrar el teclado).
+    Mod+Escape { toggle-keyboard-shortcuts-inhibit; }
 }
+
+// El conmutador Alt+Tab de niri (el "recent windows") trae sus propios
+// atajos por defecto y no los pierde por definir binds {} arriba.
 
 // El borde de las ventanas lo publica accent-theme con el acento de la
 // shell: la ventana activa se ciñe a ese color.

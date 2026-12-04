@@ -18,6 +18,11 @@ PanelWindow {
     property var trayMenuState: null
     property var secondMenuState: null
 
+    // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
+    // segunda barra, pero sirve a todos: el dock lo usa para abrir las apps
+    // ancladas que no traen comando resuelto.
+    readonly property string openAppScript: String(Qt.resolvedUrl("../secondmenu/openapp.sh"))
+
     // Abre el menú secundario directamente en la categoría Música (o lo
     // cierra si ya estaba abierto en esa misma categoría).
     function openMusicMenu() {
@@ -940,8 +945,12 @@ PanelWindow {
         }
 
         // Respaldo para apps ancladas sin comando resuelto por DesktopEntries.
+        // "gio launch" trata su argumento como una RUTA, no como un id de
+        // .desktop, así que con el id pelado busca ./app.desktop en el
+        // directorio actual y falla. openapp.sh resuelve el archivo en las
+        // rutas de aplicaciones y le pasa la ruta completa.
         if (app.entryId)
-            Quickshell.execDetached(["gio", "launch", app.entryId]);
+            Quickshell.execDetached([dock.openAppScript, app.entryId]);
     }
 
     // Capa modal a pantalla completa para cerrar el menú al pulsar fuera.

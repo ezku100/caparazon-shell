@@ -1,14 +1,30 @@
 #!/usr/bin/env bash
-# Activa la aplicación que emitió una notificación.
+# Lanza una aplicación por su id de .desktop.
 #
-#   openapp.sh <desktopEntry>
+#   openapp.sh <desktopEntry> [args...]
 #
-# <desktopEntry> es el id D-Bus del .desktop (org.kde.dolphin) o su nombre de
-# archivo (dolphin.desktop). Se valida antes de usarlo porque llega desde una
-# notificación, es decir, desde fuera: nada de rutas ni metacaracteres.
+# <desktopEntry> es el id de la entrada de escritorio ("nuvio",
+# "it.mijorus.gearlever", "org.kde.dolphin") o su nombre de archivo
+# ("dolphin.desktop").
+#
+# Por qué no vale "gio launch <id>": gio launch trata su argumento como una
+# RUTA, no como un id de .desktop. Con "gio launch nuvio.desktop" busca
+# ./nuvio.desktop en el directorio actual y falla con "No existe el archivo".
+# Sólo funciona si se le pasa la ruta absoluta, y las entradas de Flatpak
+# viven en /var/lib/flatpak/exports/share/applications, fuera de las rutas
+# XDG estándar. Aquí se busca el archivo en todas las rutas de aplicaciones
+# y se le pasa a gio la ruta completa.
+#
+# La entrada se valida antes de usarla porque el id puede venir de fuera
+# (notificaciones, appId de una ventana): nada de rutas ni metacaracteres.
 set -u
 
 entry="${1:-}"
+[ -n "$entry" ] || { echo "openapp: falta la entrada" >&2; exit 2; }
+shift || true
+
+# Quita la extensión y cualquier prefijo de aplicación que venga de paso.
+entry="${entry#application:}"
 entry="${entry%.desktop}"
 
 if [[ ! "$entry" =~ ^[A-Za-z0-9._-]+$ ]]; then
@@ -28,14 +44,14 @@ for dir in \
     if [ -f "$dir/$entry.desktop" ]; then
         # Desacoplado: hay .desktop que son AppImage y se quedan colgados del
         # padre; no queremos que el Process de QML espere por ellos.
-        setsid gio launch "$dir/$entry.desktop" >/dev/null 2>&1 </dev/null &
+        setsid gio launch "$dir/$entry.desktop" "$@" >/dev/null 2>&1 </dev/null &
         exit 0
     fi
 done
 
 # Sin archivo a la vista: que KDE lo resuelva por su servicio.
 if command -v kstart >/dev/null 2>&1; then
-    setsid kstart --application "$entry" >/dev/null 2>&1 </dev/null &
+    setsid kstart --application "$entry" "$@" >/dev/null 2>&1 </dev/null &
     exit 0
 fi
 

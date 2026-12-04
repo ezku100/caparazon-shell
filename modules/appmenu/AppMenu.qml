@@ -52,6 +52,10 @@ PanelWindow {
         "distributor-logo", "start-here"
     ])
     readonly property int contentWidth: root.cardWidth - root.railWidth - 40
+    // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
+    // segunda barra, pero sirve a todos: el menú de apps lo usa para abrir
+    // la entrada elegida.
+    readonly property string openAppScript: String(Qt.resolvedUrl("../secondmenu/openapp.sh"))
     readonly property string mode: menuState ? menuState.mode : "apps"
     readonly property string category: menuState ? menuState.category : "all"
 
@@ -230,14 +234,16 @@ PanelWindow {
         if (typeof entry.execute === "function")
             entry.execute();
         else if (entry.id) {
-            // gio launch no busca en las rutas XDG: trata su argumento como
-            // una ruta. El id de DesktopEntries no lleva extensión, así que
-            // hay que añadírsela para que encuentre la entrada.
+            // "gio launch" trata su argumento como una RUTA, no como un id de
+            // .desktop: con "gio launch nuvio.desktop" busca ./nuvio.desktop
+            // en el directorio actual y falla. openapp.sh resuelve el archivo
+            // en las rutas de aplicaciones (incluidas las de Flatpak) y le
+            // pasa la ruta completa.
             const desktopId = String(entry.id);
             const withExtension = desktopId.endsWith(".desktop")
                 ? desktopId
                 : desktopId + ".desktop";
-            Quickshell.execDetached(["gio", "launch", withExtension]);
+            Quickshell.execDetached([root.openAppScript, withExtension]);
         }
     }
 

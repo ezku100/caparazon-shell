@@ -72,12 +72,27 @@ animación de despedida.
 | `power-profiles-daemon` | `powerprofilesctl`: el chip de perfil energético de la barra |
 | `papirus-icon-theme` | El tema de iconos de la shell y del menú (Papirus-Dark por defecto) |
 | `wl-clipboard` | `wl-paste`: el historial de portapapeles |
+| `xdg-desktop-portal-gnome` | El portal de escritorio: selector de archivos, impresión, capturas, permisos |
+| `gnome-keyring` | La implementación del portal Secret que usa el portal |
 | `python3` + `python3-dateutil` | El calendario de Google |
 
 ```bash
 sudo apt install niri quickshell power-profiles-daemon papirus-icon-theme \
-  wl-clipboard python3 python3-dateutil
+  wl-clipboard xdg-desktop-portal-gnome gnome-keyring python3 python3-dateutil
 ```
+
+El portal se instala **sin sus recommends**, porque `xdg-desktop-portal-gnome`
+arrastra `gnome-shell`, `gnome-settings-daemon` y `papers` (el escritorio
+GNOME entero, que aquí no hace falta). Con `--no-install-recommends` sólo
+entra el backend del portal y lo que de verdad necesita:
+
+```bash
+sudo apt install --no-install-recommends xdg-desktop-portal-gnome
+```
+
+De todas formas `nautilus` se queda: es una dependencia dura del portal, no
+un recommend. Se puede purgar todo lo demás con `apt autoremove --purge`; el
+portal sigue funcionando porque sólo necesita el binario, no el escritorio.
 
 En niri no hace falta nada de KDE: el motor de tema `accent-theme` es exclusivo
 de Plasma y la shell usa su paleta Material por defecto.
