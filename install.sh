@@ -53,6 +53,8 @@ REQUIRED_THEME_DEPENDENCIES=(matugen python3 inotifywait flock git)
 KDE_ONLY_THEME_DEPENDENCIES=(kreadconfig6)
 THEME_APT_PACKAGES="matugen python3 inotify-tools util-linux libkf6config-bin git"
 CALENDAR_APT_PACKAGES="python3 python3-dateutil"
+NIRI_RUNTIME_APT_PACKAGES="playerctl"
+WAYWALLEN_LAYER_SHELL_RELEASES="https://github.com/waywallen/waywallen-display/releases/latest"
 MENU_SHORTCUT_ID="net.local.quickshell-2"
 MENU_SHORTCUT_KEY="Meta"
 MENU_SHORTCUT_SECTION="[services][${MENU_SHORTCUT_ID}.desktop]"
@@ -160,6 +162,21 @@ require_calendar_dependencies() {
         echo "ERROR: falta python3-dateutil para el calendario de Google." >&2
         echo "       En PikaOS: sudo apt install $CALENDAR_APT_PACKAGES" >&2
         exit 1
+    fi
+}
+
+# Dependencias que sólo usa la sesión niri. No son bloqueantes: sin ellas la
+# shell arranca, pero se pierden las teclas multimedia y el fondo de Waywallen.
+require_niri_runtime_dependencies() {
+    if ! command -v playerctl >/dev/null 2>&1; then
+        echo "AVISO: las teclas multimedia de niri necesitan playerctl."
+        echo "       En PikaOS: sudo apt install $NIRI_RUNTIME_APT_PACKAGES"
+    fi
+    if ! command -v waywallen-layer-shell >/dev/null 2>&1; then
+        echo "AVISO: el fondo de pantalla de Waywallen en niri necesita waywallen-layer-shell."
+        echo "       Descarga el release para tu arquitectura de:"
+        echo "       $WAYWALLEN_LAYER_SHELL_RELEASES"
+        echo "       e instálalo en ~/.local/bin/waywallen-layer-shell."
     fi
 }
 
@@ -616,6 +633,7 @@ install_theme() {
             echo "AVISO: en niri la shell necesita el tema de iconos Papirus."
             echo "       En PikaOS: sudo apt install papirus-icon-theme"
         fi
+        require_niri_runtime_dependencies
         return 0
     fi
     echo "Conectando el tema accent-theme"

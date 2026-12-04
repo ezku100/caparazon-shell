@@ -72,14 +72,29 @@ animación de despedida.
 | `power-profiles-daemon` | `powerprofilesctl`: el chip de perfil energético de la barra |
 | `papirus-icon-theme` | El tema de iconos de la shell y del menú (Papirus-Dark por defecto) |
 | `wl-clipboard` | `wl-paste`: el historial de portapapeles |
+| `playerctl` | Teclas multimedia del bloque `binds` (`XF86AudioPlay/Next/Prev`) |
+| `waywallen-layer-shell` | Fondo de pantalla animado de Waywallen en niri (release de `waywallen-display`) |
 | `xdg-desktop-portal-gnome` | El portal de escritorio: selector de archivos, impresión, capturas, permisos |
 | `gnome-keyring` | La implementación del portal Secret que usa el portal |
 | `python3` + `python3-dateutil` | El calendario de Google |
 
 ```bash
 sudo apt install niri quickshell power-profiles-daemon papirus-icon-theme \
-  wl-clipboard xdg-desktop-portal-gnome gnome-keyring python3 python3-dateutil
+  wl-clipboard playerctl xdg-desktop-portal-gnome gnome-keyring python3 python3-dateutil
 ```
+
+`waywallen-layer-shell` no está en apt: descarga el release de
+[waywallen-display](https://github.com/waywallen/waywallen-display/releases)
+para tu arquitectura y deja el binario en `~/.local/bin`:
+
+```bash
+tar -xzf waywallen-layer-shell-<version>-<arch>.tar.gz
+install -Dm755 waywallen-layer-shell-<version>-<arch>/waywallen-layer-shell ~/.local/bin/
+```
+
+El bloque `50-startup.kdl` lo arranca solo si existe. Sin él, Waywallen no
+puede pintar el fondo en niri porque el Flatpak no expone `zwlr_layer_shell_v1`;
+con él, el fondo aparece en la capa `background` de cada monitor.
 
 Si el config de niri ya fija un tema de iconos que no está instalado (por
 ejemplo un dotfile viejo con `Reversal-dark`), `install.sh` lo sustituye por

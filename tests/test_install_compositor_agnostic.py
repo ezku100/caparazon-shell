@@ -148,6 +148,34 @@ def test_the_installer_warns_when_niri_has_no_power_profiles_daemon(
     assert "power-profiles-daemon" in result.stdout
 
 
+def test_the_installer_warns_when_niri_has_no_playerctl(tmp_path: Path) -> None:
+    if shutil.which("bash") is None:
+        pytest.skip("bash no disponible")
+    if shutil.which("playerctl") is not None:
+        pytest.skip("playerctl ya está instalado: no hay aviso que esperar")
+    environ = isolated_environment(tmp_path, desktop="niri")
+
+    result = run_installer(environ, answers="y\n")
+
+    assert result.returncode == 0, result.stderr
+    assert "playerctl" in result.stdout
+
+
+def test_the_installer_warns_when_niri_has_no_waywallen_layer_shell(
+    tmp_path: Path,
+) -> None:
+    if shutil.which("bash") is None:
+        pytest.skip("bash no disponible")
+    if shutil.which("waywallen-layer-shell") is not None:
+        pytest.skip("waywallen-layer-shell ya está instalado: no hay aviso que esperar")
+    environ = isolated_environment(tmp_path, desktop="niri")
+
+    result = run_installer(environ, answers="y\n")
+
+    assert result.returncode == 0, result.stderr
+    assert "waywallen-layer-shell" in result.stdout
+
+
 def _package_installed(name: str) -> bool:
     """Si el paquete está instalado, según dpkg."""
     result = subprocess.run(  # noqa: S603
