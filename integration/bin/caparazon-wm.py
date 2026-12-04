@@ -815,8 +815,12 @@ def window_action_kwin(active: str, candidates: list[str]) -> int:
 
 
 def window_action_niri(active: str, candidates: list[str]) -> int:
-    """Enfoca la primera ventana candidata; si ya está enfocada, no hace nada
-    destructivo (niri no expone minimize en su CLI).
+    """Enfoca la siguiente ventana de la app.
+
+    Con varias ventanas de la misma app, cada clic en el dock pasa el foco a la
+    siguiente (en el orden de ``niri msg windows``) y vuelve a la primera al
+    llegar al final. Con una sola ventana ya enfocada no hace nada: niri no
+    expone minimize en su CLI.
     """
     niri = shutil.which("niri")
     if not niri:
@@ -829,27 +833,33 @@ def window_action_niri(active: str, candidates: list[str]) -> int:
     if not isinstance(rows, list):
         return 1
 
-    # Orden: primero la app activa si tiene ventana; si ya está enfocada → no-op.
     def matches(w: dict[str, Any]) -> bool:
         app = str(w.get("app_id") or "")
         return app in candidates if candidates else False
 
-    target: dict[str, Any] | None = None
-    for w in rows:
-        if isinstance(w, dict) and matches(w) and w.get("is_focused"):
-            # Ya enfocada: sin minimize disponible → salir sin cerrar.
-            return 0
-    for w in rows:
-        if isinstance(w, dict) and matches(w):
-            target = w
-            break
-    if target is None and active:
-        for w in rows:
-            if isinstance(w, dict) and str(w.get("app_id") or "") == active:
-                target = w
-                break
-    if target is None:
+    matched = [w for w in rows if isinstance(w, dict) and matches(w)]
+    if not matched and active:
+        matched = [
+            w
+            for w in rows
+            if isinstance(w, dict) and str(w.get("app_id") or "") == active
+        ]
+    if not matched:
         return 0
+
+    focused = next(
+        (i for i, w in enumerate(matched) if w.get("is_focused")),
+        -1,
+    )
+    if focused >= 0:
+        # niri no puede minimizar: con una sola ventana no hay nada que hacer.
+        if len(matched) == 1:
+            return 0
+        # Varias ventanas de la misma app: el clic pasa a la siguiente.
+        target = matched[(focused + 1) % len(matched)]
+    else:
+        target = matched[0]
+
     wid = target.get("id")
     if wid is None:
         return 1

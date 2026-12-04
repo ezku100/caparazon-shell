@@ -676,6 +676,34 @@ case "$*" in
 esac
 """
 
+FAKE_NIRI_ACTION_MULTI = """#!/bin/sh
+case "$*" in
+  *version*) echo 26.04; exit 0 ;;
+  *windows*)
+    printf '%s\\n' \\
+      '[{"id":7,"title":"Term 1","app_id":"kitty","workspace_id":10,'\\
+      '"is_focused":true},{"id":9,"title":"Term 2","app_id":"kitty",'\\
+      '"workspace_id":10,"is_focused":false}]'
+    exit 0 ;;
+  *focus-window*) echo "$*" >> "${FAKE_NIRI_LOG:-/tmp/fake-niri.log}"; exit 0 ;;
+  *) exit 1 ;;
+esac
+"""
+
+FAKE_NIRI_ACTION_MULTI_WRAP = """#!/bin/sh
+case "$*" in
+  *version*) echo 26.04; exit 0 ;;
+  *windows*)
+    printf '%s\\n' \\
+      '[{"id":7,"title":"Term 1","app_id":"kitty","workspace_id":10,'\\
+      '"is_focused":false},{"id":9,"title":"Term 2","app_id":"kitty",'\\
+      '"workspace_id":10,"is_focused":true}]'
+    exit 0 ;;
+  *focus-window*) echo "$*" >> "${FAKE_NIRI_LOG:-/tmp/fake-niri.log}"; exit 0 ;;
+  *) exit 1 ;;
+esac
+"""
+
 
 def test_window_action_kwin_uses_scripting_and_template(tmp_path: Path) -> None:
     log = tmp_path / "gdbus.log"
@@ -717,9 +745,35 @@ def test_window_action_niri_noop_when_already_focused(tmp_path: Path) -> None:
         env_extra={"FAKE_NIRI_LOG": str(log)},
     )
     assert result.returncode == 0, result.stderr
-    if log.exists():
-        out = log.read_text(encoding="utf-8")
-        assert "close-window" not in out
+    assert not log.exists() or "focus-window" not in log.read_text(encoding="utf-8")
+
+
+def test_window_action_niri_cycles_to_next_window_of_same_app(
+    tmp_path: Path,
+) -> None:
+    log = tmp_path / "niri.log"
+    result = _run_cli(
+        ["window-action", "kitty", "kitty"],
+        fake_bin={"busctl": FAKE_BUSCTL_FAIL, "niri": FAKE_NIRI_ACTION_MULTI},
+        env_extra={"FAKE_NIRI_LOG": str(log)},
+    )
+    assert result.returncode == 0, result.stderr
+    out = log.read_text(encoding="utf-8")
+    assert "focus-window" in out
+    assert "--id 9" in out
+
+
+def test_window_action_niri_cycles_back_to_first_window(tmp_path: Path) -> None:
+    log = tmp_path / "niri.log"
+    result = _run_cli(
+        ["window-action", "kitty", "kitty"],
+        fake_bin={"busctl": FAKE_BUSCTL_FAIL, "niri": FAKE_NIRI_ACTION_MULTI_WRAP},
+        env_extra={"FAKE_NIRI_LOG": str(log)},
+    )
+    assert result.returncode == 0, result.stderr
+    out = log.read_text(encoding="utf-8")
+    assert "focus-window" in out
+    assert "--id 7" in out
 
 
 # --- power-profile -----------------------------------------------------------
