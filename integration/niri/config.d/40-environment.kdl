@@ -1,0 +1,33 @@
+// ────────────────────────────────────────────────────────────────────────────
+// 40 — Variables de entorno
+// ────────────────────────────────────────────────────────────────────────────
+// Se aplican a todo proceso que lance niri (spawn-at-startup y atajos). No las
+// heredan las sesiones TTY/SSH: para esas, expórtalas en tu shell (fish).
+
+environment {
+    // Qué compositor corre (lo usan xdg-desktop-portal y otros).
+    XDG_CURRENT_DESKTOP "niri"
+
+    // Prefijo de menú de Plasma: kbuildsycoca6 indexa los .desktop y el
+    // "Abrir con" de Dolphin funciona.
+    XDG_MENU_PREFIX "plasma-"
+
+    // Qt en Wayland nativo, sin caer a XWayland.
+    QT_QPA_PLATFORM "wayland"
+
+    // Electron (Chrome, VS Code, Discord) elige Wayland solo.
+    ELECTRON_OZONE_PLATFORM_HINT "auto"
+
+    // Silencia los logs de propiedades D-Bus de Quickshell.
+    QT_LOGGING_RULES "quickshell.dbus.properties=false"
+
+    // Tema Qt: "kde" lee los colores de kdeglobals (requiere plasma-integration).
+    QT_QPA_PLATFORMTHEME "kde"
+
+    // Estilo Qt moderno que sigue los esquemas de kdeglobals.
+    // QT_STYLE_OVERRIDE "Darkly"
+
+    // Tema de iconos de la shell de Caparazón (Quickshell + CLI).
+    CAPARAZON_ICON_THEME "Reversal-dark"
+    QS_ICON_THEME "Reversal-dark"
+}

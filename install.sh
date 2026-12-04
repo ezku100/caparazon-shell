@@ -737,7 +737,7 @@ case "$COMMAND" in
         if is_kde_session; then
             echo "Atajo global: $MENU_SHORTCUT_KEY abre el menu central."
         else
-            echo "Atajos: Mod+Space (menu central) y Mod+D (menus) en ~/.config/niri/config.kdl"
+            echo "Atajos: Mod+Space (menu central) y Mod+Shift+E (energia) en ~/.config/niri/config.kdl"
         fi
         ;;
     desinstalar)

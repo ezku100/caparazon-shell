@@ -155,7 +155,7 @@ El instalador se adapta al compositor de la sesión:
   `kreadconfig6`) y registra el atajo global en `kglobalshortcutsrc`.
 - En **niri** se salta el motor de tema —la shell arranca con su paleta
   Material por defecto—, no toca `kglobalshortcutsrc` (los atajos los aporta
-  el bloque `binds` de `~/.config/niri/config.kdl`) y **pregunta** antes de
+  el bloque `binds` de `~/.config/niri/config.d/70-binds.kdl`) y **pregunta** antes de
   copiar el dotfile de niri:
 
   ```text
@@ -326,8 +326,9 @@ prioridad de kscreen (mismo criterio que Plasma) dentro de `primary-output`.
 
 El backend niri usa el IPC `niri msg --json` (outputs, workspaces, windows,
 event-stream). No hace falta `kscreen-doctor`, `busctl` ni scripts de KWin.
-El dotfile de sesión vive en `integration/niri/config.kdl` (gaps, bordes,
-sombra, animaciones y blur de las capas de la shell); `install.sh` **pregunta**
+El dotfile de sesión es modular: `integration/niri/config.kdl` incluye los
+snippets de `integration/niri/config.d/` (entrada, layout, reglas, efectos,
+entorno, arranque, animaciones, atajos y capas). `install.sh` **pregunta**
 antes de copiarlo a `~/.config/niri/config.kdl` y **sólo lo hace si el destino
 no existe** (nunca pisa una config propia; si ya hay una, avisa y sugiere
 `diff`).
@@ -339,10 +340,9 @@ Notas de comportamiento en niri:
   limitación; el primer clic siempre enfoca).
 - La ocupación de escritorios se deriva de `windows[].workspace_id` (el
   objeto Workspace de niri no trae `window_count`).
-- El `layer-rule` de blur apunta al namespace `quickshell`; si `niri msg
-  layers` en tu sesión reporta otro namespace para la shell, ajusta el
-  `match namespace="…"` en `integration/niri/config.kdl` (o en tu copia de
-  `~/.config/niri/`).
+- El blur se aplica a las ventanas desde `config.d/35-effects.kdl`; las capas
+  de la shell no llevan `match namespace="quickshell"` para que los menús y
+  capturadores no difuminen lo que hay detrás.
 
 #### Tema de iconos
 
@@ -352,8 +352,9 @@ aplicaciones. Por eso la shell lo busca ella misma: el tema se fija en el
 config de niri y los iconos se resuelven en el directorio del tema, sin
 depender de Qt.
 
-El instalador deja el bloque siguiente en `~/.config/niri/config.kdl` (si tu
-config ya tiene un tema, se respeta y no se toca):
+El instalador deja el bloque siguiente en
+`~/.config/niri/config.d/40-environment.kdl` (si tu config ya tiene un tema
+instalado, se respeta y no se toca):
 
 ```kdl
 environment {
@@ -400,7 +401,7 @@ y a Qt sin pasar por este comando.
 
 #### Atajos de teclado en niri
 
-Vienen en el bloque `binds` de `integration/niri/config.kdl`:
+Vienen en el bloque `binds` de `integration/niri/config.d/70-binds.kdl`:
 
 | Atajo | Qué hace |
 | --- | --- |

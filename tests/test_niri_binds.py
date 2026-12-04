@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -12,37 +13,50 @@ import pytest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CONFIG = REPOSITORY_ROOT / "integration" / "niri" / "config.kdl"
+
+
+def config_tree() -> str:
+    """El config raíz más los snippets que incluye, en orden de carga."""
+    root = CONFIG.read_text(encoding="utf-8")
+    parts = [root]
+    for include in re.findall(r'^include\s+"([^"]+)"', root, flags=re.MULTILINE):
+        snippet = CONFIG.parent / include
+        if snippet.is_file():
+            parts.append(snippet.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 SHELL_QML = REPOSITORY_ROOT / "shell.qml"
 INSTALLER = REPOSITORY_ROOT / "install.sh"
 IPC_WRAPPER = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-shell-ipc.sh"
 
 
 def test_niri_config_declares_binds() -> None:
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
     assert "binds {" in contents
 
 
 def test_niri_config_closes_windows_with_meta_q() -> None:
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
     assert "Mod+Q" in contents
     assert "close-window" in contents
 
 
 def test_niri_config_switches_workspaces_with_meta_number() -> None:
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
     for number in range(1, 10):
         assert f"Mod+{number} {{ focus-workspace {number}; }}" in contents
 
 
 def test_niri_config_moves_windows_to_workspaces_with_meta_shift_number() -> None:
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
     for number in range(1, 10):
         expected = f"Mod+Shift+{number} {{ move-window-to-workspace {number}; }}"
         assert expected in contents
 
 
 def test_niri_config_moves_windows_inside_the_workspace_with_meta_arrows() -> None:
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
     assert "Mod+Left { move-column-left; }" in contents
     assert "Mod+Right { move-column-right; }" in contents
     assert "Mod+Up { move-window-up; }" in contents
@@ -50,7 +64,7 @@ def test_niri_config_moves_windows_inside_the_workspace_with_meta_arrows() -> No
 
 
 def test_niri_config_keeps_focus_on_the_control_arrows() -> None:
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
     assert "Mod+Ctrl+Left { focus-column-left; }" in contents
     assert "Mod+Ctrl+Right { focus-column-right; }" in contents
     assert "Mod+Ctrl+Up { focus-window-up; }" in contents
@@ -58,7 +72,7 @@ def test_niri_config_keeps_focus_on_the_control_arrows() -> None:
 
 
 def test_niri_config_opens_the_shell_menus_through_the_ipc_wrapper() -> None:
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
     assert "caparazon-shell-ipc" in contents
     assert '"menu"' in contents
     assert '"menu2"' in contents
@@ -66,10 +80,13 @@ def test_niri_config_opens_the_shell_menus_through_the_ipc_wrapper() -> None:
 
 
 def test_niri_config_maximizes_column_with_meta_d() -> None:
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
     assert "Mod+D { maximize-column; }" in contents
     assert 'Mod+D { spawn "caparazon-shell-ipc" "menu" "toggle"; }' not in contents
-    assert 'Mod+Space { spawn "caparazon-shell-ipc" "menu" "toggle"; }' in contents
+    assert re.search(
+        r'Mod\+Space[^\n]*\{\s*spawn "caparazon-shell-ipc" "menu" "toggle";\s*\}',
+        contents,
+    )
 
 
 def test_the_shell_exposes_the_session_menu_over_ipc() -> None:

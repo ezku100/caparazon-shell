@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -11,6 +12,17 @@ import pytest
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CONFIG = REPOSITORY_ROOT / "integration" / "niri" / "config.kdl"
 INSTALLER = REPOSITORY_ROOT / "install.sh"
+
+
+def config_tree() -> str:
+    """El config raíz más los snippets que incluye, en orden de carga."""
+    root = CONFIG.read_text(encoding="utf-8")
+    parts = [root]
+    for include in re.findall(r'^include\s+"([^"]+)"', root, flags=re.MULTILINE):
+        snippet = CONFIG.parent / include
+        if snippet.is_file():
+            parts.append(snippet.read_text(encoding="utf-8"))
+    return "\n".join(parts)
 
 
 def test_niri_config_validates() -> None:
@@ -27,7 +39,7 @@ def test_niri_config_validates() -> None:
 
 
 def test_niri_config_has_effects() -> None:
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
     assert "gaps" in contents
     assert "border" in contents
     assert "shadow" in contents
@@ -37,10 +49,10 @@ def test_niri_config_has_effects() -> None:
 
 def test_niri_config_takes_the_border_from_accent_theme() -> None:
     """El borde lo publica el motor con el acento de la shell."""
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
 
     assert 'include "config.d/25-border-accent.kdl"' in contents
-    assert "open-maximized" in contents
+    assert (CONFIG.parent / "config.d" / "25-border-accent.kdl").is_file()
 
 
 def test_the_installer_copies_the_niri_snippets() -> None:
@@ -52,10 +64,10 @@ def test_the_installer_copies_the_niri_snippets() -> None:
 
 def test_niri_config_does_not_blur_all_quickshell_layers() -> None:
     """El blur global tapa las ventanas detrás de menús y capturadores."""
-    contents = CONFIG.read_text(encoding="utf-8")
+    contents = config_tree()
 
     assert 'match namespace="quickshell"' not in contents
-    assert "background-effect" not in contents
+    assert 'match app-id="quickshell"' not in contents
 
 
 def test_the_installer_installs_the_solo_maximize_helper() -> None:

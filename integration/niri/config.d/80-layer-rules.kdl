@@ -1,0 +1,34 @@
+// ────────────────────────────────────────────────────────────────────────────
+// 80 — Reglas de capas
+// ────────────────────────────────────────────────────────────────────────────
+// Docs: https://niri-wm.github.io/niri/Configuration:-Layer-Rules
+//
+// Las superficies layer-shell (barras, paneles, fondos, overlays) se
+// identifican por namespace. `niri msg layers` los lista todos.
+
+// Fondo de pantalla de Waywallen: mira su namespace con `niri msg layers` y,
+// si quieres que también salga detrás del overview de niri, descomenta:
+// layer-rule {
+//     match namespace="^waywallen"
+//     place-within-backdrop true
+// }
+
+// Blur en la shell: no hay regla global para `namespace="quickshell"`. En
+// niri 26.04 el blur activa xray y pinta el wallpaper sobre las ventanas
+// detrás de overlays a pantalla completa (menús, submenús y capturadores),
+// que parecen desaparecer. Cada panel pide su propio desenfoque con
+// `BackgroundEffect.blurRegion` (ext-background-effect), o se le da una regla
+// concreta por namespace:
+// layer-rule {
+//     match namespace="^caparazon-dock$"
+//     background-effect {
+//         blur true
+//         xray false
+//     }
+// }
+
+// Superficie semitransparente / oculta de capturas:
+// layer-rule {
+//     match namespace="some-private-overlay"
+//     block-out-from "screencast"
+// }

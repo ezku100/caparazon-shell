@@ -1,0 +1,90 @@
+// ────────────────────────────────────────────────────────────────────────────
+// 20 — Layout, gaps, sombras, overview y alternador de ventanas
+// ────────────────────────────────────────────────────────────────────────────
+// Docs: https://niri-wm.github.io/niri/Configuration:-Layout
+
+layout {
+    // Separación entre ventanas y hacia los bordes de la pantalla (px lógicos).
+    gaps 16
+
+    // Transparente: se ve el fondo de pantalla (Waywallen) detrás de todo.
+    background-color "transparent"
+
+    // Al enfocar una columna:
+    //   "never"       — se queda en el borde izquierdo/derecho
+    //   "on-overflow" — se centra solo si la anterior y la nueva no caben juntas
+    //   "always"      — siempre centrada
+    center-focused-column "always"
+
+    // Una columna sola en un workspace vacío queda centrada.
+    always-center-single-column
+
+    // Anchos que recorre Mod+R. El 1.0 sirve para pasar a pantalla completa
+    // sin tapar la shell.
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+        proportion 1.0
+    }
+
+    // Ancho con el que abre cada ventana. Debe coincidir con NORMAL_WIDTH de
+    // niri-solo-maximize.
+    default-column-width {
+        proportion 0.5
+    }
+
+    // El anillo de foco está apagado: el borde de 25-border-accent.kdl hace
+    // ese trabajo (única fuente de verdad, lo publica accent-theme).
+    focus-ring {
+        off
+    }
+
+    // Sombra bajo las ventanas. Sin draw-behind-window para que no oscurezca
+    // las ventanas translúcidas ni el blur.
+    shadow {
+        softness 30
+        spread 5
+        offset x=0 y=5
+        color "#0007"
+    }
+}
+
+// ── Overview de niri (Mod+O) ────────────────────────────────────────────────
+// Niri no aplica blur al backdrop del overview: solo color y sombra de
+// workspace. El color de fondo (backdrop-color) lo publica accent-theme en
+// 25-border-accent.kdl, junto al borde, para que siga el acento de Waywallen.
+// No se pone aquí para que haya una sola fuente de verdad.
+overview {
+    zoom 0.75
+
+    workspace-shadow {
+        softness 60
+        spread 12
+        offset x=0 y=8
+        color "#00000080"
+    }
+}
+
+// ── Alternador de ventanas (Alt+Tab) ────────────────────────────────────────
+recent-windows {
+    open-delay-ms 120
+    debounce-ms 750
+
+    highlight {
+        active-color "#e5989bff"
+        urgent-color "#ffb4abff"
+        padding 18
+        corner-radius 10
+    }
+
+    previews {
+        max-height 520
+        max-scale 0.55
+    }
+
+    binds {
+        Alt+Tab { next-window; }
+        Alt+Shift+Tab { previous-window; }
+    }
+}

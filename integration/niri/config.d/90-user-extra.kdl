@@ -1,0 +1,22 @@
+// ────────────────────────────────────────────────────────────────────────────
+// 90 — Ajustes personales
+// ────────────────────────────────────────────────────────────────────────────
+// Se evalúa al final: aquí tus reglas, atajos o salidas extra. En reglas de
+// ventana las propiedades se acumulan; en valores simples gana el último.
+//
+// Ejemplos:
+//
+//   // Workspaces con nombre (siempre presentes)
+//   workspace "navegador"
+//   workspace "codigo"
+//
+//   // Asignar una app a un workspace
+//   window-rule {
+//       match app-id="zen"
+//       open-on-workspace "navegador"
+//   }
+//
+//   // Atajo extra
+//   binds {
+//       Mod+P { spawn "rofi" "-show" "drun"; }
+//   }

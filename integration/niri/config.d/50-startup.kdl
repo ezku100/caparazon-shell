@@ -4,8 +4,20 @@
 // Cada línea corre una vez al arrancar niri (no al recargar la config).
 // spawn-sh-at-startup sirve para pipelines y variables como $HOME.
 
+// Exporta XDG_MENU_PREFIX a la sesión de systemd y reconstruye sycoca para que
+// KDE/Qt vean bien los .desktop.
+spawn-at-startup "bash" "-c" "systemctl --user import-environment XDG_MENU_PREFIX && kbuildsycoca6"
+
+// La shell de Caparazón arranca por su autostart de plasma
+// (~/.config/autostart/caparazon.desktop), no desde aquí.
+
+// Waywallen en niri: el Flatpak no expone zwlr_layer_shell_v1. El cliente
+// nativo puentea el socket del demonio con layer-shell. Con $HOME ya no
+// depende del nombre de usuario.
+spawn-sh-at-startup "pgrep -f \"^$HOME/.local/bin/waywallen-layer-shell$\" >/dev/null || exec \"$HOME/.local/bin/waywallen-layer-shell\""
+
 // Ensancha al 100% la columna que queda sola en un workspace y la devuelve a
-// su ancho normal cuando aparece otra. El binario lo instala install.sh.
+// su ancho normal cuando aparece otra. Ver ~/.local/bin/niri-solo-maximize.
 spawn-sh-at-startup "exec \"$HOME/.local/bin/niri-solo-maximize\""
 
 // Agente de autenticación de KDE: los diálogos de polkit salen con el aspecto

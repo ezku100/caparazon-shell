@@ -1,0 +1,65 @@
+// ────────────────────────────────────────────────────────────────────────────
+// 10 — Teclado, ratón, gestos y cursor
+// ────────────────────────────────────────────────────────────────────────────
+// Docs: https://niri-wm.github.io/niri/Configuration:-Input
+//
+// Lo que omitas queda en el valor por defecto de libinput / niri.
+// Los monitores se configuran en 15-outputs.kdl.
+
+input {
+    keyboard {
+        xkb {
+            layout "latam"
+        }
+
+        // Activar numlock al iniciar sesión (quita el comentario para usarlo).
+        // numlock
+
+        // Retraso (ms) y velocidad (caracteres/s) al mantener una tecla.
+        repeat-delay 250
+        repeat-rate 50
+    }
+
+    touchpad {
+        // Quita "tap" para exigir clic físico.
+        tap
+        tap-button-map "left-right-middle"
+
+        // natural-scroll
+        // dwt
+        // dwtp
+        // disabled-on-external-mouse
+    }
+
+    mouse {
+        // "flat" = movimiento crudo, "adaptive" = curva de aceleración.
+        accel-profile "flat"
+        // accel-speed 0.0
+    }
+
+    // "Mod" = Super en hardware real, Alt dentro de una ventana de niri anidada.
+    mod-key "Super"
+    mod-key-nested "Alt"
+
+    // Mover el cursor al centro de la ventana que recibe el foco.
+    // warp-mouse-to-focus
+
+    // Enfocar ventanas al pasar el ratón por encima.
+    // focus-follows-mouse max-scroll-amount="0%"
+}
+
+// ── Gestos ──────────────────────────────────────────────────────────────────
+// Con el bloque vacío, la esquina superior izquierda abre el overview de niri.
+// Pon `off` dentro de hot-corners para desactivarla (ya tienes Mod+O).
+gestures {
+    hot-corners {
+        // off
+    }
+}
+
+// ── Cursor ──────────────────────────────────────────────────────────────────
+cursor {
+    xcursor-theme "Layan-white-cursors"
+    xcursor-size 24
+    hide-when-typing
+}

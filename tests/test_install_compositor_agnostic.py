@@ -175,6 +175,20 @@ def icon_theme_state(environ: dict[str, str]) -> dict[str, object]:
     return json.loads(result.stdout)
 
 
+def niri_config_tree(home: Path) -> str:
+    """El config de niri instalado más sus snippets."""
+    niri = home / ".config" / "niri"
+    parts = []
+    root = niri / "config.kdl"
+    if root.is_file():
+        parts.append(root.read_text(encoding="utf-8"))
+    snippets = niri / "config.d"
+    if snippets.is_dir():
+        for snippet in sorted(snippets.glob("*.kdl")):
+            parts.append(snippet.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 def test_the_installer_sets_an_installed_icon_theme_on_niri(
     tmp_path: Path,
 ) -> None:
@@ -185,9 +199,10 @@ def test_the_installer_sets_an_installed_icon_theme_on_niri(
     result = run_installer(environ, answers="y\n")
 
     assert result.returncode == 0, result.stderr
-    config = tmp_path / "home" / ".config" / "niri" / "config.kdl"
+    home = tmp_path / "home"
+    config = home / ".config" / "niri" / "config.kdl"
     assert config.is_file()
-    assert "CAPARAZON_ICON_THEME" in config.read_text(encoding="utf-8")
+    assert "CAPARAZON_ICON_THEME" in niri_config_tree(home)
     state = icon_theme_state(environ)
     assert state["current"] in state["themes"]
 

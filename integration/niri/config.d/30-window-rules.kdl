@@ -1,0 +1,57 @@
+// ────────────────────────────────────────────────────────────────────────────
+// 30 — Reglas de ventana
+// ────────────────────────────────────────────────────────────────────────────
+// Docs: https://niri-wm.github.io/niri/Configuration:-Window-Rules
+//
+// Se evalúan de arriba abajo; las propiedades de varias reglas se acumulan.
+// `niri msg windows` muestra app-id y título de lo que tienes abierto.
+
+// Esquinas redondeadas para todas las ventanas. Borde y sombra siguen esa
+// forma; draw-border-with-background false deja ver el blur y la
+// transparencia de apps como kitty o Zen.
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+    draw-border-with-background false
+}
+
+// OJO: ya no hay `open-maximized true` global. Maximizar la columna cuando
+// una ventana está sola lo hace el script niri-solo-maximize (50-startup.kdl).
+
+// Picture-in-picture flotante: Firefox y Zen lo titulan "Picture-in-Picture",
+// los Chromium "Picture in picture"; solo decide el título.
+window-rule {
+    match title=r#"(?i)^picture.in.picture$"#
+    open-floating true
+}
+
+window-rule {
+    match app-id="steam" title=r#"^notificationtoasts_\d+_desktop$"#
+    open-floating true
+    open-focused false
+    default-floating-position x=10 y=10 relative-to="bottom-right"
+}
+
+// El puente XEmbed→SNI de KDE crea una ventana X11 transitoria al reiniciar
+// el tray watcher. Flotante, transparente y sin foco para que no parpadee.
+window-rule {
+    match app-id=r#"^xembedsniproxy$"#
+    open-floating true
+    open-focused false
+    opacity 0.0
+    focus-ring { off; }
+    border { off; }
+    shadow { off; }
+}
+
+// Ocultar gestores de contraseñas en capturas y screencasts:
+// window-rule {
+//     match app-id=r#"^org\.keepassxc\.KeePassXC$"#
+//     block-out-from "screen-capture"
+// }
+
+// Apps que funcionan mejor flotantes:
+// window-rule {
+//     match app-id="pavucontrol"
+//     open-floating true
+// }
