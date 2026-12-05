@@ -28,6 +28,6 @@ environment {
     // QT_STYLE_OVERRIDE "Darkly"
 
     // Tema de iconos de la shell de Caparazón (Quickshell + CLI).
-    CAPARAZON_ICON_THEME "Reversal-dark"
-    QS_ICON_THEME "Reversal-dark"
+    CAPARAZON_ICON_THEME "Tela-circle-dark"
+    QS_ICON_THEME "Tela-circle-dark"
 }

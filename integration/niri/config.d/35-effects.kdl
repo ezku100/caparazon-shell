@@ -53,12 +53,16 @@ window-rule {
 // Los app-id son los más probables; confírmalos con `niri msg windows`
 // (campo "App ID") y corrige la regex si no coincide. (?i) ignora mayúsculas.
 window-rule {
-    match app-id=r#"(?i)^equibop$"#                          // Equibop
     match app-id=r#"(?i)materialgram"#                       // Materialgram (Flatpak)
-    match app-id=r#"(?i)limusic"#                            // LiMusic
-    match app-id=r#"^org\.kde\.dolphin$"#                    // Dolphin
+    opacity 0.93
+}
 
-    opacity 0.88
+window-rule {
+    match app-id=r#"(?i)limusic"#                            // LiMusic
+    match app-id=r#"(?i)^equibop$"#                          // Equibop
+    match app-id=r#"^org\.kde\.dolphin$"#                    // Dolphin
+    match app-id=r#"(?i)kate"#                       // kate
+    opacity 0.95
 }
 
 // Opcional: un poco más opaca la ventana sin foco, o más transparente la
