@@ -129,23 +129,30 @@ def test_the_resolver_scans_nested_symbolic_icon_directories() -> None:
     assert 'depth=4; d="${d#deep:}"' in contents
 
 
-def test_the_resolver_indexes_files_and_symlinks() -> None:
+def test_the_resolver_indexes_files_and_valid_symlinks() -> None:
     contents = ICON_RESOLVER.read_text(encoding="utf-8")
 
-    assert "-type f -o -type l" in contents
+    # -xtype f incluye archivos regulares y symlinks con destino existente
+    # (excluye symlinks rotos que harían fallar Qt al abrir la imagen)
+    assert "-type f -o -xtype f" in contents
 
 
-def test_on_niri_the_resolver_only_uses_the_index_for_names() -> None:
+def test_on_niri_the_resolver_uses_qt_theme_resolution_first() -> None:
     contents = ICON_RESOLVER.read_text(encoding="utf-8")
 
     assert "function indexedByName(name)" in contents
 
     by_name = contents.split("function byName(name) {", 1)[1]
     by_name = by_name.split("function themed(names)", 1)[0]
-    assert by_name.index("indexedByName") < by_name.index("Quickshell.iconPath")
+    # En niri con QT_QPA_PLATFORMTHEME=kde, Qt resuelve iconos nativamente
+    # vía KDEPlatformTheme. Quickshell.iconPath (QIcon::fromTheme) va ANTES
+    # que el índice personalizado (fallback para iconos fuera de temas).
+    assert by_name.index("Quickshell.iconPath") < by_name.index("indexedByName")
 
     source = contents.split("function source(name, fallback) {", 1)[1]
-    assert source.index("indexedByName") < source.index("Quickshell.iconPath")
+    # source() ya no usa indexedByName; usa Quickshell.iconPath directamente
+    assert "Quickshell.iconPath" in source
+    assert "indexedByName" not in source
 
 
 def test_the_resolver_watches_the_file_that_holds_the_theme() -> None:
@@ -153,3 +160,16 @@ def test_the_resolver_watches_the_file_that_holds_the_theme() -> None:
 
     assert "40-environment" in contents
     assert contents.count("watchChanges: true") >= 2
+
+
+def test_app_tiles_resolve_icon_paths_not_only_theme_names() -> None:
+    """Las AppImage traen Icon=/home/.../.icons/limusic: una ruta, no un tema.
+
+    Filtrar con IconNames.candidates() deja la lista vacía para rutas y la
+    tarjeta cae al icono genérico, así que la ruta debe ir directa a resolved().
+    """
+    app_tile = REPOSITORY_ROOT / "modules" / "appmenu" / "AppTile.qml"
+    contents = app_tile.read_text(encoding="utf-8")
+
+    assert "IconResolver.resolved(raw)" in contents
+    assert "IconNames.candidates" not in contents

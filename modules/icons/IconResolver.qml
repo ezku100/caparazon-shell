@@ -164,7 +164,7 @@ Singleton {
         id: iconScan
 
         command: ["bash", "-c",
-            'for d in "$@"; do depth=2; case "$d" in deep:*) depth=4; d="${d#deep:}";; esac; [ -d "$d" ] && find "$d" -maxdepth "$depth" \\( -type f -o -type l \\) -printf "%f\\t%p\\n"; done 2>/dev/null',
+            'for d in "$@"; do depth=2; case "$d" in deep:*) depth=4; d="${d#deep:}";; esac; [ -d "$d" ] && find "$d" -maxdepth "$depth" \\( -type f -o -xtype f \\) -printf "%f\\t%p\\n"; done 2>/dev/null',
             "caparazon-icons"].concat(root.userIconRoots).concat(root.themeIconRoots.map((path) => "deep:" + path))
 
         stdout: StdioCollector {
@@ -218,19 +218,27 @@ Singleton {
 
     function indexedByName(name) {
         const names = IconNames.candidates(name);
+        let bestPath = "";
+        let bestRank = -1;
         for (let i = 0; i < names.length; ++i) {
             const indexed = root.indexed(names[i]);
-            if (indexed.length > 0)
-                return indexed;
+            if (indexed.length > 0) {
+                const rank = IconNames.iconRank(indexed, root.themeSearchOrder);
+                if (rank > bestRank) {
+                    bestRank = rank;
+                    bestPath = indexed;
+                }
+            }
         }
-        return "";
+        return bestPath;
     }
 
-    // En niri Qt no sabe qué tema hay: su búsqueda devuelve el tema congelado
-    // al arrancar, así que los nombres sólo se resuelven desde el índice.
+    // En niri con QT_QPA_PLATFORMTHEME=kde, Qt usa el plugin KDEPlatformTheme
+    // que lee kdeglobals y resuelve iconos igual que en KDE. Usamos
+    // Quickshell.iconPath() (QIcon::fromTheme) como método principal.
+    // El índice personalizado sirve de fallback para iconos fuera de temas
+    // (iconos de usuario, exports de flatpak, etc.).
     function byName(name) {
-        if (CompositorService.niri)
-            return root.indexedByName(name);
         const names = IconNames.candidates(name);
         for (let i = 0; i < names.length; ++i) {
             const path = String(Quickshell.iconPath(names[i], true));
@@ -283,8 +291,6 @@ Singleton {
         if (found.length > 0)
             return found;
         const generic = fallback && fallback.length > 0 ? fallback : root.genericIcon;
-        if (CompositorService.niri)
-            return root.indexedByName(generic);
         return String(Quickshell.iconPath(generic, ""));
     }
 }

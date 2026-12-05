@@ -21,7 +21,10 @@ PanelWindow {
     // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
     // segunda barra, pero sirve a todos: el dock lo usa para abrir las apps
     // ancladas que no traen comando resuelto.
-    readonly property string openAppScript: String(Qt.resolvedUrl("../secondmenu/openapp.sh"))
+    // Qt.resolvedUrl devuelve una URL (file:///...), y execDetached necesita
+    // una ruta real: con la URL el proceso no arranca y el fallo es silencioso.
+    readonly property string openAppScript: decodeURIComponent(
+        String(Qt.resolvedUrl("../secondmenu/openapp.sh")).replace(/^file:\/\//, ""))
 
     // Abre el menú secundario directamente en la categoría Música (o lo
     // cierra si ya estaba abierto en esa misma categoría).

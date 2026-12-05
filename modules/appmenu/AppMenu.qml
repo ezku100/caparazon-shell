@@ -55,7 +55,9 @@ PanelWindow {
     // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
     // segunda barra, pero sirve a todos: el menú de apps lo usa para abrir
     // la entrada elegida.
-    readonly property string openAppScript: String(Qt.resolvedUrl("../secondmenu/openapp.sh"))
+    // URL -> ruta real: execDetached no sabe ejecutar "file:///...".
+    readonly property string openAppScript: decodeURIComponent(
+        String(Qt.resolvedUrl("../secondmenu/openapp.sh")).replace(/^file:\/\//, ""))
     readonly property string mode: menuState ? menuState.mode : "apps"
     readonly property string category: menuState ? menuState.category : "all"
 

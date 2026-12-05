@@ -502,15 +502,16 @@ Item {
     }
 
     // ── Modo compacto ────────────────────────────────────────────────
-    // Recordado entre aperturas: el servicio guarda la elección.
-    MusicSettings {
-        id: compactSettings
-    }
+    // La instancia vive en SecondMenu y se comparte con las Configs para que
+    // ambas vistas lean y escriban la misma preferencia.
+    property var musicSettings: null
 
-    readonly property bool compact: compactSettings.compact
+    readonly property bool compact: musicSettings ? musicSettings.compact : false
+    readonly property string visualizer: musicSettings ? musicSettings.visualizer : "vinyl"
 
     function toggleCompact() {
-        compactSettings.setCompact(!compactSettings.compact);
+        if (musicSettings)
+            musicSettings.setCompact(!musicSettings.compact);
     }
 
     // ── Layout ────────────────────────────────────────────────────────
@@ -550,6 +551,7 @@ Item {
                     id: stageContent
                     anchors.centerIn: parent
                     spacing: 12
+                    visible: !(root.compact && root.visualizer === "retro")
                     opacity: 0.15 + 0.85 * root.switchPhase
                     scale: 0.97 + 0.03 * root.switchPhase
 
@@ -808,6 +810,25 @@ Item {
                         font.family: Theme.fontUI
                         font.pixelSize: 10
                     }
+                }
+
+                // Visualizador retro: cassette para el modo compacto.
+                CassetteCover {
+                    anchors.centerIn: parent
+                    visible: root.compact && root.visualizer === "retro"
+                    width: Math.min(stage.width - 16, 510)
+                    height: width * 202 / 320
+                    artUrl: root.coverSource
+                    playing: root.playing
+                    progress: root.progress
+                    title: root.trackTitle
+                    artist: root.trackArtist
+                    fallbackColor: Theme.m3Primary
+                    onTogglePlayback: {
+                        if (root.hasPlayer && root.player.canTogglePlaying)
+                            root.player.togglePlaying();
+                    }
+                    onCyclePlayer: root.cyclePlayer(delta)
                 }
             }
 

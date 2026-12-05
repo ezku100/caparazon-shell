@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Effects
 import "../../theme"
 import "../icons"
+import "../music"
 
 /*
   Configs de Caparazón Shell — estilo, monitores y posición.
@@ -39,6 +40,22 @@ Flickable {
     contentHeight: body.implicitHeight
     boundsBehavior: Flickable.StopAtBounds
     interactive: contentHeight > height
+
+    // Preferencia compartida con MusicPanel (la instancia vive en SecondMenu).
+    property var musicSettings: null
+
+    readonly property var visualizerRows: [
+        {
+            key: "vinyl",
+            label: "Vinilo",
+            note: "Disco girando con la carátula, como hasta ahora."
+        },
+        {
+            key: "retro",
+            label: "Retro",
+            note: "Cassette con carretes y cinta; se muestra en modo compacto."
+        }
+    ]
 
     readonly property var styleRows: [
         {
@@ -724,6 +741,43 @@ Flickable {
         Text {
             width: parent.width
             text: "Se aplica al reiniciar la shell: al elegir, se reinicia sola."
+            color: Theme.textDim
+            font.family: Theme.fontUI
+            font.pixelSize: 11
+            elide: Text.ElideRight
+        }
+
+        Text {
+            width: parent.width
+            text: "Música"
+            color: Theme.textDim
+            font.family: Theme.fontUI
+            font.pixelSize: Theme.fontPx
+        }
+
+        SegmentedChoice {
+            width: parent.width
+            options: root.visualizerRows
+            value: root.musicSettings ? root.musicSettings.visualizer : "vinyl"
+            onPicked: (key) => {
+                if (root.musicSettings)
+                    root.musicSettings.setVisualizer(key);
+            }
+        }
+
+        Text {
+            width: parent.width
+            text: root.noteFor(root.visualizerRows,
+                root.musicSettings ? root.musicSettings.visualizer : "vinyl")
+            color: Theme.textDim
+            font.family: Theme.fontUI
+            font.pixelSize: 11
+            elide: Text.ElideRight
+        }
+
+        Text {
+            width: parent.width
+            text: "El cassette aparece en el modo compacto; el vinilo sigue en el panel normal."
             color: Theme.textDim
             font.family: Theme.fontUI
             font.pixelSize: 11

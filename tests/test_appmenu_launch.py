@@ -88,6 +88,27 @@ def test_both_callers_resolve_the_same_script() -> None:
         )
 
 
+def test_open_app_scripts_are_real_paths_not_urls() -> None:
+    """Qt.resolvedUrl devuelve "file:///..."; execDetached y bash no abren URLs.
+
+    Con la URL el respaldo falla en silencio (el proceso no arranca y no queda
+    rastro en el journal): hay que convertirla a ruta real antes de lanzarla.
+    """
+    second_menu = REPOSITORY_ROOT / "modules" / "secondmenu" / "SecondMenu.qml"
+
+    for source_path in (APP_MENU, DOCK, second_menu):
+        source = source_path.read_text(encoding="utf-8")
+        assert 'String(Qt.resolvedUrl(' in source, (
+            f"{source_path.name}: el script se resuelve con Qt.resolvedUrl"
+        )
+        assert r'.replace(/^file:\/\//, "")' in source, (
+            f"{source_path.name}: hay que quitar el esquema file:// de la URL"
+        )
+        assert "decodeURIComponent" in source, (
+            f"{source_path.name}: una ruta con espacios llega escapada (%20)"
+        )
+
+
 def test_openapp_is_executable() -> None:
     """El script se invoca directamente: tiene que ser ejecutable."""
     assert OPEN_APP.exists(), "falta modules/secondmenu/openapp.sh"

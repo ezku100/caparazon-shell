@@ -49,9 +49,19 @@ Item {
 
     signal activated()
 
-    readonly property string iconSource: IconResolver.source(
-        root.entry && root.entry.icon ? String(root.entry.icon) : "",
-        "application-x-executable")
+    // IconResolver.resolved() ya prueba los candidatos de un nombre (exacto,
+    // sin -symbolic, minúsculas, dominios invertidos) y resuelve también rutas
+    // absolutas, como las de las AppImage (Icon=/home/.../.icons/limusic).
+    // Es un binding para que se reevalúe cuando userIcons se llene.
+    readonly property string iconSource: iconSourceFromEntry()
+
+    function iconSourceFromEntry() {
+        const raw = root.entry && root.entry.icon ? String(root.entry.icon) : "";
+        const found = IconResolver.resolved(raw);
+        if (found && found.length > 0)
+            return found;
+        return IconResolver.source("application-x-executable", "application-x-executable");
+    }
 
     implicitWidth: 106
     implicitHeight: 108

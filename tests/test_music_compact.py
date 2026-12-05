@@ -79,7 +79,7 @@ def test_the_panel_toggles_through_set_compact() -> None:
     settings = contents(MUSIC_SETTINGS)
 
     assert "function setCompact(" in settings
-    assert "compactSettings.setCompact(" in panel
+    assert "musicSettings.setCompact(" in panel
 
 
 def test_the_spectrum_component_exists() -> None:
@@ -212,8 +212,8 @@ def test_the_panel_uses_the_settings_service() -> None:
     panel = contents(MUSIC_PANEL)
 
     assert 'import "../music"' in panel
-    assert "MusicSettings {" in panel
-    assert "compactSettings.compact" in panel
+    assert "property var musicSettings" in panel
+    assert "musicSettings.compact" in panel
 
 
 def test_the_panel_keeps_the_album_visible_in_compact_mode() -> None:
@@ -260,3 +260,23 @@ def test_the_lyrics_status_does_not_move_the_compact_card() -> None:
     panel = contents(MUSIC_PANEL)
 
     assert "visible: !root.compact && root.hasPlayer && !root.hasLyrics" in panel
+
+
+def test_the_settings_persist_visualizer() -> None:
+    """El servicio expone `visualizer`, lo lee y lo guarda."""
+    settings = contents(MUSIC_SETTINGS)
+
+    assert 'property string visualizer: "vinyl"' in settings
+    assert "function setVisualizer(" in settings
+    assert "adapter.visualizer" in settings
+    assert '"visualizer"' in settings
+    assert "onVisualizerChanged: save()" in settings
+
+
+def test_the_panel_exposes_visualizer_and_uses_it() -> None:
+    """El panel lee el visualizador y lo usa para mostrar el cassette."""
+    panel = contents(MUSIC_PANEL)
+
+    assert "readonly property string visualizer" in panel
+    assert "CassetteCover" in panel
+    assert "root.visualizer === \"retro\"" in panel

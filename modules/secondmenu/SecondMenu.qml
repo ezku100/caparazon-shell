@@ -7,6 +7,7 @@ import QtQuick.Effects
 import "../../theme"
 import "../icons"
 import "../appmenu"
+import "../music"
 
 // Menú secundario (calendario). Comparte el chrome del menú de apps pero es
 // independiente: no tiene buscador y sólo expone la categoría Calendario.
@@ -35,6 +36,10 @@ PanelWindow {
     property int temperature: 0
     property var metricSamples: []
     property var resources: null
+
+    // Preferencia compartida entre la categoría Música y sus Configs: una
+    // sola instancia evita que dos MusicSettings se pisen al guardar.
+    readonly property var musicSettings: musicSettingsStore
 
     readonly property bool opened: menuState ? menuState.opened : false
     // El Loader de la barra monta esta ventana al abrir. Sin `armed` nacería
@@ -93,8 +98,9 @@ PanelWindow {
             root.menuState.close();
     }
 
-    readonly property string openAppScript: String(Qt.resolvedUrl("openapp.sh"))
-        .replace(/^file:\/\//, "")
+    // URL -> ruta real: el Process lanza bash con esta ruta.
+    readonly property string openAppScript: decodeURIComponent(
+        String(Qt.resolvedUrl("openapp.sh")).replace(/^file:\/\//, ""))
 
     function openNotificationApp(entry) {
         if (!entry || entry.length === 0)
@@ -351,6 +357,7 @@ PanelWindow {
                 id: musicComponent
                 MusicPanel {
                     anchors.fill: parent
+                    musicSettings: root.musicSettings
                 }
             }
 
@@ -373,9 +380,14 @@ PanelWindow {
                 id: configComponent
                 ShellConfigPanel {
                     anchors.fill: parent
+                    musicSettings: root.musicSettings
                 }
             }
         }
+    }
+
+    MusicSettings {
+        id: musicSettingsStore
     }
 
     Process {
