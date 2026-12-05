@@ -61,7 +61,7 @@ window-rule {
     match app-id=r#"(?i)limusic"#                            // LiMusic
     match app-id=r#"(?i)^equibop$"#                          // Equibop
     match app-id=r#"^org\.kde\.dolphin$"#                    // Dolphin
-    match app-id=r#"(?i)kate"#                       // kate
+    match app-id=r#"(?i)kate"#                               // kate
     opacity 0.95
 }
 
