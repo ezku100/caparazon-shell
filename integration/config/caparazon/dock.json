@@ -1,0 +1,162 @@
+{
+    "dockPinned": true,
+    "pinned": [
+        {
+            "command": [
+                "dolphin"
+            ],
+            "entryId": "org.kde.dolphin.desktop",
+            "icon": "org.kde.dolphin",
+            "key": "dolphin",
+            "matches": [
+                "org.kde.dolphin",
+                "dolphin"
+            ],
+            "name": "Dolphin",
+            "newCommand": [
+                "dolphin"
+            ],
+            "pinned": true
+        },
+        {
+            "command": [
+                "plasma-discover"
+            ],
+            "entryId": "org.kde.discover.desktop",
+            "icon": "plasmadiscover",
+            "key": "pinned:org.kde.discover",
+            "matches": [
+                "org.kde.discover"
+            ],
+            "name": "Discover",
+            "newCommand": [
+                "plasma-discover"
+            ],
+            "pinned": true
+        },
+        {
+            "command": [
+            ],
+            "entryId": "it.mijorus.gearlever.desktop",
+            "icon": "it.mijorus.gearlever",
+            "key": "pinned:it.mijorus.gearlever",
+            "matches": [
+                "it.mijorus.gearlever"
+            ],
+            "name": "It mijorus gearlever",
+            "newCommand": [
+            ],
+            "pinned": true
+        },
+        {
+            "command": [
+                "env",
+                "DESKTOPINTEGRATION=1",
+                "/home/ezku/AppImages/limusic.appimage"
+            ],
+            "entryId": "limusic.desktop",
+            "icon": "/home/ezku/AppImages/.icons/limusic",
+            "key": "pinned:limusic",
+            "matches": [
+                "limusic",
+                "limusic-app"
+            ],
+            "name": "limusic",
+            "newCommand": [
+                "env",
+                "DESKTOPINTEGRATION=1",
+                "/home/ezku/AppImages/limusic.appimage"
+            ],
+            "pinned": true
+        },
+        {
+            "command": [
+                "/usr/bin/flatpak",
+                "run",
+                "--branch=stable",
+                "--arch=x86_64",
+                "--command=launch-script.sh",
+                "--file-forwarding",
+                "app.zen_browser.zen"
+            ],
+            "entryId": "app.zen_browser.zen.desktop",
+            "icon": "app.zen_browser.zen",
+            "key": "pinned:app.zen_browser.zen",
+            "matches": [
+                "app.zen_browser.zen"
+            ],
+            "name": "Zen Browser",
+            "newCommand": [
+                "/usr/bin/flatpak",
+                "run",
+                "--branch=stable",
+                "--arch=x86_64",
+                "--command=launch-script.sh",
+                "--file-forwarding",
+                "app.zen_browser.zen"
+            ],
+            "pinned": true
+        },
+        {
+            "command": [
+                "/usr/bin/steam"
+            ],
+            "entryId": "steam.desktop",
+            "icon": "steam",
+            "key": "pinned:steam",
+            "matches": [
+                "steam"
+            ],
+            "name": "Steam",
+            "newCommand": [
+                "/usr/bin/steam"
+            ],
+            "pinned": true
+        },
+        {
+            "command": [
+                "/usr/bin/flatpak",
+                "run",
+                "--branch=stable",
+                "--arch=x86_64",
+                "--command=startequibop",
+                "--file-forwarding",
+                "org.equicord.equibop"
+            ],
+            "entryId": "org.equicord.equibop.desktop",
+            "icon": "org.equicord.equibop",
+            "key": "pinned:org.equicord.equibop",
+            "matches": [
+                "org.equicord.equibop",
+                "equibop"
+            ],
+            "name": "Equibop",
+            "newCommand": [
+                "/usr/bin/flatpak",
+                "run",
+                "--branch=stable",
+                "--arch=x86_64",
+                "--command=startequibop",
+                "--file-forwarding",
+                "org.equicord.equibop"
+            ],
+            "pinned": true
+        },
+        {
+            "command": [
+                "/opt/nuvio/bin/Nuvio"
+            ],
+            "entryId": "nuvio.desktop",
+            "icon": "/opt/nuvio/lib/Nuvio.png",
+            "key": "pinned:nuvio",
+            "matches": [
+                "nuvio"
+            ],
+            "name": "Nuvio",
+            "newCommand": [
+                "/opt/nuvio/bin/Nuvio"
+            ],
+            "pinned": true
+        }
+    ]
+}
