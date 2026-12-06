@@ -125,3 +125,26 @@ def test_the_launcher_exports_the_display_of_an_x11_session(tmp_path: Path) -> N
     }
 
     assert launch(tmp_path, runtime, environment) == ":0"
+
+
+def test_the_launcher_exports_display_for_wayland_with_xwayland(tmp_path: Path) -> None:
+    """En Wayland con Xwayland activo, se exporta DISPLAY=:0 para apps X11."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    bind_socket(runtime / "wayland-1")
+
+    # El Xwayland real ya tiene socket en /tmp/.X11-unix/X0; el test corre en
+    # la misma máquina así que -S lo detecta. No hace falta crear uno falso.
+    bin_dir = stub_quickshell(
+        tmp_path, '#!/bin/sh\nprintf "%s\\n" "${DISPLAY:-}"\n'
+    )
+    environment = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "XDG_RUNTIME_DIR": str(runtime),
+        "WAYLAND_DISPLAY": "wayland-1",
+        # Sin XDG_SESSION_TYPE: el lanzador lo infiere como wayland
+        # Sin DISPLAY: debe exportarlo al detectar Xwayland
+    }
+
+    assert launch(tmp_path, runtime, environment) == ":0"

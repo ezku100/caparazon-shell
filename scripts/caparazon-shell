@@ -64,6 +64,13 @@ if [ -z "${NIRI_SOCKET:-}" ]; then
     done
 fi
 
+# En Wayland, Xwayland corre en :0. Las apps X11 (p.ej. Steam nativo) necesitan
+# DISPLAY=:0 para conectarse; systemd no lo hereda del compositor.
+if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ] && [ -S "/tmp/.X11-unix/X0" ]; then
+    DISPLAY=":0"
+    export DISPLAY
+fi
+
 # El compositor no siempre exporta su entorno al gestor de sesión: niri, por
 # ejemplo, sólo lo deja en la sesión del terminal. Sin XDG_SESSION_TYPE las
 # apps que lanza el menú heredan un entorno sin sesión y Electron cae a la
