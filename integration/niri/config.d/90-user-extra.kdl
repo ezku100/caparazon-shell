@@ -20,3 +20,13 @@
 //   binds {
 //       Mod+P { spawn "rofi" "-show" "drun"; }
 //   }
+
+// Waydroid (Android TV) abre su toplevel con tamaño fijo igual al área que
+// niri le configura al mapear. En mosaico esa área es la de trabajo
+// (1080 - barra - dock = 998) y al pasar a pantalla completa niri lo
+// centra dejando bandas negras arriba y abajo. Abriéndolo ya en pantalla
+// completa, el tamaño fijo coincide con la salida.
+window-rule {
+    match app-id="^Waydroid$"
+    open-fullscreen true
+}
