@@ -65,10 +65,19 @@ if [ -z "${NIRI_SOCKET:-}" ]; then
 fi
 
 # En Wayland, Xwayland corre en :0. Las apps X11 (p.ej. Steam nativo) necesitan
-# DISPLAY=:0 para conectarse; systemd no lo hereda del compositor.
-if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ] && [ -S "/tmp/.X11-unix/X0" ]; then
-    DISPLAY=":0"
-    export DISPLAY
+# DISPLAY=:0 para conectarse; systemd no lo hereda del compositor. Xwayland
+# puede arrancar unos segundos después que la shell, así que se espera el
+# socket en vez de rendirse en el primer intento: si no, todas las apps X11
+# lanzadas desde el dock salen sin DISPLAY y mueren con "open a connection to X".
+if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
+    deadline=$(( $(date +%s) + 10 ))
+    while [ ! -S "/tmp/.X11-unix/X0" ] && [ "$(date +%s)" -lt "$deadline" ]; do
+        sleep 0.2
+    done
+    if [ -S "/tmp/.X11-unix/X0" ]; then
+        DISPLAY=":0"
+        export DISPLAY
+    fi
 fi
 
 # El compositor no siempre exporta su entorno al gestor de sesión: niri, por
