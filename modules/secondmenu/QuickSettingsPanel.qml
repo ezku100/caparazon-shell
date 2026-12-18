@@ -1285,35 +1285,54 @@ Item {
                             width: parent.width
                             height: 64
 
-                            ClippingRectangle {
+                            Item {
                                 id: avatarBox
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 64
                                 height: 64
-                                radius: 32
-                                color: Theme.m3Primary
-                                border.width: 2
-                                border.color: Theme.m3OnPrimary
 
-                                Image {
-                                    id: avatarImage
+                                // Anillo exterior aparte del recorte: así el
+                                // borde y la máscara circular son concéntricos
+                                // y el avatar no queda con un aro irregular.
+                                Rectangle {
                                     anchors.fill: parent
-                                    source: profile.avatarSource
-                                    fillMode: Image.PreserveAspectCrop
-                                    visible: profile.avatarSource.length > 0
-                                        && status === Image.Ready
+                                    radius: width / 2
+                                    color: Theme.m3OnPrimary
+                                    antialiasing: true
                                 }
 
-                                Text {
+                                ClippingRectangle {
+                                    id: avatarClip
                                     anchors.centerIn: parent
-                                    visible: profile.avatarSource.length === 0
-                                        || avatarImage.status !== Image.Ready
-                                    text: (profile.userName || "?").charAt(0).toUpperCase()
-                                    color: Theme.m3OnPrimary
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 28
-                                    font.weight: Font.DemiBold
+                                    width: parent.width - 4
+                                    height: parent.height - 4
+                                    radius: width / 2
+                                    color: Theme.m3Primary
+
+                                    Image {
+                                        id: avatarImage
+                                        anchors.fill: parent
+                                        source: profile.avatarSource
+                                        sourceSize.width: 120
+                                        sourceSize.height: 120
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        smooth: true
+                                        visible: profile.avatarSource.length > 0
+                                            && status === Image.Ready
+                                    }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        visible: profile.avatarSource.length === 0
+                                            || avatarImage.status !== Image.Ready
+                                        text: (profile.userName || "?").charAt(0).toUpperCase()
+                                        color: Theme.m3OnPrimary
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 26
+                                        font.weight: Font.DemiBold
+                                    }
                                 }
                             }
 
@@ -2064,9 +2083,9 @@ Item {
                             id: recordPill
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            width: 68
-                            height: 36
-                            radius: 18
+                            width: 52
+                            height: 30
+                            radius: 15
                             enabled: root.recordAvailable
                             opacity: root.recordAvailable ? 1 : 0.5
 
@@ -2093,9 +2112,9 @@ Item {
                             IconImage {
                                 id: recordIcon
                                 anchors.left: parent.left
-                                anchors.leftMargin: 12
+                                anchors.leftMargin: 9
                                 anchors.verticalCenter: parent.verticalCenter
-                                implicitSize: 16
+                                implicitSize: 14
                                 source: IconResolver.firstOf([
                                     "media-record", "record"
                                 ])
@@ -2111,9 +2130,9 @@ Item {
                             IconImage {
                                 id: recordChevron
                                 anchors.right: parent.right
-                                anchors.rightMargin: 10
+                                anchors.rightMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
-                                implicitSize: 13
+                                implicitSize: 11
                                 source: root.chevronIcon
                                 rotation: root.recordOptionsOpen ? 180 : 0
                                 layer.enabled: true
@@ -2137,7 +2156,7 @@ Item {
                                 anchors.top: parent.top
                                 anchors.bottom: parent.bottom
                                 anchors.right: parent.right
-                                anchors.rightMargin: 34
+                                anchors.rightMargin: 26
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.toggleRecording()
                             }
@@ -2146,7 +2165,7 @@ Item {
                             // encima del área del icono.
                             MouseArea {
                                 anchors.fill: recordChevron
-                                anchors.margins: -10
+                                anchors.margins: -8
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.toggleMenu("record")
                             }

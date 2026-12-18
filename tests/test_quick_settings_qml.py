@@ -171,6 +171,12 @@ def test_the_slider_marks_the_overdrive_range() -> None:
 
     assert "Qt.darker(Theme.m3Primary, 1.6)" in contents
     assert "normalMaximum" in contents
+    # La marca del 100 % y el tramo de exceso sólo se pintan si el tope
+    # supera el 100 % (volumen); en micro y brillo no aplican.
+    mark = contents[contents.index("Marca del 100 %"):contents.index("MouseArea {")]
+    assert "visible: root.maximum > root.normalMaximum" in mark
+    excess = contents[contents.index("Tramo de exceso"):contents.index("Asa: marca")]
+    assert "visible: root.maximum > root.normalMaximum" in excess
 
 
 def test_the_slider_reports_the_percentage() -> None:
@@ -731,6 +737,12 @@ def test_the_avatar_sits_above_the_clock() -> None:
     ]
     assert "id: userName" in profile
     assert "id: avatarBox" in profile
+    # Anillo circular concéntrico con el recorte del avatar.
+    avatar = profile[profile.index("id: avatarBox"):profile.index("id: userName")]
+    assert "id: avatarClip" in avatar
+    assert "radius: width / 2" in avatar
+    assert "width: parent.width - 4" in avatar
+    assert "border.width" not in avatar
     assert "font.pixelSize: 19" in profile
     assert "font.pixelSize: 15" in profile
     assert "color: Theme.m3Primary" in profile
@@ -762,9 +774,9 @@ def test_the_avatar_sits_above_the_clock() -> None:
     assert "color: Theme.m3Primary" in meta
     # Avatar en el perfil compacto.
     assert "width: 64" in contents
-    assert "radius: 32" in contents
-    assert "width: 68" in contents
-    assert "height: 36" in contents
+    assert "radius: width / 2" in contents
+    assert "width: 52" in contents
+    assert "height: 30" in contents
     # Bordes bien redondos: ClippingRectangle recorta con el radio (un
     # Rectangle normal sólo recortaría al rectángulo y la carátula del
     # fondo se saldría por las esquinas).
@@ -1222,9 +1234,14 @@ def test_the_recording_control_is_a_discreet_corner_pill() -> None:
     assert "id: recordPill" in record
     assert "anchors.right: parent.right" in record
     assert "anchors.bottom: parent.bottom" in record
-    assert "width: 68" in record
-    assert "height: 36" in record
-    assert "radius: 18" in record
+    assert "width: 52" in record
+    assert "height: 30" in record
+    assert "radius: 15" in record
+    assert "anchors.leftMargin: 9" in record
+    assert "implicitSize: 14" in record
+    assert "anchors.rightMargin: 8" in record
+    assert "implicitSize: 11" in record
+    assert "anchors.rightMargin: 26" in record
     assert 'IconResolver.firstOf([\n                                    "media-record", "record"' in record
     assert "id: recordChevron" in record
     assert "rotation: root.recordOptionsOpen ? 180 : 0" in record

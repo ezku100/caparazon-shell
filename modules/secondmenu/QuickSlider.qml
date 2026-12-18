@@ -165,7 +165,9 @@ Item {
             }
 
             // Tramo de exceso (100–150 %): más oscuro, como en el chip de audio.
+            // Sólo tiene sentido cuando el tope supera el 100 % (volumen).
             Rectangle {
+                visible: root.maximum > root.normalMaximum
                 anchors.verticalCenter: parent.verticalCenter
                 height: parent.height
                 radius: height / 2
@@ -197,8 +199,11 @@ Item {
                 y: (parent.height - height) / 2
             }
 
-            // Marca del 100 %: va sobre el asa para que no la tape.
+            // Marca del 100 %: va sobre el asa para que no la tape. Sólo se
+            // muestra si hay tramo de exceso (volumen hasta 150 %); en micro
+            // y brillo caería justo en el borde de la barra y sobra.
             Rectangle {
+                visible: root.maximum > root.normalMaximum
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.normalMaximum / root.maximum * parent.width - 1
                 width: 2
