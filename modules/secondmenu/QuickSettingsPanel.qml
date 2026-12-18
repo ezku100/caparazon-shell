@@ -1249,7 +1249,10 @@ Item {
                             layer.enabled: true
                             layer.effect: MultiEffect {
                                 blurEnabled: true
-                                blur: 1.0
+                                // Más desenfoque que antes: la carátula de
+                                // fondo del héroe se lee como color, no como
+                                // foto, y el texto de encima destaca.
+                                blur: 3.0
                                 blurMax: 18
                             }
                             onStatusChanged: {

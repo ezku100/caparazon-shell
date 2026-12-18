@@ -690,6 +690,8 @@ def test_the_profile_card_uses_the_album_cover_blurred() -> None:
     assert 'import "../music/ArtUrls.js" as ArtUrls' in contents
     assert "root.cardBackgroundSource" in contents
     assert "blurEnabled: true" in contents
+    # El fondo va bien difuso: se lee como color de fondo, no como foto.
+    assert "blur: 3.0" in contents
     # Capa de oscurecimiento suave para que el texto resalte sin tapar la
     # foto y las tarjetas translúcidas dejen ver el blur.
     assert "Qt.rgba(Theme.surface.r, Theme.surface.g," in contents
