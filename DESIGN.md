@@ -79,6 +79,20 @@ Archivo: `modules/secondmenu/SegmentedChoice.qml`.
 - Orden actual acordado para **Niri configs**: Monitores, separador, Teclado, separador, selector Iconos/Cursor, panel de temas.
 - Las listas largas usan `Grid` + `Repeater` sin `GridView` interactivo.
 
+### Configs de Caparazón Shell
+
+- La categoría usa el rail global del menú secundario; no añade otra barra
+  lateral dentro del panel.
+- El contenido es un tablero de tarjetas: apariencia a la izquierda, barra y
+  dock debajo, y escala, música y estado de la shell en una columna derecha.
+- `ConfigCard` centraliza la cabecera con badge, título y resumen. Todo el
+  color sale de `Theme.qml`; no se conserva la paleta violeta fija de la
+  propuesta.
+- Las miniaturas de estilo muestran las superficies y el acento reales de
+  cada paleta. La vista previa de barra y dock usa las posiciones guardadas.
+- Los controles nuevos (`CompactToggle`, `PositionPicker` y `ScalePicker`)
+  son compactos, pero conservan el contrato funcional del panel anterior.
+
 ## Interacción y feedback
 
 - Un clic cambia selección pendiente; un botón **Aplicar** confirma los cambios persistentes.

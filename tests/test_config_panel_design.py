@@ -1,0 +1,79 @@
+"""Contrato visual del rediseño de Configs de Caparazón Shell.
+
+La propuesta original era una FloatingWindow independiente. En Caparazón la
+categoría vive dentro del menú secundario, así que el tablero debe seguir
+usando el rail global, el scroll del panel y los tokens del tema.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+SECOND_MENU = REPOSITORY_ROOT / "modules" / "secondmenu"
+PANEL = SECOND_MENU / "ShellConfigPanel.qml"
+CARD = SECOND_MENU / "ConfigCard.qml"
+ICON = SECOND_MENU / "ConfigIcon.qml"
+TOGGLE = SECOND_MENU / "CompactToggle.qml"
+POSITION = SECOND_MENU / "PositionPicker.qml"
+SCALE = SECOND_MENU / "ScalePicker.qml"
+
+
+def test_the_proposal_is_adapted_inside_the_existing_category() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "FloatingWindow" not in contents
+    assert "ShellRoot" not in contents
+    assert "ConfigCard {" in contents
+    assert "Flickable {" in contents
+    assert "contentHeight: body.implicitHeight" in contents
+    assert 'text: "Configs de Caparazón Shell"' not in contents
+    assert "height: root.height" in contents
+
+
+def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    for block in (
+        'title: "Apariencia"',
+        'title: "Barra y dock"',
+        'title: "Escala"',
+        'title: "Música"',
+        'title: "Shell"',
+    ):
+        assert block in contents
+
+    assert "ShellLayout.setBarOnPrimary" in contents
+    assert "ShellLayout.setBarOnSecondary" in contents
+    assert "ShellLayout.setDockOnPrimary" in contents
+    assert "ShellLayout.setDockOnSecondary" in contents
+    assert "ThemeStyle.setStyle(row.modelData.key)" in contents
+    assert "root.setScale(key)" in contents
+    assert "root.musicSettings.setVisualizer" in contents
+
+
+def test_the_dashboard_uses_theme_tokens_instead_of_the_proposal_palette() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "Theme.m3Primary" in contents
+    assert "Theme.m3SurfaceContainer" in contents
+    assert "Theme.textDim" in contents
+    assert "color: Theme.chip" in CARD.read_text(encoding="utf-8")
+    for hard_coded_color in ("#9333ea", "#a855f7", "#121214", "#1b1b1f"):
+        assert hard_coded_color not in contents
+
+
+def test_the_new_components_are_small_and_reusable() -> None:
+    for component in (CARD, ICON, TOGGLE, POSITION, SCALE):
+        assert component.is_file()
+        assert component.stat().st_size < 12_000
+
+    icon = ICON.read_text(encoding="utf-8")
+    assert "Canvas" in icon
+    assert 'root.kind === "palette"' in icon
+    assert 'root.kind === "layout"' in icon
+
+    scale = SCALE.read_text(encoding="utf-8")
+    assert "required property var options" in scale
+    assert "signal picked(string key)" in scale
+    assert "root.indexForX(mouseX)" in scale

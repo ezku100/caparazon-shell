@@ -19,7 +19,7 @@ GUARDIAN = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-guardian.sh"
 def test_the_panel_offers_the_scale_selector() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert 'text: "Escala"' in contents
+    assert 'title: "Escala"' in contents
     for key in (
         'key: "0.5"',
         'key: "0.75"',
@@ -30,8 +30,10 @@ def test_the_panel_offers_the_scale_selector() -> None:
         'key: "1.5"',
     ):
         assert key in contents
-    assert "options: root.scaleRows" in contents
-    assert "value: root.scaleValue" in contents
+    # Botones discretos: el Repeater recorre el catálogo y el chip compara
+    # contra el valor activo.
+    assert "model: root.scaleRows" in contents
+    assert "root.scaleValue === scaleChip.modelData.key" in contents
 
 
 def test_the_panel_writes_the_scale_file_and_restarts() -> None:
@@ -49,7 +51,7 @@ def test_the_panel_writes_the_scale_file_and_restarts() -> None:
 def test_the_scale_sits_before_the_colour_style() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.index('text: "Escala"') < contents.index('text: "Estilo de color"')
+    assert contents.index('title: "Escala"') < contents.index('title: "Apariencia"')
 
 
 def test_the_autostart_uses_the_launcher() -> None:

@@ -1,0 +1,107 @@
+import QtQuick
+
+/*
+  Icono vectorial compacto para el rediseño de Configs.
+
+  La propuesta exterior usaba Canvas; aquí se conserva ese lenguaje, pero
+  todos los símbolos se dibujan sobre una retícula de 18×18 para mantener
+  el mismo grosor a los 16, 18 o 34 px de los badges.
+*/
+
+Canvas {
+    id: root
+
+    property string kind: ""
+    property color color: "#ffffff"
+
+    implicitWidth: 18
+    implicitHeight: 18
+
+    onKindChanged: requestPaint()
+    onColorChanged: requestPaint()
+
+    onPaint: {
+        const ctx = getContext("2d");
+        ctx.clearRect(0, 0, width, height);
+        ctx.save();
+        ctx.scale(width / 18, height / 18);
+        ctx.strokeStyle = root.color;
+        ctx.fillStyle = root.color;
+        ctx.lineWidth = 1.7;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        if (root.kind === "palette") {
+            ctx.beginPath();
+            ctx.arc(9, 9, 6.8, 0.25, Math.PI * 1.82);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(6.8, 6.8, 1.05, 0, Math.PI * 2);
+            ctx.arc(11.1, 6.8, 1.05, 0, Math.PI * 2);
+            ctx.arc(6.3, 11.2, 1.05, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (root.kind === "layout") {
+            ctx.strokeRect(2.4, 3, 13.2, 10.4);
+            ctx.beginPath();
+            ctx.moveTo(2.4, 6.4);
+            ctx.lineTo(15.6, 6.4);
+            ctx.moveTo(6.2, 15.4);
+            ctx.lineTo(11.8, 15.4);
+            ctx.stroke();
+        } else if (root.kind === "scale") {
+            ctx.beginPath();
+            ctx.moveTo(3, 7.3);
+            ctx.lineTo(3, 3);
+            ctx.lineTo(7.3, 3);
+            ctx.moveTo(3, 3);
+            ctx.lineTo(7.4, 7.4);
+            ctx.moveTo(15, 10.7);
+            ctx.lineTo(15, 15);
+            ctx.lineTo(10.7, 15);
+            ctx.moveTo(15, 15);
+            ctx.lineTo(10.6, 10.6);
+            ctx.stroke();
+        } else if (root.kind === "music") {
+            ctx.beginPath();
+            ctx.moveTo(6.2, 13.2);
+            ctx.lineTo(6.2, 4.1);
+            ctx.lineTo(13.8, 2.7);
+            ctx.lineTo(13.8, 11.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(4.6, 13.5, 2.15, 0, Math.PI * 2);
+            ctx.arc(12.2, 12.1, 2.15, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (root.kind === "vinyl") {
+            ctx.beginPath();
+            ctx.arc(9, 9, 6.8, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(9, 9, 2.05, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (root.kind === "cassette") {
+            ctx.strokeRect(2.2, 4.2, 13.6, 9.6);
+            ctx.beginPath();
+            ctx.arc(6.3, 8.8, 2.2, 0, Math.PI * 2);
+            ctx.arc(11.7, 8.8, 2.2, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(5.2, 12.3);
+            ctx.lineTo(12.8, 12.3);
+            ctx.stroke();
+        } else if (root.kind === "sync") {
+            ctx.beginPath();
+            ctx.arc(9, 9, 6.3, 0.35, Math.PI * 1.08);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(12.7, 4.5);
+            ctx.lineTo(13.4, 8.1);
+            ctx.lineTo(9.8, 8.4);
+            ctx.stroke();
+        } else {
+            ctx.strokeRect(2.5, 2.5, 13, 13);
+        }
+
+        ctx.restore();
+    }
+}

@@ -76,22 +76,19 @@ def test_the_bar_only_appears_when_it_should() -> None:
     """Anclada siempre; dinámica sólo con el puntero encima."""
     contents = BAR.read_text(encoding="utf-8")
 
-    assert (
-        "bar.shown && (bar.anchored || bar.smartState === \"revealed\")" in contents
-    )
+    assert 'bar.shown && (bar.anchored || bar.smartState === "revealed")' in contents
     assert "onWantsRevealChanged: reveal = bar.wantsReveal ? 1 : 0" in contents
 
 
-def test_the_configs_panel_keeps_each_element_together() -> None:
-    """Barra y dock van en bloques: sus opciones no se mezclan entre sí."""
+def test_the_configs_panel_switches_between_bar_and_dock() -> None:
+    """El selector del encabezado alterna los controles de barra y dock."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    bar_position = contents.index("options: root.barPositionRows")
-    bar_mode = contents.index("options: root.barModeRows")
-    dock_position = contents.index("options: root.dockPositionRows")
-    dock_mode = contents.index("options: root.dockModeRows")
-
-    assert bar_position < bar_mode < dock_position < dock_mode
+    assert "property string configuring" in contents
+    assert "value: root.configuring" in contents
+    assert 'options: root.configuring === "bar"' in contents
+    assert "ShellLayout.setBarPosition(key)" in contents
+    assert "ShellLayout.setDockPosition(key)" in contents
 
 
 def test_the_configs_panel_offers_the_bar_mode() -> None:
@@ -99,5 +96,7 @@ def test_the_configs_panel_offers_the_bar_mode() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
     assert "readonly property var barModeRows" in contents
-    assert 'value: ShellLayout.barAnchored ? "anchored" : "dynamic"' in contents
-    assert 'onPicked: (key) => ShellLayout.setBarAnchored(key === "anchored")' in contents
+    assert 'ShellLayout.barAnchored ? "anchored" : "dynamic"' in contents
+    assert (
+        'ShellLayout.setBarAnchored(key === "anchored")' in contents
+    )
