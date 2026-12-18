@@ -486,7 +486,12 @@ PanelWindow {
                 UpdateChip {
                     onActivated: bar.openSecondMenu("configs")
                 }
-                Clock { compact: bar.compactBar; onActivated: bar.openSecondMenu() }
+                Clock {
+                    compact: bar.compactBar
+                    tipAbove: bar.atBottom
+                    barAtLeft: bar.atLeft
+                    onActivated: bar.openSecondMenu()
+                }
                 NotificationChip {
                     server: bar.notificationServer
                     suppressed: bar.quickState
@@ -643,6 +648,8 @@ PanelWindow {
                     Layout.fillWidth: false
                     Layout.alignment: Qt.AlignHCenter
                     vertical: true
+                    tipAbove: false
+                    barAtLeft: bar.atLeft
                     compact: bar.compactBar
                     onActivated: bar.openSecondMenu()
                 }

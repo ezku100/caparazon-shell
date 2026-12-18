@@ -332,6 +332,12 @@ PanelWindow {
                     anchors.fill: parent
                     quickState: root.quickState
                     active: root.active
+                    cpuUsage: root.cpuUsage
+                    ramUsage: root.ramUsage
+                    gpuUsage: root.gpuUsage
+                    swapUsage: root.swapUsage
+                    networkUsage: root.networkUsage
+                    temperature: root.temperature
                     onPowerRequested: root.powerRequested()
                 }
             }

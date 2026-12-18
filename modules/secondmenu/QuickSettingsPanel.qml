@@ -7,6 +7,8 @@ import Quickshell.Services.Pipewire
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Layouts
+import QtQuick.Shapes
 import "../profile"
 import "../../theme"
 import "../icons"
@@ -15,12 +17,13 @@ import "../music"
 import "../music/ArtUrls.js" as ArtUrls
 import "./BluetoothDevice.js" as BluetoothDevice
 import "./Greeting.js" as Greeting
+import "./Phrases.js" as Phrases
 import "./StyleCycle.js" as StyleCycle
 import "./WifiNetworks.js" as WifiNetworks
 
-// Categoría "Configs rápidas" del menú secundario: cabecera con perfil y
-// reloj, sliders de volumen, micrófono y brillo, y tiles de las radios,
-// perfil de energía, capturas y grabación.
+// Categoría "Configs rápidas" del menú secundario: héroe con reloj, perfil y
+// grabación a la izquierda; sliders de volumen, micrófono y brillo más la
+// rejilla de tiles a la derecha. Los desplegables flotan sobre el contenido.
 //
 // El panel no habla con D-Bus de KDE: brillo, captura y grabación pasan por
 // `caparazon-wm`; el audio y las radios usan los servicios de Quickshell.
@@ -30,6 +33,15 @@ Item {
     // Estado global de la shell (no molestar, mantener despierto).
     property var quickState: null
 
+    // Métricas del monitor del sistema: llegan desde la barra y alimentan
+    // los anillos de la tarjeta alternativa del héroe.
+    property int cpuUsage: 0
+    property int ramUsage: 0
+    property int gpuUsage: 0
+    property int swapUsage: 0
+    property int networkUsage: 0
+    property int temperature: 0
+
     // Hay un menú secundario por pantalla, así que hay un panel por
     // pantalla: sólo el que está en pantalla activa consulta y sondea.
     property bool active: false
@@ -37,6 +49,71 @@ Item {
     signal powerRequested()
 
     readonly property var clockLocale: Qt.locale("es_MX")
+
+    // ── Tarjeta de calendario / anillos ───────────────────────────────
+    // Un clic en la tarjeta alterna entre la semana actual y los anillos
+    // del monitor del sistema (sin ocupar más espacio en el héroe). La
+    // elección se guarda en PanelSettings para no perderla al recargar.
+    property bool heroCardShowsRings: false
+    // La tarjeta inferior también alterna entre la frase del día y los
+    // controles/información de la música.
+    property bool phraseCardShowsMusic: false
+    readonly property var weekDayLabels: ["L", "M", "M", "J", "V", "S", "D"]
+
+    readonly property string monthTitle: {
+        const month = root.clockLocale.toString(clock.date, "MMMM");
+        return month.length > 0
+            ? month.charAt(0).toUpperCase() + month.slice(1)
+            : month;
+    }
+
+    // Semana actual empezando en lunes, con el día de hoy marcado.
+    readonly property var currentWeekDays: {
+        const now = clock.date;
+        const base = new Date(
+            now.getFullYear(), now.getMonth(), now.getDate());
+        const offset = (base.getDay() + 6) % 7;
+        const start = new Date(
+            base.getFullYear(), base.getMonth(), base.getDate() - offset);
+        const days = [];
+        for (let i = 0; i < 7; i++) {
+            const day = new Date(
+                start.getFullYear(), start.getMonth(), start.getDate() + i);
+            days.push({
+                day: day.getDate(),
+                isToday: day.getFullYear() === base.getFullYear()
+                    && day.getMonth() === base.getMonth()
+                    && day.getDate() === base.getDate()
+            });
+        }
+        return days;
+    }
+
+    readonly property var heroMetrics: [
+        { label: "CPU", value: root.cpuUsage, unit: "%" },
+        { label: "RAM", value: root.ramUsage, unit: "%" },
+        { label: "GPU", value: root.gpuUsage, unit: "%" },
+        { label: "Swap", value: root.swapUsage, unit: "%" },
+        { label: "Red", value: root.networkUsage, unit: "%" },
+        { label: "Temp", value: root.temperature, unit: "°C" }
+    ]
+
+    readonly property var dailyPhrase: Phrases.phraseFor(clock.date)
+
+    function metricRingText(metric) {
+        const rounded = Math.round(Number(metric.value) || 0);
+        return rounded + (metric.unit === "°C" ? "°" : "%");
+    }
+
+    function toggleHeroCard() {
+        root.heroCardShowsRings = !root.heroCardShowsRings;
+        panelSettings.setHeroCard(root.heroCardShowsRings ? "rings" : "calendar");
+    }
+
+    function togglePhraseCard() {
+        root.phraseCardShowsMusic = !root.phraseCardShowsMusic;
+        panelSettings.setPhraseCard(root.phraseCardShowsMusic ? "music" : "phrase");
+    }
 
     // ── Audio ─────────────────────────────────────────────────────────
     readonly property var sink: Pipewire.defaultAudioSink
@@ -219,6 +296,7 @@ Item {
 
     // ── Grabación (CLI) ───────────────────────────────────────────────
     property bool recording: false
+    property bool recordPaused: false
     property string recordPath: ""
     // Opciones de captura: las guarda el CLI, el panel sólo las pinta.
     property var recordOptions: ({
@@ -244,6 +322,16 @@ Item {
         id: profile
     }
 
+    PanelSettings {
+        id: panelSettings
+        onLoadedChanged: {
+            if (!panelSettings.loaded)
+                return;
+            root.heroCardShowsRings = panelSettings.heroCard === "rings";
+            root.phraseCardShowsMusic = panelSettings.phraseCard === "music";
+        }
+    }
+
     // Los nodos de audio se quedan vivos mientras el panel está montado: sin
     // seguimiento, Pipewire puede soltar el nodo y el valor deja de llegar.
     PwObjectTracker {
@@ -257,6 +345,22 @@ Item {
     function setStatus(message, isError) {
         root.statusMessage = String(message || "");
         root.statusIsError = isError === true;
+    }
+
+    function applyRecordPayload(payload) {
+        if (!payload || typeof payload !== "object")
+            return;
+        if (typeof payload.path === "string")
+            root.recordPath = payload.path;
+        if (payload.recording === false) {
+            root.recording = false;
+            root.recordPaused = false;
+            return;
+        }
+        if (payload.recording === true) {
+            root.recording = true;
+            root.recordPaused = payload.paused === true;
+        }
     }
 
     function toggleWifi() {
@@ -622,8 +726,7 @@ Item {
                     return;
                 try {
                     const payload = JSON.parse(raw);
-                    root.recording = payload.recording === true;
-                    root.recordPath = String(payload.path || "");
+                    root.applyRecordPayload(payload);
                     root.setStatus(
                         root.recording ? "Grabación en curso" : "Grabación detenida",
                         false);
@@ -650,11 +753,9 @@ Item {
                 if (raw.length === 0)
                     return;
                 try {
-                    const payload = JSON.parse(raw);
-                    root.recording = payload.recording === true;
-                    root.recordPath = String(payload.path || "");
+                    root.applyRecordPayload(JSON.parse(raw));
                 } catch (e) {
-                    root.recording = false;
+                    root.applyRecordPayload({ recording: false });
                 }
             }
         }
@@ -812,8 +913,7 @@ Item {
         else {
             profileRefresh.running = false;
             recordPoll.running = false;
-            root.showSinks = false;
-            root.showSources = false;
+            root.closeMenus();
         }
     }
 
@@ -827,6 +927,7 @@ Item {
     }
 
     Component.onCompleted: {
+        root.syncMediaPosition();
         if (root.active)
             root.refresh();
     }
@@ -848,6 +949,77 @@ Item {
     readonly property string albumArt: root.artIndex < root.artCandidates.length
         ? root.artCandidates[root.artIndex]
         : ""
+
+    // ── Música en la tarjeta inferior ────────────────────────────────
+    readonly property bool mediaHasPlayer: root.albumPlayer !== null
+    readonly property bool mediaPlaying: root.mediaHasPlayer
+        && root.albumPlayer.isPlaying
+    readonly property string mediaTitle: root.mediaHasPlayer
+        ? (root.albumPlayer.trackTitle || "Sin título")
+        : "Sin reproducción"
+    readonly property string mediaArtist: root.mediaHasPlayer
+        ? (root.albumPlayer.trackArtist || root.albumPlayer.identity || "")
+        : "Abre un reproductor"
+    readonly property string mediaAlbum: root.mediaHasPlayer
+        ? (root.albumPlayer.trackAlbum || "")
+        : ""
+    readonly property string mediaCover: root.albumArt.length > 0
+        ? root.albumArt
+        : profile.avatarSource
+    readonly property bool mediaCanPrev: root.mediaHasPlayer
+        ? Boolean(root.albumPlayer.canGoPrevious) : false
+    readonly property bool mediaCanNext: root.mediaHasPlayer
+        ? Boolean(root.albumPlayer.canGoNext) : false
+    readonly property bool mediaHasLength: root.mediaHasPlayer
+        && root.albumPlayer.lengthSupported
+        && Number(root.albumPlayer.length) > 0
+    property real mediaPosition: 0
+    readonly property string mediaTimeText: root.mediaHasPlayer
+        ? root.formatMediaTime(root.mediaPosition)
+            + (root.mediaHasLength
+                ? " / " + root.formatMediaTime(root.albumPlayer.length)
+                : "")
+        : ""
+
+    function formatMediaTime(secs) {
+        const value = Number(secs);
+        if (!isFinite(value) || value < 0)
+            return "0:00";
+        const total = Math.floor(value);
+        const minutes = Math.floor(total / 60);
+        const seconds = total % 60;
+        return minutes + ":" + (seconds < 10 ? "0" + seconds : seconds);
+    }
+
+    function syncMediaPosition() {
+        root.mediaPosition = root.mediaHasPlayer
+            ? Math.max(0, Number(root.albumPlayer.position) || 0)
+            : 0;
+    }
+
+    onAlbumPlayerChanged: root.syncMediaPosition()
+    onPhraseCardShowsMusicChanged: {
+        if (root.phraseCardShowsMusic)
+            root.syncMediaPosition();
+    }
+
+    Connections {
+        target: root.albumPlayer
+        ignoreUnknownSignals: true
+        function onPositionChanged() { root.syncMediaPosition(); }
+        function onLengthChanged() { root.syncMediaPosition(); }
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.active && root.phraseCardShowsMusic && root.mediaPlaying
+        onTriggered: {
+            if (root.albumPlayer)
+                root.albumPlayer.positionChanged();
+            root.syncMediaPosition();
+        }
+    }
     // Si la carátula no carga se pasa a la siguiente; si no hay ninguna, el
     // fondo usa la imagen de perfil.
     function artFailed(url) {
@@ -860,52 +1032,192 @@ Item {
         ? root.albumArt
         : profile.avatarSource
 
-    // Las mini-tiles reparten el ancho de la categoría en cuatro columnas:
-    // sin tope fijo, cada una ocupa lo que le toca del espacio completo.
-    readonly property real miniTileWidth: (body.width - 3 * 8) / 4
+    // ── Menús flotantes ───────────────────────────────────────────────
+    // Sólo hay uno abierto a la vez. Se pintan encima del resto sin
+    // empujarlo, así que la rejilla conserva siempre su tamaño.
+    readonly property bool anyMenuOpen: root.showSinks || root.showSources
+        || root.bluetoothMenuOpen || root.networkMenuOpen
+        || root.recordOptionsOpen
 
-    // Lo que ocupa el submenú antes de la rejilla: la tarjeta de perfil con
-    // los sliders y la fila de las tiles grandes.
-    readonly property real fixedHeight: headerRow.height + body.spacing + wideTilesRow.height + tileBlock.spacing
+    function closeMenus() {
+        root.showSinks = false;
+        root.showSources = false;
+        root.bluetoothMenuOpen = false;
+        root.networkMenuOpen = false;
+        root.recordOptionsOpen = false;
+    }
 
-    // El mensaje de estado va al final: si está, deja su sitio y el hueco
-    // entre bloques.
-    readonly property real statusReserve: statusText.visible ? statusText.height + body.spacing : 0
+    function toggleMenu(name) {
+        const wasOpen = name === "sinks" ? root.showSinks
+            : name === "sources" ? root.showSources
+            : name === "bluetooth" ? root.bluetoothMenuOpen
+            : name === "network" ? root.networkMenuOpen
+            : root.recordOptionsOpen;
+        root.closeMenus();
+        if (wasOpen)
+            return;
+        if (name === "sinks") {
+            root.showSinks = true;
+        } else if (name === "sources") {
+            root.showSources = true;
+        } else if (name === "bluetooth") {
+            root.bluetoothMenuOpen = true;
+            // Al abrir se escanea: si no, la lista sale vacía porque BlueZ
+            // sólo informa de lo que descubre.
+            root.scanBluetooth();
+        } else if (name === "network") {
+            root.networkMenuOpen = true;
+        } else {
+            root.recordOptionsOpen = true;
+        }
+    }
 
-    // El alto libre se reparte entre las dos filas de la rejilla. El mínimo
-    // evita que una tile se aplane si el submenú sale muy corto.
-    readonly property real miniTileHeight: Math.max(56, Math.floor((scroll.height - root.fixedHeight - miniGrid.spacing - root.statusReserve) / 2))
+    // Botón compacto para los controles de música de la tarjeta inferior.
+    component HeroMediaButton: Item {
+        id: btn
+
+        property string icon: ""
+        property bool filled: false
+        property bool available: true
+
+        signal clicked()
+
+        width: filled ? 30 : 24
+        height: width
+
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: btn.filled
+                ? Theme.m3Primary
+                : (hover.hovered && btn.available
+                    ? Theme.chipHover : "transparent")
+            opacity: btn.available ? 1 : 0.35
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.durFast
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+
+        IconImage {
+            anchors.centerIn: parent
+            implicitSize: btn.filled ? 15 : 13
+            source: IconResolver.firstOf([btn.icon])
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                colorization: 1.0
+                colorizationColor: btn.filled
+                    ? Theme.m3OnPrimary : Theme.text
+            }
+        }
+
+        HoverHandler {
+            id: hover
+            cursorShape: btn.available
+                ? Qt.PointingHandCursor : Qt.ArrowCursor
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: btn.available
+            onClicked: btn.clicked()
+        }
+    }
+
+    // Panel flotante pegado a su disparador (el Item que lo contiene). Con
+    // `above` se abre hacia arriba, para los disparadores del borde de abajo.
+    component FloatingMenu: Rectangle {
+        id: menu
+
+        property bool open: false
+        property bool above: false
+        // Mismo tono que las tiles; el borde lo separa al flotar encima.
+        property color fill: Theme.chip
+        default property alias content: holder.data
+
+        z: 30
+        visible: opacity > 0
+        opacity: menu.open ? 1 : 0
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+        }
+
+        // Asoma desde el borde de su disparador con un leve escalado, para
+        // que no aparezca de golpe sobre las tiles.
+        scale: menu.open ? 1.0 : 0.96
+        transformOrigin: menu.above ? Item.Bottom : Item.Top
+        Behavior on scale {
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+        }
+        transform: Translate {
+            y: menu.open ? 0 : (menu.above ? 5 : -5)
+            Behavior on y {
+                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            }
+        }
+
+        y: menu.above ? -menu.height - 6 : parent.height + 6
+        height: holder.childrenRect.height + 16
+        radius: Theme.radius + 4
+        color: menu.fill
+        border.width: 1
+        border.color: Theme.m3Outline
+
+        // Se traga los clics para que no lleguen a lo que hay debajo.
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        Item {
+            id: holder
+            x: 8
+            y: 8
+            width: menu.width - 16
+        }
+    }
 
     // ── Contenido ─────────────────────────────────────────────────────
+    // Héroe (perfil, reloj y grabación) a la izquierda; a la derecha los
+    // sliders y la rejilla de tiles. Todo reparte el alto libre del submenú.
     Flickable {
         id: scroll
         anchors.fill: parent
         contentWidth: width
-        contentHeight: body.implicitHeight
+        contentHeight: content.height
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
         clip: true
 
-        Column {
-            id: body
+        Item {
+            id: content
             width: scroll.width
-            spacing: 12
+            // El mínimo evita que las tiles se aplasten si el submenú sale
+            // muy corto; entonces el panel se desplaza.
+            height: Math.max(scroll.height, 440)
 
-            // ── Usuario a la izquierda, sliders a la derecha ──────────
-            Row {
-                id: headerRow
-                width: parent.width
+            // Clic en un hueco: cierra el desplegable abierto.
+            MouseArea {
+                anchors.fill: parent
+                z: -1
+                enabled: root.anyMenuOpen
+                onClicked: root.closeMenus()
+            }
+
+            RowLayout {
+                anchors.fill: parent
                 spacing: 12
 
+                // ── Héroe ─────────────────────────────────────────────
                 Rectangle {
                     id: userCard
-                    width: 300
-                    // La tarjeta ocupa lo mismo que los tres sliders: si el
-                    // contenido no cabe, manda el contenido.
-                    height: Math.max(
-                        slidersColumn.height, userContent.implicitHeight + 24)
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: Math.max(256, Math.min(300, content.width * 0.37))
                     radius: 28
                     color: Theme.chip
+                    z: root.recordOptionsOpen ? 30 : 0
 
                     // El fondo va en su propio recorte: la imagen lleva un
                     // efecto de capa y, sin recortar, se salía por las
@@ -915,13 +1227,9 @@ Item {
                         radius: 28
                         color: "transparent"
 
-                        // Fondo: la carátula del álbum desenfocada; si no hay
-                        // ninguna, la imagen de perfil.
                         Image {
                             id: cardBackground
                             anchors.fill: parent
-                            // Sobresale para que el desenfoque no muestre el
-                            // borde de la imagen.
                             anchors.margins: -30
                             source: root.cardBackgroundSource
                             fillMode: Image.PreserveAspectCrop
@@ -940,17 +1248,12 @@ Item {
                             }
                         }
 
-                        // Oscurecimiento: sólo lo justo para que el texto
-                        // se lea sobre la foto sin taparla.
                         Rectangle {
                             anchors.fill: parent
-                            color: "#3D000000"
+                            color: Qt.rgba(Theme.surface.r, Theme.surface.g,
+                                Theme.surface.b, 0.34)
                         }
 
-                        // La onda del audio: por delante del fondo y detrás
-                        // del perfil y de la hora. Dentro de este recorte
-                        // para que el radio de la tarjeta no la deje
-                        // pintada fuera en las esquinas.
                         Spectrum {
                             id: cardWaves
                             anchors.left: parent.left
@@ -962,44 +1265,21 @@ Item {
                             playing: root.albumPlayer
                                 ? root.albumPlayer.isPlaying
                                 : false
-                            opacity: 0.4
+                            opacity: 0.72
                         }
                     }
 
+                    // Arriba: perfil compacto, reloj en línea, tarjeta
+                    // alternable (calendario / anillos) y frase del día.
                     Column {
                         id: userContent
-                        anchors.centerIn: parent
-                        width: parent.width - 24
-                        spacing: 10
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: 12
+                        anchors.topMargin: 16
+                        spacing: 6
 
-                        // Arriba el reloj, en bold; la fecha debajo.
-                        Item {
-                            id: clockRow
-                            width: parent.width
-                            height: 42
-
-                            Text {
-                                id: clockText
-                                anchors.left: parent.left
-                                anchors.bottom: parent.bottom
-                                text: root.clockLocale.toString(clock.date, "hh:mm AP")
-                                color: Theme.text
-                                font.family: Theme.fontUI
-                                font.pixelSize: 34
-                                font.weight: Font.Bold
-                            }
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: root.clockLocale.toString(clock.date, "dd/MM/yyyy")
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 12
-                            elide: Text.ElideRight
-                        }
-
-                        // Debajo, el avatar grande con el nombre y el saludo.
                         Item {
                             id: userRow
                             width: parent.width
@@ -1032,7 +1312,7 @@ Item {
                                     text: (profile.userName || "?").charAt(0).toUpperCase()
                                     color: Theme.m3OnPrimary
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 26
+                                    font.pixelSize: 28
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -1042,269 +1322,840 @@ Item {
                                 anchors.leftMargin: 12
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: 2
+                                spacing: 3
 
                                 Text {
+                                    id: userName
                                     width: parent.width
                                     text: profile.userName
                                     color: Theme.text
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 16
+                                    font.pixelSize: 19
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                 }
 
-                                Text {
+                                Row {
+                                    id: greetingRow
                                     width: parent.width
-                                    text: Greeting.greeting(clock.date.getHours())
+                                    spacing: 6
+
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 6
+                                        height: 6
+                                        radius: 3
+                                        color: Theme.m3Primary
+                                    }
+
+                                    Text {
+                                        id: greetingText
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - 12
+                                        text: Greeting.greeting(clock.date.getHours())
+                                        color: Qt.alpha(Theme.text, 0.84)
+                                        font.family: Theme.fontJP
+                                        font.pixelSize: 15
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+                        }
+
+                        // Reloj en una sola línea: hora y minutos grandes,
+                        // separados, con día, fecha y A.M./P.M. a la derecha.
+                        RowLayout {
+                            id: clockRow
+                            width: parent.width
+                            spacing: 8
+
+                            RowLayout {
+                                id: clockDigits
+                                spacing: 8
+
+                                Text {
+                                    id: clockHours
+                                    text: root.clockLocale.toString(clock.date, "hh")
+                                    color: Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 56
+                                    font.weight: Font.Black
+                                }
+
+                                Text {
+                                    id: clockMinutes
+                                    text: root.clockLocale.toString(clock.date, "mm")
+                                    color: Theme.m3Primary
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 56
+                                    font.weight: Font.Black
+                                }
+                            }
+
+                            Item {
+                                id: clockMeta
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.minimumHeight: clockDigits.implicitHeight
+                                implicitHeight: clockDigits.implicitHeight
+
+                                Text {
+                                    id: clockWeekday
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.topMargin: 7
+                                    text: root.clockLocale.toString(clock.date, "dddd")
+                                        .toUpperCase()
+                                    color: Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                    font.letterSpacing: 1.0
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    id: clockDate
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: root.clockLocale.toString(clock.date, "d MMM yyyy")
                                     color: Theme.textDim
-                                    font.family: Theme.fontJP
-                                    font.pixelSize: 15
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    id: clockMeridiem
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    anchors.bottomMargin: 7
+                                    text: root.clockLocale.toString(clock.date, "ap")
+                                        .toUpperCase()
+                                    color: Theme.m3Primary
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    font.weight: Font.Bold
                                     elide: Text.ElideRight
                                 }
                             }
                         }
-                    }
-                }
 
-                Column {
-                    id: slidersColumn
-                    width: parent.width - userCard.width - parent.spacing
-                    spacing: 8
-
-                    QuickSlider {
-                        width: parent.width
-                        label: "Volumen"
-                        value: root.sinkVolume
-                        maximum: 1.5
-                        normalMaximum: 1
-                        iconSource: IconResolver.firstOf(BarIcons.volumeNames(
-                            root.sinkMuted, root.sinkVolume, false))
-                        expandable: true
-                        expanded: root.showSinks
-                        chevronSource: root.chevronIcon
-                        onToggled: {
-                            root.showSinks = !root.showSinks;
-                            root.showSources = false;
-                        }
-                        onMoved: (value) => {
-                            if (root.sink && root.sink.audio)
-                                root.sink.audio.volume = value;
-                        }
-                        onIconActivated: {
-                            if (root.sink && root.sink.audio)
-                                root.sink.audio.muted = !root.sink.audio.muted;
-                        }
-                }
-
-                ExpandableBlock {
-                    width: parent.width
-                    expanded: root.showSinks
-
-                    AudioDeviceMenu {
-                        width: parent.width
-                        devices: root.sinkNodes
-                        defaultName: root.sink ? root.sink.name : ""
-                        checkSource: root.checkIcon
-                        onSelected: (node) => {
-                            Pipewire.preferredDefaultAudioSink = node;
-                            root.showSinks = false;
-                        }
-                    }
-                }
-
-                QuickSlider {
-                    width: parent.width
-                    visible: !!root.source
-                    height: visible ? implicitHeight : 0
-                    label: "Micrófono"
-                    value: root.source && root.source.audio
-                        ? root.source.audio.volume : 0
-                    maximum: 1
-                    normalMaximum: 1
-                    iconSource: IconResolver.firstOf(BarIcons.volumeNames(
-                        root.source && root.source.audio
-                            ? root.source.audio.muted : false,
-                        root.source && root.source.audio
-                            ? root.source.audio.volume : 0,
-                        true))
-                    expandable: true
-                    expanded: root.showSources
-                    chevronSource: root.chevronIcon
-                    onToggled: {
-                        root.showSources = !root.showSources;
-                        root.showSinks = false;
-                    }
-                    onMoved: (value) => {
-                        if (root.source && root.source.audio)
-                            root.source.audio.volume = value;
-                    }
-                    onIconActivated: {
-                        if (root.source && root.source.audio)
-                            root.source.audio.muted = !root.source.audio.muted;
-                    }
-                }
-
-                ExpandableBlock {
-                    width: parent.width
-                    expanded: root.showSources
-
-                    AudioDeviceMenu {
-                        width: parent.width
-                        devices: root.sourceNodes
-                        defaultName: root.source ? root.source.name : ""
-                        checkSource: root.checkIcon
-                        onSelected: (node) => {
-                            Pipewire.preferredDefaultAudioSource = node;
-                            root.showSources = false;
-                        }
-                    }
-                }
-
-                QuickSlider {
-                    id: brightnessSlider
-                    width: parent.width
-                    label: "Brillo"
-                    available: root.brightnessAvailable
-                    unavailableText: "No disponible"
-                    value: root.brightnessPercent
-                    maximum: 100
-                    normalMaximum: 100
-                    iconSource: IconResolver.firstOf([
-                        "display-brightness", "brightness"
-                    ])
-                    onMoved: (value) => {
-                        // Optimista: el asa ya está donde el puntero, así que
-                        // al soltar no tiene que saltar a la lectura vieja.
-                        root.brightnessPercent = value;
-                        root.brightnessPending = value;
-                        brightnessDebounce.restart();
-                    }
-                }
-            }
-            }
-
-            // ── Tarjetas ───────────────────────────────────────────────
-            Column {
-                id: tileBlock
-                width: parent.width
-                spacing: 8
-
-                // Las tiles con desplegable van arriba, a un tercio del ancho
-                // cada una: sus menús salen justo debajo de ellas.
-                Row {
-                    id: wideTilesRow
-                    width: parent.width
-                    spacing: 8
-
-                    Column {
-                        width: (parent.width - 2 * parent.spacing) / 3
-                        spacing: 8
-
-                        QuickTile {
+                        // Tarjeta alternable: un clic pasa de la semana del
+                        // calendario a los anillos del monitor del sistema.
+                        Item {
+                            id: heroInsightCard
                             width: parent.width
-                            available: root.hasBluetooth
-                            iconSource: IconResolver.firstOf([
-                                "bluetooth-active", "bluetooth"
-                            ])
-                            title: "Bluetooth"
-                            subtitle: root.bluetoothSubtitle()
-                            subtitleIconSource: root.bluetoothDeviceIcon()
-                            active: root.bluetoothOn
-                            expandable: true
-                            expanded: root.bluetoothMenuOpen
-                            chevronSource: root.chevronIcon
-                            onToggled: {
-                                root.bluetoothMenuOpen = !root.bluetoothMenuOpen;
-                                // Al abrir se escanea: si no, la lista sale vacia
-                                // porque BlueZ solo informa de lo que descubre.
-                                if (root.bluetoothMenuOpen)
-                                    root.scanBluetooth();
+                            height: 96
+
+                            Rectangle {
+                                id: insightBackground
+                                anchors.fill: parent
+                                radius: Theme.radius
+                                color: insightHover.hovered
+                                    ? Qt.alpha(Theme.chipHover, 0.94)
+                                    : Qt.alpha(Theme.chip, 0.86)
+
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
                             }
-                            onActivated: root.toggleBluetooth()
+
+                            // Vista de calendario: semana actual, lunes a domingo.
+                            Item {
+                                id: calendarView
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                opacity: root.heroCardShowsRings ? 0 : 1
+                                visible: opacity > 0
+                                scale: root.heroCardShowsRings ? 0.96 : 1
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Column {
+                                    anchors.fill: parent
+                                    spacing: 4
+
+                                    Text {
+                                        id: calendarMonth
+                                        width: parent.width
+                                        text: root.monthTitle
+                                        color: Qt.alpha(Theme.text, 0.76)
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Row {
+                                        id: calendarWeekdays
+                                        width: parent.width
+
+                                        Repeater {
+                                            model: root.weekDayLabels
+
+                                            delegate: Item {
+                                                required property string modelData
+                                                width: calendarWeekdays.width / 7
+                                                height: 12
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: modelData
+                                                    color: Qt.alpha(Theme.text, 0.62)
+                                                    font.family: Theme.fontUI
+                                                    font.pixelSize: 9
+                                                    font.weight: Font.Medium
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Row {
+                                        id: calendarWeek
+                                        width: parent.width
+                                        height: 36
+
+                                        Repeater {
+                                            model: root.currentWeekDays
+
+                                            delegate: Item {
+                                                required property var modelData
+                                                width: calendarWeek.width / 7
+                                                height: 36
+
+                                                Rectangle {
+                                                    anchors.centerIn: parent
+                                                    visible: modelData.isToday
+                                                    width: 26
+                                                    height: 32
+                                                    radius: 9
+                                                    color: Theme.m3Primary
+                                                }
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: String(modelData.day)
+                                                    color: modelData.isToday
+                                                        ? Theme.m3OnPrimary
+                                                        : Theme.text
+                                                    font.family: Theme.fontUI
+                                                    font.pixelSize: 12
+                                                    font.weight: modelData.isToday
+                                                        ? Font.Bold : Font.Medium
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Vista alternativa: anillos de CPU, RAM, GPU, swap,
+                            // red y temperatura.
+                            Item {
+                                id: ringsView
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                opacity: root.heroCardShowsRings ? 1 : 0
+                                visible: opacity > 0
+                                scale: root.heroCardShowsRings ? 1 : 0.96
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Column {
+                                    anchors.fill: parent
+                                    spacing: 5
+
+                                    Text {
+                                        width: parent.width
+                                        text: "Monitor del sistema"
+                                        color: Qt.alpha(Theme.text, 0.76)
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Row {
+                                        id: ringsRow
+                                        width: parent.width
+                                        height: 52
+
+                                        Repeater {
+                                            model: root.heroMetrics
+
+                                            delegate: Item {
+                                                required property var modelData
+                                                width: ringsRow.width
+                                                    / root.heroMetrics.length
+                                                height: 52
+
+                                                Item {
+                                                    id: ringFace
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    anchors.top: parent.top
+                                                    width: 28
+                                                    height: 28
+
+                                                    Shape {
+                                                        anchors.fill: parent
+                                                        antialiasing: true
+                                                        preferredRendererType: Shape.CurveRenderer
+
+                                                        ShapePath {
+                                                            strokeWidth: 2.5
+                                                            strokeColor: Qt.rgba(
+                                                                Theme.m3OnSurface.r,
+                                                                Theme.m3OnSurface.g,
+                                                                Theme.m3OnSurface.b,
+                                                                0.20)
+                                                            fillColor: "transparent"
+                                                            capStyle: ShapePath.RoundCap
+
+                                                            PathAngleArc {
+                                                                centerX: ringFace.width / 2
+                                                                centerY: ringFace.height / 2
+                                                                radiusX: ringFace.width / 2 - 2
+                                                                radiusY: ringFace.height / 2 - 2
+                                                                startAngle: -90
+                                                                sweepAngle: 360
+                                                            }
+                                                        }
+
+                                                        ShapePath {
+                                                            strokeWidth: 2.5
+                                                            strokeColor: Theme.m3Primary
+                                                            fillColor: "transparent"
+                                                            capStyle: Number(modelData.value) > 0
+                                                                ? ShapePath.RoundCap
+                                                                : ShapePath.FlatCap
+
+                                                            PathAngleArc {
+                                                                centerX: ringFace.width / 2
+                                                                centerY: ringFace.height / 2
+                                                                radiusX: ringFace.width / 2 - 2
+                                                                radiusY: ringFace.height / 2 - 2
+                                                                startAngle: -90
+                                                                sweepAngle: 360 * Math.max(0,
+                                                                    Math.min(1,
+                                                                        Number(modelData.value) / 100))
+                                                            }
+                                                        }
+                                                    }
+
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: root.metricRingText(modelData)
+                                                        color: Theme.text
+                                                        font.family: Theme.fontUI
+                                                        font.pixelSize: 8
+                                                        font.weight: Font.DemiBold
+                                                    }
+                                                }
+
+                                                Text {
+                                                    anchors.top: ringFace.bottom
+                                                    anchors.topMargin: 3
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    text: modelData.label
+                                                    color: Theme.textDim
+                                                    font.family: Theme.fontUI
+                                                    font.pixelSize: 9
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Puntitos para insinuar que la tarjeta se alterna.
+                            Row {
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 10
+                                spacing: 4
+
+                                Rectangle {
+                                    width: 5
+                                    height: 5
+                                    radius: 2.5
+                                    color: root.heroCardShowsRings
+                                        ? Qt.alpha(Theme.m3OnSurface, 0.25)
+                                        : Theme.m3Primary
+                                }
+
+                                Rectangle {
+                                    width: 5
+                                    height: 5
+                                    radius: 2.5
+                                    color: root.heroCardShowsRings
+                                        ? Theme.m3Primary
+                                        : Qt.alpha(Theme.m3OnSurface, 0.25)
+                                }
+                            }
+
+                            HoverHandler {
+                                id: insightHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.toggleHeroCard()
+                            }
                         }
 
-                        ExpandableBlock {
-                            id: bluetoothMenuBlock
+                        // Tarjeta alternable: frase del día / música.
+                        Item {
+                            id: phraseCard
                             width: parent.width
-                            expanded: root.bluetoothMenuOpen
+                            height: 124
 
-                            Column {
-                                width: parent.width
-                                spacing: 8
+                            Rectangle {
+                                id: phraseBackground
+                                anchors.fill: parent
+                                radius: Theme.radius
+                                color: phraseHover.hovered
+                                    ? Qt.alpha(Theme.chipHover, 0.94)
+                                    : Qt.alpha(Theme.chip, 0.86)
 
-                                BluetoothDeviceMenu {
-                                    width: parent.width
-                                    devices: root.bluetoothDevices
-                                    discovering: root.bluetoothDiscovering
-                                    checkSource: root.checkIcon
-                                    onScanRequested: root.scanBluetooth()
-                                    onActivated: (device) => root.toggleBluetoothDevice(device)
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+
+                            // El fondo alterna la tarjeta; se declara antes de
+                            // las vistas para que los botones de música
+                            // consuman su propio clic.
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.togglePhraseCard()
+                            }
+
+                            HoverHandler {
+                                id: phraseHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            // Vista de frase: cita, serie, temas, personaje y
+                            // referencia.
+                            Item {
+                                id: phraseView
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                opacity: root.phraseCardShowsMusic ? 0 : 1
+                                visible: opacity > 0
+                                scale: root.phraseCardShowsMusic ? 0.96 : 1
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Column {
+                                    anchors.fill: parent
+                                    spacing: 2
+
+                                    Text {
+                                        width: parent.width
+                                        text: "Frase del día"
+                                        color: Qt.alpha(Theme.text, 0.62)
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        font.weight: Font.Medium
+                                        font.letterSpacing: 0.4
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        id: phraseSeries
+                                        width: parent.width
+                                        text: root.dailyPhrase.series
+                                        color: Theme.m3Primary
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Item {
+                                        width: parent.width
+                                        height: 58
+
+                                        Text {
+                                            id: phraseQuote
+                                            anchors.centerIn: parent
+                                            width: parent.width
+                                            horizontalAlignment: Text.AlignHCenter
+                                            text: "«" + root.dailyPhrase.quote + "»"
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 14
+                                            font.weight: Font.Medium
+                                            lineHeight: 1.0
+                                            wrapMode: Text.WordWrap
+                                            maximumLineCount: 4
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+
+                                    Text {
+                                        id: phraseCharacter
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: "— " + root.dailyPhrase.character
+                                        color: Qt.alpha(Theme.text, 0.88)
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+
+                            // Vista alternativa: información y controles de la
+                            // música que está sonando.
+                            Item {
+                                id: musicView
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                opacity: root.phraseCardShowsMusic ? 1 : 0
+                                visible: opacity > 0
+                                scale: root.phraseCardShowsMusic ? 1 : 0.96
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Column {
+                                    anchors.fill: parent
+                                    spacing: 6
+
+                                    RowLayout {
+                                        width: parent.width - 18
+                                        height: 12
+                                        spacing: 6
+
+                                        Text {
+                                            text: "Música"
+                                            color: Qt.alpha(Theme.text, 0.58)
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 9
+                                            font.weight: Font.Medium
+                                            font.letterSpacing: 0.4
+                                        }
+
+                                        Item {
+                                            Layout.fillWidth: true
+                                        }
+
+                                        Text {
+                                            text: root.mediaTimeText
+                                            color: Theme.textDim
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 8
+                                            visible: text.length > 0
+                                        }
+                                    }
+
+                                    Row {
+                                        width: parent.width
+                                        height: 44
+                                        spacing: 10
+
+                                        ClippingRectangle {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 44
+                                            height: 44
+                                            radius: 11
+                                            color: Theme.chip
+
+                                            Image {
+                                                id: mediaCoverImage
+                                                anchors.fill: parent
+                                                source: root.mediaCover
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                smooth: true
+                                                visible: root.mediaCover.length > 0
+                                                    && status === Image.Ready
+                                                onStatusChanged: {
+                                                    if (status === Image.Error)
+                                                        root.artFailed(source);
+                                                }
+                                            }
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                visible: !mediaCoverImage.visible
+                                                text: "♪"
+                                                color: Theme.textDim
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 16
+                                            }
+                                        }
+
+                                        Column {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width - 54
+                                            spacing: 0
+
+                                            Text {
+                                                id: mediaTitleText
+                                                width: parent.width
+                                                text: root.mediaTitle
+                                                color: Theme.text
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 12
+                                                font.weight: Font.DemiBold
+                                                elide: Text.ElideRight
+                                            }
+
+                                            Text {
+                                                id: mediaArtistText
+                                                width: parent.width
+                                                text: root.mediaArtist
+                                                color: Theme.textDim
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 9
+                                                elide: Text.ElideRight
+                                            }
+
+                                            Text {
+                                                id: mediaAlbumText
+                                                width: parent.width
+                                                visible: root.mediaAlbum.length > 0
+                                                text: root.mediaAlbum
+                                                color: Qt.alpha(Theme.text, 0.48)
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 8
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                    }
+
+                                    Item {
+                                        width: parent.width
+                                        height: 34
+
+                                        Row {
+                                            anchors.centerIn: parent
+                                            spacing: 16
+
+                                            HeroMediaButton {
+                                                icon: "media-skip-backward-symbolic"
+                                                available: root.mediaCanPrev
+                                                onClicked: if (root.albumPlayer)
+                                                    root.albumPlayer.previous()
+                                            }
+
+                                            HeroMediaButton {
+                                                icon: root.mediaPlaying
+                                                    ? "media-playback-pause-symbolic"
+                                                    : "media-playback-start-symbolic"
+                                                filled: true
+                                                available: root.mediaHasPlayer
+                                                onClicked: if (root.albumPlayer)
+                                                    root.albumPlayer.togglePlaying()
+                                            }
+
+                                            HeroMediaButton {
+                                                icon: "media-skip-forward-symbolic"
+                                                available: root.mediaCanNext
+                                                onClicked: if (root.albumPlayer)
+                                                    root.albumPlayer.next()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Puntitos para insinuar que la tarjeta se alterna.
+                            Row {
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 10
+                                spacing: 4
+
+                                Rectangle {
+                                    width: 5
+                                    height: 5
+                                    radius: 2.5
+                                    color: root.phraseCardShowsMusic
+                                        ? Qt.alpha(Theme.m3OnSurface, 0.25)
+                                        : Theme.m3Primary
+                                }
+
+                                Rectangle {
+                                    width: 5
+                                    height: 5
+                                    radius: 2.5
+                                    color: root.phraseCardShowsMusic
+                                        ? Theme.m3Primary
+                                        : Qt.alpha(Theme.m3OnSurface, 0.25)
                                 }
                             }
                         }
                     }
 
-                    // La red: con WiFi, el tile abre el desplegable con las
-                    // redes; sin WiFi, enciende y apaga la conexión por cable.
-                    Column {
-                        width: (parent.width - 2 * parent.spacing) / 3
-                        spacing: 8
+                    // Abajo a la derecha: control discreto de grabación
+                    // (icono para grabar/detener y flecha para las opciones).
+                    // Su menú sale hacia arriba y puede sobresalir a la
+                    // derecha del héroe.
+                    Item {
+                        id: recordWrap
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 12
+                        height: 36
 
-                        QuickTile {
-                            width: parent.width
-                            available: root.hasWifi || root.hasWired
-                            iconSource: root.networkIcon()
-                            title: root.networkTitle()
-                            subtitle: root.networkSubtitle()
-                            active: root.networkActive()
-                            expandable: root.hasWifi
-                            expanded: root.networkMenuOpen
-                            chevronSource: root.chevronIcon
-                            onToggled: root.networkMenuOpen = !root.networkMenuOpen
-                            onActivated: root.toggleNetworkTile()
-                        }
+                        Rectangle {
+                            id: recordPill
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            width: 68
+                            height: 36
+                            radius: 18
+                            enabled: root.recordAvailable
+                            opacity: root.recordAvailable ? 1 : 0.5
 
-                        ExpandableBlock {
-                            id: networkMenuBlock
-                            width: parent.width
-                            expanded: root.networkMenuOpen
+                            color: root.recording
+                                ? (recordHover.hovered
+                                    ? Qt.alpha(Theme.m3ErrorContainer, 0.96)
+                                    : Qt.alpha(Theme.m3ErrorContainer, 0.88))
+                                : (recordHover.hovered
+                                    ? Qt.alpha(Theme.chipHover, 0.94)
+                                    : Qt.alpha(Theme.chip, 0.86))
 
-                            Column {
-                                width: parent.width
-                                spacing: 8
-
-                                WifiNetworkMenu {
-                                    width: parent.width
-                                    networks: root.wifiNetworks
-                                    checkSource: root.checkIcon
-                                    onActivated: (network) => root.toggleNetwork(network)
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Theme.durFast
+                                    easing.type: Easing.OutCubic
                                 }
                             }
+
+                            HoverHandler {
+                                id: recordHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            IconImage {
+                                id: recordIcon
+                                anchors.left: parent.left
+                                anchors.leftMargin: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitSize: 16
+                                source: IconResolver.firstOf([
+                                    "media-record", "record"
+                                ])
+                                layer.enabled: true
+                                layer.effect: MultiEffect {
+                                    colorization: 1.0
+                                    colorizationColor: root.recording
+                                        ? Theme.m3Error
+                                        : Qt.alpha(Theme.text, 0.85)
+                                }
+                            }
+
+                            IconImage {
+                                id: recordChevron
+                                anchors.right: parent.right
+                                anchors.rightMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitSize: 13
+                                source: root.chevronIcon
+                                rotation: root.recordOptionsOpen ? 180 : 0
+                                layer.enabled: true
+                                layer.effect: MultiEffect {
+                                    colorization: 1.0
+                                    colorizationColor:
+                                        Qt.alpha(Theme.text, 0.8)
+                                }
+
+                                Behavior on rotation {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+
+                            // El icono inicia o detiene la grabación.
+                            MouseArea {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                anchors.right: parent.right
+                                anchors.rightMargin: 34
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.toggleRecording()
+                            }
+
+                            // La flecha despliega las opciones; queda por
+                            // encima del área del icono.
+                            MouseArea {
+                                anchors.fill: recordChevron
+                                anchors.margins: -10
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.toggleMenu("record")
+                            }
                         }
-                    }
 
-                    Column {
-                        width: (parent.width - 2 * parent.spacing) / 3
-                        spacing: 8
-
-                        QuickTile {
-                            width: parent.width
-                            iconSource: IconResolver.firstOf(["media-record", "record"])
-                            title: "Grabación"
-                            subtitle: root.recording ? "Grabando…" : "Iniciar"
-                            active: root.recording
-                            expandable: true
-                            expanded: root.recordOptionsOpen
-                            chevronSource: root.chevronIcon
-                            onToggled: root.recordOptionsOpen = !root.recordOptionsOpen
-                            onActivated: root.toggleRecording()
-                        }
-
-                        ExpandableBlock {
-                            id: recordOptionsBlock
-                            width: parent.width
-                            expanded: root.recordOptionsOpen
+                        FloatingMenu {
+                            open: root.recordOptionsOpen
+                            above: true
+                            width: 300
 
                             Column {
                                 width: parent.width
@@ -1432,115 +2283,338 @@ Item {
                     }
                 }
 
-                // Y debajo las pequeñas, en cuatro columnas que reparten el
-                // mismo ancho que la tarjeta y los sliders de arriba.
-                Grid {
-                    id: miniGrid
-                    columns: 4
-                    spacing: 8
+                // ── Derecha: sliders y rejilla ────────────────────────
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 12
 
-                    QuickMiniTile {
-                        width: root.miniTileWidth
-                        height: root.miniTileHeight
-                        iconSource: IconResolver.firstOf([
-                            "preferences-desktop-theme", "applications-graphics"
-                        ])
-                        title: "Estilo"
-                        stateText: StyleCycle.label(ThemeStyle.style)
-                        onActivated: root.cycleStyle()
+                    Column {
+                        id: slidersColumn
+                        Layout.fillWidth: true
+                        spacing: 8
+                        z: (root.showSinks || root.showSources) ? 30 : 0
+
+                        // Volumen
+                        Item {
+                            width: parent.width
+                            height: volumeSlider.implicitHeight
+                            z: root.showSinks ? 30 : 0
+
+                            QuickSlider {
+                                id: volumeSlider
+                                width: parent.width
+                                label: "Volumen"
+                                value: root.sinkVolume
+                                maximum: 1.5
+                                normalMaximum: 1
+                                iconSource: IconResolver.firstOf(BarIcons.volumeNames(
+                                    root.sinkMuted, root.sinkVolume, false))
+                                expandable: true
+                                expanded: root.showSinks
+                                chevronSource: root.chevronIcon
+                                onToggled: root.toggleMenu("sinks")
+                                onMoved: (value) => {
+                                    if (root.sink && root.sink.audio)
+                                        root.sink.audio.volume = value;
+                                }
+                                onIconActivated: {
+                                    if (root.sink && root.sink.audio)
+                                        root.sink.audio.muted = !root.sink.audio.muted;
+                                }
+                            }
+
+                            FloatingMenu {
+                                open: root.showSinks
+                                width: parent.width
+
+                                AudioDeviceMenu {
+                                    width: parent.width
+                                    devices: root.sinkNodes
+                                    defaultName: root.sink ? root.sink.name : ""
+                                    checkSource: root.checkIcon
+                                    onSelected: (node) => {
+                                        Pipewire.preferredDefaultAudioSink = node;
+                                        root.showSinks = false;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Micrófono
+                        Item {
+                            width: parent.width
+                            visible: !!root.source
+                            height: visible ? micSlider.implicitHeight : 0
+                            z: root.showSources ? 30 : 0
+
+                            QuickSlider {
+                                id: micSlider
+                                width: parent.width
+                                label: "Micrófono"
+                                value: root.source && root.source.audio
+                                    ? root.source.audio.volume : 0
+                                maximum: 1
+                                normalMaximum: 1
+                                iconSource: IconResolver.firstOf(BarIcons.volumeNames(
+                                    root.source && root.source.audio
+                                        ? root.source.audio.muted : false,
+                                    root.source && root.source.audio
+                                        ? root.source.audio.volume : 0,
+                                    true))
+                                expandable: true
+                                expanded: root.showSources
+                                chevronSource: root.chevronIcon
+                                onToggled: root.toggleMenu("sources")
+                                onMoved: (value) => {
+                                    if (root.source && root.source.audio)
+                                        root.source.audio.volume = value;
+                                }
+                                onIconActivated: {
+                                    if (root.source && root.source.audio)
+                                        root.source.audio.muted = !root.source.audio.muted;
+                                }
+                            }
+
+                            FloatingMenu {
+                                open: root.showSources
+                                width: parent.width
+
+                                AudioDeviceMenu {
+                                    width: parent.width
+                                    devices: root.sourceNodes
+                                    defaultName: root.source ? root.source.name : ""
+                                    checkSource: root.checkIcon
+                                    onSelected: (node) => {
+                                        Pipewire.preferredDefaultAudioSource = node;
+                                        root.showSources = false;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Brillo
+                        QuickSlider {
+                            id: brightnessSlider
+                            width: parent.width
+                            label: "Brillo"
+                            available: root.brightnessAvailable
+                            unavailableText: "No disponible"
+                            value: root.brightnessPercent
+                            maximum: 100
+                            normalMaximum: 100
+                            iconSource: IconResolver.firstOf([
+                                "display-brightness", "brightness"
+                            ])
+                            onMoved: (value) => {
+                                // Optimista: el asa ya está donde el puntero, así que
+                                // al soltar no tiene que saltar a la lectura vieja.
+                                root.brightnessPercent = value;
+                                root.brightnessPending = value;
+                                brightnessDebounce.restart();
+                            }
+                        }
                     }
 
-                    QuickMiniTile {
-                        width: root.miniTileWidth
-                        height: root.miniTileHeight
-                        available: root.powerChoices.length > 0
-                        iconSource: IconResolver.firstOf(
-                            BarIcons.powerProfileNames(root.powerProfile))
-                        title: "Energía"
-                        stateText: root.powerProfile
-                        active: root.powerProfile === "performance"
-                        onActivated: root.cyclePowerProfile()
-                    }
+                    // Tres filas de cuatro columnas que se reparten todo el
+                    // alto que dejan los sliders. Bluetooth y Red ocupan dos
+                    // columnas cada una.
+                    GridLayout {
+                        id: tilesGrid
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        columns: 4
+                        columnSpacing: 8
+                        rowSpacing: 8
+                        uniformCellWidths: true
+                        uniformCellHeights: true
 
-                    QuickMiniTile {
-                        width: root.miniTileWidth
-                        height: root.miniTileHeight
-                        available: root.hasWifi || root.hasBluetooth
-                        iconSource: IconResolver.firstOf([
-                            "airplane-mode", "network-offline"
-                        ])
-                        title: "Modo avión"
-                        active: root.airplaneActive
-                        onActivated: root.toggleAirplane()
-                    }
+                        // Bluetooth: el menú sale justo debajo.
+                        Item {
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            z: root.bluetoothMenuOpen ? 30 : 0
 
-                    QuickMiniTile {
-                        width: root.miniTileWidth
-                        height: root.miniTileHeight
-                        iconSource: IconResolver.firstOf([
-                            "preferences-desktop-screensaver", "video-keep-on"
-                        ])
-                        title: "Despierto"
+                            QuickTile {
+                                anchors.fill: parent
+                                available: root.hasBluetooth
+                                iconSource: IconResolver.firstOf([
+                                    "bluetooth-active", "bluetooth"
+                                ])
+                                title: "Bluetooth"
+                                subtitle: root.bluetoothSubtitle()
+                                subtitleIconSource: root.bluetoothDeviceIcon()
+                                active: root.bluetoothOn
+                                expandable: true
+                                expanded: root.bluetoothMenuOpen
+                                chevronSource: root.chevronIcon
+                                onToggled: root.toggleMenu("bluetooth")
+                                onActivated: root.toggleBluetooth()
+                            }
+
+                            FloatingMenu {
+                                open: root.bluetoothMenuOpen
+                                width: parent.width
+
+                                BluetoothDeviceMenu {
+                                    width: parent.width
+                                    devices: root.bluetoothDevices
+                                    discovering: root.bluetoothDiscovering
+                                    checkSource: root.checkIcon
+                                    onScanRequested: root.scanBluetooth()
+                                    onActivated: (device) => root.toggleBluetoothDevice(device)
+                                }
+                            }
+                        }
+
+                        // Red: con WiFi abre las redes; sin WiFi, enciende y
+                        // apaga la conexión por cable.
+                        Item {
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            z: root.networkMenuOpen ? 30 : 0
+
+                            QuickTile {
+                                anchors.fill: parent
+                                available: root.hasWifi || root.hasWired
+                                iconSource: root.networkIcon()
+                                title: root.networkTitle()
+                                subtitle: root.networkSubtitle()
+                                active: root.networkActive()
+                                expandable: root.hasWifi
+                                expanded: root.networkMenuOpen
+                                chevronSource: root.chevronIcon
+                                onToggled: root.toggleMenu("network")
+                                onActivated: root.toggleNetworkTile()
+                            }
+
+                            FloatingMenu {
+                                open: root.networkMenuOpen
+                                width: parent.width
+
+                                WifiNetworkMenu {
+                                    width: parent.width
+                                    networks: root.wifiNetworks
+                                    checkSource: root.checkIcon
+                                    onActivated: (network) => root.toggleNetwork(network)
+                                }
+                            }
+                        }
+
+                        QuickMiniTile {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            iconSource: IconResolver.firstOf([
+                                "preferences-desktop-theme", "applications-graphics"
+                            ])
+                            title: "Estilo"
+                            stateText: StyleCycle.label(ThemeStyle.style)
+                            onActivated: root.cycleStyle()
+                        }
+
+                        QuickMiniTile {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            available: root.powerChoices.length > 0
+                            iconSource: IconResolver.firstOf(
+                                BarIcons.powerProfileNames(root.powerProfile))
+                            title: "Energía"
+                            stateText: root.powerProfile
+                            active: root.powerProfile === "performance"
+                            onActivated: root.cyclePowerProfile()
+                        }
+
+                        QuickMiniTile {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            available: root.hasWifi || root.hasBluetooth
+                            iconSource: IconResolver.firstOf([
+                                "airplane-mode", "network-offline"
+                            ])
+                            title: "Modo avión"
+                            active: root.airplaneActive
+                            onActivated: root.toggleAirplane()
+                        }
+
+                        QuickMiniTile {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            iconSource: IconResolver.firstOf([
+                                "preferences-desktop-screensaver", "video-keep-on"
+                            ])
+                            title: "Despierto"
                             active: root.keepAwake
-                        onActivated: root.toggleKeepAwake()
-                    }
+                            onActivated: root.toggleKeepAwake()
+                        }
 
-                    QuickMiniTile {
-                        width: root.miniTileWidth
-                        height: root.miniTileHeight
-                        iconSource: IconResolver.firstOf(BarIcons.nightLightNames())
-                        title: "Luz nocturna"
-                        stateText: root.nightLightShortState()
-                        available: root.nightLightAvailable
-                        active: root.nightLightLevel === "soft"
-                            || root.nightLightLevel === "medium"
-                            || root.nightLightLevel === "strong"
-                        onActivated: root.cycleNightLight()
-                    }
+                        QuickMiniTile {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            iconSource: IconResolver.firstOf(BarIcons.nightLightNames())
+                            title: "Luz nocturna"
+                            stateText: root.nightLightShortState()
+                            available: root.nightLightAvailable
+                            active: root.nightLightLevel === "soft"
+                                || root.nightLightLevel === "medium"
+                                || root.nightLightLevel === "strong"
+                            onActivated: root.cycleNightLight()
+                        }
 
-                    QuickMiniTile {
-                        width: root.miniTileWidth
-                        height: root.miniTileHeight
-                        iconSource: IconResolver.firstOf([
-                            "notification-disabled", "do-not-disturb"
-                        ])
-                        title: "No molestar"
+                        QuickMiniTile {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            iconSource: IconResolver.firstOf([
+                                "notification-disabled", "do-not-disturb"
+                            ])
+                            title: "No molestar"
                             active: root.doNotDisturb
-                        onActivated: root.toggleDoNotDisturb()
+                            onActivated: root.toggleDoNotDisturb()
+                        }
+
+                        QuickMiniTile {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            iconSource: IconResolver.firstOf([
+                                "applets-screenshooter", "camera-photo"
+                            ])
+                            title: "Captura"
+                            onActivated: root.takeScreenshot()
+                        }
+
+                        QuickMiniTile {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 56
+                            iconSource: IconResolver.firstOf([
+                                "system-shutdown", "preferences-system-power"
+                            ])
+                            title: "Sesión"
+                            onActivated: root.powerRequested()
+                        }
                     }
 
-                    QuickMiniTile {
-                        width: root.miniTileWidth
-                        height: root.miniTileHeight
-                        iconSource: IconResolver.firstOf([
-                            "applets-screenshooter", "camera-photo"
-                        ])
-                        title: "Captura"
-                        onActivated: root.takeScreenshot()
+                    Text {
+                        id: statusText
+                        Layout.fillWidth: true
+                        visible: root.statusMessage.length > 0
+                        text: root.statusMessage
+                        color: root.statusIsError ? Theme.m3Error : Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
                     }
-
-                    QuickMiniTile {
-                        width: root.miniTileWidth
-                        height: root.miniTileHeight
-                        iconSource: IconResolver.firstOf([
-                            "system-shutdown", "preferences-system-power"
-                        ])
-                        title: "Sesión"
-                        onActivated: root.powerRequested()
-                    }
-
                 }
-            }
-
-            Text {
-                id: statusText
-                width: parent.width
-                visible: root.statusMessage.length > 0
-                text: root.statusMessage
-                color: root.statusIsError ? Theme.m3Error : Theme.textDim
-                font.family: Theme.fontUI
-                font.pixelSize: 11
-                wrapMode: Text.WordWrap
             }
         }
     }

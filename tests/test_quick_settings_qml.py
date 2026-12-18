@@ -157,7 +157,12 @@ def test_the_session_tile_shares_the_grid() -> None:
 def test_the_clock_uses_a_twelve_hour_format() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert "hh:mm AP" in contents
+    # Apilado: hora y minutos salen de formatos separados en 12 horas, con
+    # el indicador A.M./P.M. al lado.
+    assert 'toString(clock.date, "hh")' in contents
+    assert 'toString(clock.date, "mm")' in contents
+    assert 'toString(clock.date, "ap")' in contents
+    assert '"hh:mm AP"' not in contents
 
 
 def test_the_slider_marks_the_overdrive_range() -> None:
@@ -216,15 +221,76 @@ def test_the_expandable_block_fades_its_content_in() -> None:
     assert "clip: true" in contents
 
 
-def test_every_dropdown_of_the_panel_uses_the_animated_block() -> None:
-    """Los cinco desplegables (audio, micrófono, Bluetooth, grabación y redes)."""
+def test_every_dropdown_of_the_panel_uses_a_floating_menu() -> None:
+    """Los cinco desplegables (audio, micrófono, Bluetooth, grabación y redes)
+    flotan sobre el contenido en vez de empujar las tiles."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.count("ExpandableBlock {") == 5
-    assert "expanded: root.showSinks" in contents
-    assert "expanded: root.showSources" in contents
-    assert "expanded: root.recordOptionsOpen" in contents
-    assert "expanded: root.networkMenuOpen" in contents
+    assert "component FloatingMenu: Rectangle" in contents
+    assert contents.count("FloatingMenu {") == 5
+    assert "open: root.showSinks" in contents
+    assert "open: root.showSources" in contents
+    assert "open: root.recordOptionsOpen" in contents
+    assert "open: root.bluetoothMenuOpen" in contents
+    assert "open: root.networkMenuOpen" in contents
+
+
+def test_the_floating_menu_overlays_without_pushing_the_layout() -> None:
+    """El menú se pinta encima (z 30) pegado a su disparador, con borde y
+    un MouseArea que se traga los clics para que no crucen a las tiles."""
+    contents = PANEL.read_text(encoding="utf-8")
+    menu = contents[contents.index("component FloatingMenu"):contents.index("Flickable {")]
+
+    assert "default property alias content: holder.data" in menu
+    assert "z: 30" in menu
+    assert "opacity: menu.open ? 1 : 0" in menu
+    assert "visible: opacity > 0" in menu
+    # Transición suave: fade + leve escala + deslizamiento desde el disparador.
+    assert "Behavior on opacity" in menu
+    assert "scale: menu.open ? 1.0 : 0.96" in menu
+    assert "transformOrigin: menu.above ? Item.Bottom : Item.Top" in menu
+    assert "Behavior on scale" in menu
+    assert "transform: Translate {" in menu
+    assert "y: menu.open ? 0 : (menu.above ? 5 : -5)" in menu
+    assert "Behavior on y" in menu
+    assert "y: menu.above ? -menu.height - 6 : parent.height + 6" in menu
+    assert "height: holder.childrenRect.height + 16" in menu
+    assert "border.width: 1" in menu
+    assert "border.color: Theme.m3Outline" in menu
+    assert "MouseArea {" in menu
+    assert "anchors.fill: parent" in menu
+
+
+def test_only_one_floating_menu_opens_at_a_time() -> None:
+    """Abrir uno cierra los demás; el fondo cierra el que esté abierto."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    any_open = contents[
+        contents.index("readonly property bool anyMenuOpen"):
+        contents.index("function closeMenus")
+    ]
+    for flag in ("showSinks", "showSources", "bluetoothMenuOpen",
+                 "networkMenuOpen", "recordOptionsOpen"):
+        assert flag in any_open
+
+    close = contents[
+        contents.index("function closeMenus"):
+        contents.index("function toggleMenu")
+    ]
+    for flag in ("showSinks", "showSources", "bluetoothMenuOpen",
+                 "networkMenuOpen", "recordOptionsOpen"):
+        assert f"root.{flag} = false;" in close
+
+    toggle = contents[
+        contents.index("function toggleMenu"):
+        contents.index("component FloatingMenu")
+    ]
+    assert toggle.index("root.closeMenus();") < toggle.index("root.showSinks = true")
+    assert "root.scanBluetooth();" in toggle
+
+    # Clic fuera de los menús (en el contenido): los cierra.
+    assert "enabled: root.anyMenuOpen" in contents
+    assert "onClicked: root.closeMenus()" in contents
 
 
 def test_the_tile_animates_its_icon_and_texts_with_the_background() -> None:
@@ -294,7 +360,7 @@ def test_the_bluetooth_menu_scans_connects_and_disconnects() -> None:
     assert "device.disconnect()" in contents
     assert "root.adapter.discovering = true" in contents
     # Al abrir el menú se escanea: si no, la lista sale vacía.
-    assert "if (root.bluetoothMenuOpen)" in contents
+    assert 'root.toggleMenu("bluetooth")' in contents
 
 
 def test_the_bluetooth_menu_lists_the_devices_with_their_icon() -> None:
@@ -326,22 +392,36 @@ def test_the_user_card_carries_the_hour_the_date_and_the_greeting() -> None:
     assert "radius: 28" in contents
     assert "Greeting.greeting(clock.date.getHours())" in contents
     assert "Theme.fontJP" in contents
-    assert '"hh:mm AP"' in contents
-    assert '"dd/MM/yyyy"' in contents
+    assert 'toString(clock.date, "hh")' in contents
+    assert 'toString(clock.date, "mm")' in contents
+    assert 'toString(clock.date, "ap")' in contents
+    assert 'toString(clock.date, "dddd")' in contents
+    assert 'toString(clock.date, "d MMM yyyy")' in contents
 
 
 def test_the_user_card_is_on_the_left_and_the_sliders_on_the_right() -> None:
+    """El héroe ocupa la izquierda del RowLayout y la derecha se reparte el
+    ancho que sobra."""
     contents = PANEL.read_text(encoding="utf-8")
 
+    assert "RowLayout {" in contents
     assert contents.index("id: userCard") < contents.index("id: slidersColumn")
-    assert "width: parent.width - userCard.width - parent.spacing" in contents
+    hero = contents[contents.index("id: userCard"):contents.index("id: recordWrap")]
+    assert "Layout.fillHeight: true" in hero
+    assert "Math.max(256, Math.min(300, content.width * 0.37))" in contents
+    right = contents[contents.index("id: slidersColumn"):]
+    assert "Layout.fillWidth: true" in right
+    assert "Layout.fillHeight: true" in right
 
 
 def test_the_tiles_stay_below_the_user_and_the_sliders() -> None:
+    """Los sliders van arriba a la derecha y la rejilla debajo; el estado al
+    final."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.index("id: slidersColumn") < contents.index("id: tileBlock")
     assert contents.index("id: userCard") < contents.index("id: slidersColumn")
+    assert contents.index("id: slidersColumn") < contents.index("id: tilesGrid")
+    assert contents.index("id: tilesGrid") < contents.index("id: statusText")
 
 
 def test_the_normal_tiles_are_small_rectangles() -> None:
@@ -361,8 +441,8 @@ def test_the_panel_uses_the_small_tiles_for_the_ones_without_a_dropdown() -> Non
 
     assert contents.count("QuickMiniTile {") == 8
     # Las que llevan desplegable siguen siendo rectangulares y anchas.
-    assert contents.count("QuickTile {") == 3
-    assert "id: miniGrid" in contents
+    assert contents.count("QuickTile {") == 2
+    assert "id: tilesGrid" in contents
     assert "columns: 4" in contents
 
 
@@ -374,97 +454,99 @@ def test_the_style_tile_replaces_the_wifi_one_in_the_grid() -> None:
     assert "stateText: StyleCycle.label(ThemeStyle.style)" in contents
     assert "onActivated: root.cycleStyle()" in contents
     # El WiFi ya no está en la rejilla: vive en la fila de las anchas.
-    grid = contents[contents.index("id: miniGrid"):]
+    grid = contents[contents.index("id: tilesGrid"):contents.index("id: statusText")]
     assert "title: \"WiFi\"" not in grid
 
 
-def test_the_wide_tiles_go_above_the_small_grid() -> None:
-    """Las tres tiles grandes abren la categoría; las pequeñas van debajo."""
+def test_the_wide_tiles_open_the_grid_and_the_small_ones_follow() -> None:
+    """La rejilla abre con Bluetooth y Red (dos columnas cada una); las ocho
+    mini-tiles ocupan las celdas restantes."""
     contents = PANEL.read_text(encoding="utf-8")
+    grid = contents[contents.index("id: tilesGrid"):contents.index("id: statusText")]
 
-    assert "id: wideTilesRow" in contents
-    assert contents.index("id: wideTilesRow") < contents.index("id: miniGrid")
+    assert "GridLayout {" in contents[:contents.index("id: tilesGrid")]
+    assert grid.count("Layout.columnSpan: 2") == 2
+    assert grid.index("Layout.columnSpan: 2") < grid.index("QuickMiniTile {")
+    assert grid.count("QuickMiniTile {") == 8
 
 
 def test_the_wide_tiles_keep_their_order() -> None:
-    """Bluetooth, red y grabación, en ese orden."""
+    """Bluetooth y red en la rejilla; grabación en el héroe."""
     contents = PANEL.read_text(encoding="utf-8")
 
     assert contents.index('title: "Bluetooth"') < contents.index(
         "title: root.networkTitle()")
-    assert contents.index("title: root.networkTitle()") < contents.index(
-        'title: "Grabación"')
+    # La grabación vive como control compacto en la esquina del héroe.
+    assert contents.index("id: userCard") < contents.index(
+        "id: recordPill") < contents.index("id: slidersColumn")
 
 
 def test_the_tiles_fill_the_width_of_the_category() -> None:
-    """El bloque de tiles ocupa lo mismo que la tarjeta y los sliders."""
+    """La rejilla ocupa todo el ancho y el alto que dejan los sliders."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    block = re.search(r"id: tileBlock\s*\n\s*width: ([^\n]+)", contents)
+    block = re.search(
+        r"id: tilesGrid\s*\n\s*Layout\.fillWidth: ([^\n]+)\s*\n\s*"
+        r"Layout\.fillHeight: ([^\n]+)",
+        contents,
+    )
     assert block is not None
-    assert block.group(1).strip() == "parent.width"
+    assert block.group(1).strip() == "true"
+    assert block.group(2).strip() == "true"
 
 
 def test_the_small_tiles_share_the_width_without_a_cap() -> None:
-    """Las cuatro columnas reparten el ancho entero: sin tope de 128."""
+    """Cuatro columnas uniformes reparten el ancho entero: sin tope de 128."""
     contents = PANEL.read_text(encoding="utf-8")
+    grid = contents[contents.index("id: tilesGrid"):contents.index("id: statusText")]
 
-    width = re.search(
-        r"readonly property (?:int|real) miniTileWidth: ([^\n]+)", contents)
-    assert width is not None
-    assert "body.width" in width.group(1)
-    assert "Math.min" not in width.group(1)
-    # Y cada mini-tile toma el ancho de su columna.
-    assert contents.count("width: root.miniTileWidth") == 8
+    assert "columns: 4" in grid
+    assert "uniformCellWidths: true" in grid
+    assert "columnSpacing: 8" in grid
+    assert "rowSpacing: 8" in grid
+    assert "miniTileWidth" not in contents
+    # Cada mini-tile se estira a su celda en vez de fijar un ancho.
+    mini = grid[grid.index("QuickMiniTile {"):]
+    assert mini.count("Layout.fillWidth: true") == 8
 
 
 def test_the_small_tiles_grow_to_fill_the_menu() -> None:
-    """Las mini-tiles se estiran en alto hasta llenar el submenú."""
+    """Las mini-tiles se estiran en alto hasta llenar la categoría."""
+    contents = PANEL.read_text(encoding="utf-8")
+    grid = contents[contents.index("id: tilesGrid"):contents.index("id: statusText")]
+
+    assert "uniformCellHeights: true" in grid
+    assert "miniTileHeight" not in contents
+    # Mínimo de 56 px para que no se aplanen si el submenú sale corto.
+    assert grid.count('Layout.minimumHeight: 56') == 10
+    mini = grid[grid.index("QuickMiniTile {"):]
+    assert mini.count("Layout.fillHeight: true") == 8
+
+
+def test_the_tiles_grid_has_three_rows_of_four_columns() -> None:
+    """Dos tiles anchas de dos columnas y ocho mini-tiles llenan tres filas."""
+    contents = PANEL.read_text(encoding="utf-8")
+    grid = contents[contents.index("id: tilesGrid"):contents.index("id: statusText")]
+
+    assert "columns: 4" in grid
+    assert grid.count("Layout.columnSpan: 2") == 2
+    assert grid.count("QuickMiniTile {") == 8
+    assert "miniTileHeight" not in contents
+
+
+def test_the_content_fills_the_menu_with_a_minimum_height() -> None:
+    """El contenido reparte el alto disponible y hace scroll si el submenú
+    baja del mínimo; las filas no se miden a mano."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    height = re.search(
-        r"readonly property (?:int|real) miniTileHeight: ([^\n]+)", contents)
-    assert height is not None
-    # El alto sale del sitio que queda en el submenú, no de una constante.
-    assert "scroll.height" in height.group(1)
-    # Y hay un mínimo: si el submenú es pequeño, la tile no se aplana.
-    assert "Math.max" in height.group(1)
-    # Cada mini-tile toma el alto calculado.
-    assert contents.count("height: root.miniTileHeight") == 8
-
-
-def test_the_small_tiles_split_the_free_height_in_two_rows() -> None:
-    """El alto libre se reparte entre las dos filas de la rejilla."""
-    contents = PANEL.read_text(encoding="utf-8")
-
-    height = re.search(
-        r"readonly property (?:int|real) miniTileHeight: ([^\n]+)", contents)
-    assert height is not None
-    # Dos filas: el alto libre se divide entre las dos.
-    assert "/ 2" in height.group(1)
-
-
-def test_the_fixed_height_reads_the_real_rows() -> None:
-    """El alto libre se mide con las filas de verdad.
-
-    Los ids de QML no son propiedades del objeto raíz: `root.headerRow` es
-    undefined y el cálculo se quedaba a cero, con tiles enormes.
-    """
-    contents = PANEL.read_text(encoding="utf-8")
-
-    fixed = re.search(
-        r"readonly property (?:int|real) fixedHeight: ([^\n]+)", contents)
-    assert fixed is not None
-    assert "headerRow.height" in fixed.group(1)
-    assert "wideTilesRow.height" in fixed.group(1)
-    assert "root.headerRow" not in fixed.group(1)
-    assert "root.wideTilesRow" not in fixed.group(1)
-
-    status = re.search(
-        r"readonly property (?:int|real) statusReserve: ([^\n]+)", contents)
-    assert status is not None
-    assert "statusText.visible" in status.group(1)
-    assert "root.statusText" not in status.group(1)
+    assert "contentHeight: content.height" in contents
+    assert "height: Math.max(scroll.height, 440)" in contents
+    assert "interactive: contentHeight > height" in contents
+    assert "fixedHeight" not in contents
+    assert "statusReserve" not in contents
+    body = contents[contents.index("id: content"):contents.index("id: userCard")]
+    assert "RowLayout {" in body
+    assert "anchors.fill: parent" in body
 
 
 def test_the_tile_content_is_centered_vertically() -> None:
@@ -508,25 +590,73 @@ def test_the_wifi_menu_lists_the_networks_and_connects_to_them() -> None:
     assert "onActivated: (network) => root.toggleNetwork(network)" in contents
 
 
-def test_the_dropdowns_stay_under_their_own_tile() -> None:
-    """Cada menú desplegable va debajo de su propia tile, en su columna."""
+def test_the_dropdowns_stay_anchored_to_their_own_trigger() -> None:
+    """Cada menú flotante vive dentro de su disparador, después de él y
+    abierto por la misma señal que su tile o slider."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    row = contents[contents.index("id: wideTilesRow"):contents.index("id: miniGrid")]
-    assert row.index('title: "Bluetooth"') < row.index("id: bluetoothMenuBlock")
-    assert row.index("title: root.networkTitle()") < row.index("id: networkMenuBlock")
-    assert row.index('title: "Grabación"') < row.index("id: recordOptionsBlock")
-    # Y las columnas van en el mismo orden que sus tiles.
-    assert row.index("id: bluetoothMenuBlock") < row.index("id: networkMenuBlock")
-    assert row.index("id: networkMenuBlock") < row.index("id: recordOptionsBlock")
+    volume = contents[contents.index("// Volumen"):contents.index("// Micrófono")]
+    assert volume.index("id: volumeSlider") < volume.index("FloatingMenu {")
+    assert "open: root.showSinks" in volume
+
+    mic = contents[contents.index("// Micrófono"):contents.index("// Brillo")]
+    assert mic.index("id: micSlider") < mic.index("FloatingMenu {")
+    assert "open: root.showSources" in mic
+
+    bluetooth = contents[
+        contents.index("// Bluetooth: el menú sale justo debajo."):
+        contents.index("// Red: con WiFi abre las redes")
+    ]
+    assert bluetooth.index("QuickTile {") < bluetooth.index("FloatingMenu {")
+    assert "open: root.bluetoothMenuOpen" in bluetooth
+
+    network = contents[
+        contents.index("// Red: con WiFi abre las redes"):
+        contents.index("QuickMiniTile {")
+    ]
+    assert network.index("QuickTile {") < network.index("FloatingMenu {")
+    assert "open: root.networkMenuOpen" in network
+
+    record = contents[
+        contents.index("id: recordWrap"):contents.index("// ── Derecha")
+    ]
+    assert record.index("id: recordPill") < record.index("FloatingMenu {")
+    assert "open: root.recordOptionsOpen" in record
+    assert "above: true" in record
+    # Los disparadores de los sliders y de las radios usan el mismo toggle.
+    assert 'onToggled: root.toggleMenu("sinks")' in contents
+    assert 'onToggled: root.toggleMenu("sources")' in contents
+    assert 'onToggled: root.toggleMenu("bluetooth")' in contents
+    assert 'onToggled: root.toggleMenu("network")' in contents
+    assert 'onClicked: root.toggleMenu("record")' in contents
 
 
-def test_the_profile_card_is_as_tall_as_the_sliders() -> None:
-    """La tarjeta del usuario ocupa lo mismo que los tres sliders."""
+def test_the_hero_groups_profile_clock_and_recording() -> None:
+    """El héroe lleva arriba perfil, saludo y reloj, y abajo la grabación;
+    su menú de opciones sale hacia arriba por encima de las tiles."""
     contents = PANEL.read_text(encoding="utf-8")
+    hero = contents[contents.index("id: userCard"):contents.index("// ── Derecha")]
 
-    assert "slidersColumn.height" in contents
-    assert "userContent.implicitHeight + 24" in contents
+    assert hero.index("id: userRow") < hero.index("id: clockRow")
+    assert hero.index("id: clockRow") < hero.index("id: recordWrap")
+    assert "anchors.bottom: parent.bottom" in hero
+    assert "z: root.recordOptionsOpen ? 30 : 0" in contents
+    # El menú de grabación puede sobresalir a la derecha del héroe.
+    assert "width: 300" in hero
+    assert "Opciones de grabación" in hero
+
+
+def test_the_profile_card_fills_the_panel_height() -> None:
+    """El héroe y la columna derecha comparten el alto completo del panel."""
+    contents = PANEL.read_text(encoding="utf-8")
+    hero = contents[contents.index("id: userCard"):contents.index("id: recordWrap")]
+
+    assert "Layout.fillHeight: true" in hero
+    right = contents[contents.index("id: slidersColumn"):]
+    assert "Layout.fillHeight: true" in right
+    # La tarjeta ya no se iguala a mano con los sliders: manda el RowLayout.
+    assert "slidersColumn.height" not in contents
+    assert "userContent.implicitHeight + 24" not in contents
 
 
 def test_the_tiles_do_not_repeat_what_the_colour_already_says() -> None:
@@ -548,27 +678,248 @@ def test_the_profile_card_uses_the_album_cover_blurred() -> None:
     assert 'import "../music/ArtUrls.js" as ArtUrls' in contents
     assert "root.cardBackgroundSource" in contents
     assert "blurEnabled: true" in contents
-    # Un oscurecimiento ligero para que el texto resalte sin tapar la foto.
-    assert '"#3D000000"' in contents
+    # Capa de oscurecimiento suave para que el texto resalte sin tapar la
+    # foto y las tarjetas translúcidas dejen ver el blur.
+    assert "Qt.rgba(Theme.surface.r, Theme.surface.g," in contents
+    assert "Theme.surface.b, 0.34)" in contents
+    assert '"#3D000000"' not in contents
 
 
-def test_the_clock_comes_before_the_avatar() -> None:
-    """La tarjeta se reordena: el reloj arriba, el avatar debajo."""
+def test_the_hero_cards_use_translucent_tonal_surfaces() -> None:
+    """Las tarjetas internas del héroe siguen el tono de las demás tiles
+    (Theme.chip), con transparencia ligera y sin borde de cristal."""
+    contents = PANEL.read_text(encoding="utf-8")
+    insight = contents[
+        contents.index("id: insightBackground"):
+        contents.index("id: calendarView")
+    ]
+    phrase = contents[
+        contents.index("id: phraseBackground"):
+        contents.index("// El fondo alterna la tarjeta")
+    ]
+
+    for card in (insight, phrase):
+        assert "radius: Theme.radius" in card
+        assert "Qt.alpha(Theme.chipHover, 0.94)" in card
+        assert "Qt.alpha(Theme.chip, 0.86)" in card
+        assert "border.width" not in card
+        assert "Theme.m3OnSurface.b, 0.18" not in card
+    # Nada de los fondos anteriores tipo vidrio blanco.
+    assert "insightHover.hovered ? 0.68 : 0.52" not in contents
+    assert "phraseHover.hovered ? 0.68 : 0.52" not in contents
+    # La píldora de grabación comparte el mismo lenguaje tonal.
+    record = contents[
+        contents.index("id: recordPill"):
+        contents.index("HoverHandler {", contents.index("id: recordPill"))
+    ]
+    assert "Qt.alpha(Theme.chipHover, 0.94)" in record
+    assert "Qt.alpha(Theme.chip, 0.86)" in record
+    assert "Qt.alpha(Theme.m3ErrorContainer" in record
+    assert "border.width" not in record
+
+
+def test_the_avatar_sits_above_the_clock() -> None:
+    """Perfil compacto arriba (nombre y saludo con punto) y reloj en línea
+    debajo, con la hora de un lado y los minutos del otro."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.index("id: clockRow") < contents.index("id: userRow")
-    # La fecha va debajo del reloj, no al lado.
-    assert contents.index("id: clockRow") < contents.index('"dd/MM/yyyy"')
-    # Con elementos más grandes.
-    assert "font.pixelSize: 34" in contents
-    assert "font.weight: Font.Bold" in contents
+    assert contents.index("id: userRow") < contents.index("id: greetingRow")
+    assert contents.index("id: greetingRow") < contents.index("id: clockRow")
+    # El saludo comparte el bloque del perfil, con su punto de acento.
+    profile = contents[
+        contents.index("id: userRow"):contents.index("id: clockRow")
+    ]
+    assert "id: userName" in profile
+    assert "id: avatarBox" in profile
+    assert "font.pixelSize: 19" in profile
+    assert "font.pixelSize: 15" in profile
+    assert "color: Theme.m3Primary" in profile
+    # Reloj en una sola línea: hora blanca y minutos en acento, ambos a 56
+    # px con peso Black, ya no apilados.
+    assert "id: clockStack" not in contents
+    assert contents.index("id: clockDigits") < contents.index("id: clockHours")
+    assert contents.index("id: clockHours") < contents.index("id: clockMinutes")
+    assert contents.index("id: clockMinutes") < contents.index("id: clockMeta")
+    hours = contents[
+        contents.index("id: clockHours"):contents.index("id: clockMinutes")
+    ]
+    minutes = contents[
+        contents.index("id: clockMinutes"):contents.index("id: clockMeta")
+    ]
+    assert "font.pixelSize: 56" in hours
+    assert "font.weight: Font.Black" in hours
+    assert "color: Theme.text" in hours
+    assert "font.pixelSize: 56" in minutes
+    assert "font.weight: Font.Black" in minutes
+    assert "color: Theme.m3Primary" in minutes
+    # A la derecha: día en mayúsculas, fecha y A.M./P.M. en acento.
+    meta = contents[
+        contents.index("id: clockMeta"):contents.index("id: heroInsightCard")
+    ]
+    assert 'toString(clock.date, "dddd")' in meta
+    assert 'toString(clock.date, "d MMM yyyy")' in meta
+    assert 'toString(clock.date, "ap")' in meta
+    assert "color: Theme.m3Primary" in meta
+    # Avatar en el perfil compacto.
     assert "width: 64" in contents
+    assert "radius: 32" in contents
+    assert "width: 68" in contents
+    assert "height: 36" in contents
     # Bordes bien redondos: ClippingRectangle recorta con el radio (un
     # Rectangle normal sólo recortaría al rectángulo y la carátula del
     # fondo se saldría por las esquinas).
     assert "radius: 28" in contents
     # El recorte va en la tarjeta y en su fondo.
     assert contents.count("ClippingRectangle {") >= 2
+
+
+def test_the_hero_card_swaps_between_calendar_and_system_rings() -> None:
+    """La tarjeta bajo el reloj muestra la semana actual y, con un clic,
+    cambia a los anillos de CPU, RAM, GPU, swap, red y temperatura."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "property bool heroCardShowsRings: false" in contents
+    assert "id: heroInsightCard" in contents
+    assert "id: calendarView" in contents
+    assert "id: ringsView" in contents
+    assert "onClicked: root.toggleHeroCard()" in contents
+    assert "panelSettings.setHeroCard(" in contents
+    assert "panelSettings.setHeroCard(root.heroCardShowsRings ? \"rings\" : \"calendar\")" in contents
+    # Calendario: semana actual y hoy resaltado.
+    assert 'readonly property var weekDayLabels: ["L", "M", "M", "J", "V", "S", "D"]' in contents
+    assert "readonly property var currentWeekDays:" in contents
+    assert "id: calendarMonth" in contents
+    assert "isToday" in contents
+    assert "text: root.monthTitle" in contents
+    assert "modelData.isToday" in contents
+    # Anillos: mismas métricas que el monitor del sistema.
+    metrics = contents[
+        contents.index("readonly property var heroMetrics:"):
+        contents.index("readonly property var dailyPhrase:")
+    ]
+    for label in ("CPU", "RAM", "GPU", "Swap", "Red", "Temp"):
+        assert f'label: "{label}"' in metrics
+    for prop in ("cpuUsage", "ramUsage", "gpuUsage", "swapUsage",
+                 "networkUsage", "temperature"):
+        assert f"property int {prop}: 0" in contents
+        assert f"root.{prop}" in metrics
+    assert "import QtQuick.Shapes" in contents
+    assert "PathAngleArc {" in contents
+    assert "function metricRingText(metric)" in contents
+    assert "text: root.metricRingText(modelData)" in contents
+    # Los puntitos indican que la tarjeta se puede alternar.
+    assert "root.heroCardShowsRings\n                                        ? Qt.alpha(Theme.m3OnSurface, 0.25)\n                                        : Theme.m3Primary" in contents
+
+
+def test_the_quick_panel_receives_the_system_metrics() -> None:
+    """SecondMenu pasa las métricas globales al panel para los anillos."""
+    contents = SECOND_MENU.read_text(encoding="utf-8")
+    quick = contents[
+        contents.index("id: quickComponent"):
+        contents.index("id: niriConfigsComponent")
+    ]
+
+    for prop in ("cpuUsage", "ramUsage", "gpuUsage", "swapUsage",
+                 "networkUsage", "temperature"):
+        assert f"{prop}: root.{prop}" in quick
+
+
+def test_the_hero_shows_a_daily_quote() -> None:
+    """La tarjeta inferior muestra el anime, la cita y el personaje del día,
+    con letra grande para que se lea bien; sin referencia/episodio."""
+    contents = PANEL.read_text(encoding="utf-8")
+    phrases = (REPOSITORY_ROOT / "modules" / "secondmenu" / "Phrases.js").read_text(
+        encoding="utf-8")
+
+    assert 'import "./Phrases.js" as Phrases' in contents
+    assert "readonly property var dailyPhrase: Phrases.phraseFor(clock.date)" in contents
+    assert "id: phraseCard" in contents
+    assert '"Frase del día"' in contents
+    assert "text: root.dailyPhrase.series" in contents
+    assert "root.dailyPhrase.themes" not in contents
+    assert 'text: "«" + root.dailyPhrase.quote + "»"' in contents
+    assert "root.dailyPhrase.character" in contents
+    assert "root.dailyPhrase.reference" not in contents
+    view = contents[
+        contents.index("id: phraseView"):
+        contents.index("id: musicView")
+    ]
+    assert "font.pixelSize: 14" in view
+    assert "maximumLineCount: 4" in view
+    assert "height: 124" in contents
+    assert "function phraseFor(date)" in phrases
+    for text in (
+        "Fairy Tail",
+        "Shigatsu wa Kimi no Uso",
+        "Kiznaiver",
+        "Plastic Memories",
+        "No tienes que conocer el mañana. ¡Por eso podemos darlo todo hoy!",
+        "Gracias por existir",
+        "Espero que algún día vuelvas a reunirte con la persona que tanto aprecias",
+    ):
+        assert text in phrases
+    assert "reading" not in phrases
+    assert "meaning" not in phrases
+    assert "themes" not in phrases
+
+
+def test_the_phrase_card_swaps_with_music_info_and_controls() -> None:
+    """La tarjeta inferior alterna entre la frase y la música, con
+    información de la pista y botones anterior, play/pausa y siguiente."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "property bool phraseCardShowsMusic: false" in contents
+    assert "id: phraseView" in contents
+    assert "id: musicView" in contents
+    assert "onClicked: root.togglePhraseCard()" in contents
+    assert "panelSettings.setPhraseCard(" in contents
+    assert "panelSettings.setPhraseCard(root.phraseCardShowsMusic ? \"music\" : \"phrase\")" in contents
+    # Información de la pista.
+    for prop in ("mediaTitle", "mediaArtist", "mediaAlbum", "mediaCover",
+                 "mediaTimeText"):
+        assert f"root.{prop}" in contents
+    # Sin barra de progreso: la tarjeta queda más compacta y limpia.
+    assert "mediaProgress" not in contents
+    assert "height: 124" in contents
+    assert "width: parent.width * root.mediaProgress" not in contents
+    # La portada usa la URL resuelta (no `source.length`, que siempre es
+    # indefinido en un Image y dejaba la imagen invisible).
+    assert "source: root.mediaCover" in contents
+    assert "source.length" not in contents
+    assert "visible: root.mediaCover.length > 0" in contents
+    for token in ("trackTitle", "trackArtist", "trackAlbum", "isPlaying"):
+        assert f"albumPlayer.{token}" in contents
+    # Controles.
+    assert "component HeroMediaButton: Item" in contents
+    assert "media-skip-backward-symbolic" in contents
+    assert "media-playback-start-symbolic" in contents
+    assert "media-playback-pause-symbolic" in contents
+    assert "media-skip-forward-symbolic" in contents
+    assert "root.albumPlayer.previous()" in contents
+    assert "root.albumPlayer.togglePlaying()" in contents
+    assert "root.albumPlayer.next()" in contents
+
+
+def test_the_hero_card_choices_are_remembered() -> None:
+    """PanelSettings guarda qué tarjeta se eligió en cada hueco y el panel
+    la restaura al cargar, sin reiniciar nada."""
+    contents = PANEL.read_text(encoding="utf-8")
+    settings = (
+        REPOSITORY_ROOT / "modules" / "secondmenu" / "PanelSettings.qml"
+    ).read_text(encoding="utf-8")
+
+    assert "PanelSettings {" in contents
+    assert "root.heroCardShowsRings = panelSettings.heroCard === \"rings\"" in contents
+    assert "root.phraseCardShowsMusic = panelSettings.phraseCard === \"music\"" in contents
+    assert "property string heroCard: \"calendar\"" in settings
+    assert "property string phraseCard: \"phrase\"" in settings
+    assert "function setHeroCard(value)" in settings
+    assert "function setPhraseCard(value)" in settings
+    assert 'value !== "calendar" && value !== "rings"' in settings
+    assert 'value !== "phrase" && value !== "music"' in settings
+    assert "JSON.stringify" in settings
+    assert "heroCard: root.heroCard === \"rings\" ? \"rings\" : \"calendar\"" in settings
+    assert "phraseCard: root.phraseCard === \"music\" ? \"music\" : \"phrase\"" in settings
 
 
 def test_the_profile_card_has_the_audio_wave_behind() -> None:
@@ -578,8 +929,8 @@ def test_the_profile_card_has_the_audio_wave_behind() -> None:
     assert 'import "../music"' in contents
     assert "id: cardWaves" in contents
     assert "waveStyle: true" in contents
-    # Translúcida: no puede competir con el texto.
-    assert "opacity: 0.4" in contents
+    # Menos transparente para que se vea bien sobre la capa oscura.
+    assert "opacity: 0.72" in contents
     # A todo el ancho de la tarjeta y a media altura, y fuera de la máscara
     # del fondo: dentro, el radio la cortaba por las esquinas.
     assert "anchors.left: parent.left" in contents
@@ -755,9 +1106,9 @@ def test_the_audio_sliders_offer_the_device_list() -> None:
     assert "property bool showSources" in contents
     assert "Pipewire.preferredDefaultAudioSink = node" in contents
     assert "Pipewire.preferredDefaultAudioSource = node" in contents
-    # Los dos sliders de audio y las tiles de grabación y Bluetooth llevan su
-    # chevron.
-    assert contents.count("expandable: true") == 4
+    # Los dos sliders de audio y la tile de Bluetooth llevan su chevron; la
+    # grabación usa su propio control compacto con flecha.
+    assert contents.count("expandable: true") == 3
 
 
 def test_the_device_lists_filter_monitors_and_streams() -> None:
@@ -857,6 +1208,49 @@ def test_the_recording_tile_opens_its_options() -> None:
     assert '["caparazon-wm", "record", "set", key, value]' in contents
     assert "recordOptionsOpen" in contents
     assert "Opciones de grabación" in contents
+
+
+def test_the_recording_control_is_a_discreet_corner_pill() -> None:
+    """La grabación es una píldora pequeña en la esquina inferior derecha:
+    icono para grabar/detener y flecha para abrir sus opciones."""
+    contents = PANEL.read_text(encoding="utf-8")
+    record = contents[
+        contents.index("id: recordWrap"):
+        contents.index("FloatingMenu {", contents.index("id: recordWrap"))
+    ]
+
+    assert "id: recordPill" in record
+    assert "anchors.right: parent.right" in record
+    assert "anchors.bottom: parent.bottom" in record
+    assert "width: 68" in record
+    assert "height: 36" in record
+    assert "radius: 18" in record
+    assert 'IconResolver.firstOf([\n                                    "media-record", "record"' in record
+    assert "id: recordChevron" in record
+    assert "rotation: root.recordOptionsOpen ? 180 : 0" in record
+    assert "onClicked: root.toggleRecording()" in record
+    assert 'onClicked: root.toggleMenu("record")' in record
+    # Ya no es una tile ancha de cristal con título y cronómetro.
+    assert "QuickTile {" not in record
+    assert 'title: "Grabación"' not in contents
+    assert "formatElapsed" not in contents
+    assert "recordElapsed" not in contents
+
+
+def test_the_recording_control_reads_state_and_pause_from_the_cli() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "property bool recordPaused: false" in contents
+    assert "function applyRecordPayload(payload)" in contents
+    assert "root.recordPaused = payload.paused === true;" in contents
+    toggle = contents[
+        contents.index("id: recordToggle"):contents.index("id: recordStatus")
+    ]
+    assert "root.applyRecordPayload(payload);" in toggle
+    status = contents[
+        contents.index("id: recordStatus"):contents.index("id: nightLightQuery")
+    ]
+    assert "root.applyRecordPayload(JSON.parse(raw));" in status
 
 
 def test_the_recording_options_cover_the_agreed_choices() -> None:

@@ -104,7 +104,7 @@ def test_the_spectrum_can_draw_waves_instead_of_bars() -> None:
     assert 'fillColor: "transparent"' in spectrum
     assert 'strokeColor: "transparent"' in spectrum
     # Y los dos usan el color de acento del tema.
-    assert "Qt.alpha(Theme.m3Primary, 0.18)" in spectrum
+    assert "Qt.alpha(Theme.m3Primary, 0.34)" in spectrum
     assert "strokeColor: Theme.m3Primary" in spectrum
     # La curva se suaviza con Catmull-Rom: con el renderer de geometría los
     # puntos se unían en línea recta y la onda no salía redondeada.

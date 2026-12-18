@@ -183,6 +183,76 @@ trap 'exit 0' INT TERM
 while :; do sleep 1; done
 """
 
+# Grabador falso que escucha en el socket de -ipc y anota cada orden.
+FAKE_FLATPAK_IPC = """#!/usr/bin/env python3
+import json
+import os
+import signal
+import socket
+import sys
+import time
+
+log_path = os.environ["FAKE_FLATPAK_LOG"]
+args = sys.argv[1:]
+with open(log_path, "a", encoding="utf-8") as fh:
+    fh.write(" ".join(args) + "\\n")
+
+socket_path = None
+if "-ipc" in args:
+    socket_path = args[args.index("-ipc") + 1]
+
+stop = False
+
+
+def handle(signum, frame):
+    global stop
+    stop = True
+
+
+signal.signal(signal.SIGINT, handle)
+signal.signal(signal.SIGTERM, handle)
+
+server = None
+if socket_path:
+    try:
+        os.unlink(socket_path)
+    except OSError:
+        pass
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(socket_path)
+    server.listen(4)
+    server.settimeout(0.1)
+
+while not stop:
+    if server is None:
+        time.sleep(0.05)
+        continue
+    try:
+        conn, _ = server.accept()
+    except socket.timeout:
+        continue
+    with conn:
+        data = b""
+        while b"\\n" not in data:
+            chunk = conn.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+        if not data:
+            continue
+        request = json.loads(data.split(b"\\n", 1)[0].decode("utf-8"))
+        with open(log_path + ".ipc", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(request) + "\\n")
+        reply = {"id": request.get("id", 0), "result": "ok"}
+        conn.sendall((json.dumps(reply) + "\\n").encode("utf-8"))
+sys.exit(0)
+"""
+
+FAKE_XDG_OPEN = """#!/bin/sh
+printf '%s\\n' "$*" >> "$FAKE_XDG_OPEN_LOG"
+exit 0
+"""
+
 
 def test_cli_file_exists() -> None:
     assert CLI.is_file(), f"falta {CLI}"
@@ -1554,6 +1624,90 @@ def test_screenshot_niri_uses_the_native_action(tmp_path: Path) -> None:
     assert "msg action screenshot-screen" in log.read_text(encoding="utf-8")
 
 
+def test_screenshot_supports_full_window_and_region_on_kde(tmp_path: Path) -> None:
+    pictures = tmp_path / "Pictures"
+    flags = {"full": "-f", "window": "-a", "region": "-r"}
+    for mode, flag in flags.items():
+        log = tmp_path / f"spectacle-{mode}.log"
+        result = _run_cli(
+            ["screenshot", mode],
+            env_extra={
+                "FAKE_PICTURES": str(pictures),
+                "FAKE_SPECTACLE_LOG": str(log),
+            },
+            fake_bin={
+                "busctl": FAKE_BUSCTL_KWIN_OK,
+                "niri": FAKE_NIRI_FAIL,
+                "xdg-user-dir": FAKE_XDG_USER_DIR,
+                "spectacle": FAKE_SPECTACLE,
+            },
+        )
+
+        assert result.returncode == 0, result.stderr
+        doc = json.loads(result.stdout)
+        assert doc["mode"] == mode
+        args = log.read_text(encoding="utf-8")
+        assert flag in args
+        for other in set(flags.values()) - {flag}:
+            assert other not in args
+
+
+def test_screenshot_supports_full_window_and_region_on_niri(tmp_path: Path) -> None:
+    pictures = tmp_path / "Pictures"
+    actions = {
+        "full": "screenshot-screen",
+        "window": "screenshot-window",
+        "region": "screenshot",
+    }
+    for mode, action in actions.items():
+        log = tmp_path / f"niri-{mode}.log"
+        result = _run_cli(
+            ["screenshot", mode],
+            env_extra={
+                "NIRI_SOCKET": str(tmp_path / "niri.sock"),
+                "FAKE_PICTURES": str(pictures),
+                "FAKE_NIRI_LOG": str(log),
+            },
+            fake_bin={
+                "xdg-user-dir": FAKE_XDG_USER_DIR,
+                "niri": FAKE_NIRI_SCREENSHOT,
+            },
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout)["mode"] == mode
+        assert f"msg action {action}" in log.read_text(encoding="utf-8")
+
+
+def test_screenshot_rejects_an_unknown_mode(tmp_path: Path) -> None:
+    result = _run_cli(["screenshot", "todo"])
+
+    assert result.returncode == 2
+    assert "modo inválido" in result.stderr
+
+
+def test_open_launches_xdg_open_on_an_existing_file(tmp_path: Path) -> None:
+    target = tmp_path / "Captura.png"
+    target.write_text("png", encoding="utf-8")
+    log = tmp_path / "xdg-open.log"
+
+    result = _run_cli(
+        ["open", str(target)],
+        env_extra={"FAKE_XDG_OPEN_LOG": str(log)},
+        fake_bin={"xdg-open": FAKE_XDG_OPEN},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert log.read_text(encoding="utf-8").strip() == str(target)
+
+
+def test_open_fails_for_a_missing_file(tmp_path: Path) -> None:
+    result = _run_cli(["open", str(tmp_path / "no-existe.png")])
+
+    assert result.returncode == 1
+    assert "no existe" in result.stderr
+
+
 # --- grabación ----------------------------------------------------------------
 
 
@@ -1599,6 +1753,78 @@ def test_record_start_status_and_stop(tmp_path: Path) -> None:
     assert "-f 60" in args
     assert "-a default_output" in args
     assert str(path) in args
+
+
+def test_record_pause_and_resume_use_ipc_and_freeze_the_timer(tmp_path: Path) -> None:
+    videos = tmp_path / "Videos"
+    cache = tmp_path / "cache"
+    log = tmp_path / "flatpak.log"
+    environ = {
+        "HOME": str(tmp_path),
+        "XDG_CACHE_HOME": str(cache),
+        "FAKE_VIDEOS": str(videos),
+        "FAKE_FLATPAK_LOG": str(log),
+    }
+    fake_bin = {
+        "busctl": FAKE_BUSCTL_KWIN_OK,
+        "niri": FAKE_NIRI_FAIL,
+        "xdg-user-dir": FAKE_XDG_USER_DIR,
+        "flatpak": FAKE_FLATPAK_IPC,
+    }
+
+    started = _run_cli(["record", "start"], env_extra=environ, fake_bin=fake_bin)
+    assert started.returncode == 0, started.stderr
+    state_path = cache / "caparazon" / "record.json"
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    state["started"] = time.time() - 12.0
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+
+    paused = _run_cli(["record", "pause"], env_extra=environ)
+    assert paused.returncode == 0, paused.stderr
+    doc = json.loads(paused.stdout)
+    assert doc["paused"] is True
+    assert 11.5 <= doc["elapsed"] <= 12.5
+    frozen = doc["elapsed"]
+
+    time.sleep(0.25)
+    status = _run_cli(["record", "status"], env_extra=environ)
+    assert json.loads(status.stdout)["paused"] is True
+    assert json.loads(status.stdout)["elapsed"] == frozen
+
+    # Pausar dos veces no falla.
+    assert _run_cli(["record", "pause"], env_extra=environ).returncode == 0
+
+    resumed = _run_cli(["record", "resume"], env_extra=environ)
+    assert resumed.returncode == 0, resumed.stderr
+    doc = json.loads(resumed.stdout)
+    assert doc["paused"] is False
+    assert 11.5 <= doc["elapsed"] <= 12.6
+
+    orders = [
+        json.loads(line)
+        for line in (tmp_path / "flatpak.log.ipc").read_text(
+            encoding="utf-8"
+        ).splitlines()
+    ]
+    assert orders == [
+        {"id": 1, "name": "set-paused", "data": True},
+        {"id": 1, "name": "set-paused", "data": False},
+    ]
+    args = log.read_text(encoding="utf-8")
+    assert "-ipc" in args
+    assert str(cache / "caparazon" / "record.sock") in args
+
+    _run_cli(["record", "stop"], env_extra=environ)
+
+
+def test_record_pause_without_a_recording_fails(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    environ = {"HOME": str(tmp_path), "XDG_CACHE_HOME": str(cache)}
+
+    result = _run_cli(["record", "pause"], env_extra=environ)
+
+    assert result.returncode == 1
+    assert "no hay grabación" in result.stderr
 
 
 def test_record_start_uses_portal_without_an_active_output(tmp_path: Path) -> None:

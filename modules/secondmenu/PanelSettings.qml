@@ -3,12 +3,13 @@ import Quickshell.Io
 import QtQuick
 
 /*
-  Recuerda si la columna izquierda del menú secundario muestra las
-  notificaciones o los eventos del día.
+  Recuerda las preferencias del menú secundario:
+  - `view`: si la columna izquierda muestra notificaciones o eventos.
+  - `heroCard`: si la tarjeta del héroe muestra el calendario o los anillos.
+  - `phraseCard`: si la tarjeta inferior muestra la frase o la música.
 
-  El fichero es un JSON mínimo: {"view": "events"}. Vive en la caché de
-  Caparazón y se escribe de forma atómica (a un .tmp y renombrando), como el
-  resto de estado del repo.
+  El fichero es un JSON mínimo y vive en la caché de Caparazón. Se escribe de
+  forma atómica (a un .tmp y renombrando), como el resto de estado del repo.
 */
 Item {
     id: root
@@ -18,9 +19,13 @@ Item {
     readonly property string settingsPath: settingsDir + "/secondmenu.json"
 
     property string view: "notifications"
+    property string heroCard: "calendar"
+    property string phraseCard: "phrase"
     property bool loaded: false
 
     onViewChanged: save()
+    onHeroCardChanged: save()
+    onPhraseCardChanged: save()
 
     function setView(value) {
         if (value !== "events" && value !== "notifications")
@@ -31,16 +36,41 @@ Item {
         root.view = value;
     }
 
+    function setHeroCard(value) {
+        if (value !== "calendar" && value !== "rings")
+            return;
+        if (root.heroCard === value)
+            return;
+
+        root.heroCard = value;
+    }
+
+    function setPhraseCard(value) {
+        if (value !== "phrase" && value !== "music")
+            return;
+        if (root.phraseCard === value)
+            return;
+
+        root.phraseCard = value;
+    }
+
+    function payload() {
+        return JSON.stringify({
+            view: root.view === "events" ? "events" : "notifications",
+            heroCard: root.heroCard === "rings" ? "rings" : "calendar",
+            phraseCard: root.phraseCard === "music" ? "music" : "phrase"
+        });
+    }
+
     function save() {
         if (!root.loaded)
             return;
 
-        const value = root.view === "events" ? "events" : "notifications";
         writer.command = [
             "bash", "-c",
             "printf '%s\\n' \"$1\" > \"$2.tmp\" && mv \"$2.tmp\" \"$2\"",
             "bash",
-            "{\"view\":\"" + value + "\"}",
+            root.payload(),
             root.settingsPath
         ];
         writer.running = true;
@@ -51,7 +81,7 @@ Item {
         running: true
         command: [
             "bash", "-c",
-            "mkdir -p \"$1\"; [ -f \"$2\" ] || printf '%s\\n' '{\"view\":\"notifications\"}' > \"$2\"",
+            "mkdir -p \"$1\"; [ -f \"$2\" ] || printf '%s\\n' '{\"view\":\"notifications\",\"heroCard\":\"calendar\",\"phraseCard\":\"phrase\"}' > \"$2\"",
             "bash",
             root.settingsDir,
             root.settingsPath
@@ -73,6 +103,8 @@ Item {
         JsonAdapter {
             id: adapter
             property string view: "notifications"
+            property string heroCard: "calendar"
+            property string phraseCard: "phrase"
         }
     }
 
@@ -83,6 +115,8 @@ Item {
                 return;
 
             root.view = adapter.view === "events" ? "events" : "notifications";
+            root.heroCard = adapter.heroCard === "rings" ? "rings" : "calendar";
+            root.phraseCard = adapter.phraseCard === "music" ? "music" : "phrase";
             root.loaded = true;
         }
     }

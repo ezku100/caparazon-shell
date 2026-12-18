@@ -166,7 +166,7 @@ Item {
         ShapePath {
             // El color de acento del tema, translúcido. El trazo se anula
             // explícitamente: por defecto el ShapePath pinta un borde.
-            fillColor: Qt.alpha(Theme.m3Primary, 0.18)
+            fillColor: Qt.alpha(Theme.m3Primary, 0.34)
             strokeColor: "transparent"
 
             PathPolyline {

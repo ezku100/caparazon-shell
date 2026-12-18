@@ -15,8 +15,9 @@ Subcomandos estables (el QML sólo invoca estos):
   workspace-switch cambia al escritorio N (1-based)
   power-profile    perfil energético actual (JSON) y --set para aplicarlo
   brightness       brillo DDC/CI actual (JSON) y --set para aplicarlo
-  screenshot       captura de pantalla en ~/Pictures/Capturas
-  record           start|stop|status de GPU Screen Recorder
+  screenshot       captura de pantalla en ~/Pictures/Capturas (full|window|region)
+  record           start|stop|pause|resume|status de GPU Screen Recorder
+  open             abre un archivo local con la aplicación predeterminada
   icon-theme       tema de iconos actual (JSON) y --set para aplicarlo
   app-theme        tema de aplicaciones GTK/Qt en niri (JSON) y --set para aplicarlo
   cursor-theme     tema de cursor Xcursor actual (JSON) y --set para aplicarlo
@@ -37,6 +38,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -1777,7 +1779,27 @@ def _screenshot_path() -> Path:
     return folder / name
 
 
-def screenshot() -> int:
+SCREENSHOT_MODES: Final[tuple[str, ...]] = ("full", "window", "region")
+
+# Acción nativa de niri y bandera de Spectacle para cada tipo de captura.
+_NIRI_SCREENSHOT_ACTION: Final[dict[str, str]] = {
+    "full": "screenshot-screen",
+    "window": "screenshot-window",
+    "region": "screenshot",
+}
+_SPECTACLE_SCREENSHOT_FLAG: Final[dict[str, str]] = {
+    "full": "-f",
+    "window": "-a",
+    "region": "-r",
+}
+
+
+def screenshot(mode: str = "full") -> int:
+    if mode not in SCREENSHOT_MODES:
+        sys.stderr.write(
+            f"screenshot: modo inválido: {mode} (full|window|region)\n"
+        )
+        return 2
     compositor = detect_compositor()
     path = _screenshot_path()
     if compositor == "niri":
@@ -1785,17 +1807,42 @@ def screenshot() -> int:
         if niri is None:
             sys.stderr.write("screenshot: niri no está instalado\n")
             return 1
-        result = run([niri, "msg", "action", "screenshot-screen"])
+        action = _NIRI_SCREENSHOT_ACTION[mode]
+        result = run([niri, "msg", "action", action])
     else:
         spectacle = shutil.which("spectacle")
         if spectacle is None:
             sys.stderr.write("screenshot: spectacle no está instalado\n")
             return 1
-        result = run([spectacle, "-b", "-n", "-f", "-o", str(path)])
+        flag = _SPECTACLE_SCREENSHOT_FLAG[mode]
+        result = run([spectacle, "-b", "-n", flag, "-o", str(path)])
     if result.returncode != 0:
         sys.stderr.write(f"screenshot: falló el capturador de {compositor}\n")
         return 1
-    print(json.dumps({"path": str(path), "compositor": compositor}))
+    print(json.dumps({
+        "path": str(path),
+        "compositor": compositor,
+        "mode": mode,
+    }))
+    return 0
+
+
+def open_path(path: str) -> int:
+    """Abre un archivo local con la aplicación predeterminada (xdg-open)."""
+    target = Path(path).expanduser()
+    if not target.exists():
+        sys.stderr.write(f"open: no existe: {path}\n")
+        return 1
+    opener = shutil.which("xdg-open")
+    if opener is None:
+        sys.stderr.write("open: xdg-open no está instalado\n")
+        return 1
+    subprocess.Popen(  # noqa: S603
+        [opener, str(target)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
     return 0
 
 
@@ -1827,6 +1874,11 @@ def _record_state_path() -> Path:
     cache = os.environ.get("XDG_CACHE_HOME")
     root = Path(cache) if cache else Path.home() / ".cache"
     return root / "caparazon" / "record.json"
+
+
+def _record_socket_path() -> Path:
+    """Socket IPC de GPU Screen Recorder para pausar y reanudar."""
+    return _record_state_path().with_suffix(".sock")
 
 
 def _record_settings_path() -> Path:
@@ -1898,6 +1950,7 @@ def _write_record_state(state: Mapping[str, Any]) -> None:
 
 def _clear_record_state() -> None:
     _record_state_path().unlink(missing_ok=True)
+    _record_socket_path().unlink(missing_ok=True)
 
 
 def _pid_alive(pid: int) -> bool:
@@ -1942,7 +1995,7 @@ def _record_option_flags(options: Mapping[str, str]) -> list[str]:
     return flags
 
 
-def _record_command(output: str, path: Path) -> list[str] | None:
+def _record_command(output: str, path: Path, socket_path: Path) -> list[str] | None:
     flatpak = shutil.which("flatpak")
     if flatpak is None:
         return None
@@ -1954,6 +2007,8 @@ def _record_command(output: str, path: Path) -> list[str] | None:
         "-w",
         output,
         *_record_option_flags(record_options()),
+        "-ipc",
+        str(socket_path),
         "-o",
         str(path),
     ]
@@ -1986,8 +2041,12 @@ def record_start() -> int:
         "Grabación from %Y-%m-%d %H-%M-%S.mp4"
     )
 
+    socket_path = _record_socket_path()
+    socket_path.unlink(missing_ok=True)
+    socket_path.parent.mkdir(parents=True, exist_ok=True)
+
     output = _record_output()
-    command = _record_command(output, path)
+    command = _record_command(output, path, socket_path)
     if command is None:
         sys.stderr.write("record: flatpak no está instalado\n")
         return 1
@@ -1995,7 +2054,8 @@ def record_start() -> int:
     time.sleep(0.4)
     if process.poll() is not None and output != "portal":
         output = "portal"
-        command = _record_command(output, path)
+        socket_path.unlink(missing_ok=True)
+        command = _record_command(output, path, socket_path)
         if command is None:
             sys.stderr.write("record: flatpak no está instalado\n")
             return 1
@@ -2011,18 +2071,12 @@ def record_start() -> int:
         "path": str(path),
         "started": time.time(),
         "output": output,
+        "socket": str(socket_path),
+        "paused": False,
+        "paused_total": 0.0,
     }
     _write_record_state(state)
-    print(
-        json.dumps(
-            {
-                "recording": True,
-                "pid": state["pid"],
-                "path": state["path"],
-                "started": state["started"],
-            }
-        )
-    )
+    print(json.dumps(_record_status_document(state)))
     return 0
 
 
@@ -2065,6 +2119,122 @@ def record_stop() -> int:
     return 0
 
 
+def _record_elapsed(state: Mapping[str, Any]) -> float:
+    """Segundos grabados, descontando los ratos en pausa."""
+    try:
+        started = float(state.get("started") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    try:
+        paused_total = float(state.get("paused_total") or 0.0)
+    except (TypeError, ValueError):
+        paused_total = 0.0
+    if state.get("paused"):
+        try:
+            moment = float(state.get("paused_at") or time.time())
+        except (TypeError, ValueError):
+            moment = time.time()
+    else:
+        moment = time.time()
+    return max(0.0, moment - started - paused_total)
+
+
+def _record_status_document(state: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "recording": True,
+        "pid": state.get("pid"),
+        "path": state.get("path"),
+        "started": state.get("started"),
+        "paused": bool(state.get("paused", False)),
+        "elapsed": round(_record_elapsed(state), 2),
+    }
+
+
+def _record_ipc(state: Mapping[str, Any], name: str, data: Any = None) -> bool:
+    """Envía una orden por el socket IPC de GPU Screen Recorder."""
+    socket_path = state.get("socket")
+    if not isinstance(socket_path, str) or not socket_path:
+        return False
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            # El socket puede tardar un instante en aparecer tras arrancar.
+            deadline = time.monotonic() + 1.0
+            while True:
+                try:
+                    sock.connect(socket_path)
+                    break
+                except (FileNotFoundError, ConnectionRefusedError):
+                    if time.monotonic() >= deadline:
+                        return False
+                    time.sleep(0.05)
+            sock.settimeout(2.0)
+            request: dict[str, Any] = {"id": 1, "name": name}
+            if data is not None:
+                request["data"] = data
+            sock.sendall((json.dumps(request) + "\n").encode("utf-8"))
+            buffer = b""
+            while b"\n" not in buffer:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                buffer += chunk
+            if not buffer:
+                return False
+            reply = json.loads(buffer.split(b"\n", 1)[0].decode("utf-8"))
+            return isinstance(reply, dict) and reply.get("result") == "ok"
+    except (OSError, ValueError, json.JSONDecodeError):
+        return False
+
+
+def record_pause() -> int:
+    state = _read_record_state()
+    if not _record_live(state):
+        _clear_record_state()
+        sys.stderr.write("record: no hay grabación en curso\n")
+        return 1
+    assert state is not None
+    if state.get("paused"):
+        print(json.dumps(_record_status_document(state)))
+        return 0
+    if not _record_ipc(state, "set-paused", True):
+        sys.stderr.write("record: no se pudo pausar la grabación\n")
+        return 1
+    state["paused"] = True
+    state["paused_at"] = time.time()
+    _write_record_state(state)
+    print(json.dumps(_record_status_document(state)))
+    return 0
+
+
+def record_resume() -> int:
+    state = _read_record_state()
+    if not _record_live(state):
+        _clear_record_state()
+        sys.stderr.write("record: no hay grabación en curso\n")
+        return 1
+    assert state is not None
+    if not state.get("paused"):
+        print(json.dumps(_record_status_document(state)))
+        return 0
+    if not _record_ipc(state, "set-paused", False):
+        sys.stderr.write("record: no se pudo reanudar la grabación\n")
+        return 1
+    try:
+        paused_at = float(state.get("paused_at") or time.time())
+    except (TypeError, ValueError):
+        paused_at = time.time()
+    try:
+        paused_total = float(state.get("paused_total") or 0.0)
+    except (TypeError, ValueError):
+        paused_total = 0.0
+    state["paused_total"] = paused_total + max(0.0, time.time() - paused_at)
+    state.pop("paused_at", None)
+    state["paused"] = False
+    _write_record_state(state)
+    print(json.dumps(_record_status_document(state)))
+    return 0
+
+
 def record_status() -> int:
     state = _read_record_state()
     if not _record_live(state):
@@ -2072,16 +2242,7 @@ def record_status() -> int:
         print(json.dumps({"recording": False}))
         return 0
     assert state is not None
-    print(
-        json.dumps(
-            {
-                "recording": True,
-                "pid": state.get("pid"),
-                "path": state.get("path"),
-                "started": state.get("started"),
-            }
-        )
-    )
+    print(json.dumps(_record_status_document(state)))
     return 0
 
 
@@ -4101,7 +4262,7 @@ def main(argv: list[str] | None = None) -> int:
             "uso: caparazon-wm {detect|active-output|primary-output|monitors|"
             "workspaces|watch-workspaces|windows|watch-windows|"
             "window-action|workspace-switch|power-profile|brightness|nightlight|screenshot|"
-            "record|icon-theme|app-theme|cursor-theme|keyboard-layout|theme|"
+            "record|open|icon-theme|app-theme|cursor-theme|keyboard-layout|theme|"
             "logout} [args]\n"
         )
         return 2
@@ -4201,21 +4362,34 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     if cmd == "screenshot":
-        if rest:
-            sys.stderr.write("uso: caparazon-wm screenshot\n")
+        if len(rest) > 1:
+            sys.stderr.write(
+                "uso: caparazon-wm screenshot [full|window|region]\n"
+            )
             return 2
-        return screenshot()
+        return screenshot(rest[0] if rest else "full")
+    if cmd == "open":
+        if len(rest) != 1:
+            sys.stderr.write("uso: caparazon-wm open <ruta>\n")
+            return 2
+        return open_path(rest[0])
     if cmd == "record":
-        if not rest or rest[0] not in {"start", "stop", "status", "settings", "set"}:
+        if not rest or rest[0] not in {
+            "start", "stop", "pause", "resume", "status", "settings", "set"
+        }:
             sys.stderr.write(
                 "uso: caparazon-wm record "
-                "start|stop|status|settings|set <clave> <valor>\n"
+                "start|stop|pause|resume|status|settings|set <clave> <valor>\n"
             )
             return 2
         if rest[0] == "start":
             return record_start()
         if rest[0] == "stop":
             return record_stop()
+        if rest[0] == "pause":
+            return record_pause()
+        if rest[0] == "resume":
+            return record_resume()
         if rest[0] == "settings":
             return record_settings()
         if rest[0] == "set":
