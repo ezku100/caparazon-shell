@@ -59,8 +59,9 @@ def test_cover_and_ambient_crossfade_on_track_change() -> None:
         "ClippingRectangle {\n            id: musicAmbient", 1
     )[1].split("id: rail", 1)[0]
 
-    assert "CrossfadeImage {" in panel
-    assert "source: root.coverSource" in panel
+    assert "AlbumCover {" in panel
+    assert "VinylDisc {" in panel
+    assert "artSource: root.coverSource" in panel
     assert "CrossfadeImage {" in ambient
     assert "panelLoader.item.ambientSource" in ambient
     assert "scale: 1.06 - 0.06 * enter" in fade
@@ -148,6 +149,58 @@ def test_inactive_lyric_lines_blur_away_from_the_current_one() -> None:
     assert "blur: lineItem.blurAmount" in delegate
     assert "blurMax: 18" in delegate
     assert "Behavior on blur" in delegate
+
+
+def test_the_album_resizes_between_the_small_and_the_large_size() -> None:
+    """Con letra el álbum es pequeño y sin letra grande, fundiéndose.
+
+    Hay un solo álbum, que crece o se encoge: si se dibujaran las dos
+    versiones a la vez, al fundirse quedaría el rastro de la grande. La
+    portada se decodifica a un tamaño fijo, porque si el decode dependiera
+    del tamaño animado la imagen se volvería a decodificar en cada
+    fotograma y la carátula parpadearía al cambiar de tamaño.
+    """
+    panel = panel_contents()
+    cover = (
+        REPOSITORY_ROOT / "modules" / "music" / "AlbumCover.qml"
+    ).read_text(encoding="utf-8")
+
+    # Una mezcla animada entre los dos modos.
+    assert "readonly property bool albumSmall: root.hasLyrics && !root.compact" in panel
+    assert "property real albumMix: root.albumSmall ? 0 : 1" in panel
+    assert "Behavior on albumMix" in panel
+    # Un solo álbum: no hay dos capas superpuestas ni rastro de la grande.
+    assert "id: album\n" in panel
+    assert "id: albumSmall" not in panel
+    assert "id: albumLarge" not in panel
+    assert "width: stage.coverSize" in panel
+    # Tamaños fijos: el decode no depende del tamaño que se anima.
+    assert "readonly property real smallCoverSize" in panel
+    assert "readonly property real fullCoverSize" in panel
+    assert "readonly property int coverDecodeSize: 512" in panel
+    assert "decodeSize: stage.coverDecodeSize" in panel
+    assert "Math.ceil(stage.coverSize)" not in panel
+    assert "decodeSize: box.decodeSize" in cover
+    assert "decodeLimit" not in cover
+
+
+def test_the_album_has_its_own_cover_and_vinyl_components() -> None:
+    """La carátula y el vinilo son componentes reutilizables."""
+    panel = panel_contents()
+
+    assert "AlbumCover {" in panel
+    assert "VinylDisc {" in panel
+    assert (REPOSITORY_ROOT / "modules" / "music" / "AlbumCover.qml").is_file()
+    assert (REPOSITORY_ROOT / "modules" / "music" / "VinylDisc.qml").is_file()
+
+
+def test_the_lyrics_keep_their_width_while_the_album_changes_size() -> None:
+    """La letra no se reenvuelve al cambiar el tamaño del álbum."""
+    panel = panel_contents()
+    lyrics_card = panel.split("id: lyricsCard", 1)[1].split("id: lyricsList", 1)[0]
+
+    assert "anchors.leftMargin: Math.round(body.width * 0.5) + 12" in lyrics_card
+    assert "anchors.left: stage.right" not in lyrics_card
 
 
 def test_the_title_is_centered_under_the_album() -> None:

@@ -330,6 +330,17 @@ Item {
     }
     readonly property bool hasLyrics: hasSynced || lyricsText.length > 0
 
+    // ── Tamaño del álbum ────────────────────────────────────────────
+    // Con letra el álbum se queda pequeño a la izquierda; sin letra se
+    // hace grande y centrado. La mezcla se anima para que el cambio sea
+    // gradual: hay un solo álbum, que crece o se encoge, de modo que no
+    // queda el rastro de la carátula del tamaño anterior.
+    readonly property bool albumSmall: root.hasLyrics && !root.compact
+    property real albumMix: root.albumSmall ? 0 : 1
+    Behavior on albumMix {
+        NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
+    }
+
     // Posición para la letra: con palabras se interpola a cada fotograma
     // para que el relleno avance suave y no a saltos de 150 ms.
     readonly property real lyricsPos: hasWords ? smoothPos : displayPosition
@@ -539,18 +550,23 @@ Item {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: root.hasLyrics && !root.compact
-                    ? Math.round(body.width * 0.5)
-                    : body.width
+                width: body.width * (0.5 + 0.5 * root.albumMix)
 
-                Behavior on width {
-                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-                }
-
-                // Lado del álbum cuadrado. El conjunto álbum+vinilo mide ~1.44 × lado.
-                readonly property real coverSize: Math.max(90,
-                    Math.min(stage.height - 62, (stage.width - 8) / 1.44))
-                readonly property real vinylSize: coverSize * 0.92
+                // Tamaño del álbum en cada modo. Son valores fijos: el decode
+                // de la portada no puede depender de un tamaño que se anima,
+                // o la imagen se vuelve a decodificar en cada fotograma y la
+                // carátula parpadea al cambiar de tamaño.
+                readonly property real smallCoverSize: Math.max(90,
+                    Math.min(stage.height - 62, (body.width * 0.5 - 8) / 1.44))
+                readonly property real fullCoverSize: Math.max(90,
+                    Math.min(stage.height - 62, (body.width - 8) / 1.44))
+                // Tamaño en uso: interpola entre los dos mientras se mezclan.
+                readonly property real coverSize: stage.smallCoverSize
+                    + (stage.fullCoverSize - stage.smallCoverSize) * root.albumMix
+                // Decode de la carátula: fijo. Si dependiera del tamaño que
+                // se anima, la imagen se volvería a decodificar en cada
+                // fotograma y la carátula parpadearía al cambiar de tamaño.
+                readonly property int coverDecodeSize: 512
 
                 Item {
                     id: stageContent
@@ -569,7 +585,13 @@ Item {
 
                         // Pausado: el vinilo se esconde tras el álbum y el álbum se
                         // centra; al reproducir, el vinilo sale y el álbum se mueve.
-                        readonly property real shift: root.playing ? 0 : stage.coverSize * 0.22
+                        // Se anima por separado del tamaño para que el cambio de
+                        // modo no lo desplace a destiempo.
+                        property real shiftAmount: root.playing ? 0 : 1
+                        Behavior on shiftAmount {
+                            NumberAnimation { duration: 480; easing.type: Easing.OutCubic }
+                        }
+                        readonly property real shift: shiftAmount * stage.coverSize * 0.22
 
                         // Rueda sobre el álbum: cambia entre reproductores. Va en
                         // este bloque y no en la imagen para que también funcione
@@ -593,148 +615,35 @@ Item {
                             }
                         }
 
-                        // Vinilo: detrás del álbum, sobresale por la derecha
+                        // ── Álbum: vinilo detrás y carátula delante ──────
+                        // Un solo álbum que crece o se encoge con la
+                        // mezcla: al haber una sola carátula no queda el
+                        // halo de la versión anterior.
                         Item {
-                            id: vinyl
-                            width: stage.vinylSize
-                            height: stage.vinylSize
-                            x: discs.shift + (root.playing
-                                ? stage.coverSize * 0.98 - width / 2
-                                : (stage.coverSize - width) / 2)
-                            y: (stage.coverSize - height) / 2
-
-                            Behavior on x {
-                                NumberAnimation { duration: 480; easing.type: Easing.OutCubic }
-                            }
-
-                            // Cuerpo del disco: se pinta una sola vez y gira como textura.
-                            // El brillo cónico (dos destellos) es asimétrico a propósito:
-                            // así el giro se nota aunque el centro quede tapado por el álbum.
-                            Canvas {
-                                id: vinylBody
-                                anchors.fill: parent
-                                onWidthChanged: requestPaint()
-
-                                onPaint: {
-                                    const ctx = getContext("2d");
-                                    ctx.reset();
-                                    const w = width, c = w / 2, r = c - 1;
-                                    const full = 2 * Math.PI;
-
-                                    ctx.fillStyle = "#141414";
-                                    ctx.beginPath();
-                                    ctx.arc(c, c, r, 0, full);
-                                    ctx.fill();
-
-                                    const g = ctx.createConicalGradient(c, c, 0);
-                                    g.addColorStop(0.00, "rgba(255,255,255,0)");
-                                    g.addColorStop(0.05, "rgba(255,255,255,0.22)");
-                                    g.addColorStop(0.13, "rgba(255,255,255,0)");
-                                    g.addColorStop(0.50, "rgba(255,255,255,0)");
-                                    g.addColorStop(0.55, "rgba(255,255,255,0.15)");
-                                    g.addColorStop(0.63, "rgba(255,255,255,0)");
-                                    g.addColorStop(1.00, "rgba(255,255,255,0)");
-                                    ctx.fillStyle = g;
-                                    ctx.beginPath();
-                                    ctx.arc(c, c, r, 0, full);
-                                    ctx.fill();
-
-                                    // Surcos
-                                    ctx.lineWidth = 1;
-                                    ctx.strokeStyle = "rgba(255,255,255,0.08)";
-                                    for (let k = 0; k < 6; ++k) {
-                                        ctx.beginPath();
-                                        ctx.arc(c, c, r * (0.94 - k * 0.075), 0, full);
-                                        ctx.stroke();
-                                    }
-
-                                    ctx.strokeStyle = "#2e2e2e";
-                                    ctx.beginPath();
-                                    ctx.arc(c, c, r, 0, full);
-                                    ctx.stroke();
-                                }
-                            }
-
-                            // Etiqueta: la carátula recortada en círculo (gira con el disco)
-                            ClippingRectangle {
-                                id: vinylLabel
-                                anchors.centerIn: parent
-                                width: vinyl.width * 0.46
-                                height: width
-                                radius: width / 2
-                                color: Theme.m3Primary
-
-                                CrossfadeImage {
-                                    anchors.fill: parent
-                                    source: root.artUrl
-                                    decodeSize: 128
-                                    onFailed: url => root.artFailed(url)
-                                }
-                            }
-
-                            // Anillo oscuro alrededor de la etiqueta y agujero central
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: vinylLabel.width + 4
-                                height: width
-                                radius: width / 2
-                                color: "transparent"
-                                border.width: 2
-                                border.color: "#141414"
-                            }
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: 8
-                                height: 8
-                                radius: 4
-                                color: Theme.surface
-                                border.width: 1
-                                border.color: "#141414"
-                            }
-
-                            // Giro continuo; se detiene sin saltos al pausar
-                            FrameAnimation {
-                                running: root.playing
-                                onTriggered: vinyl.rotation = (vinyl.rotation + frameTime * 36) % 360
-                            }
-                        }
-
-                        // Álbum, encima del vinilo
-                        ClippingRectangle {
-                            id: coverBox
+                            id: album
                             x: discs.shift
-
-                            Behavior on x {
-                                NumberAnimation { duration: 480; easing.type: Easing.OutCubic }
-                            }
-
+                            y: 0
                             width: stage.coverSize
                             height: stage.coverSize
-                            radius: 14
-                            color: Theme.m3SurfaceContainerLow
-                            border.width: 1
-                            border.color: Theme.m3OutlineVariant
+                            // Velo suave durante el cambio: el álbum se
+                            // funde en vez de estirarse de golpe.
+                            opacity: 1 - 0.1 * Math.sin(Math.PI * root.albumMix)
 
-                            CrossfadeImage {
-                                id: coverImage
-                                anchors.fill: parent
-                                source: root.coverSource
-                                // Decodifica solo al tamaño que se pinta: el
-                                // arte nativo de 3000 px costaba ~36 MB por
-                                // carátula. 512 de tope cubre cualquier stage.
-                                decodeSize: Math.min(512,
-                                    Math.max(128, Math.ceil(stage.coverSize)))
+                            // Vinilo: detrás del álbum, sobresale por la derecha
+                            VinylDisc {
+                                coverSize: stage.coverSize
+                                out: root.playing ? 1 : 0
+                                artUrl: root.artUrl
+                                playing: root.playing
                                 onFailed: url => root.artFailed(url)
                             }
 
-                            Text {
-                                anchors.centerIn: parent
-                                visible: !coverImage.hasImage
-                                text: "♪"
-                                color: Theme.textDim
-                                font.family: Theme.fontUI
-                                font.pixelSize: 40
+                            // Álbum, encima del vinilo
+                            AlbumCover {
+                                coverSize: stage.coverSize
+                                decodeSize: stage.coverDecodeSize
+                                artSource: root.coverSource
+                                onFailed: url => root.artFailed(url)
                             }
                         }
 
@@ -824,11 +733,13 @@ Item {
             }
 
             // Letra (oculta si no existe). Sin tarjeta: flota sobre el fondo
-            // ambiental como en el diseño del modo normal.
+            // ambiental como en el diseño del modo normal. Ocupa siempre la
+            // mitad derecha: si su ancho siguiera al escenario, el texto se
+            // reenvolvería mientras el álbum cambia de tamaño.
             Rectangle {
                 id: lyricsCard
-                anchors.left: stage.right
-                anchors.leftMargin: 12
+                anchors.left: parent.left
+                anchors.leftMargin: Math.round(body.width * 0.5) + 12
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom

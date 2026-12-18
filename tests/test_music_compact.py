@@ -28,7 +28,7 @@ def test_the_cover_falls_back_to_the_profile_picture() -> None:
     assert "profile.avatarSource" in panel
     assert "root.coverSource" in panel
     # El cover pinta la fuente de reserva, no la carátula pelada.
-    assert "source: root.coverSource" in panel
+    assert "artSource: root.coverSource" in panel
 
 
 def test_the_settings_file_exists() -> None:
@@ -221,7 +221,7 @@ def test_the_panel_keeps_the_album_visible_in_compact_mode() -> None:
     panel = contents(MUSIC_PANEL)
 
     assert "id: discs" in panel
-    assert "id: vinyl" in panel
+    assert "VinylDisc {" in panel
 
 
 def test_the_album_toggles_playback_on_click() -> None:

@@ -124,6 +124,5 @@ def test_the_wheel_handler_is_not_inside_the_cover_image() -> None:
     """
     panel = contents(MUSIC_PANEL)
 
-    image_block = panel.split("id: coverImage", 1)[1].split("id: coverBox", 1)[0]
-    assert "WheelHandler" not in image_block
-    assert "WheelHandler" in panel.split("id: discs", 1)[1].split("id: vinyl", 1)[0]
+    assert "WheelHandler" in panel.split("id: discs", 1)[1].split("id: album", 1)[0]
+    assert "WheelHandler" not in panel.split("id: album", 1)[1]
