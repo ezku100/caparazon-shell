@@ -440,6 +440,10 @@ def test_the_normal_tiles_are_small_rectangles() -> None:
     assert "Theme.chip" in contents
     assert "property string stateText" in contents
     assert "signal activated()" in contents
+    # Icono y textos comparten el mismo eje: los Text con margen lateral
+    # también se centran, si no quedan corridos a la izquierda.
+    assert contents.count("anchors.horizontalCenter: parent.horizontalCenter") >= 3
+    assert "horizontalAlignment: Text.AlignHCenter" in contents
 
 
 def test_the_panel_uses_the_small_tiles_for_the_ones_without_a_dropdown() -> None:
@@ -861,15 +865,33 @@ def test_the_hero_shows_a_daily_quote() -> None:
     assert "height: 124" in contents
     assert "function phraseFor(date)" in phrases
     for text in (
+        "Code Geass",
+        "Naruto",
+        "Anohana",
+        "Golden Time",
+        "Toradora!",
+        "Clockwork Planet",
+        "Clannad",
         "Fairy Tail",
         "Shigatsu wa Kimi no Uso",
         "Kiznaiver",
         "Plastic Memories",
         "No tienes que conocer el mañana. ¡Por eso podemos darlo todo hoy!",
         "Gracias por existir",
+        "El mundo no cambiará solo con palabras bonitas",
+        "Nunca me retracto de mis palabras. ¡Ese es mi camino ninja!",
+        "Tengo miedo. No quiero estar sola",
         "Espero que algún día vuelvas a reunirte con la persona que tanto aprecias",
     ):
         assert text in phrases
+    assert phrases.count("        quote: ") == 48
+    # Barajado por ciclos: sin repetir hasta agotar las 48 frases.
+    assert "function rawOrder(cycle)" in phrases
+    assert "function orderForCycle(cycle)" in phrases
+    assert "function makeRandom(seed)" in phrases
+    assert "var day = dayNumber(date)" in phrases
+    assert "var cycle = Math.floor(day / count)" in phrases
+    assert "orderForCycle(cycle)[position]" in phrases
     assert "reading" not in phrases
     assert "meaning" not in phrases
     assert "themes" not in phrases

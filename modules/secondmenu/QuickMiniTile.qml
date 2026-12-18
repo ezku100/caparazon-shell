@@ -91,6 +91,7 @@ Rectangle {
 
         Text {
             id: titleText
+            anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width - 8
             text: root.title
             color: root.textColor
@@ -103,6 +104,7 @@ Rectangle {
 
         Text {
             visible: root.stateText.length > 0
+            anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width - 6
             text: root.stateText
             color: root.stateColor
