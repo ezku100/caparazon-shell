@@ -63,12 +63,37 @@ def test_cover_and_ambient_crossfade_on_track_change() -> None:
     assert "source: root.coverSource" in panel
     assert "CrossfadeImage {" in ambient
     assert "panelLoader.item.ambientSource" in ambient
-    assert "backSource" in fade
-    assert "frontImage.enter = 1" in fade
-    assert "Behavior on enter" in fade
     assert "scale: 1.06 - 0.06 * enter" in fade
     assert "property int duration: 480" in fade
     assert "duration: 520" in ambient
+
+
+def test_the_cover_keeps_the_old_art_until_the_new_one_is_ready() -> None:
+    """La carátula no se queda en negro al cambiar de pista.
+
+    El componente tiene dos lienzos: el frontal, con el arte actual, y el de
+    atrás, que carga el siguiente. El frontal no se vacía hasta que el arte
+    nuevo entra, así que nunca hay un hueco entre las dos carátulas.
+    """
+    fade = (
+        REPOSITORY_ROOT / "modules" / "music" / "CrossfadeImage.qml"
+    ).read_text(encoding="utf-8")
+
+    # Dos lienzos con papeles que se intercambian.
+    assert "property Image front: imageA" in fade
+    assert "property Image back: imageB" in fade
+    assert "function swap()" in fade
+    assert "back.source = url" in fade
+    # El arte viejo no se recarga: se suelta al terminar la mezcla.
+    assert 'back.source = ""' in fade
+    assert "backSource" not in fade
+    # El lienzo que entra sólo se dibuja cuando ya tiene la imagen.
+    assert "visible: status === Image.Ready" in fade
+    assert "property real enter: 0" in fade
+    assert "opacity: enter" in fade
+    # Y entra por encima del actual para que la mezcla se vea.
+    assert "z: cf.back === imageA ? 1 : 0" in fade
+    assert "z: cf.back === imageB ? 1 : 0" in fade
 
 
 def test_the_lyrics_float_without_a_card_and_highlight_the_current_line() -> None:
