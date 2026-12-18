@@ -127,6 +127,11 @@ Item {
         ? root.artUrl
         : profile.avatarSource
 
+    // El fondo ambiental lo pinta SecondMenu en la tarjeta completa: este
+    // panel sólo ocupa el área de contenido y antes el efecto se cortaba.
+    readonly property string ambientSource: root.coverSource
+    readonly property bool ambientActive: !root.compact
+
     // Si una carátula no carga, se pasa a la siguiente.
     function artFailed(url) {
         if (String(url || "") !== root.artUrl)
@@ -547,10 +552,11 @@ Item {
                     Math.min(stage.height - 62, (stage.width - 8) / 1.44))
                 readonly property real vinylSize: coverSize * 0.92
 
-                Column {
+                Item {
                     id: stageContent
                     anchors.centerIn: parent
-                    spacing: 12
+                    width: discs.width
+                    height: metaColumn.y + metaColumn.height
                     visible: !(root.compact && root.visualizer === "retro")
                     opacity: 0.15 + 0.85 * root.switchPhase
                     scale: 0.97 + 0.03 * root.switchPhase
@@ -658,20 +664,11 @@ Item {
                                 radius: width / 2
                                 color: Theme.m3Primary
 
-                                Image {
+                                CrossfadeImage {
                                     anchors.fill: parent
                                     source: root.artUrl
-                                    sourceSize.width: 128
-                                    sourceSize.height: 128
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    cache: false
-                                    visible: status === Image.Ready && root.artUrl !== ""
-
-                                    onStatusChanged: {
-                                        if (status === Image.Error)
-                                            root.artFailed(source);
-                                    }
+                                    decodeSize: 128
+                                    onFailed: url => root.artFailed(url)
                                 }
                             }
 
@@ -719,32 +716,21 @@ Item {
                             border.width: 1
                             border.color: Theme.m3OutlineVariant
 
-                            Image {
+                            CrossfadeImage {
                                 id: coverImage
                                 anchors.fill: parent
                                 source: root.coverSource
                                 // Decodifica solo al tamaño que se pinta: el
                                 // arte nativo de 3000 px costaba ~36 MB por
                                 // carátula. 512 de tope cubre cualquier stage.
-                                sourceSize.width: Math.min(512,
+                                decodeSize: Math.min(512,
                                     Math.max(128, Math.ceil(stage.coverSize)))
-                                sourceSize.height: Math.min(512,
-                                    Math.max(128, Math.ceil(stage.coverSize)))
-                                fillMode: Image.PreserveAspectCrop
-                                smooth: true
-                                asynchronous: true
-                                cache: false
-                                visible: status === Image.Ready
-
-                                onStatusChanged: {
-                                    if (status === Image.Error)
-                                        root.artFailed(source);
-                                }
+                                onFailed: url => root.artFailed(url)
                             }
 
                             Text {
                                 anchors.centerIn: parent
-                                visible: !coverImage.visible
+                                visible: !coverImage.hasImage
                                 text: "♪"
                                 color: Theme.textDim
                                 font.family: Theme.fontUI
@@ -765,10 +751,18 @@ Item {
                         }
                     }
 
-                    // Título y artista (cambio de reproductor en la esquina inferior)
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: Math.min(stage.width - 16, 360)
+                    // Título y artista centrados bajo el álbum (no bajo el
+                    // vinilo, que sobresale por la derecha).
+                    Column {
+                        id: metaColumn
+                        readonly property real coverCenter: (stage.width - discs.width) / 2
+                            + discs.shift + stage.coverSize / 2
+                        readonly property real maxWidth: Math.min(360,
+                            stage.width - 16,
+                            2 * Math.min(coverCenter, stage.width - coverCenter))
+                        x: coverCenter - (stage.width - discs.width) / 2 - width / 2
+                        y: discs.height + 10
+                        width: maxWidth
                         spacing: 4
 
                         Text {
@@ -776,39 +770,36 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             text: root.trackTitle
                             color: Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 15
-                            font.weight: Font.DemiBold
+                            font.family: Theme.fontSerif
+                            font.pixelSize: 18
+                            font.weight: Font.Bold
                             elide: Text.ElideRight
                         }
-                    }
 
-                    // Artista
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: root.trackArtist
-                            + (root.rawAlbum ? "  ·  " + root.rawAlbum : "")
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: root.trackArtist
+                                + (root.rawAlbum ? "  ·  " + root.rawAlbum : "")
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                        }
 
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        visible: !root.compact && root.hasPlayer && !root.hasLyrics
-                        text: lyricsService.status === "loading" ? "Buscando letra…"
-                            : lyricsService.status === "error" ? "No se pudo consultar la letra"
-                            : lyricsService.status === "empty" ? "Sin letra en LRCLIB"
-                            : ""
-                        color: Theme.textDim
-                        opacity: 0.7
-                        font.family: Theme.fontUI
-                        font.pixelSize: 10
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            visible: !root.compact && root.hasPlayer && !root.hasLyrics
+                            text: lyricsService.status === "loading" ? "Buscando letra…"
+                                : lyricsService.status === "error" ? "No se pudo consultar la letra"
+                                : lyricsService.status === "empty" ? "Sin letra en LRCLIB"
+                                : ""
+                            color: Theme.textDim
+                            opacity: 0.7
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                        }
                     }
                 }
 
@@ -832,7 +823,8 @@ Item {
                 }
             }
 
-            // Letra (oculta si no existe)
+            // Letra (oculta si no existe). Sin tarjeta: flota sobre el fondo
+            // ambiental como en el diseño del modo normal.
             Rectangle {
                 id: lyricsCard
                 anchors.left: stage.right
@@ -841,7 +833,7 @@ Item {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 radius: 16
-                color: Theme.chip
+                color: "transparent"
                 clip: true
                 opacity: root.hasLyrics ? 1 : 0
                 visible: opacity > 0 && !root.compact
@@ -878,115 +870,156 @@ Item {
 
                         readonly property bool current: index === root.currentLine
                         readonly property int distance: Math.abs(index - Math.max(0, root.currentLine))
-                        // Solo la línea activa construye sus palabras (ahorra memoria).
-                        readonly property bool karaoke: current && modelData.words.length > 0
+                        // Desenfoque según la lejanía a la línea activa: al
+                        // cambiar de verso las líneas entran y salen de foco.
+                        readonly property real blurAmount: Math.min(0.85,
+                            lineItem.distance * 0.24)
+                        // 1 en la línea activa: mezcla el texto atenuado con
+                        // el resaltado sin que ninguno desaparezca del todo.
+                        property real focusAmount: current ? 1 : 0
+                        Behavior on focusAmount {
+                            NumberAnimation {
+                                duration: 240
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        readonly property real dimOpacity: Math.max(0.3,
+                            0.72 - lineItem.distance * 0.14)
+                        readonly property bool wordSynced: modelData.words.length > 0
 
                         width: ListView.view.width
-                        height: Math.max(lineText.implicitHeight,
+                        height: Math.max(dimText.implicitHeight,
+                                         currentText.visible ? currentText.implicitHeight : 0,
                                          wordsLoader.item ? wordsLoader.height : 0) + 12
+                        Behavior on height {
+                            NumberAnimation {
+                                duration: 240
+                                easing.type: Easing.OutCubic
+                            }
+                        }
 
                         FontMetrics {
                             id: fm
                             font.family: Theme.fontUI
-                            font.pixelSize: 14
+                            font.pixelSize: 20
                             font.weight: Font.Bold
                         }
 
-                        // Texto base: da la altura y es la letra de las líneas inactivas.
-                        Text {
-                            id: lineText
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.leftMargin: 30
-                            anchors.rightMargin: 30
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: lineItem.modelData.text.length > 0 ? lineItem.modelData.text : "♪"
-                            wrapMode: Text.WordWrap
-                            horizontalAlignment: root.hasWords ? Text.AlignLeft : Text.AlignHCenter
-                            font.family: Theme.fontUI
-                            font.pixelSize: 14
-                            font.weight: lineItem.current ? Font.Bold : Font.Normal
-                            color: lineItem.current ? Theme.m3Primary : Theme.text
-                            opacity: lineItem.karaoke ? 0
-                                : (lineItem.current ? 1 : Math.max(0.2, 0.62 - lineItem.distance * 0.12))
+                        Item {
+                            id: lineFade
+                            anchors.fill: parent
 
-                            Behavior on color { ColorAnimation { duration: 200 } }
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
-                        }
+                            // Difuminado en todas las líneas; el blur se anima
+                            // al cambiar de verso.
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                blurEnabled: true
+                                blur: lineItem.blurAmount
+                                blurMax: 18
+                                saturation: 1.0
 
-                        // Línea activa con palabras: relleno progresivo
-                        Loader {
-                            id: wordsLoader
-                            active: lineItem.karaoke
-                            anchors.left: parent.left
-                            anchors.leftMargin: 30
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            sourceComponent: Flow {
-                                width: lineItem.width - 60
-
-                                Repeater {
-                                    model: lineItem.modelData.words
-
-                                    delegate: Item {
-                                        id: seg
-                                        required property var modelData
-
-                                        readonly property real p: Math.max(0, Math.min(1,
-                                            (root.lyricsPos - modelData.t) / (modelData.e - modelData.t)))
-
-                                        width: dim.implicitWidth + (modelData.space ? fm.advanceWidth(" ") : 0)
-                                        height: dim.implicitHeight
-
-                                        Text {
-                                            id: dim
-                                            text: seg.modelData.text
-                                            color: Theme.text
-                                            opacity: 0.45
-                                            font.family: Theme.fontUI
-                                            font.pixelSize: 14
-                                            font.weight: Font.Bold
-                                        }
-
-                                        Item {
-                                            width: dim.implicitWidth * seg.p
-                                            height: parent.height
-                                            clip: true
-
-                                            Text {
-                                                text: seg.modelData.text
-                                                color: Theme.m3Primary
-                                                font.family: Theme.fontUI
-                                                font.pixelSize: 14
-                                                font.weight: Font.Bold
-                                            }
-                                        }
+                                Behavior on blur {
+                                    NumberAnimation {
+                                        duration: 280
+                                        easing.type: Easing.OutCubic
                                     }
                                 }
                             }
-                        }
 
-                        // Notas a los lados: marcan la línea activa
-                        Repeater {
-                            model: 2
-                            delegate: Text {
-                                required property int index
+                            // Texto atenuado: queda debajo durante el cruce.
+                            Text {
+                                id: dimText
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: 22
+                                anchors.rightMargin: 22
                                 anchors.verticalCenter: parent.verticalCenter
-                                anchors.left: index === 0 ? parent.left : undefined
-                                anchors.right: index === 1 ? parent.right : undefined
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
-                                text: "♪"
-                                color: Theme.m3Primary
+                                text: lineItem.modelData.text.length > 0
+                                    ? lineItem.modelData.text : "♪"
+                                wrapMode: Text.WordWrap
+                                horizontalAlignment: Text.AlignHCenter
                                 font.family: Theme.fontUI
-                                font.pixelSize: 16
-                                font.weight: Font.Bold
-                                opacity: lineItem.current ? 1 : 0
-                                scale: lineItem.current ? 1 : 0.6
+                                font.pixelSize: 13
+                                font.weight: Font.Normal
+                                color: Theme.textDim
+                                opacity: lineItem.dimOpacity
+                                    * (1 - lineItem.focusAmount)
+                            }
 
-                                Behavior on opacity { NumberAnimation { duration: 220 } }
-                                Behavior on scale {
-                                    NumberAnimation { duration: 220; easing.type: Easing.OutBack }
+                            // Texto resaltado: se mezcla encima al tomar foco.
+                            Text {
+                                id: currentText
+                                visible: lineItem.current
+                                    || lineItem.focusAmount > 0.001
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: 22
+                                anchors.rightMargin: 22
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: lineItem.modelData.text.length > 0
+                                    ? lineItem.modelData.text : "♪"
+                                wrapMode: Text.WordWrap
+                                horizontalAlignment: Text.AlignHCenter
+                                font.family: Theme.fontUI
+                                font.pixelSize: 20
+                                font.weight: Font.Bold
+                                color: Theme.text
+                                opacity: lineItem.wordSynced ? 0
+                                    : lineItem.focusAmount
+                            }
+
+                            // Línea activa con palabras: relleno progresivo
+                            Loader {
+                                id: wordsLoader
+                                active: lineItem.wordSynced
+                                    && (lineItem.current
+                                        || lineItem.focusAmount > 0.001)
+                                opacity: lineItem.focusAmount
+                                anchors.left: parent.left
+                                anchors.leftMargin: 22
+                                anchors.verticalCenter: parent.verticalCenter
+
+                                sourceComponent: Flow {
+                                    width: lineItem.width - 44
+
+                                    Repeater {
+                                        model: lineItem.modelData.words
+
+                                        delegate: Item {
+                                            id: seg
+                                            required property var modelData
+
+                                            readonly property real p: Math.max(0, Math.min(1,
+                                                (root.lyricsPos - modelData.t) / (modelData.e - modelData.t)))
+
+                                            width: dim.implicitWidth + (modelData.space ? fm.advanceWidth(" ") : 0)
+                                            height: dim.implicitHeight
+
+                                            Text {
+                                                id: dim
+                                                text: seg.modelData.text
+                                                color: Theme.textDim
+                                                opacity: 0.7
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 20
+                                                font.weight: Font.Bold
+                                            }
+
+                                            Item {
+                                                width: dim.implicitWidth * seg.p
+                                                height: parent.height
+                                                clip: true
+
+                                                Text {
+                                                    text: seg.modelData.text
+                                                    color: Theme.text
+                                                    font.family: Theme.fontUI
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.Bold
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1030,237 +1063,235 @@ Item {
             }
         }
 
-        // ── Progreso + controles ──────────────────────────────────────
+        // ── Progreso + controles en una sola fila ─────────────────────
         Rectangle {
             id: controlsCard
             width: layout.width
-            height: 100
-            radius: 16
-            color: Theme.chip
+            height: 72
+            radius: 24
+            // Misma transparencia que las tarjetas sobre el héroe de Ajustes
+            // rápidos, un poco más ligera: deja respirar el fondo ambiental.
+            color: Qt.alpha(Theme.chip, 0.72)
             visible: !root.compact
 
-            Column {
+            Row {
+                id: controlsRow
                 anchors.fill: parent
-                anchors.margins: 12
-                spacing: 6
+                anchors.leftMargin: 20
+                anchors.rightMargin: 16
+                spacing: 12
+
+                Text {
+                    id: timeLeft
+                    width: 36
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.formatTime(seek.dragging && root.hasLength
+                        ? seek.dragRatio * root.player.length
+                        : root.displayPosition)
+                    color: Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 10
+                }
 
                 // Barra de progreso con seek
-                Row {
-                    id: progressRow
-                    width: parent.width
-                    height: 22
-                    spacing: 10
+                Item {
+                    id: seek
+                    width: Math.max(40, controlsRow.width - timeLeft.width
+                        - timeRight.width - controls.width
+                        - 3 * controlsRow.spacing)
+                    height: parent.height
+                    anchors.verticalCenter: parent.verticalCenter
 
-                    Text {
-                        id: timeLeft
-                        width: 38
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.formatTime(seek.dragging && root.hasLength
-                            ? seek.dragRatio * root.player.length
-                            : root.displayPosition)
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 10
-                    }
+                    property bool dragging: false
+                    property real dragRatio: 0
+                    readonly property real shown: dragging ? dragRatio : root.progress
+                    readonly property bool engaged: seekArea.containsMouse || dragging
 
+                    // Onda tipo M3: la parte reproducida ondula (se aplana al
+                    // pausar) y la restante es una línea recta.
                     Item {
-                        id: seek
-                        width: progressRow.width - 2 * 38 - 2 * progressRow.spacing
-                        height: parent.height
-                        anchors.verticalCenter: parent.verticalCenter
+                        id: track
+                        anchors.fill: parent
 
-                        property bool dragging: false
-                        property real dragRatio: 0
-                        readonly property real shown: dragging ? dragRatio : root.progress
-                        readonly property bool engaged: seekArea.containsMouse || dragging
+                        property real phase: 0
+                        property real amp: root.playing ? 1 : 0
+                        readonly property color played: Theme.m3Primary
+                        readonly property color rest: Theme.m3OutlineVariant
 
-                        // Onda tipo M3: la parte reproducida ondula (se aplana al
-                        // pausar) y la restante es una línea recta.
-                        Item {
-                            id: track
+                        Behavior on amp {
+                            NumberAnimation { duration: 350; easing.type: Easing.OutCubic }
+                        }
+
+                        onAmpChanged: wave.requestPaint()
+                        onPlayedChanged: wave.requestPaint()
+                        onRestChanged: wave.requestPaint()
+
+                        // ~30 fps, solo mientras suena y el panel se ve
+                        FrameAnimation {
+                            id: tick
+                            running: root.playing && root.visible
+                            property int skip: 0
+                            onTriggered: {
+                                track.phase += frameTime * 3.2;
+                                skip = (skip + 1) % 2;
+                                if (skip === 0) wave.requestPaint();
+                            }
+                        }
+
+                        Connections {
+                            target: seek
+                            function onShownChanged() { wave.requestPaint(); }
+                        }
+
+                        Canvas {
+                            id: wave
                             anchors.fill: parent
 
-                            property real phase: 0
-                            property real amp: root.playing ? 1 : 0
-                            readonly property color played: Theme.m3Primary
-                            readonly property color rest: Theme.m3OutlineVariant
+                            onWidthChanged: requestPaint()
 
-                            Behavior on amp {
-                                NumberAnimation { duration: 350; easing.type: Easing.OutCubic }
-                            }
+                            onPaint: {
+                                const ctx = getContext("2d");
+                                ctx.reset();
+                                const w = width, h = height, mid = h / 2;
+                                const xp = Math.max(0, Math.min(w, w * seek.shown));
+                                const A = 3.2 * track.amp;
+                                const lambda = 20;
+                                ctx.lineCap = "round";
+                                ctx.lineJoin = "round";
 
-                            onAmpChanged: wave.requestPaint()
-                            onPlayedChanged: wave.requestPaint()
-                            onRestChanged: wave.requestPaint()
+                                // Resto: línea recta
+                                ctx.strokeStyle = track.rest;
+                                ctx.lineWidth = 3;
+                                ctx.beginPath();
+                                ctx.moveTo(xp, mid);
+                                ctx.lineTo(w - 1.5, mid);
+                                ctx.stroke();
 
-                            // ~30 fps, solo mientras suena y el panel se ve
-                            FrameAnimation {
-                                id: tick
-                                running: root.playing && root.visible
-                                property int skip: 0
-                                onTriggered: {
-                                    track.phase += frameTime * 3.2;
-                                    skip = (skip + 1) % 2;
-                                    if (skip === 0) wave.requestPaint();
-                                }
-                            }
-
-                            Connections {
-                                target: seek
-                                function onShownChanged() { wave.requestPaint(); }
-                            }
-
-                            Canvas {
-                                id: wave
-                                anchors.fill: parent
-
-                                onWidthChanged: requestPaint()
-
-                                onPaint: {
-                                    const ctx = getContext("2d");
-                                    ctx.reset();
-                                    const w = width, h = height, mid = h / 2;
-                                    const xp = Math.max(0, Math.min(w, w * seek.shown));
-                                    const A = 3.2 * track.amp;
-                                    const lambda = 20;
-                                    ctx.lineCap = "round";
-                                    ctx.lineJoin = "round";
-
-                                    // Resto: línea recta
-                                    ctx.strokeStyle = track.rest;
-                                    ctx.lineWidth = 3;
+                                // Reproducido: onda
+                                if (xp > 0.5) {
+                                    ctx.strokeStyle = track.played;
+                                    ctx.lineWidth = 3.5;
                                     ctx.beginPath();
-                                    ctx.moveTo(xp, mid);
-                                    ctx.lineTo(w - 1.5, mid);
-                                    ctx.stroke();
-
-                                    // Reproducido: onda
-                                    if (xp > 0.5) {
-                                        ctx.strokeStyle = track.played;
-                                        ctx.lineWidth = 3.5;
-                                        ctx.beginPath();
-                                        for (let x = 1.5; x <= xp; x += 1.5) {
-                                            const env = Math.min(1, Math.max(0, (xp - x) / 14));
-                                            const y = mid + A * env
-                                                * Math.sin(x / lambda * 2 * Math.PI - track.phase);
-                                            if (x === 1.5) ctx.moveTo(x, y);
-                                            else ctx.lineTo(x, y);
-                                        }
-                                        ctx.lineTo(xp, mid);
-                                        ctx.stroke();
+                                    for (let x = 1.5; x <= xp; x += 1.5) {
+                                        const env = Math.min(1, Math.max(0, (xp - x) / 14));
+                                        const y = mid + A * env
+                                            * Math.sin(x / lambda * 2 * Math.PI - track.phase);
+                                        if (x === 1.5) ctx.moveTo(x, y);
+                                        else ctx.lineTo(x, y);
                                     }
+                                    ctx.lineTo(xp, mid);
+                                    ctx.stroke();
                                 }
                             }
-                        }
-
-                        // Cursor en forma de píldora vertical
-                        Rectangle {
-                            width: 4
-                            height: seek.engaged ? 20 : 16
-                            radius: 2
-                            color: Theme.m3Primary
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Math.max(0, Math.min(seek.width - width,
-                                seek.width * seek.shown - width / 2))
-
-                            Behavior on height {
-                                NumberAnimation { duration: 100 }
-                            }
-                        }
-
-                        MouseArea {
-                            id: seekArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: root.canSeek
-                            cursorShape: Qt.PointingHandCursor
-
-                            function ratioAt(x) {
-                                return Math.max(0, Math.min(1, x / width));
-                            }
-
-                            onPressed: mouse => {
-                                seek.dragging = true;
-                                seek.dragRatio = ratioAt(mouse.x);
-                            }
-                            onPositionChanged: mouse => {
-                                if (pressed) seek.dragRatio = ratioAt(mouse.x);
-                            }
-                            onReleased: mouse => {
-                                seek.dragRatio = ratioAt(mouse.x);
-                                root.seekTo(seek.dragRatio);
-                                seek.dragging = false;
-                            }
-                            onCanceled: seek.dragging = false
                         }
                     }
 
-                    Text {
-                        width: 38
+                    // Cursor en forma de píldora vertical
+                    Rectangle {
+                        width: 4
+                        height: seek.engaged ? 20 : 16
+                        radius: 2
+                        color: Theme.m3Primary
                         anchors.verticalCenter: parent.verticalCenter
-                        horizontalAlignment: Text.AlignRight
-                        text: root.hasLength ? root.formatTime(root.player.length) : "--:--"
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 10
+                        x: Math.max(0, Math.min(seek.width - width,
+                            seek.width * seek.shown - width / 2))
+
+                        Behavior on height {
+                            NumberAnimation { duration: 100 }
+                        }
+                    }
+
+                    MouseArea {
+                        id: seekArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: root.canSeek
+                        cursorShape: Qt.PointingHandCursor
+
+                        function ratioAt(x) {
+                            return Math.max(0, Math.min(1, x / width));
+                        }
+
+                        onPressed: mouse => {
+                            seek.dragging = true;
+                            seek.dragRatio = ratioAt(mouse.x);
+                        }
+                        onPositionChanged: mouse => {
+                            if (pressed) seek.dragRatio = ratioAt(mouse.x);
+                        }
+                        onReleased: mouse => {
+                            seek.dragRatio = ratioAt(mouse.x);
+                            root.seekTo(seek.dragRatio);
+                            seek.dragging = false;
+                        }
+                        onCanceled: seek.dragging = false
                     }
                 }
 
+                Text {
+                    id: timeRight
+                    width: 36
+                    anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: Text.AlignRight
+                    text: root.hasLength ? root.formatTime(root.player.length) : "--:--"
+                    color: Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 10
+                }
+
                 // Botones
-                Item {
-                    width: parent.width
-                    height: 48
+                Row {
+                    id: controls
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
 
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 8
+                    MediaButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: "shuffle"
+                        diameter: 32
+                        iconSize: 16
+                        available: root.hasPlayer && root.player.shuffleSupported
+                        active: root.shuffleOn
+                        onClicked: root.toggleShuffle()
+                    }
 
-                        MediaButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            glyph: "shuffle"
-                            diameter: 36
-                            iconSize: 18
-                            available: root.hasPlayer && root.player.shuffleSupported
-                            active: root.shuffleOn
-                            onClicked: root.toggleShuffle()
-                        }
+                    MediaButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: "prev"
+                        diameter: 36
+                        iconSize: 18
+                        available: root.hasPlayer && root.player.canGoPrevious
+                        onClicked: root.player.previous()
+                    }
 
-                        MediaButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            glyph: "prev"
-                            diameter: 40
-                            available: root.hasPlayer && root.player.canGoPrevious
-                            onClicked: root.player.previous()
-                        }
+                    MediaButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: root.playing ? "pause" : "play"
+                        diameter: 44
+                        iconSize: 20
+                        filled: true
+                        available: root.hasPlayer && root.player.canTogglePlaying
+                        onClicked: root.player.togglePlaying()
+                    }
 
-                        MediaButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            glyph: root.playing ? "pause" : "play"
-                            diameter: 48
-                            iconSize: 22
-                            filled: true
-                            available: root.hasPlayer && root.player.canTogglePlaying
-                            onClicked: root.player.togglePlaying()
-                        }
+                    MediaButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: "next"
+                        diameter: 36
+                        iconSize: 18
+                        available: root.hasPlayer && root.player.canGoNext
+                        onClicked: root.player.next()
+                    }
 
-                        MediaButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            glyph: "next"
-                            diameter: 40
-                            available: root.hasPlayer && root.player.canGoNext
-                            onClicked: root.player.next()
-                        }
-
-                        MediaButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            glyph: "repeat"
-                            badge: root.loopTrack ? "1" : ""
-                            diameter: 36
-                            iconSize: 18
-                            available: root.loopSupported
-                            active: root.loopOn
-                            onClicked: root.cycleLoop()
-                        }
+                    MediaButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: "repeat"
+                        badge: root.loopTrack ? "1" : ""
+                        diameter: 32
+                        iconSize: 16
+                        available: root.loopSupported
+                        active: root.loopOn
+                        onClicked: root.cycleLoop()
                     }
                 }
             }

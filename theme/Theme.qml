@@ -109,6 +109,7 @@ QtObject {
 
     // ── Tipografía ───────────────────────────────────────────────────────
     readonly property string fontUI:   "Noto Sans Display"
+    readonly property string fontSerif: "Noto Serif"
     readonly property string fontJP:   "Noto Sans CJK JP"
     readonly property int fontPx:      13
 }

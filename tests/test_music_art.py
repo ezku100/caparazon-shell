@@ -89,7 +89,10 @@ def test_the_music_panel_advances_when_an_image_fails() -> None:
     panel = contents(MUSIC_PANEL)
 
     assert "root.artIndex += 1" in panel
-    assert "Image.Error" in panel
+    assert "onFailed: url => root.artFailed(url)" in panel
+    assert "Image.Error" in (MUSIC_PANEL.parents[1] / "music" / "CrossfadeImage.qml").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_the_music_panel_does_not_rely_only_on_track_art_url() -> None:

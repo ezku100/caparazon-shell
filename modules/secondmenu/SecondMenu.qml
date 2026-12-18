@@ -224,6 +224,80 @@ PanelWindow {
             visible: false
         }
 
+        // ── Fondo ambiental de Música ──────────────────────────────────
+        // Vive en la tarjeta, no en MusicPanel: el panel sólo ocupa el
+        // área de contenido y el fondo se cortaba en el rail y los
+        // márgenes. Se recorta al radio de la tarjeta y se desvanece al
+        // cambiar de categoría o al entrar al modo compacto.
+        ClippingRectangle {
+            id: musicAmbient
+            anchors.fill: parent
+            radius: 24
+            color: "transparent"
+            opacity: root.category === "musica"
+                && panelLoader.item
+                && panelLoader.item.ambientActive ? 1 : 0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: root.animOpen
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            // El fundido cruzado evita que el fondo salte de golpe al
+            // cambiar de pista; se desenfoca ya compuesto.
+            CrossfadeImage {
+                id: musicAmbientImage
+                anchors.fill: parent
+                anchors.margins: -80
+                source: root.category === "musica" && panelLoader.item
+                    ? panelLoader.item.ambientSource : ""
+                decodeSize: 320
+                duration: 520
+                opacity: Theme.lightSurface ? 0.14 : 0.55
+                layer.enabled: musicAmbient.opacity > 0
+                layer.effect: MultiEffect {
+                    blurEnabled: true
+                    blur: 1.0
+                    blurMax: 110
+                    saturation: 0.35
+                }
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop {
+                        position: 0.0
+                        color: Qt.alpha(Theme.surface,
+                            Theme.lightSurface ? 0.0 : 0.12)
+                    }
+                    GradientStop {
+                        position: 0.42
+                        color: Qt.alpha(Theme.surface,
+                            Theme.lightSurface ? 0.55 : 0.28)
+                    }
+                    GradientStop {
+                        position: 1.0
+                        color: Qt.alpha(Theme.surface,
+                            Theme.lightSurface ? 1.0 : 0.92)
+                    }
+                }
+            }
+        }
+
+        // El borde de la tarjeta queda encima del fondo ambiental.
+        Rectangle {
+            anchors.fill: parent
+            radius: 24
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.m3OutlineVariant
+            opacity: musicAmbient.opacity
+        }
+
         // Evita que un clic en el fondo de la tarjeta cierre el menú.
         MouseArea {
             anchors.fill: parent
