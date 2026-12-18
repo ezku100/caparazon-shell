@@ -157,10 +157,12 @@ def test_the_session_tile_shares_the_grid() -> None:
 def test_the_clock_uses_a_twelve_hour_format() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    # Apilado: hora y minutos salen de formatos separados en 12 horas, con
-    # el indicador A.M./P.M. al lado.
-    assert 'toString(clock.date, "hh")' in contents
-    assert 'toString(clock.date, "mm")' in contents
+    # Hora y minutos se calculan en 12 horas: "hh" de Qt sin ap daría 24 h.
+    assert "clock.date.getHours() % 12" in contents
+    assert "hour === 0 ? 12 : hour" in contents
+    assert "clock.date.getMinutes()" in contents
+    assert "text: root.clockHourText" in contents
+    assert "text: root.clockMinuteText" in contents
     assert 'toString(clock.date, "ap")' in contents
     assert '"hh:mm AP"' not in contents
 
@@ -398,8 +400,8 @@ def test_the_user_card_carries_the_hour_the_date_and_the_greeting() -> None:
     assert "radius: 28" in contents
     assert "Greeting.greeting(clock.date.getHours())" in contents
     assert "Theme.fontJP" in contents
-    assert 'toString(clock.date, "hh")' in contents
-    assert 'toString(clock.date, "mm")' in contents
+    assert "text: root.clockHourText" in contents
+    assert "text: root.clockMinuteText" in contents
     assert 'toString(clock.date, "ap")' in contents
     assert 'toString(clock.date, "dddd")' in contents
     assert 'toString(clock.date, "d MMM yyyy")' in contents

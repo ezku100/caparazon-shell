@@ -11,6 +11,8 @@ Item {
     id: root
 
     property var model: null
+    // Estado global de la shell para el botón "No molestar".
+    property var quickState: null
 
     // El panel de la categoría Calendario pone su propio título (el
     // conmutador Notificaciones/Eventos), así que aquí puede ocultarse.
@@ -19,6 +21,13 @@ Item {
     signal notificationActivated(string entry)
 
     readonly property int count: model ? model.count : 0
+    readonly property int maxCollapsed: 2
+    readonly property bool hasMore: root.count > root.maxCollapsed
+    readonly property int hiddenCount: Math.max(0, root.count - root.maxCollapsed)
+    readonly property bool doNotDisturb: root.quickState
+        ? root.quickState.doNotDisturb : false
+
+    property bool expanded: false
 
     function relativeStamp(stamp) {
         const diff = Math.max(0, Date.now() - Number(stamp || 0));
@@ -33,86 +42,243 @@ Item {
         return Math.floor(hours / 24) + " d";
     }
 
+    function toggleDoNotDisturb() {
+        if (!root.quickState)
+            return;
+        root.quickState.doNotDisturb = !root.quickState.doNotDisturb;
+    }
+
     Rectangle {
         anchors.fill: parent
         radius: 16
         color: Theme.chip
     }
 
-    Column {
+    Item {
         id: content
         anchors.fill: parent
-        anchors.margins: 12
-        spacing: 8
+        anchors.margins: 14
 
         Item {
             id: titleRow
-            width: parent.width
-            height: 14
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 22
 
-                Text {
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: root.showTitle
-                    text: "Notificaciones"
+            Text {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.showTitle
+                text: "Notificaciones"
                 color: Theme.text
                 font.family: Theme.fontUI
-                font.pixelSize: 12
+                font.pixelSize: 13
                 font.weight: Font.DemiBold
             }
 
-            Item {
-                id: clearButton
+            Rectangle {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: clearLabel.width + 12
-                height: 16
                 visible: root.count > 0
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 8
-                    color: clearHover.hovered ? Theme.chipHover : "transparent"
-                }
+                width: 22
+                height: 22
+                radius: 11
+                color: Theme.chipHover
 
                 Text {
-                    id: clearLabel
                     anchors.centerIn: parent
-                    text: "Limpiar"
-                    color: Theme.textDim
+                    text: root.count
+                    color: Theme.text
                     font.family: Theme.fontUI
-                    font.pixelSize: 9
+                    font.pixelSize: 10
                     font.weight: Font.DemiBold
-                }
-
-                HoverHandler {
-                    id: clearHover
-                    cursorShape: Qt.PointingHandCursor
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton
-                    onClicked: {
-                        if (root.model)
-                            root.model.clear();
-                    }
                 }
             }
         }
 
         Item {
+            id: actionRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 34
+
+            Row {
+                anchors.fill: parent
+                spacing: 8
+
+                Rectangle {
+                    id: dndButton
+                    width: (parent.width - parent.spacing) / 2
+                    height: parent.height
+                    radius: 12
+                    color: root.doNotDisturb
+                        ? Theme.m3Primary
+                        : (dndHover.hovered
+                            ? Theme.chipHover
+                            : Qt.alpha(Theme.chipHover, 0.72))
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.durFast
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        IconImage {
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitSize: 14
+                            source: IconResolver.firstOf([
+                                "notification-disabled", "do-not-disturb"
+                            ])
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                colorization: 1.0
+                                colorizationColor: root.doNotDisturb
+                                    ? Theme.m3OnPrimary : Theme.text
+                            }
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "No molestar"
+                            color: root.doNotDisturb ? Theme.m3OnPrimary : Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    HoverHandler {
+                        id: dndHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton
+                        onClicked: root.toggleDoNotDisturb()
+                    }
+                }
+
+                Rectangle {
+                    id: clearButton
+                    width: (parent.width - parent.spacing) / 2
+                    height: parent.height
+                    radius: 12
+                    color: clearHover.hovered
+                        ? Theme.chipHover
+                        : Qt.alpha(Theme.chipHover, 0.72)
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        IconImage {
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitSize: 14
+                            source: IconResolver.firstOf([
+                                "edit-clear", "user-trash", "edit-delete"
+                            ])
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                colorization: 1.0
+                                colorizationColor: Theme.text
+                            }
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Limpiar"
+                            color: Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    HoverHandler {
+                        id: clearHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton
+                        onClicked: {
+                            if (root.model)
+                                root.model.clear();
+                            root.expanded = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            id: expandRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: actionRow.top
+            anchors.bottomMargin: 8
+            visible: root.hasMore
+            height: root.hasMore ? 28 : 0
+            radius: 12
+            color: expandHover.hovered
+                ? Theme.chipHover
+                : Qt.alpha(Theme.chipHover, 0.72)
+
+            Text {
+                anchors.centerIn: parent
+                text: root.expanded
+                    ? "Ver menos"
+                    : "Ver " + root.hiddenCount + " más"
+                color: Theme.textDim
+                font.family: Theme.fontUI
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+            }
+
+            HoverHandler {
+                id: expandHover
+                cursorShape: Qt.PointingHandCursor
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton
+                onClicked: root.expanded = !root.expanded
+            }
+        }
+
+        Item {
             id: listArea
-            width: parent.width
-            height: content.height - titleRow.height - content.spacing
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: titleRow.bottom
+            anchors.topMargin: 8
+            anchors.bottom: root.hasMore ? expandRow.top : actionRow.top
+            anchors.bottomMargin: 8
 
             ListView {
                 id: list
-                anchors.fill: parent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: root.expanded || !root.hasMore
+                    ? listArea.height
+                    : Math.min(listArea.height,
+                        root.maxCollapsed * 60 + (root.maxCollapsed - 1) * 8)
                 model: root.model
                 clip: true
-                spacing: 10
+                spacing: 8
                 boundsBehavior: Flickable.StopAtBounds
+                interactive: root.expanded || !root.hasMore
 
                 delegate: Item {
                     id: entryItem
@@ -122,79 +288,114 @@ Item {
                             ? "" : String(desktopEntry)
 
                     width: list.width
-                    height: 40
+                    height: 60
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 8
+                        radius: 12
                         color: entryHover.hovered && entryItem.desktopEntryId.length > 0
-                            ? Theme.chipHover : "transparent"
+                            ? Theme.chipHover : Qt.alpha(Theme.chipHover, 0.72)
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Theme.durFast
+                                easing.type: Easing.OutCubic
+                            }
+                        }
                     }
 
-                    Row {
-                        id: entry
-                        anchors.fill: parent
+                    Rectangle {
+                        id: appIconTile
+                        anchors.left: parent.left
                         anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 38
+                        height: 38
+                        radius: 10
+                        color: Qt.alpha(Theme.m3Primary, 0.24)
 
                         Image {
-                            anchors.top: parent.top
-                            anchors.topMargin: 1
-                            width: 16
-                            height: 16
+                            id: appIconImage
+                            anchors.centerIn: parent
+                            width: 20
+                            height: 20
                             source: IconResolver.resolved(appIcon)
+                            sourceSize.width: 40
+                            sourceSize.height: 40
                             fillMode: Image.PreserveAspectFit
-                            visible: source !== ""
+                            asynchronous: true
+                            visible: source !== "" && status === Image.Ready
                         }
 
-                        Column {
-                            width: entry.width - 24
-                            spacing: 1
+                        Text {
+                            anchors.centerIn: parent
+                            visible: !appIconImage.visible
+                            text: (appName.length > 0 ? appName
+                                : (summary.length > 0 ? summary : "?"))
+                                .charAt(0).toUpperCase()
+                            color: Theme.m3Primary
+                            font.family: Theme.fontUI
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                        }
+                    }
 
-                            Item {
-                                width: parent.width
-                                height: 13
+                    Column {
+                        anchors.left: appIconTile.right
+                        anchors.leftMargin: 9
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 1
 
-                                Text {
-                                    width: parent.width - 34
-                                    text: appName.length > 0 ? appName : "Sistema"
-                                    color: Theme.textDim
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 9
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-
-                                Text {
-                                    anchors.right: parent.right
-                                    text: root.relativeStamp(stamp)
-                                    color: Theme.textDim
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 9
-                                }
-                            }
+                        Item {
+                            width: parent.width
+                            height: 13
 
                             Text {
-                                width: parent.width
-                                text: summary.length > 0 ? summary : body
-                                color: Theme.text
-                                font.family: Theme.fontUI
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
-                                maximumLineCount: 1
-                            }
-
-                            Text {
-                                width: parent.width
-                                visible: summary.length > 0 && body.length > 0
-                                text: body
+                                anchors.left: parent.left
+                                anchors.right: stampText.left
+                                anchors.rightMargin: 6
+                                text: appName.length > 0 ? appName : "Sistema"
                                 color: Theme.textDim
                                 font.family: Theme.fontUI
-                                font.pixelSize: 10
+                                font.pixelSize: 8
+                                font.weight: Font.Medium
                                 elide: Text.ElideRight
-                                maximumLineCount: 1
                             }
+
+                            Text {
+                                id: stampText
+                                anchors.right: parent.right
+                                text: root.relativeStamp(stamp)
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 8
+                            }
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: summary.length > 0
+                                ? summary
+                                : (body.length > 0 ? body : "Notificación")
+                            color: Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                        }
+
+                        Text {
+                            width: parent.width
+                            visible: summary.length > 0 && body.length > 0
+                            text: body
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 9
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
                         }
                     }
 
@@ -213,13 +414,41 @@ Item {
                 }
             }
 
-            Text {
+            Column {
                 anchors.centerIn: parent
                 visible: root.count === 0
-                text: "Sin notificaciones"
-                color: Theme.textDim
-                font.family: Theme.fontUI
-                font.pixelSize: 11
+                spacing: 6
+
+                IconImage {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    implicitSize: 30
+                    source: IconResolver.firstOf([
+                        "notifications", "preferences-desktop-notification"
+                    ])
+                    opacity: 0.45
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        colorization: 1.0
+                        colorizationColor: Theme.textDim
+                    }
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "Sin notificaciones"
+                    color: Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 11
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "Todo al día"
+                    color: Theme.textDim
+                    opacity: 0.7
+                    font.family: Theme.fontUI
+                    font.pixelSize: 9
+                }
             }
         }
     }

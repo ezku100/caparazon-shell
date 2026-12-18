@@ -49,6 +49,16 @@ Item {
     signal powerRequested()
 
     readonly property var clockLocale: Qt.locale("es_MX")
+    // Reloj siempre en 12 horas: "hh" de Qt sin ap devuelve 24 horas.
+    readonly property string clockHourText: {
+        const hour = clock.date.getHours() % 12;
+        const hour12 = hour === 0 ? 12 : hour;
+        return hour12 < 10 ? "0" + hour12 : "" + hour12;
+    }
+    readonly property string clockMinuteText: {
+        const minute = clock.date.getMinutes();
+        return minute < 10 ? "0" + minute : "" + minute;
+    }
 
     // ── Tarjeta de calendario / anillos ───────────────────────────────
     // Un clic en la tarjeta alterna entre la semana actual y los anillos
@@ -1394,7 +1404,7 @@ Item {
 
                                 Text {
                                     id: clockHours
-                                    text: root.clockLocale.toString(clock.date, "hh")
+                                    text: root.clockHourText
                                     color: Theme.text
                                     font.family: Theme.fontUI
                                     font.pixelSize: 56
@@ -1403,7 +1413,7 @@ Item {
 
                                 Text {
                                     id: clockMinutes
-                                    text: root.clockLocale.toString(clock.date, "mm")
+                                    text: root.clockMinuteText
                                     color: Theme.m3Primary
                                     font.family: Theme.fontUI
                                     font.pixelSize: 56

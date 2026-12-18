@@ -8,6 +8,9 @@ Item {
     id: root
 
     property var events: []
+    // Dentro de otra tarjeta (la vista de Eventos del calendario) se oculta
+    // el fondo propio para no duplicar el marco.
+    property bool showCard: true
 
     readonly property string emptyLabel: "Sin eventos este día"
     readonly property int count: root.events ? root.events.length : 0
@@ -16,15 +19,16 @@ Item {
         anchors.fill: parent
         radius: 16
         color: Theme.chip
+        visible: root.showCard
     }
 
     ListView {
         id: list
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        anchors.topMargin: 12
-        anchors.bottomMargin: 12
+        anchors.leftMargin: root.showCard ? 12 : 0
+        anchors.rightMargin: root.showCard ? 12 : 0
+        anchors.topMargin: root.showCard ? 12 : 0
+        anchors.bottomMargin: root.showCard ? 12 : 0
         model: root.events
         clip: true
         spacing: 10

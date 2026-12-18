@@ -354,6 +354,7 @@ PanelWindow {
                 CalendarPanel {
                     anchors.fill: parent
                     notificationHistory: root.notificationHistory
+                    quickState: root.quickState
                     onNotificationActivated: root.openNotificationApp(entry)
                     onOverlayChanged: (open) => root.overlayOpen = open
                 }

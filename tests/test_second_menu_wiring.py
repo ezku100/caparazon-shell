@@ -114,8 +114,38 @@ def test_the_configs_category_uses_the_menu_kanji() -> None:
 
 
 def test_header_shows_the_current_temperature() -> None:
-    """La temperatura actual se muestra junto al reloj."""
-    assert "Math.round(weather.temperature)" in contents(CALENDAR_PANEL)
+    """La temperatura actual se muestra en la píldora junto al reloj."""
+    panel = contents(CALENDAR_PANEL)
+    assert "Math.round(weather.temperature)" in panel
+    assert "weatherPill" in panel
+    assert "weatherByDay" in panel
+    assert "weather.iconFor(cellItem.forecast" in panel
+    # Reloj de 12 horas también en la categoría Calendario.
+    assert "clock.date.getHours() % 12" in panel
+    assert "text: root.clockTime" in panel
+    assert 'toString(clock.date, "hh:mm")' not in panel
+
+
+def test_calendar_receives_the_global_quick_state() -> None:
+    """La categoría Calendario puede activar No molestar desde su pie."""
+    menu = contents(SECOND_MENU)
+    component = menu[menu.index("id: calendarComponent"):
+                     menu.index("id: musicComponent")]
+    assert "quickState: root.quickState" in component
+    assert "quickState: root.quickState" in contents(CALENDAR_PANEL)
+    history = contents(NOTIFICATION_HISTORY)
+    assert 'text: "No molestar"' in history
+    assert "root.quickState.doNotDisturb" in history
+    assert "root.model.clear()" in history
+
+
+def test_notifications_collapse_into_a_see_more_button() -> None:
+    """La tarjeta muestra dos avisos y pliega el resto con Ver N más."""
+    history = contents(NOTIFICATION_HISTORY)
+    assert "maxCollapsed: 2" in history
+    assert "root.hiddenCount" in history
+    assert '"Ver " + root.hiddenCount + " más"' in history
+    assert '"Ver menos"' in history
 
 
 def test_openapp_script_is_executable() -> None:

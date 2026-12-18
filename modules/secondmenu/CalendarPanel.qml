@@ -1,17 +1,21 @@
 import Quickshell
 import Quickshell.Widgets
 import QtQuick
+import QtQuick.Effects
 import "../profile"
 import "../../theme"
 import "../icons"
 import "CalendarMath.js" as Cal
 
-// Categoría Calendario del menú secundario: perfil y sesión activa, historial
-// de notificaciones a la izquierda, calendario del mes y pronóstico semanal.
+// Categoría Calendario del menú secundario: mes con el clima integrado en
+// cada día a la izquierda; reloj, notificaciones/eventos y acciones a la
+// derecha.
 Item {
     id: root
 
     property var notificationHistory: null
+    // Estado global de la shell (no molestar, mantener despierto).
+    property var quickState: null
 
     property string view: "notifications"
     property var selectedDay: root.today()
@@ -31,12 +35,45 @@ Item {
     readonly property var grid: Cal.monthGrid(root.viewYear, root.viewMonth)
     readonly property string monthLabel: Cal.monthLabel(root.viewYear, root.viewMonth)
 
+    // Pronóstico indexado por "AAAA-MM-DD" para pintarlo dentro de las celdas.
+    readonly property var weatherByDay: {
+        const map = {};
+        for (let i = 0; i < weather.days.length; ++i) {
+            const day = weather.days[i];
+            if (day && day.date)
+                map[day.date] = day;
+        }
+        return map;
+    }
+
     readonly property string activityLabel: session.label.length > 0
         ? (session.systemWide ? "Sistema " : "Activo ") + session.label
         : ""
     readonly property string profileSubtitle:
         root.clockLocale.toString(clock.date, "dddd d 'de' MMMM")
         + (root.activityLabel.length > 0 ? "  ·  " + root.activityLabel : "")
+    readonly property string periodLabel: {
+        const raw = root.clockLocale.toString(clock.date, "ap")
+            .replace(/[^A-Za-z]/g, "").toUpperCase();
+        if (raw.length >= 2)
+            return raw.charAt(0) + "." + raw.charAt(1) + ".";
+        return raw;
+    }
+    readonly property string clockSubtitle: root.periodLabel
+        + (root.activityLabel.length > 0 ? " · " + root.activityLabel : "")
+    readonly property string clockTime: {
+        const hour = clock.date.getHours() % 12;
+        const hour12 = hour === 0 ? 12 : hour;
+        const minute = clock.date.getMinutes();
+        return (hour12 < 10 ? "0" : "") + hour12 + ":"
+            + (minute < 10 ? "0" : "") + minute;
+    }
+    readonly property string selectedDayLabel: {
+        const date = new Date(
+            root.selectedDay.year, root.selectedDay.month - 1,
+            root.selectedDay.day);
+        return root.clockLocale.toString(date, "dddd d 'de' MMMM");
+    }
 
     onViewYearChanged: root.updateRange()
     onViewMonthChanged: root.updateRange()
@@ -133,259 +170,131 @@ Item {
         id: calendar
     }
 
-    Column {
-        id: layout
+    Row {
+        id: mainLayout
         anchors.fill: parent
         spacing: 12
 
-        // ── Cabecera: perfil + actividad, reloj grande ────────────────
-        Item {
-            id: header
-            width: layout.width
-            height: 56
-
-            ClippingRectangle {
-                id: avatarBox
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 48
-                height: 48
-                radius: 24
-                color: Theme.m3Primary
-
-                Image {
-                    id: avatarImage
-                    anchors.fill: parent
-                    source: profile.avatarSource
-                    fillMode: Image.PreserveAspectCrop
-                    visible: profile.avatarSource.length > 0 && status === Image.Ready
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    visible: profile.avatarSource.length === 0 || avatarImage.status !== Image.Ready
-                    text: (profile.userName || "?").charAt(0).toUpperCase()
-                    color: Theme.m3OnPrimary
-                    font.family: Theme.fontUI
-                    font.pixelSize: 20
-                    font.weight: Font.DemiBold
-                }
-            }
+        // ── Calendario del mes con pronóstico en cada día ─────────────
+        Rectangle {
+            id: calendarCard
+            width: mainLayout.width - rightColumn.width - mainLayout.spacing
+            height: mainLayout.height
+            radius: Theme.radius
+            color: Theme.chip
 
             Column {
-                anchors.left: avatarBox.right
-                anchors.leftMargin: 11
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 1
-
-                Text {
-                    text: profile.userName
-                    color: Theme.text
-                    font.family: Theme.fontUI
-                    font.pixelSize: 14
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    text: root.profileSubtitle
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 11
-                }
-            }
-
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                id: calendarInner
+                anchors.fill: parent
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                anchors.topMargin: 14
+                anchors.bottomMargin: 14
                 spacing: 8
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.clockLocale.toString(clock.date, "hh:mm AP")
-                    color: Theme.text
-                    font.family: Theme.fontUI
-                    font.pixelSize: 44
-                    font.weight: Font.Light
-                }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: weather.ready
-                    text: isNaN(weather.temperature)
-                        ? "" : Math.round(weather.temperature) + "°C"
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 20
-                    font.weight: Font.Light
-                }
-            }
-        }
-
-        // ── Cuerpo: notificaciones | calendario ───────────────────────
-        Row {
-            id: body
-            width: layout.width
-            height: layout.height - header.height - weekly.height - 2 * layout.spacing
-            spacing: 12
-
-            Column {
-                id: sideColumn
-                width: 208
-                height: parent.height
-                spacing: 6
-
                 Item {
-                    id: switchRow
+                    id: monthHeader
                     width: parent.width
-                    height: 24
+                    height: 30
 
-                    Row {
-                        anchors.fill: parent
-                        spacing: 4
+                    // El badge G abre el diálogo de calendarios enlazados.
+                    Rectangle {
+                        id: googleBadge
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: "transparent"
+                        border.width: 1
+                        border.color: calendar.linked ? "#4285F4" : Theme.m3OutlineVariant
 
-                        Repeater {
-                            model: [
-                                { key: "notifications", label: "Notificaciones" },
-                                { key: "events", label: "Eventos" }
-                            ]
+                        Text {
+                            anchors.centerIn: parent
+                            text: "G"
+                            color: calendar.linked ? "#4285F4" : Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
 
-                            delegate: Item {
-                                id: viewButton
-                                required property var modelData
-                                readonly property bool active: root.view === modelData.key
-                                width: (switchRow.width - 4) / 2
-                                height: switchRow.height
+                        HoverHandler {
+                            cursorShape: Qt.PointingHandCursor
+                        }
 
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: 8
-                                    color: viewButton.active
-                                        ? Theme.m3Primary
-                                        : (viewHover.hovered ? Theme.chipHover : "transparent")
-                                }
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: viewButton.modelData.label
-                                    color: viewButton.active ? Theme.m3OnPrimary : Theme.textDim
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 10
-                                    font.weight: viewButton.active ? Font.DemiBold : Font.Normal
-                                }
-
-                                HoverHandler {
-                                    id: viewHover
-                                    cursorShape: Qt.PointingHandCursor
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    acceptedButtons: Qt.LeftButton
-                                    onClicked: root.setView(viewButton.modelData.key)
-                                }
-                            }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.openLinkDialog()
                         }
                     }
-                }
 
-                Text {
-                    id: eventsHint
-                    width: parent.width
-                    visible: root.view === "events" && !calendar.linked
-                    text: "Vincula un calendario con el botón G"
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 9
-                    elide: Text.ElideRight
-                }
+                    Row {
+                        anchors.left: googleBadge.right
+                        anchors.leftMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 5
 
-                NotificationHistory {
-                    width: parent.width
-                    height: root.view === "notifications"
-                        ? parent.height - switchRow.height - sideColumn.spacing
-                        : 0
-                    visible: root.view === "notifications"
-                    model: root.notificationHistory
-                    showTitle: false
-                    onNotificationActivated: root.notificationActivated(entry)
-                }
+                        Text {
+                            text: Cal.monthName(root.viewMonth)
+                            color: Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 17
+                            font.weight: Font.DemiBold
+                        }
 
-                DayEvents {
-                    width: parent.width
-                    height: root.view === "events"
-                        ? sideColumn.height - switchRow.height - sideColumn.spacing
-                            - (eventsHint.visible
-                                ? eventsHint.height + sideColumn.spacing : 0)
-                        : 0
-                    visible: root.view === "events"
-                    events: calendar.eventsForDay(root.selectedKey)
-                }
-            }
+                        Text {
+                            text: root.viewYear
+                            color: Theme.m3Primary
+                            font.family: Theme.fontUI
+                            font.pixelSize: 17
+                            font.weight: Font.DemiBold
+                        }
+                    }
 
-            Rectangle {
-                id: calendarCard
-                width: body.width - 220
-                height: parent.height
-                radius: 16
-                color: Theme.chip
-
-                Column {
-                    id: inner
-                    width: calendarCard.width - 28
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
-
-                    Item {
-                        id: monthHeader
-                        width: parent.width
-                        height: 26
+                    Row {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 3
 
                         Rectangle {
-                            id: googleBadge
-                            anchors.left: parent.left
+                            id: todayButton
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 22
-                            height: 22
-                            radius: 11
-                            color: "transparent"
-                            border.width: 1
-                            border.color: calendar.linked ? "#4285F4" : Theme.m3OutlineVariant
+                            width: 44
+                            height: 24
+                            radius: 12
+                            color: todayHover.hovered
+                                ? Theme.chipHover
+                                : Qt.alpha(Theme.chipHover, 0.7)
 
                             Text {
                                 anchors.centerIn: parent
-                                text: "G"
-                                color: calendar.linked ? "#4285F4" : Theme.textDim
+                                text: "Hoy"
+                                color: Theme.text
                                 font.family: Theme.fontUI
-                                font.pixelSize: 12
+                                font.pixelSize: 10
                                 font.weight: Font.DemiBold
+                            }
+
+                            HoverHandler {
+                                id: todayHover
+                                cursorShape: Qt.PointingHandCursor
                             }
 
                             MouseArea {
                                 anchors.fill: parent
-                                onClicked: root.openLinkDialog()
+                                onClicked: root.resetToToday()
                             }
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.monthLabel
-                            color: Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 13
-                            font.weight: Font.DemiBold
                         }
 
                         Item {
                             id: prevButton
-                            anchors.right: nextButton.left
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 26
-                            height: 26
+                            width: 24
+                            height: 24
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 13
+                                radius: 12
                                 color: prevHover.hovered ? Theme.chipHover : "transparent"
                             }
 
@@ -411,14 +320,13 @@ Item {
 
                         Item {
                             id: nextButton
-                            anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 26
-                            height: 26
+                            width: 24
+                            height: 24
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 13
+                                radius: 12
                                 color: nextHover.hovered ? Theme.chipHover : "transparent"
                             }
 
@@ -442,41 +350,51 @@ Item {
                             }
                         }
                     }
+                }
 
-                    Item {
-                        id: weekdayRow
-                        width: parent.width
-                        height: 16
+                Item {
+                    id: weekdayRow
+                    width: parent.width
+                    height: 16
 
-                        Row {
-                            anchors.fill: parent
+                    Row {
+                        anchors.fill: parent
 
-                            Repeater {
-                                model: Cal.WEEKDAY_LABELS
+                        Repeater {
+                            model: Cal.WEEKDAY_LABELS
 
-                                delegate: Text {
-                                    width: weekdayRow.width / 7
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: modelData
-                                    color: Theme.textDim
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 10
-                                    font.weight: Font.DemiBold
-                                }
+                            delegate: Text {
+                                width: weekdayRow.width / 7
+                                horizontalAlignment: Text.AlignHCenter
+                                text: modelData
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
                             }
                         }
                     }
+                }
+
+                Item {
+                    id: gridArea
+                    width: parent.width
+                    height: parent.height - monthHeader.height - weekdayRow.height
+                        - 2 * calendarInner.spacing
 
                     Column {
                         id: weeksColumn
-                        width: parent.width
-                        spacing: 2
+                        anchors.fill: parent
+                        spacing: 4
 
                         Repeater {
                             model: root.grid
 
                             delegate: Row {
+                                id: weekRow
                                 width: weeksColumn.width
+                                height: (weeksColumn.height
+                                    - 5 * weeksColumn.spacing) / 6
 
                                 Repeater {
                                     model: modelData
@@ -496,47 +414,70 @@ Item {
                                         property var colors: Cal.colorsForDay(
                                             calendar.byDay, cell.year, cell.month,
                                             cell.day, calendar.calendarIds())
+                                        property var forecast: root.weatherByDay[
+                                            Cal.dayKey(cell.year, cell.month, cell.day)]
+                                            || null
 
-                                        width: weeksColumn.width / 7
-                                        height: 32
+                                        width: weekRow.width / 7
+                                        height: weekRow.height
 
                                         Rectangle {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            anchors.top: parent.top
-                                            anchors.topMargin: 1
-                                            width: 22
-                                            height: 22
-                                            radius: 11
-                                            color: cellItem.today ? Theme.m3Primary : "transparent"
-                                            border.width: cellItem.selected && !cellItem.today ? 1 : 0
+                                            id: cellBackground
+                                            anchors.fill: parent
+                                            anchors.margins: 2
+                                            radius: 10
+                                            color: cellItem.selected
+                                                ? Theme.m3Primary
+                                                : (cellItem.today
+                                                    ? Qt.alpha(Theme.m3Primary, 0.18)
+                                                    : (cellHover.hovered
+                                                        && cellItem.cell.current
+                                                        ? Theme.chipHover
+                                                        : Qt.alpha(Theme.chipHover, 0.55)))
+                                            border.width: cellItem.today
+                                                && !cellItem.selected ? 1 : 0
                                             border.color: Theme.m3Primary
+                                            opacity: cellItem.cell.current ? 1 : 0.4
+
+                                            Behavior on color {
+                                                ColorAnimation {
+                                                    duration: Theme.durFast
+                                                    easing.type: Easing.OutCubic
+                                                }
+                                            }
+                                        }
+
+                                        HoverHandler {
+                                            id: cellHover
+                                            cursorShape: Qt.PointingHandCursor
                                         }
 
                                         Text {
-                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            anchors.left: parent.left
                                             anchors.top: parent.top
-                                            anchors.topMargin: 1
-                                            width: 22
-                                            height: 22
-                                            verticalAlignment: Text.AlignVCenter
-                                            horizontalAlignment: Text.AlignHCenter
+                                            anchors.leftMargin: 8
+                                            anchors.topMargin: 6
                                             text: cellItem.cell.day
-                                            color: cellItem.today
+                                            color: cellItem.selected
                                                 ? Theme.m3OnPrimary
-                                                : (cellItem.cell.current ? Theme.text : Theme.textDim)
-                                            opacity: cellItem.cell.current ? 1.0 : 0.45
+                                                : (cellItem.cell.current
+                                                    ? Theme.text : Theme.textDim)
                                             font.family: Theme.fontUI
-                                            font.pixelSize: 12
-                                            font.weight: cellItem.today
+                                            font.pixelSize: 11
+                                            font.weight: cellItem.today || cellItem.selected
                                                 ? Font.DemiBold : Font.Normal
                                         }
 
+                                        // Puntos de calendarios con eventos (tope 3).
                                         Row {
-                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            anchors.left: parent.left
                                             anchors.bottom: parent.bottom
-                                            anchors.bottomMargin: 1
+                                            anchors.leftMargin: 8
+                                            anchors.bottomMargin: 7
                                             spacing: 2
                                             visible: cellItem.colors.length > 0
+                                                && !(cellItem.selected && cellItem.width >= 46)
+                                            z: 2
 
                                             Repeater {
                                                 model: cellItem.colors.length > 3
@@ -549,6 +490,75 @@ Item {
                                                     radius: 2
                                                     color: modelData
                                                 }
+                                            }
+                                        }
+
+                                        // Etiqueta "Evento" sobre el día elegido.
+                                        Rectangle {
+                                            id: eventPill
+                                            visible: cellItem.colors.length > 0
+                                                && cellItem.selected
+                                                && cellItem.width >= 46
+                                            anchors.top: parent.top
+                                            anchors.right: parent.right
+                                            anchors.topMargin: 7
+                                            anchors.rightMargin: 6
+                                            height: 14
+                                            width: eventText.implicitWidth + 8
+                                            radius: 7
+                                            color: Qt.alpha(Theme.m3OnPrimary, 0.22)
+                                            z: 2
+
+                                            Text {
+                                                id: eventText
+                                                anchors.centerIn: parent
+                                                text: "Evento"
+                                                color: Theme.m3OnPrimary
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 7
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+
+                                        // Clima del día: icono y máxima.
+                                        Row {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            anchors.bottom: parent.bottom
+                                            anchors.bottomMargin: 6
+                                            spacing: 3
+                                            visible: cellItem.forecast !== null
+                                                && !isNaN(cellItem.forecast.max)
+                                            z: 2
+
+                                            IconImage {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                implicitSize: 13
+                                                source: IconResolver.firstOf([
+                                                    weather.iconFor(cellItem.forecast
+                                                        ? cellItem.forecast.code : -1),
+                                                    "weather-few-clouds"
+                                                ])
+                                                layer.enabled: true
+                                                layer.effect: MultiEffect {
+                                                    colorization: 1.0
+                                                    colorizationColor: cellItem.selected
+                                                        ? Theme.m3OnPrimary
+                                                        : (cellItem.cell.current
+                                                            ? Theme.text : Theme.textDim)
+                                                }
+                                            }
+
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: cellItem.forecast
+                                                    ? cellItem.forecast.max + "°" : ""
+                                                color: cellItem.selected
+                                                    ? Theme.m3OnPrimary
+                                                    : (cellItem.cell.current
+                                                        ? Theme.text : Theme.textDim)
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 9
+                                                font.weight: Font.Medium
                                             }
                                         }
 
@@ -568,67 +578,217 @@ Item {
             }
         }
 
-        // ── Pronóstico de la semana ───────────────────────────────────
-        Rectangle {
-            id: weekly
-            width: layout.width
-            height: 78
-            radius: 16
-            color: Theme.chip
+        // ── Columna derecha: reloj, notificaciones/eventos ────────────
+        Column {
+            id: rightColumn
+            width: Math.max(220, Math.min(280,
+                Math.round(mainLayout.width * 0.36)))
+            height: mainLayout.height
+            spacing: 10
 
-            Row {
-                id: weekRow
-                anchors.fill: parent
-                anchors.margins: 10
-                visible: weather.days.length > 0
+            Item {
+                id: clockHeader
+                width: parent.width
+                height: 74
 
-                Repeater {
-                    model: weather.days
+                Column {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 0
 
-                    delegate: Item {
-                        width: weekRow.width / 7
-                        height: weekRow.height
+                    Text {
+                        text: root.clockTime
+                        color: Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 46
+                        font.weight: Font.DemiBold
+                        lineHeight: 0.95
+                    }
 
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 2
+                    Text {
+                        text: root.clockSubtitle
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                        width: rightColumn.width - weatherPill.width - 8
+                    }
+                }
+
+                Rectangle {
+                    id: weatherPill
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.topMargin: 4
+                    visible: weather.ready
+                    width: weatherPillRow.width + 20
+                    height: 30
+                    radius: 15
+                    color: Theme.m3Primary
+
+                    Row {
+                        id: weatherPillRow
+                        anchors.centerIn: parent
+                        spacing: 5
+
+                        IconImage {
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitSize: 15
+                            source: IconResolver.firstOf([
+                                weather.iconFor(weather.code), "weather-few-clouds"
+                            ])
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                colorization: 1.0
+                                colorizationColor: Theme.m3OnPrimary
+                            }
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: isNaN(weather.temperature)
+                                ? "" : Math.round(weather.temperature) + "°C"
+                            color: Theme.m3OnPrimary
+                            font.family: Theme.fontUI
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                }
+            }
+
+            Item {
+                id: switchRow
+                width: parent.width
+                height: 28
+
+                Row {
+                    anchors.fill: parent
+                    spacing: 4
+
+                    Repeater {
+                        model: [
+                            { key: "notifications", label: "Notificaciones" },
+                            { key: "events", label: "Eventos" }
+                        ]
+
+                        delegate: Item {
+                            id: viewButton
+                            required property var modelData
+                            readonly property bool active: root.view === modelData.key
+                            width: (switchRow.width - 4) / 2
+                            height: switchRow.height
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 12
+                                color: viewButton.active
+                                    ? Theme.m3Primary
+                                    : (viewHover.hovered ? Theme.chipHover : Theme.chip)
+                            }
 
                             Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: modelData.weekday
-                                color: modelData.today ? Theme.m3Primary : Theme.textDim
+                                anchors.centerIn: parent
+                                text: viewButton.modelData.label
+                                color: viewButton.active
+                                    ? Theme.m3OnPrimary : Theme.textDim
                                 font.family: Theme.fontUI
                                 font.pixelSize: 10
-                                font.weight: modelData.today
+                                font.weight: viewButton.active
                                     ? Font.DemiBold : Font.Normal
                             }
 
-                            IconImage {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                implicitSize: 22
-                                source: IconResolver.firstOf(
-                                    [weather.iconFor(modelData.code), "weather-few-clouds"])
+                            HoverHandler {
+                                id: viewHover
+                                cursorShape: Qt.PointingHandCursor
                             }
 
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: modelData.max + "°C / " + modelData.min + "°C"
-                                color: Theme.textDim
-                                font.family: Theme.fontUI
-                                font.pixelSize: 10
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton
+                                onClicked: root.setView(viewButton.modelData.key)
                             }
                         }
                     }
                 }
             }
 
-            Text {
-                anchors.centerIn: parent
-                visible: weather.days.length === 0
-                text: "Sin datos del clima"
-                color: Theme.textDim
-                font.family: Theme.fontUI
-                font.pixelSize: 11
+            Item {
+                id: rightContent
+                width: parent.width
+                height: rightColumn.height - clockHeader.height - switchRow.height
+                    - 2 * rightColumn.spacing
+
+                NotificationHistory {
+                    anchors.fill: parent
+                    visible: root.view === "notifications"
+                    model: root.notificationHistory
+                    quickState: root.quickState
+                    showTitle: true
+                    onNotificationActivated: root.notificationActivated(entry)
+                }
+
+                Rectangle {
+                    id: eventsCard
+                    anchors.fill: parent
+                    visible: root.view === "events"
+                    radius: Theme.radius
+                    color: Theme.chip
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 8
+
+                        Item {
+                            id: eventsHeader
+                            width: parent.width
+                            height: 22
+
+                            Text {
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Eventos"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                            }
+
+                            Text {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width * 0.58
+                                horizontalAlignment: Text.AlignRight
+                                text: root.selectedDayLabel
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 9
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Text {
+                            id: eventsHint
+                            width: parent.width
+                            visible: !calendar.linked
+                            text: "Vincula un calendario con el botón G"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 9
+                            elide: Text.ElideRight
+                        }
+
+                        DayEvents {
+                            width: parent.width
+                            height: parent.height - eventsHeader.height
+                                - (eventsHint.visible
+                                    ? eventsHint.height + 8 : 0) - 8
+                            showCard: false
+                            events: calendar.eventsForDay(root.selectedKey)
+                        }
+                    }
+                }
             }
         }
     }
