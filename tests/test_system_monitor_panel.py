@@ -1,9 +1,10 @@
 """Categoría "Monitor del sistema" del menú secundario.
 
-El submenú tenía calendario y música. La nueva categoría muestra un gráfico
-grande con selector de métrica (CPU, RAM, GPU, Swap, red y temperatura) y se
-abre al pulsar los anillos del monitor en la barra. Cada anillo de la barra
-puede apagarse desde un botón propio.
+A la izquierda van seis tarjetas con valor y mini gráfica (CPU, RAM, GPU,
+Swap, red y temperatura); la elegida marca qué métrica se ve en el gráfico
+grande de la derecha, junto al modelo de CPU, el porcentaje actual, las
+estadísticas de la ventana y el botón "En la barra" para encender o apagar
+los anillos de la barra. Se abre al pulsar los anillos del monitor.
 """
 
 from __future__ import annotations
@@ -186,25 +187,63 @@ def test_the_bar_forwards_the_temperature_to_the_ring() -> None:
     assert "temperature: bar.resources ? bar.resources.temperature : 0" in contents
 
 
-def test_the_panel_header_keeps_its_height() -> None:
-    """La cabecera lleva altura explícita o colapsa a cero y no se dibuja."""
+def test_the_panel_lays_out_metric_cards_on_the_left_and_chart_on_the_right() -> None:
+    """Izquierda: seis tarjetas con mini gráfica; derecha: gráfico y stats."""
     contents = SYSTEM_PANEL.read_text(encoding="utf-8")
-    header = contents[contents.index("id: header"):contents.index("id: selector")]
 
-    assert "height: 22" in header
-    assert "Monitor del sistema" in header
+    assert "id: metricsColumn" in contents
+    assert "id: rightColumn" in contents
+    assert "id: chartCard" in contents
+    cards = contents[
+        contents.index("id: metricsColumn"):contents.index("id: rightColumn")
+    ]
+    assert "root.allSeries[tab.index]" in cards
+    assert "id: spark" in cards
+    assert "Shape.CurveRenderer" in cards
+    assert "spark.areaPath" in cards
+    assert "spark.linePath" in cards
+    assert "fillGradient: LinearGradient" in cards
 
 
-def test_the_metric_tabs_leave_room_inside_the_capsule() -> None:
-    """Las pestañas del selector dejan aire arriba y abajo."""
+def test_the_chart_header_shows_metric_model_and_big_value() -> None:
+    """La cabecera del gráfico lleva la métrica, el modelo y el valor grande."""
     contents = SYSTEM_PANEL.read_text(encoding="utf-8")
-    delegate = contents[
-        contents.index("delegate: Rectangle {"):contents.index("MouseArea {")
+    header = contents[
+        contents.index("id: chartHeader"):contents.index("id: chartArea")
     ]
 
-    assert "height: 52" in delegate
-    assert "height: 46" not in delegate
-    assert "spacing: 3" in delegate
+    assert "height: 72" in header
+    assert "text: root.metric.label" in header
+    assert "root.cpuModel" in header
+    assert "text: root.formatValue(root.currentValue)" in header
+    assert 'text: "En la barra"' in header
+
+
+def test_the_bar_button_opens_a_floating_meter_menu() -> None:
+    """El botón En la barra despliega el menú de anillos encendidos."""
+    contents = SYSTEM_PANEL.read_text(encoding="utf-8")
+
+    assert "property bool barMenuOpen: false" in contents
+    assert "root.barMenuOpen = !root.barMenuOpen" in contents
+    assert "Anillos en la barra" in contents
+    assert "onClicked: root.toggleMeter(meterToggle.modelData.key)" in contents
+    assert "onClicked: root.closeBarMenu()" in contents
+
+
+def test_the_cpu_model_is_read_once_and_forwarded() -> None:
+    """El servicio lee el modelo de /proc/cpuinfo y llega al panel."""
+    service = RESOURCE_SERVICE.read_text(encoding="utf-8")
+    menu = SECOND_MENU.read_text(encoding="utf-8")
+    bar = BAR.read_text(encoding="utf-8")
+    panel = SYSTEM_PANEL.read_text(encoding="utf-8")
+
+    assert 'property string cpuModel: ""' in service
+    assert "/proc/cpuinfo" in service
+    assert "function cleanCpuModel(raw)" in service
+    assert 'property string cpuModel: ""' in menu
+    assert "cpuModel: root.cpuModel" in menu
+    assert 'cpuModel: bar.resources ? bar.resources.cpuModel : ""' in bar
+    assert 'property string cpuModel: ""' in panel
 
 
 def test_the_second_menu_forwards_the_service_to_the_panel() -> None:
@@ -269,8 +308,11 @@ def test_the_shell_gives_the_service_to_the_bar() -> None:
 def test_the_grid_paints_behind_the_curve() -> None:
     """La cuadrícula se declara antes que la curva, así pinta por detrás."""
     contents = SYSTEM_PANEL.read_text(encoding="utf-8")
+    chart = contents[
+        contents.index("id: chartArea"):contents.index("id: axisLabels")
+    ]
 
-    grid = contents.index("Cuadrícula por detrás")
-    shape = contents.index("Shape {")
+    grid = chart.index("Cuadrícula por detrás")
+    shape = chart.index("Shape {")
 
     assert grid < shape

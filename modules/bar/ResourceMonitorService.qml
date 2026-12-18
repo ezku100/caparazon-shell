@@ -15,6 +15,8 @@ Item {
     property int network: 0
     property int temperature: 0
     property string powerProfile: "balanced"
+    // Modelo de CPU una sola vez al arrancar, para la cabecera del panel.
+    property string cpuModel: ""
 
     // Historial para los gráficos del panel: una muestra por segundo con los
     // últimos dos minutos.
@@ -29,6 +31,17 @@ Item {
 
     function clamp(value) {
         return Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+    }
+
+    // "AMD Ryzen 5 5600G with Radeon Graphics" -> "Ryzen 5 5600G".
+    function cleanCpuModel(raw) {
+        let name = String(raw || "").replace(/\s+/g, " ").trim();
+        if (name.length === 0)
+            return "";
+        name = name.replace(/^(AMD|Intel|ARM|Qualcomm)\s+/i, "");
+        name = name.replace(/\s+with\s+.*$/i, "");
+        name = name.replace(/\s+Processor$/i, "");
+        return name;
     }
 
     function pushSample(sample) {
@@ -88,6 +101,21 @@ Item {
         JsonAdapter {
             id: metersAdapter
             property var hidden: []
+        }
+    }
+
+    // Nombre comercial del procesador, leído una sola vez de /proc/cpuinfo.
+    Process {
+        id: cpuModelProc
+        running: true
+        command: [
+            "bash", "-c",
+            "awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.cpuModel = root.cleanCpuModel(String(text || ""));
+            }
         }
     }
 

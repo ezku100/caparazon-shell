@@ -884,6 +884,7 @@ PanelWindow {
             swapUsage: bar.swapUsage
             networkUsage: bar.networkUsage
             temperature: bar.resources ? bar.resources.temperature : 0
+            cpuModel: bar.resources ? bar.resources.cpuModel : ""
             metricSamples: bar.resources ? bar.resources.samples : []
             resources: bar.resources
             onPowerRequested: bar.openPowerMenu()

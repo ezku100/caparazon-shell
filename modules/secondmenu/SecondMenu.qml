@@ -34,6 +34,7 @@ PanelWindow {
     property int swapUsage: 0
     property int networkUsage: 0
     property int temperature: 0
+    property string cpuModel: ""
     property var metricSamples: []
     property var resources: null
 
@@ -378,6 +379,7 @@ PanelWindow {
                     swap: root.swapUsage
                     network: root.networkUsage
                     temperature: root.temperature
+                    cpuModel: root.cpuModel
                     samples: root.metricSamples
                     resources: root.resources
                 }
