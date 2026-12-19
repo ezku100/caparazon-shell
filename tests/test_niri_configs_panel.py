@@ -2,6 +2,7 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "NiriConfigsPanel.qml"
+SECOND_MENU = REPOSITORY_ROOT / "modules" / "secondmenu"
 
 
 def test_the_panel_follows_the_category_pattern() -> None:
@@ -16,11 +17,12 @@ def test_the_panel_follows_the_category_pattern() -> None:
     assert "id: body" in contents
 
 
-def test_the_panel_has_a_category_header() -> None:
+def test_the_panel_leaves_the_whole_height_for_the_board() -> None:
+    """Sin cabecera de categoría: el tablero empieza arriba y aprovecha el alto."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert 'text: "Niri configs"' in contents
-    assert "font.weight: Font.DemiBold" in contents
+    assert "id: header" not in contents
+    assert 'text: "Niri configs"' not in contents
 
 
 def test_the_panel_has_no_theme_sections() -> None:
@@ -29,42 +31,10 @@ def test_the_panel_has_no_theme_sections() -> None:
     assert "readonly property var sections: [" not in contents
     assert '{ key: "iconos", label: "Iconos" }' not in contents
     assert '{ key: "cursor", label: "Cursor" }' not in contents
-
-
-def test_the_panel_has_no_segmented_choice() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-
     assert "SegmentedChoice" not in contents
-    assert "options: root.sections" not in contents
-    assert "value: root.tab" not in contents
-
-
-def test_the_panel_resolves_no_section_to_a_component() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-
-    assert "function componentFor(key)" not in contents
-    assert "return cursorComponent" not in contents
-    assert "return iconComponent" not in contents
-
-
-def test_the_panel_has_no_default_tab() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-
-    assert 'property string tab: "iconos"' not in contents
-
-
-def test_the_panel_mounts_no_theme_panel() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-
     assert "IconThemePanel" not in contents
     assert "CursorThemePanel" not in contents
-
-
-def test_the_wrapper_has_no_custom_tabs() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-
-    assert "id: iconTab" not in contents
-    assert "id: cursorTab" not in contents
+    assert "AppThemePanel" not in contents
 
 
 def test_the_wrapper_does_not_talk_to_the_system() -> None:
@@ -72,71 +42,90 @@ def test_the_wrapper_does_not_talk_to_the_system() -> None:
 
     assert "Process" not in contents
     assert "caparazon-wm" not in contents
+    assert "FileView" not in contents
     assert ".config/niri" not in contents
+    assert "QtQuick.Controls" not in contents
+    assert "FloatingWindow" not in contents
 
 
-def test_the_panel_mounts_monitors_as_a_separate_section() -> None:
+def test_the_panel_is_a_two_by_two_board_of_cards() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert "id: monitorsHost" in contents
-    assert "sourceComponent: monitorComponent" in contents
-    assert 'text: "Monitores"' in contents
-    assert contents.index("id: monitorsHost") < contents.index("id: keyboardHost")
+    assert "MonitorsPanel {" in contents
+    assert "KeyboardLayoutPanel {" in contents
+    assert "WindowStylePanel {" in contents
+    assert "WindowBehaviorPanel {" in contents
+    assert "id: leftColumn" in contents
+    assert "id: rightColumn" in contents
+    assert "columns: 2" not in contents
+    left = contents[contents.index("id: leftColumn"):contents.index("id: rightColumn")]
+    right = contents[contents.index("id: rightColumn"):]
+    assert left.index("MonitorsPanel {") < left.index("WindowStylePanel {")
+    assert right.index("KeyboardLayoutPanel {") < right.index("WindowBehaviorPanel {")
+    assert contents.index("MonitorsPanel {") < contents.index("KeyboardLayoutPanel {")
+    assert "root.leftColumnWidth" in contents
+    assert "root.rightColumnWidth" in contents
+    assert "root.columnGap" in contents
+    assert "root.cardWidth" not in contents
 
 
-def test_the_panel_sizes_its_sections_to_their_content() -> None:
+def test_the_panel_has_no_footer_text_eating_board_space() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert "id: monitorsLoader" in contents
-    assert (
-        "height: monitorsLoader.item ? monitorsLoader.item.implicitHeight"
-        in contents
-    )
-    assert "id: keyboardLoader" in contents
-    assert (
-        "height: keyboardLoader.item ? keyboardLoader.item.implicitHeight"
-        in contents
-    )
-    assert "Math.max(280, root.height - 110)" not in contents
-    assert "height: 360" not in contents
+    assert "id: footer" not in contents
+    assert "modifican el config" not in contents
+    assert "se ven al instante" not in contents
+    assert "verticalAlignment: Text.AlignVCenter" not in contents
 
 
-def test_the_wrapper_mounts_the_monitors_panel() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-    assert "MonitorsPanel" in contents
-
-
-def test_the_panel_orders_monitors_and_keyboard() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-    assert "id: monitorsHost" in contents
-    assert "id: keyboardHost" in contents
-    assert contents.index("id: monitorsHost") < contents.index("id: keyboardHost")
-
-
-def test_the_panel_mounts_the_keyboard_panel() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-    assert "KeyboardLayoutPanel" in contents
-    assert "id: keyboardComponent" in contents
-    assert "sourceComponent: keyboardComponent" in contents
-
-
-def test_the_theme_is_not_part_of_the_panel() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-    assert '{ key: "tema", label: "Tema" }' not in contents
-    assert 'if (key === "tema")' not in contents
-    assert "return appThemeComponent" not in contents
-
-
-def test_the_manual_app_theme_panel_is_gone() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
-    assert "AppThemePanel" not in contents
-    assert "appThemeComponent" not in contents
-    assert "id: themeHost" not in contents
-    assert "id: themeLoader" not in contents
-
-
-def test_the_panel_leaves_no_separator_line_at_the_end() -> None:
-    """El panel no usa líneas separadoras: ninguna otra categoría las lleva."""
+def test_the_panel_leaves_no_separator_line_or_nested_scroll() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
     assert "Theme.m3OutlineVariant" not in contents
+    assert contents.count("Flickable {") == 1
+    assert "GridView" not in contents
+
+
+def test_the_panels_use_cards_and_theme_tokens() -> None:
+    for name in (
+        "MonitorsPanel.qml",
+        "KeyboardLayoutPanel.qml",
+        "WindowStylePanel.qml",
+        "WindowBehaviorPanel.qml",
+    ):
+        contents = (SECOND_MENU / name).read_text(encoding="utf-8")
+        assert "ConfigCard {" in contents
+        assert "QtQuick.Controls" not in contents
+        assert "FloatingWindow" not in contents
+        for hard_coded in ("#9333ea", "#a855f7", "#121214", "#1b1b1f"):
+            assert hard_coded not in contents
+
+
+def test_the_board_gives_the_previews_column_more_width() -> None:
+    """Como en la referencia, la columna izquierda (Monitores y Ventanas)
+    ocupa unas dos terceras partes y la derecha el resto."""
+    contents = PANEL.read_text(encoding="utf-8")
+    assert "readonly property real columnGap: 10" in contents
+    assert "readonly property real leftColumnWidth: Math.max(260," in contents
+    assert "Math.round((width - columnGap) * 0.66)" in contents
+    assert "readonly property real rightColumnWidth: Math.max(180," in contents
+    assert "width - columnGap - leftColumnWidth" in contents
+    assert "width: root.leftColumnWidth" in contents
+    assert "width: root.rightColumnWidth" in contents
+
+
+def test_the_board_derives_its_card_heights_from_the_available_height() -> None:
+    """Las tarjetas ocupan el alto visible del submenú, como en las demás
+    categorías, en lugar de encoger o desbordar la columna."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    assert "readonly property real rowGap: 8" in contents
+    assert "readonly property real boardHeight: Math.max(455, root.height)" in contents
+    assert "headerHeight" not in contents
+    assert "footerHeight" not in contents
+    assert "pageGap" not in contents
+    assert "readonly property real topRowHeight: Math.round(" in contents
+    assert "readonly property real bottomRowHeight:" in contents
+    assert contents.count("height: root.topRowHeight") == 2
+    assert contents.count("height: root.bottomRowHeight") == 2
+    assert "height: root.boardHeight" in contents

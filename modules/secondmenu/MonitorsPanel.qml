@@ -1,8 +1,17 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 import "../../theme"
 
+/*
+  Tarjeta de Monitores de Niri configs.
+
+  La cabecera resume cuántas salidas hay y cuál es la principal; el
+  selector numerado de la derecha y las miniaturas de la vista previa
+  eligen qué monitor se edita. Todo se aplica de una vez con el botón
+  Aplicar mediante `caparazon-wm monitors --apply`.
+*/
 Item {
     id: root
 
@@ -14,7 +23,13 @@ Item {
     property string errorMessage: ""
     property string noticeMessage: ""
     property bool applying: false
-    property bool resolutionsOpen: false
+
+    implicitWidth: 300
+    implicitHeight: card.implicitHeight
+    height: implicitHeight
+    // El menú flotante sale de la tarjeta; el panel entero sube de capa
+    // para que no lo tape la tarjeta vecina de abajo.
+    z: resolutionDropdown.open ? 30 : 0
 
     Component.onCompleted: load.running = true
 
@@ -55,8 +70,9 @@ Item {
         root.primaryName = primary || (root.outputs.length > 0 ? root.outputs[0].name : "");
         root.selectedName = next[previousSelection] ? previousSelection : root.primaryName;
         root.errorMessage = "";
-        root.noticeMessage = data.configured ? "" : "La configuración de monitores aún no existe.";
-        root.syncPositionInputs();
+        root.noticeMessage = data.configured
+            ? root.noticeMessage
+            : "La configuración de monitores aún no existe.";
     }
 
     function selectedOutput() {
@@ -80,7 +96,17 @@ Item {
         const output = root.selectedOutput();
         if (output && output.mode)
             return output.mode;
-        return "Sin monitores";
+        return "";
+    }
+
+    function selectedModeOptions() {
+        const output = root.selectedOutput();
+        if (!output || !Array.isArray(output.modes))
+            return [];
+        return output.modes.map((mode) => ({
+            key: mode.label,
+            label: mode.label
+        }));
     }
 
     function transformKey(value) {
@@ -93,6 +119,24 @@ Item {
         return "normal";
     }
 
+    function transformFor(name) {
+        const draft = root.draft ? root.draft[name] : null;
+        if (draft && draft.transform)
+            return root.transformKey(draft.transform);
+        for (let index = 0; index < root.outputs.length; index++) {
+            if (root.outputs[index].name === name)
+                return root.transformKey(root.outputs[index].transform);
+        }
+        return "normal";
+    }
+
+    function selectOutput(name) {
+        if (root.applying || !name || !root.draft[name])
+            return;
+        root.selectedName = name;
+        root.errorMessage = "";
+    }
+
     function patchSelected(changes) {
         const name = root.selectedName;
         if (!name || !root.draft[name])
@@ -103,27 +147,13 @@ Item {
                 next[name][key] = changes[key];
         }
         root.draft = next;
-    }
-
-    function commitPosition(axis, input) {
-        const value = parseInt(String(input.text).trim(), 10);
-        if (isNaN(value))
-            return;
-        const changes = {};
-        changes[axis] = value;
-        root.patchSelected(changes);
-    }
-
-    function syncPositionInputs() {
-        if (!xInput || !yInput)
-            return;
-        const draft = root.selectedDraft();
-        xInput.text = draft ? String(draft.x) : "0";
-        yInput.text = draft ? String(draft.y) : "0";
+        root.errorMessage = "";
+        root.noticeMessage = "";
     }
 
     function choosePrimary() {
-        if (!root.selectedName || root.applying || root.primaryName === root.selectedName)
+        if (!root.selectedName || root.applying
+                || root.primaryName === root.selectedName)
             return;
         root.primaryName = root.selectedName;
         root.errorMessage = "";
@@ -133,8 +163,6 @@ Item {
     function prepareApply() {
         if (!root.primaryName || root.applying)
             return;
-        commitPosition("x", xInput);
-        commitPosition("y", yInput);
         const items = [];
         for (let index = 0; index < root.outputs.length; index++) {
             const name = root.outputs[index].name;
@@ -149,11 +177,334 @@ Item {
                 y: value.y
             });
         }
-        root.pendingJson = JSON.stringify({ primary: root.primaryName, outputs: items });
+        root.pendingJson = JSON.stringify({
+            primary: root.primaryName,
+            outputs: items
+        });
         root.errorMessage = "";
         root.noticeMessage = "";
         root.applying = true;
         apply.running = true;
+    }
+
+    ConfigCard {
+        id: card
+
+        width: parent.width
+        height: parent.height
+        title: "Monitores"
+        iconKind: "monitor"
+        headerAction: root.outputs.length > 0 ? monitorPill : null
+        headerActionWidth: 118
+        contentSpacing: 3
+
+        // Vista previa a la izquierda y controles a la derecha, como en la
+        // referencia. Ambos ocupan el alto disponible de la tarjeta; la vista
+        // previa usa tonos de superficie del tema (nunca negro puro).
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 8
+
+            Rectangle {
+                id: previewBox
+
+                Layout.preferredWidth: 132
+                Layout.minimumWidth: 96
+                Layout.fillHeight: true
+                radius: 10
+                // Algo más oscuro que la tarjeta (nunca negro puro).
+                color: Qt.darker(Theme.chip, 1.45)
+                clip: true
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: root.outputs.length === 0
+                    text: root.errorMessage.length > 0
+                        ? "—"
+                        : "Buscando monitores…"
+                    color: Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 11
+                }
+
+                RowLayout {
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Repeater {
+                        model: root.outputs
+
+                        delegate: Rectangle {
+                            id: thumbnail
+
+                            required property var modelData
+                            required property int index
+
+                            readonly property bool selected:
+                                modelData.name === root.selectedName
+                            readonly property bool primary:
+                                modelData.name === root.primaryName
+                            readonly property int total:
+                                Math.max(1, root.outputs.length)
+                            readonly property real slotWidth:
+                                (previewBox.width - 16 - (total - 1) * 6)
+                                    / total
+                            // La miniatura refleja la rotación del borrador:
+                            // 90°/270° la dibujan en vertical.
+                            readonly property string rotation:
+                                root.transformFor(modelData.name)
+                            readonly property bool portrait:
+                                rotation === "90" || rotation === "270"
+                            readonly property real landscapeWidth:
+                                Math.max(24, Math.min(64, slotWidth))
+                            readonly property real landscapeHeight:
+                                Math.max(22, Math.min(32,
+                                    previewBox.height * 0.2))
+
+                            Layout.preferredWidth: portrait
+                                ? landscapeHeight
+                                : landscapeWidth
+                            Layout.preferredHeight: portrait
+                                ? landscapeWidth
+                                : landscapeHeight
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 6
+                            color: Theme.chipHover
+                            border.width: selected ? 2 : 0
+                            border.color: selected
+                                ? Theme.m3Primary
+                                : "transparent"
+
+                            Behavior on color {
+                                ColorAnimation { duration: Theme.durFast }
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: thumbnail.border.width
+                                radius: Math.max(0,
+                                    parent.radius - thumbnail.border.width)
+                                visible: thumbnail.selected
+                                color: Theme.m3Primary
+                                opacity: 0.32
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: String(thumbnail.index + 1)
+                                color: thumbnail.selected
+                                    ? Theme.text
+                                    : Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                            }
+
+                            Text {
+                                anchors {
+                                    right: parent.right
+                                    top: parent.top
+                                    margins: 3
+                                }
+                                visible: thumbnail.primary
+                                text: "★"
+                                color: thumbnail.selected
+                                    ? Theme.m3Primary
+                                    : Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 8
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.selectOutput(thumbnail.modelData.name)
+                            }
+                        }
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 5
+
+                SettingSwitch {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: 26
+                    compact: true
+                    label: "Monitor principal"
+                    value: root.primaryName.length > 0
+                        && root.primaryName === root.selectedName
+                    available: root.outputs.length > 0 && !root.applying
+                    onToggled: root.choosePrimary()
+                }
+
+                DropdownChoice {
+                    id: resolutionDropdown
+
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: 26
+                    compact: true
+                    options: root.selectedModeOptions()
+                    value: root.selectedModeLabel()
+                    placeholder: "Sin modos"
+                    available: root.outputs.length > 0 && !root.applying
+                    onPicked: (key) => root.patchSelected({ mode: key })
+                }
+
+                SegmentedChoice {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: 26
+                    compact: true
+                    enabled: root.outputs.length > 0 && !root.applying
+                    options: [
+                        { key: "normal", label: "Normal" },
+                        { key: "90", label: "90°" },
+                        { key: "180", label: "180°" },
+                        { key: "270", label: "270°" }
+                    ]
+                    value: root.selectedDraft()
+                        ? root.transformKey(root.selectedDraft().transform)
+                        : "normal"
+                    onPicked: (key) => root.patchSelected({ transform: key })
+                }
+
+                RowLayout {
+                    id: positionRow
+
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: 26
+                    spacing: 5
+
+                    StepperInput {
+                        id: xInput
+
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 44
+                        compact: true
+                        label: "x"
+                        value: root.selectedDraft() ? root.selectedDraft().x : 0
+                        available: root.outputs.length > 0 && !root.applying
+                        onValueEdited: (value) => root.patchSelected({ x: value })
+                    }
+
+                    StepperInput {
+                        id: yInput
+
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 44
+                        compact: true
+                        label: "y"
+                        value: root.selectedDraft() ? root.selectedDraft().y : 0
+                        available: root.outputs.length > 0 && !root.applying
+                        onValueEdited: (value) => root.patchSelected({ y: value })
+                    }
+
+                    Rectangle {
+                        id: applyButton
+
+                        readonly property bool canApply:
+                            root.outputs.length > 0 && !root.applying
+
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 92
+                        radius: 8
+                        color: applyButton.canApply
+                            ? Theme.m3Primary
+                            : Theme.chipHover
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.applying ? "Aplicando…" : "Aplicar"
+                            color: applyButton.canApply
+                                ? Theme.m3OnPrimary
+                                : Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: applyButton.canApply
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.prepareApply()
+                        }
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.errorMessage.length > 0
+                        || root.noticeMessage.length > 0
+                    text: root.errorMessage.length > 0
+                        ? root.errorMessage
+                        : root.noticeMessage
+                    color: root.errorMessage.length > 0
+                        ? Theme.m3Error
+                        : Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 9
+                    elide: Text.ElideRight
+                }
+            }
+        }
+    }
+
+    Component {
+        id: monitorPill
+
+        Row {
+            anchors.fill: parent
+            anchors.topMargin: 11
+            anchors.bottomMargin: 11
+            spacing: 4
+
+            Repeater {
+                model: root.outputs
+
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+
+                    readonly property bool selected:
+                        modelData.name === root.selectedName
+                    readonly property bool primary:
+                        modelData.name === root.primaryName
+                    readonly property int total: Math.max(1, root.outputs.length)
+
+                    width: (parent.width - (total - 1) * 4) / total
+                    height: parent.height
+                    radius: 9
+                    color: selected ? Theme.m3Primary : Theme.chipHover
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: String(index + 1) + (primary ? " ★" : "")
+                        color: selected ? Theme.m3OnPrimary : Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.selectOutput(modelData.name)
+                    }
+                }
+            }
+        }
     }
 
     Process {
@@ -166,7 +517,11 @@ Item {
         }
 
         stderr: StdioCollector {
-            onStreamFinished: root.errorMessage = String(text || "").trim()
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.errorMessage = message;
+            }
         }
     }
 
@@ -176,7 +531,11 @@ Item {
         command: ["caparazon-wm", "monitors", "--apply", root.pendingJson]
 
         stderr: StdioCollector {
-            onStreamFinished: root.errorMessage = String(text || "").trim()
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.errorMessage = message;
+            }
         }
 
         onExited: (exitCode) => {
@@ -190,377 +549,4 @@ Item {
             }
         }
     }
-
-    implicitHeight: content.implicitHeight + 12
-
-    Column {
-        id: content
-
-        width: root.width
-        spacing: 8
-
-            Text {
-                width: parent.width
-                text: "Monitores"
-                color: Theme.text
-                font.family: Theme.fontUI
-                font.pixelSize: 16
-                font.weight: Font.DemiBold
-            }
-
-            Text {
-                width: parent.width
-                text: "Salidas detectadas en niri. Los cambios se guardan al aplicar."
-                color: Theme.textDim
-                font.family: Theme.fontUI
-                font.pixelSize: 11
-                wrapMode: Text.WordWrap
-            }
-
-            Row {
-                width: parent.width
-                spacing: 6
-
-                Repeater {
-                    model: root.outputs
-
-                    delegate: Rectangle {
-                        required property var modelData
-
-                        readonly property bool active: modelData.name === root.selectedName
-                        readonly property bool primary: modelData.name === root.primaryName
-
-                        width: Math.max(96, (content.width - 6) / Math.max(1, root.outputs.length) - 6)
-                        height: 40
-                        radius: Theme.radius
-                        color: active ? Theme.m3SurfaceContainerHighest : Theme.chip
-                        border.width: active ? 2 : 0
-                        border.color: active ? Theme.m3Primary : Theme.m3OutlineVariant
-
-                        Text {
-                            anchors {
-                                fill: parent
-                                margins: 4
-                            }
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            text: modelData.label
-                            color: Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 11
-                            font.weight: active ? Font.DemiBold : Font.Normal
-                            elide: Text.ElideRight
-                            wrapMode: Text.WordWrap
-                        }
-
-                        Text {
-                            anchors {
-                                top: parent.top
-                                right: parent.right
-                                topMargin: 2
-                                rightMargin: 4
-                            }
-                            text: "●"
-                            color: Theme.m3Primary
-                            font.family: Theme.fontUI
-                            font.pixelSize: 8
-                            visible: primary
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.selectedName = modelData.name;
-                                root.errorMessage = "";
-                                root.noticeMessage = "";
-                                root.syncPositionInputs();
-                            }
-                        }
-                    }
-                }
-            }
-
-            Text {
-                width: parent.width
-                text: root.selectedOutput() ? root.selectedOutput().label : "Sin monitores"
-                color: Theme.text
-                font.family: Theme.fontUI
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-
-            Rectangle {
-                width: 96
-                height: 28
-                radius: Theme.radius
-                color: root.primaryName && root.primaryName === root.selectedName
-                    ? Theme.m3Primary
-                    : Theme.chip
-                enabled: root.selectedName.length > 0 && !root.applying
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "Principal"
-                    color: root.primaryName && root.primaryName === root.selectedName
-                        ? Theme.m3OnPrimary
-                        : Theme.text
-                    font.family: Theme.fontUI
-                    font.pixelSize: 11
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.choosePrimary()
-                }
-            }
-
-            Text {
-                width: parent.width
-                text: "Resolución y tasa"
-                color: Theme.textDim
-                font.family: Theme.fontUI
-                font.pixelSize: 11
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 30
-                radius: Theme.radius
-                color: Theme.chip
-
-                Text {
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: 8
-                        rightMargin: 28
-                    }
-                    text: root.selectedModeLabel()
-                    color: Theme.text
-                    font.family: Theme.fontUI
-                    font.pixelSize: 11
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    anchors {
-                        right: parent.right
-                        verticalCenter: parent.verticalCenter
-                        rightMargin: 10
-                    }
-                    text: root.resolutionsOpen ? "▴" : "▾"
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 11
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.resolutionsOpen = !root.resolutionsOpen
-                }
-            }
-
-            Column {
-                width: parent.width
-                height: root.resolutionsOpen ? modesList.implicitHeight : 0
-                clip: true
-                visible: root.resolutionsOpen
-
-                Column {
-                    id: modesList
-
-                    width: parent.width
-                    spacing: 4
-
-                    Repeater {
-                        model: root.selectedOutput() ? root.selectedOutput().modes : []
-
-                        delegate: Rectangle {
-                            required property var modelData
-
-                            readonly property bool active:
-                                root.selectedDraft() && root.selectedDraft().mode === modelData.label
-
-                            width: parent.width
-                            height: 28
-                            radius: Theme.radius
-                            color: active ? Theme.m3SurfaceContainerHighest : Theme.chip
-                            border.width: active ? 2 : 0
-                            border.color: Theme.m3Primary
-
-                            Text {
-                                anchors {
-                                    left: parent.left
-                                    right: parent.right
-                                    verticalCenter: parent.verticalCenter
-                                    leftMargin: 8
-                                    rightMargin: 8
-                                }
-                                text: modelData.label
-                                    + (modelData.preferred ? "  · preferido" : "")
-                                    + (modelData.current ? "  · actual" : "")
-                                color: Theme.text
-                                font.family: Theme.fontUI
-                                font.pixelSize: 11
-                                font.weight: active ? Font.DemiBold : Font.Normal
-                                elide: Text.ElideRight
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.patchSelected({ mode: modelData.label })
-                                    root.resolutionsOpen = false
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Text {
-                width: parent.width
-                text: "Rotación"
-                color: Theme.textDim
-                font.family: Theme.fontUI
-                font.pixelSize: 11
-            }
-
-            SegmentedChoice {
-                width: parent.width
-                options: [
-                    { key: "normal", label: "Normal" },
-                    { key: "90", label: "90°" },
-                    { key: "180", label: "180°" },
-                    { key: "270", label: "270°" }
-                ]
-                value: root.selectedDraft() ? root.transformKey(root.selectedDraft().transform) : "normal"
-                onPicked: (key) => root.patchSelected({ transform: key })
-            }
-
-            Text {
-                width: parent.width
-                text: "Posición"
-                color: Theme.textDim
-                font.family: Theme.fontUI
-                font.pixelSize: 11
-            }
-
-            Row {
-                width: parent.width
-                spacing: 8
-
-                Rectangle {
-                    width: (parent.width - 8) / 2
-                    height: 28
-                    radius: Theme.radius
-                    color: Theme.chip
-
-                    Text {
-                        anchors {
-                            left: parent.left
-                            verticalCenter: parent.verticalCenter
-                            leftMargin: 8
-                        }
-                        text: "x"
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 11
-                    }
-
-                    TextInput {
-                        id: xInput
-
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            verticalCenter: parent.verticalCenter
-                            leftMargin: 24
-                            rightMargin: 8
-                        }
-                        text: "0"
-                        color: Theme.text
-                        font.family: Theme.fontUI
-                        font.pixelSize: 11
-                        validator: IntValidator { bottom: -10000; top: 10000 }
-                        onEditingFinished: root.commitPosition("x", xInput)
-                    }
-                }
-
-                Rectangle {
-                    width: (parent.width - 8) / 2
-                    height: 28
-                    radius: Theme.radius
-                    color: Theme.chip
-
-                    Text {
-                        anchors {
-                            left: parent.left
-                            verticalCenter: parent.verticalCenter
-                            leftMargin: 8
-                        }
-                        text: "y"
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 11
-                    }
-
-                    TextInput {
-                        id: yInput
-
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            verticalCenter: parent.verticalCenter
-                            leftMargin: 24
-                            rightMargin: 8
-                        }
-                        text: "0"
-                        color: Theme.text
-                        font.family: Theme.fontUI
-                        font.pixelSize: 11
-                        validator: IntValidator { bottom: -10000; top: 10000 }
-                        onEditingFinished: root.commitPosition("y", yInput)
-                    }
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 34
-                radius: Theme.radius
-                color: root.applying ? Theme.chip : Theme.m3Primary
-                enabled: root.primaryName.length > 0 && !root.applying
-
-                Text {
-                    anchors.centerIn: parent
-                    text: root.applying ? "Aplicando…" : "Aplicar"
-                    color: root.applying ? Theme.text : Theme.m3OnPrimary
-                    font.family: Theme.fontUI
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.prepareApply()
-                }
-            }
-
-            Text {
-                width: parent.width
-                text: root.errorMessage.length > 0 ? root.errorMessage : root.noticeMessage
-                color: root.errorMessage.length > 0 ? Theme.m3Error : Theme.textDim
-                font.family: Theme.fontUI
-                font.pixelSize: 11
-                wrapMode: Text.WordWrap
-            }
-        }
 }

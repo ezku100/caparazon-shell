@@ -59,6 +59,66 @@ Archivo: `modules/secondmenu/SegmentedChoice.qml`.
 - Activo: `m3SurfaceContainerHighest`, borde `m3Primary` de 2 px, texto `Font.DemiBold`.
 - Interacción: `MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor }`.
 
+### `DropdownChoice`
+
+Archivo: `modules/secondmenu/DropdownChoice.qml`.
+
+- Desplegable compacto sin `QtQuick.Controls`: cabecera de 30 px (26 px con
+  `compact: true`) con valor actual sobre `Theme.chipHover` y borde
+  `Theme.m3OutlineVariant` (o `m3Primary` abierto), y lista flotante
+  superpuesta que se cierra al elegir o al pulsar de nuevo la cabecera. No
+  empuja el resto de la tarjeta ni crea scroll interno.
+- La lista sigue el mismo lenguaje que el `FloatingMenu` de Configs rápidas:
+  relleno `Theme.chip`, borde `Theme.m3Outline`, radio `Theme.radius + 4`,
+  margen interior de 8 px y entrada animada con `Theme.dur` (opacidad,
+  `scale` 0.96→1 y desplazamiento de -5 px, o +5 px con `opensUpward: true`
+  para los selectores de la fila inferior). El panel que la contiene sube de
+  capa (`z`) mientras está abierta para no quedar tapado por la tarjeta vecina.
+- Las opciones pueden llevar `swatch` (`#rrggbb`): se pinta una muestra de
+  color junto al texto, tanto en la cabecera como en cada fila.
+- Muestra como mucho 6 filas centradas en el valor actual; si hay más
+  opciones (resoluciones), se navega con la rueda o con las flechas ▴/▾ de los
+  extremos.
+- Activo: cabecera `Theme.chipHover` con borde `m3Primary`; opción actual con
+  fondo `m3Primary` y texto `m3OnPrimary`.
+
+### `SettingSwitch`
+
+Archivo: `modules/secondmenu/SettingSwitch.qml`.
+
+- Fila de 46 px con etiqueta, nota opcional y muestra de color opcional junto
+  al asa; `compact: true` la reduce a 30 px con nota (24 px sin ella) para las
+  tarjetas 2×2 de Niri.
+- Relleno `Theme.chipHover` (nunca negro puro). Interruptor de 38×22 px
+  (34×20 en compacto): pista `m3Primary` cuando está activo y `Theme.chip`
+  con borde `m3OutlineVariant` cuando no; asa de 14 px con
+  `m3OnPrimary`/`textDim`.
+- Uso: ajustes booleanos de Ventanas y Comportamiento (en Comportamiento dos
+  filas fijas con aire debajo) y el interruptor de monitor principal en
+  Monitores; en Ventanas la muestra de color va a la izquierda del asa.
+
+### `SettingSlider`
+
+Archivo: `modules/secondmenu/SettingSlider.qml`.
+
+- Deslizador sin controles de Qt: etiqueta, valor con sufijo y pista de 8 px
+  con relleno `m3Primary`; `compact: true` reduce la fila a 23 px, deja
+  etiqueta, pista y valor en una sola línea sobre la tarjeta (sin caja) y usa
+  pista de 4 px con asa de 12 px `Theme.chip` y borde `m3Outline`.
+- La variante no compacta mantiene fondo `Theme.chipHover`. Nunca usa
+  superficies negras puras.
+- Mientras se arrastra emite `moved(value)` para actualizar la vista previa;
+  al soltar emite `committed(value)` una sola vez para llamar al CLI.
+
+### `StepperInput`
+
+Archivo: `modules/secondmenu/StepperInput.qml`.
+
+- Entrada numérica de 30 px (24 px en compacto) sobre `Theme.chipHover` con
+  borde `Theme.m3OutlineVariant`, flechas arriba/abajo y confirmación con
+  Intro o al perder el foco; emite `valueEdited(value)` sin escribir por su
+  cuenta. En compacto oculta la etiqueta y centra el número.
+
 ### Botón de acción
 
 - `Rectangle` de 34 px, radio `Theme.radius`, fondo `m3Primary`, texto `m3OnPrimary` 12 px `DemiBold`.
@@ -76,7 +136,7 @@ Archivo: `modules/secondmenu/SegmentedChoice.qml`.
 - Raíz: `Flickable` con `clip: true`, `contentWidth: width`, `contentHeight: body.implicitHeight`, `boundsBehavior: Flickable.StopAtBounds` e `interactive: contentHeight > height`.
 - `Column id: body` con `width: root.width`, `spacing: 10`.
 - Cabecera: `Row id: header`, altura 22, texto 15 px `DemiBold`.
-- Orden actual acordado para **Niri configs**: Monitores, separador, Teclado, separador, selector Iconos/Cursor, panel de temas.
+- **Niri configs** usa un tablero 2×2 de tarjetas sin cabecera ni pie de categoría: Monitores y Ventanas a la izquierda (columna más ancha, ~66 %) y Teclado y Comportamiento a la derecha (~34 %). El alto de las tarjetas se deriva de todo el alto visible del submenú (`boardHeight`, `topRowHeight`, `bottomRowHeight`), como en Configs de Caparazón Shell, y los controles usan sus variantes compactas para que las cuatro tarjetas entren sin bajar por la categoría en el tamaño normal del submenú (700×514).
 - Las listas largas usan `Grid` + `Repeater` sin `GridView` interactivo.
 
 ### Configs de Caparazón Shell
@@ -85,7 +145,9 @@ Archivo: `modules/secondmenu/SegmentedChoice.qml`.
   lateral dentro del panel.
 - El contenido es un tablero de tarjetas: apariencia a la izquierda, barra y
   dock debajo, y escala, música y estado de la shell en una columna derecha.
-- `ConfigCard` centraliza la cabecera con badge, título y resumen. Todo el
+- `ConfigCard` centraliza la cabecera con badge, título y subtítulo opcional
+  (las tarjetas de Niri configs no lo usan para no repetir en texto lo que ya
+  muestran los controles). Todo el
   color sale de `Theme.qml`; no se conserva la paleta violeta fija de la
   propuesta.
 - Las miniaturas de estilo muestran las superficies y el acento reales de
@@ -93,9 +155,79 @@ Archivo: `modules/secondmenu/SegmentedChoice.qml`.
 - Los controles nuevos (`CompactToggle`, `PositionPicker` y `ScalePicker`)
   son compactos, pero conservan el contrato funcional del panel anterior.
 
+### Niri configs
+
+- Tablero 2×2 dentro del único `Flickable` de la categoría, sin scrolls
+  anidados ni cabecera/pie propios: `MonitorsPanel`, `KeyboardLayoutPanel`,
+  `WindowStylePanel` y `WindowBehaviorPanel`, cada uno con raíz `ConfigCard`.
+  `boardHeight = Math.max(455, root.height)`; en el submenú de 1920×1080
+  (700×514) `contentHeight` coincide con el alto e `interactive` queda en
+  falso; si la ventana baja del mínimo, el `Flickable` sigue disponible.
+- Columnas asimétricas como en la referencia: izquierda
+  `leftColumnWidth = Math.max(260, Math.round((width - 10) * 0.66))`
+  (Monitores y Ventanas) y derecha `rightColumnWidth = Math.max(180,
+  width - columnGap - leftColumnWidth)` (Teclado y Comportamiento).
+- Ningún elemento dentro de las tarjetas usa negro puro: se prefieren
+  `Theme.chip`, `Theme.chipHover`, `Theme.m3OutlineVariant` y
+  `Qt.darker(Theme.chip, 1.45)` para la vista previa de Monitores.
+- Las cuatro tarjetas de Niri configs omiten subtítulos y notas explicativas
+  que repetían el estado visible (recuento de monitores, valores de los
+  deslizadores, idioma activo, estado de los interruptores o “sigue al
+  ratón”): sólo quedan título, controles y mensajes de estado transitorios.
+- Las tarjetas interiores (vista previa de Monitores, miniaturas y ventanas
+  de la vista previa de Ventanas) no llevan borde neutro
+  `m3OutlineVariant`; sólo conservan el borde de estado (`m3Primary` en la
+  miniatura seleccionada y el color de borde efectivo en la ventana activa).
+- **Monitores**: píldora numerada en la cabecera; vista previa de 132 px a la
+  izquierda sin borde, con miniaturas numeradas, la seleccionada con borde
+  `m3Primary` y tinte primario (las demás sin borde) y estrella de principal;
+  a la derecha interruptor compacto de monitor principal, resolución en
+  desplegable compacto, rotación segmentada compacta y fila final con
+  steppers x/y compactos y botón Aplicar. La vista previa absorbe el alto.
+- **Teclado**: chips oscuros (`Theme.chipHover`, activo `m3Primary`) en tres
+  filas fijas de dos (`quickRows`: Español/Latinoamérica, English (US)/English
+  (UK), Français/Deutsch), cada fila centrada con `Layout.alignment:
+  Qt.AlignHCenter`; dos espaciadores `Layout.fillHeight` simétricos centran el
+  bloque completo (chips, desplegable compacto de variante y botón Aplicar)
+  en el alto de la tarjeta; mensaje de estado al pie con `elide:
+  Text.ElideRight`.
+- **Ventanas**: vista previa de 132 px a la izquierda con degradado
+  `m3Primary`→`m3Secondary` (redondeado) y dos ventanas verticales de relleno
+  `Theme.chip` (la activa con el color de borde efectivo; la inactiva sin
+  borde); a la derecha una
+  columna que ocupa todo el alto (`Layout.fillHeight`) y reparte el espacio
+  entre los tres `SettingSlider` compactos en una línea (Redondeo, Separación,
+  Borde, todos con `Layout.fillHeight`) y la fila “Color del borde” con un
+  `DropdownChoice` que abre hacia arriba (`opensUpward: true`) y ofrece
+  “Automático” más colores manuales derivados de `Theme.qml` (Acento,
+  Secundario, Terciario, Error, Claro) con muestra visual; “Automático” envía
+  `borderAuto=true` y un color envía `borderColor=#rrggbb` (y conserva el
+  color personalizado si el config ya traía uno). La vista previa refleja el
+  color elegido. Se aplica al soltar o elegir.
+- **Comportamiento**: dos `SettingSwitch` de 46 px (Enfoque automático y
+  Centrar ventanas), sin notas ni relleno sobrante, aplicados al instante.
+- `ConfigCard` expone `contentSpacing` (8 px por defecto; 0-6 px en las
+  tarjetas densas) y los mensajes de error/aviso van en una línea con
+  `elide: Text.ElideRight`. `Theme.qml` expone `m3Secondary` para el
+  degradado de la vista previa de Ventanas.
+- El CLI expone `window-style` y `window-behavior` (lectura JSON y
+  `--set clave=valor`). El snippet `config.d/26-shell-window-style.kdl` se
+  incluye después de `25-border-accent.kdl`; con borde automático sólo fija la
+  anchura para no pisar el acento. El centrado de ventanas se guarda siempre
+  en un layout persistente (`20-layout-and-overview.kdl` o el config raíz),
+  nunca en ese snippet generado, para que sobreviva a cambios de borde y
+  reinicios; el teclado se escribe en el dueño del bloque `xkb` y se relee al
+  arrancar la shell.
+- Los tests de contrato de paneles están en `tests/test_niri_configs_panel.py`,
+  `test_monitors_panel.py`, `test_keyboard_layout_panel.py`,
+  `test_niri_window_panels.py` y `tests/test_niri_window_style_cli.py` (que
+  cubre la persistencia entre procesos y la regeneración del snippet del
+  acento).
+
 ## Interacción y feedback
 
 - Un clic cambia selección pendiente; un botón **Aplicar** confirma los cambios persistentes.
+- En Niri configs, Monitores y Teclado llevan botón Aplicar porque modifican el config; los ajustes de Ventanas y Comportamiento se aplican al instante.
 - Los mensajes de estado van al final del panel, con error en `m3Error` y aviso en `Theme.textDim`.
 - No se anuncian reinicios de shell cuando la acción sólo recarga niri.
 - No se agrega sonido, vibración ni animación nueva; si hace falta, usar `Theme.durFast`/`Theme.dur`.

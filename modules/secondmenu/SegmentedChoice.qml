@@ -12,11 +12,13 @@ Row {
 
     required property var options
     required property string value
+    // Variante compacta para tarjetas densas; conserva la semántica.
+    property bool compact: false
 
     signal picked(string key)
 
-    spacing: 4
-    height: 44
+    spacing: control.compact ? 5 : 4
+    height: control.compact ? 24 : 44
 
     Repeater {
         model: control.options
@@ -33,8 +35,10 @@ Row {
 
             width: slot
             height: control.height
-            radius: 12
-            color: segment.current ? Theme.m3Primary : Theme.chip
+            radius: control.compact ? 9 : 12
+            color: segment.current
+                ? Theme.m3Primary
+                : (control.compact ? Theme.chipHover : Theme.chip)
 
             Behavior on color {
                 ColorAnimation { duration: Theme.durFast }
@@ -42,11 +46,14 @@ Row {
 
             Text {
                 anchors.centerIn: parent
+                width: parent.width - (control.compact ? 2 : 4)
+                horizontalAlignment: Text.AlignHCenter
                 text: segment.modelData.label
                 color: segment.current ? Theme.m3OnPrimary : Theme.text
                 font.family: Theme.fontUI
-                font.pixelSize: 13
+                font.pixelSize: control.compact ? 10 : 13
                 font.weight: Font.DemiBold
+                elide: Text.ElideRight
             }
 
             MouseArea {

@@ -3206,6 +3206,813 @@ def keyboard_layout_apply(layout: str, variant: str) -> int:
     return 0
 
 
+# --- ventanas y comportamiento (niri) ---------------------------------------
+
+WINDOW_STYLE_INCLUDE: Final[str] = 'include "config.d/26-shell-window-style.kdl"'
+_WINDOW_STYLE_FILENAME: Final[str] = "26-shell-window-style.kdl"
+_DEFAULT_CORNER_RADIUS: Final[int] = 12
+_DEFAULT_GAPS: Final[int] = 16
+_DEFAULT_BORDER_WIDTH: Final[int] = 2
+_FOCUS_FOLLOWS_LINE: Final[str] = 'focus-follows-mouse max-scroll-amount="0%"'
+_HEX_COLOR: Final[re.Pattern[str]] = re.compile(r"^#[0-9a-fA-F]{6}$")
+_LAYOUT_BLOCK = re.compile(r"\blayout\s*\{")
+_BORDER_BLOCK = re.compile(r"\bborder\s*\{")
+_INPUT_BLOCK = re.compile(r"\binput\s*\{")
+_WINDOW_RULE_BLOCK = re.compile(r"\bwindow-rule\s*\{")
+_GAPS_ENTRY = re.compile(r"^\s*gaps\s+(-?\d+)\s*$")
+_CORNER_RADIUS_ENTRY = re.compile(
+    r"^\s*geometry-corner-radius\s+(\d+(?:\.\d+)?)\s*$"
+)
+_BORDER_WIDTH_ENTRY = re.compile(r"^\s*width\s+(\d+)\s*$")
+_BORDER_ACTIVE_ENTRY = re.compile(
+    r'^\s*active-color\s+"(#[0-9a-fA-F]{6})"\s*$'
+)
+_FOCUS_FOLLOWS_ENTRY = re.compile(r"^\s*focus-follows-mouse(?:\s|$)")
+_CENTER_SINGLE_ENTRY = re.compile(r"^\s*always-center-single-column\s*$")
+_CENTER_FOCUSED_ENTRY = re.compile(
+    r'^\s*center-focused-column\s+"(always|never|on-overflow)"\s*$'
+)
+
+
+@dataclass(frozen=True, slots=True)
+class WindowStyleState:
+    """Ajustes visuales de las ventanas que niri guarda en su config."""
+
+    corner_radius: int
+    gaps: int
+    border_width: int
+    border_auto: bool
+    border_color: str
+    error: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "cornerRadius": self.corner_radius,
+            "gaps": self.gaps,
+            "borderWidth": self.border_width,
+            "borderAuto": self.border_auto,
+            "borderColor": self.border_color,
+            "error": self.error,
+        }
+
+    def to_json(self) -> str:
+        return json.dumps(self.as_dict())
+
+
+@dataclass(frozen=True, slots=True)
+class WindowBehaviorState:
+    """Ajustes de comportamiento de las ventanas que niri guarda en su config."""
+
+    focus_follows_mouse: bool
+    center_windows: bool
+    error: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "focusFollowsMouse": self.focus_follows_mouse,
+            "centerWindows": self.center_windows,
+            "error": self.error,
+        }
+
+    def to_json(self) -> str:
+        return json.dumps(self.as_dict())
+
+
+def _kdl_file_chunks(path: Path) -> list[tuple[Path, list[str]]]:
+    """Líneas del árbol agrupadas por archivo dueño, en orden de carga."""
+    chunks: list[tuple[Path, list[str]]] = []
+    current_owner: Path | None = None
+    current: list[str] = []
+    for file, line in _kdl_lines_in_load_order(path):
+        if current_owner is None:
+            current_owner = file
+        if file != current_owner:
+            chunks.append((current_owner, current))
+            current = []
+            current_owner = file
+        current.append(line)
+    if current_owner is not None:
+        chunks.append((current_owner, current))
+    return chunks
+
+
+def _block_spans(
+    lines: list[str],
+    pattern: re.Pattern[str],
+    *,
+    start: int = 0,
+    stop: int | None = None,
+) -> list[tuple[int, int]]:
+    """Pares (inicio, fin) de bloques KDL que abren con `pattern`."""
+    limit = len(lines) if stop is None else stop
+    spans: list[tuple[int, int]] = []
+    index = start
+    while index < limit:
+        clean = _strip_kdl_comment(lines[index])
+        if pattern.search(clean) is None:
+            index += 1
+            continue
+        begin = index
+        depth = _kdl_brace_delta(clean)
+        index += 1
+        if depth <= 0:
+            spans.append((begin, begin))
+            continue
+        while index < limit and depth > 0:
+            depth += _kdl_brace_delta(_strip_kdl_comment(lines[index]))
+            index += 1
+        spans.append((begin, index - 1))
+    return spans
+
+
+def _top_level_entries(
+    lines: list[str], begin: int, end: int
+) -> list[tuple[int, str]]:
+    """Líneas de un bloque sin contar las de bloques anidados."""
+    entries: list[tuple[int, str]] = []
+    depth = 0
+    for index in range(begin + 1, end):
+        clean = _strip_kdl_comment(lines[index])
+        if depth == 0:
+            entries.append((index, clean))
+        depth += _kdl_brace_delta(clean)
+    return entries
+
+
+def _chunk_layout_values(
+    lines: list[str],
+) -> tuple[int | None, int | None, str, str, str]:
+    """gaps, ancho de borde y colores de borde que aporta un archivo."""
+    gaps: int | None = None
+    width: int | None = None
+    active = ""
+    inactive = ""
+    urgent = ""
+    active_entry = re.compile(r'^\s*active-color\s+"(#[0-9a-fA-F]{6})"\s*$')
+    inactive_entry = re.compile(r'^\s*inactive-color\s+"(#[0-9a-fA-F]{6})"\s*$')
+    urgent_entry = re.compile(r'^\s*urgent-color\s+"(#[0-9a-fA-F]{6})"\s*$')
+    for layout_start, layout_end in _block_spans(lines, _LAYOUT_BLOCK):
+        if layout_start == layout_end:
+            continue
+        for index, clean in _top_level_entries(lines, layout_start, layout_end):
+            gaps_match = _GAPS_ENTRY.match(clean)
+            if gaps_match:
+                gaps = int(gaps_match.group(1))
+        for border_start, border_end in _block_spans(
+            lines, _BORDER_BLOCK, start=layout_start + 1, stop=layout_end
+        ):
+            if border_start == border_end:
+                continue
+            for index, clean in _top_level_entries(lines, border_start, border_end):
+                width_match = _BORDER_WIDTH_ENTRY.match(clean)
+                if width_match:
+                    width = int(width_match.group(1))
+                active_match = active_entry.match(clean)
+                if active_match:
+                    active = active_match.group(1)
+                inactive_match = inactive_entry.match(clean)
+                if inactive_match:
+                    inactive = inactive_match.group(1)
+                urgent_match = urgent_entry.match(clean)
+                if urgent_match:
+                    urgent = urgent_match.group(1)
+    return gaps, width, active, inactive, urgent
+
+
+def _read_window_style_values(
+    chunks: list[tuple[Path, list[str]]],
+) -> tuple[int | None, int | None, int | None, str]:
+    """Radio, gaps, ancho y color activo efectivos (gana el último archivo)."""
+    corner: int | None = None
+    gaps: int | None = None
+    width: int | None = None
+    active = ""
+    for _owner, lines in chunks:
+        for start, end in _block_spans(lines, _WINDOW_RULE_BLOCK):
+            if start == end:
+                continue
+            for index, clean in _top_level_entries(lines, start, end):
+                match = _CORNER_RADIUS_ENTRY.match(clean)
+                if match:
+                    corner = int(round(float(match.group(1))))
+        chunk_gaps, chunk_width, chunk_active, _inactive, _urgent = (
+            _chunk_layout_values(lines)
+        )
+        if chunk_gaps is not None:
+            gaps = chunk_gaps
+        if chunk_width is not None:
+            width = chunk_width
+        if chunk_active:
+            active = chunk_active
+    return corner, gaps, width, active
+
+
+def _read_behavior_values(
+    chunks: list[tuple[Path, list[str]]],
+) -> tuple[bool, bool]:
+    focus = False
+    center = False
+    for _owner, lines in chunks:
+        for start, end in _block_spans(lines, _INPUT_BLOCK):
+            if start == end:
+                continue
+            if any(
+                _FOCUS_FOLLOWS_ENTRY.match(clean)
+                for _index, clean in _top_level_entries(lines, start, end)
+            ):
+                focus = True
+        for start, end in _block_spans(lines, _LAYOUT_BLOCK):
+            if start == end:
+                continue
+            for _index, clean in _top_level_entries(lines, start, end):
+                if _CENTER_SINGLE_ENTRY.match(clean):
+                    center = True
+                else:
+                    match = _CENTER_FOCUSED_ENTRY.match(clean)
+                    if match:
+                        center = match.group(1) == "always"
+    return focus, center
+
+
+def window_style_config_path(root: Path) -> Path:
+    """Snippet propio del CLI que fija ancho y color del borde de niri."""
+    return root.parent / "config.d" / _WINDOW_STYLE_FILENAME
+
+
+def _border_override_active(path: Path) -> bool:
+    """True si el snippet propio impone un color manual de borde."""
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    lines = raw.splitlines()
+    for layout_start, layout_end in _block_spans(lines, _LAYOUT_BLOCK):
+        if layout_start == layout_end:
+            continue
+        for border_start, border_end in _block_spans(
+            lines, _BORDER_BLOCK, start=layout_start + 1, stop=layout_end
+        ):
+            if border_start == border_end:
+                continue
+            if any(
+                _BORDER_ACTIVE_ENTRY.match(clean)
+                for _index, clean in _top_level_entries(
+                    lines, border_start, border_end
+                )
+            ):
+                return True
+    return False
+
+
+def window_style_state() -> WindowStyleState:
+    """Estado de ventanas de niri para el panel."""
+    if detect_compositor() != "niri":
+        return WindowStyleState(
+            _DEFAULT_CORNER_RADIUS,
+            _DEFAULT_GAPS,
+            _DEFAULT_BORDER_WIDTH,
+            True,
+            "",
+            "ventanas: sólo niri",
+        )
+    root = niri_config_path()
+    chunks = _kdl_file_chunks(root)
+    corner, gaps, width, active = _read_window_style_values(chunks)
+    manual = _border_override_active(window_style_config_path(root))
+    return WindowStyleState(
+        corner_radius=corner if corner is not None else _DEFAULT_CORNER_RADIUS,
+        gaps=gaps if gaps is not None else _DEFAULT_GAPS,
+        border_width=width if width is not None else _DEFAULT_BORDER_WIDTH,
+        border_auto=not manual,
+        border_color=active,
+        error="",
+    )
+
+
+def window_behavior_state() -> WindowBehaviorState:
+    """Estado de comportamiento de ventanas de niri para el panel."""
+    if detect_compositor() != "niri":
+        return WindowBehaviorState(False, False, "comportamiento: sólo niri")
+    chunks = _kdl_file_chunks(niri_config_path())
+    focus, center = _read_behavior_values(chunks)
+    return WindowBehaviorState(focus, center, "")
+
+
+def _entry_owner(
+    chunks: list[tuple[Path, list[str]]],
+    block_pattern: re.Pattern[str],
+    entry_pattern: re.Pattern[str],
+    *,
+    exclude: Path | None = None,
+) -> Path | None:
+    """Último archivo que aporta una entrada dentro de un bloque."""
+    owner: Path | None = None
+    for file, lines in chunks:
+        if file == exclude:
+            continue
+        for start, end in _block_spans(lines, block_pattern):
+            if start == end:
+                continue
+            if any(
+                entry_pattern.match(clean)
+                for _index, clean in _top_level_entries(lines, start, end)
+            ):
+                owner = file
+    return owner
+
+
+def _last_block_owner(
+    chunks: list[tuple[Path, list[str]]],
+    block_pattern: re.Pattern[str],
+    *,
+    exclude: Path | None = None,
+) -> Path | None:
+    owner: Path | None = None
+    for file, lines in chunks:
+        if file == exclude:
+            continue
+        if _block_spans(lines, block_pattern):
+            owner = file
+    return owner
+
+
+def _body_indent(lines: list[str], begin: int, end: int) -> str:
+    base = _indent_of(lines[begin])
+    for index in range(begin + 1, end):
+        raw = lines[index]
+        stripped = raw.strip()
+        if stripped and not stripped.startswith("//"):
+            return _indent_of(raw)
+    return base + "    "
+
+
+def _replace_entry(
+    lines: list[str],
+    begin: int,
+    end: int,
+    pattern: re.Pattern[str],
+    replacement: str,
+) -> bool:
+    replaced = False
+    for index, clean in _top_level_entries(lines, begin, end):
+        if pattern.match(clean):
+            lines[index] = f"{_indent_of(lines[index])}{replacement}"
+            replaced = True
+    return replaced
+
+
+def _remove_entries(
+    lines: list[str],
+    begin: int,
+    end: int,
+    pattern: re.Pattern[str],
+) -> bool:
+    indices = [
+        index
+        for index, clean in _top_level_entries(lines, begin, end)
+        if pattern.match(clean)
+    ]
+    for index in reversed(indices):
+        del lines[index]
+    return bool(indices)
+
+
+def _expand_inline_block(lines: list[str], index: int, entry: str) -> None:
+    line = lines[index]
+    brace = line.find("{")
+    if brace < 0:
+        return
+    indent = _indent_of(line)
+    opening = line[: brace + 1]
+    lines[index : index + 1] = [opening, f"{indent}    {entry}", f"{indent}}}"]
+
+
+def _insert_entry(
+    lines: list[str], begin: int, end: int, entry: str
+) -> None:
+    indent = _body_indent(lines, begin, end)
+    lines.insert(end, f"{indent}{entry}")
+
+
+def set_niri_gaps(text: str, value: int) -> str:
+    """Config con `layout.gaps` actualizado; crea el bloque si falta."""
+    lines = text.splitlines()
+    spans = _block_spans(lines, _LAYOUT_BLOCK)
+    if not spans:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend(["layout {", f"    gaps {value}", "}"])
+        return "\n".join(lines) + "\n"
+    start, end = spans[-1]
+    if start == end:
+        _expand_inline_block(lines, start, f"gaps {value}")
+        return "\n".join(lines) + "\n"
+    if not _replace_entry(lines, start, end, _GAPS_ENTRY, f"gaps {value}"):
+        _insert_entry(lines, start, end, f"gaps {value}")
+    return "\n".join(lines) + "\n"
+
+
+def set_niri_corner_radius(text: str, value: int) -> str:
+    """Config con `geometry-corner-radius` actualizado en las reglas dadas."""
+    lines = text.splitlines()
+    spans = _block_spans(lines, _WINDOW_RULE_BLOCK)
+    if not spans:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend(
+            [
+                "window-rule {",
+                f"    geometry-corner-radius {value}",
+                "}",
+            ]
+        )
+        return "\n".join(lines) + "\n"
+    replaced = False
+    for start, end in spans:
+        if start != end and _replace_entry(
+            lines,
+            start,
+            end,
+            _CORNER_RADIUS_ENTRY,
+            f"geometry-corner-radius {value}",
+        ):
+            replaced = True
+    if not replaced:
+        start, end = spans[0]
+        if start == end:
+            _expand_inline_block(lines, start, f"geometry-corner-radius {value}")
+        else:
+            _insert_entry(
+                lines, start, end, f"geometry-corner-radius {value}"
+            )
+    return "\n".join(lines) + "\n"
+
+
+def set_niri_focus_follows_mouse(text: str, enabled: bool) -> str:
+    """Config con `input.focus-follows-mouse` activo o retirado."""
+    lines = text.splitlines()
+    spans = _block_spans(lines, _INPUT_BLOCK)
+    if not spans:
+        if not enabled:
+            return text if text.endswith("\n") or not text else f"{text}\n"
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend(["input {", f"    {_FOCUS_FOLLOWS_LINE}", "}"])
+        return "\n".join(lines) + "\n"
+    if not enabled:
+        for start, end in spans:
+            if start != end:
+                _remove_entries(lines, start, end, _FOCUS_FOLLOWS_ENTRY)
+        return "\n".join(lines) + "\n"
+    replaced = False
+    for start, end in spans:
+        if start != end and _replace_entry(
+            lines,
+            start,
+            end,
+            _FOCUS_FOLLOWS_ENTRY,
+            _FOCUS_FOLLOWS_LINE,
+        ):
+            replaced = True
+    if not replaced:
+        start, end = spans[-1]
+        if start == end:
+            _expand_inline_block(lines, start, _FOCUS_FOLLOWS_LINE)
+        else:
+            _insert_entry(lines, start, end, _FOCUS_FOLLOWS_LINE)
+    return "\n".join(lines) + "\n"
+
+
+def set_niri_center_windows(text: str, enabled: bool) -> str:
+    """Config con el centrado de columnas activo o en `never`."""
+    lines = text.splitlines()
+    spans = _block_spans(lines, _LAYOUT_BLOCK)
+    if not spans:
+        if not enabled:
+            return text if text.endswith("\n") or not text else f"{text}\n"
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend(
+            [
+                "layout {",
+                '    center-focused-column "always"',
+                "    always-center-single-column",
+                "}",
+            ]
+        )
+        return "\n".join(lines) + "\n"
+    if not enabled:
+        for start, end in spans:
+            if start == end:
+                continue
+            _remove_entries(lines, start, end, _CENTER_SINGLE_ENTRY)
+            if not _replace_entry(
+                lines,
+                start,
+                end,
+                _CENTER_FOCUSED_ENTRY,
+                'center-focused-column "never"',
+            ):
+                _insert_entry(
+                    lines,
+                    start,
+                    end,
+                    'center-focused-column "never"',
+                )
+        return "\n".join(lines) + "\n"
+    replaced_center = False
+    replaced_single = False
+    for start, end in spans:
+        if start == end:
+            continue
+        if _replace_entry(
+            lines,
+            start,
+            end,
+            _CENTER_FOCUSED_ENTRY,
+            'center-focused-column "always"',
+        ):
+            replaced_center = True
+        if _replace_entry(
+            lines,
+            start,
+            end,
+            _CENTER_SINGLE_ENTRY,
+            "always-center-single-column",
+        ):
+            replaced_single = True
+    if not replaced_center or not replaced_single:
+        start, end = spans[-1]
+        if start == end:
+            if not replaced_center:
+                _expand_inline_block(
+                    lines, start, 'center-focused-column "always"'
+                )
+            if not replaced_single:
+                # La línea de cierre quedó al final tras expandir el bloque.
+                _insert_entry(
+                    lines,
+                    start,
+                    len(lines) - 1,
+                    "always-center-single-column",
+                )
+        else:
+            if not replaced_center:
+                _insert_entry(
+                    lines,
+                    start,
+                    end,
+                    'center-focused-column "always"',
+                )
+                end += 1
+            if not replaced_single:
+                _insert_entry(
+                    lines,
+                    start,
+                    end,
+                    "always-center-single-column",
+                )
+    return "\n".join(lines) + "\n"
+
+
+def _dim_hex(color: str, factor: float = 0.4) -> str:
+    red = round(int(color[1:3], 16) * factor)
+    green = round(int(color[3:5], 16) * factor)
+    blue = round(int(color[5:7], 16) * factor)
+    return f"#{red:02x}{green:02x}{blue:02x}"
+
+
+def render_window_style_config(
+    width: int, border_auto: bool, color: str
+) -> str:
+    """Snippet con ancho de borde y, si toca, color manual fijo."""
+    lines = [
+        "// Generado por caparazon-wm: ancho y color del borde de niri.",
+        "// Se carga despues de 25-border-accent.kdl para conservar estos ajustes.",
+        "layout {",
+        "    border {",
+        f"        width {width}",
+    ]
+    if not border_auto:
+        active = color if _HEX_COLOR.fullmatch(color) else "#ffffff"
+        lines.extend(
+            [
+                f'        active-color "{active}"',
+                f'        inactive-color "{_dim_hex(active)}"',
+                '        urgent-color "#cc4444"',
+            ]
+        )
+    lines.extend(["    }", "}"])
+    return "\n".join(lines) + "\n"
+
+
+def ensure_window_style_include(root: Path) -> None:
+    """Incluye el snippet de ventanas una vez, después del borde acentuado."""
+    try:
+        raw = root.read_text(encoding="utf-8")
+    except OSError:
+        raw = ""
+    clean_lines = strip_kdl_comments(raw).splitlines()
+    if any(line.strip() == WINDOW_STYLE_INCLUDE for line in clean_lines):
+        return
+    lines = raw.splitlines()
+    anchors = (
+        'include "config.d/25-border-accent.kdl"',
+        'include "config.d/20-layout-and-overview.kdl"',
+        'include "config.d/15-outputs.kdl"',
+        'include "config.d/10-input-and-cursor.kdl"',
+    )
+    insert_at = len(lines)
+    for anchor in anchors:
+        for index, line in enumerate(clean_lines):
+            if line.strip() == anchor:
+                insert_at = index + 1
+                break
+        if insert_at != len(lines):
+            break
+    lines.insert(insert_at, WINDOW_STYLE_INCLUDE)
+    trailing = "\n" if raw.endswith("\n") or not raw else ""
+    _atomic_write_text(root, "\n".join(lines) + trailing)
+
+
+def write_window_style_config(
+    root: Path, width: int, border_auto: bool, color: str
+) -> Path:
+    """Persiste el snippet de ventanas y deja su include activo."""
+    target = window_style_config_path(root)
+    _atomic_write_text(
+        target, render_window_style_config(width, border_auto, color)
+    )
+    ensure_window_style_include(root)
+    return target
+
+
+def _read_owner(target: Path) -> str:
+    try:
+        return target.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def _parse_assignments(assignments: list[str]) -> dict[str, str]:
+    pairs: dict[str, str] = {}
+    for item in assignments:
+        key, separator, raw = item.partition("=")
+        if not separator or not key:
+            raise ValueError(f"asignación inválida: {item}")
+        pairs[key] = raw
+    return pairs
+
+
+def _parse_bool(value: str, key: str) -> bool:
+    if value.lower() in {"true", "1", "yes", "on"}:
+        return True
+    if value.lower() in {"false", "0", "no", "off"}:
+        return False
+    raise ValueError(f"{key} debe ser true o false")
+
+
+def _parse_int(value: str, key: str, minimum: int, maximum: int) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise ValueError(f"{key} debe ser un entero") from exc
+    if number < minimum or number > maximum:
+        raise ValueError(f"{key} fuera de rango ({minimum}–{maximum})")
+    return number
+
+
+def window_style_apply(assignments: list[str]) -> int:
+    """Valida, persiste y recarga los ajustes de ventanas de niri."""
+    if not assignments:
+        sys.stderr.write(
+            "uso: caparazon-wm window-style --set clave=valor...\n"
+        )
+        return 2
+    if detect_compositor() != "niri":
+        sys.stderr.write("ventanas: sólo niri\n")
+        return 1
+    try:
+        pairs = _parse_assignments(assignments)
+        state = window_style_state()
+        corner = state.corner_radius
+        gaps = state.gaps
+        width = state.border_width
+        border_auto = state.border_auto
+        color = state.border_color
+        border_touched = False
+        for key, raw in pairs.items():
+            if key == "cornerRadius":
+                corner = _parse_int(raw, key, 0, 64)
+            elif key == "gaps":
+                gaps = _parse_int(raw, key, 0, 256)
+            elif key == "borderWidth":
+                width = _parse_int(raw, key, 0, 32)
+                border_touched = True
+            elif key == "borderAuto":
+                border_auto = _parse_bool(raw, key)
+                border_touched = True
+            elif key == "borderColor":
+                if not _HEX_COLOR.fullmatch(raw):
+                    raise ValueError(f"borderColor inválido: {raw}")
+                color = raw
+                border_auto = False
+                border_touched = True
+            else:
+                raise ValueError(f"clave desconocida: {key}")
+    except ValueError as exc:
+        sys.stderr.write(f"window-style: {exc}\n")
+        return 1
+    root = niri_config_path()
+    chunks = _kdl_file_chunks(root)
+    if "cornerRadius" in pairs:
+        owner = (
+            _entry_owner(chunks, _WINDOW_RULE_BLOCK, _CORNER_RADIUS_ENTRY)
+            or _last_block_owner(chunks, _WINDOW_RULE_BLOCK)
+            or root
+        )
+        _atomic_write_text(
+            owner, set_niri_corner_radius(_read_owner(owner), corner)
+        )
+    if "gaps" in pairs:
+        owner = (
+            _entry_owner(chunks, _LAYOUT_BLOCK, _GAPS_ENTRY)
+            or _last_block_owner(chunks, _LAYOUT_BLOCK)
+            or root
+        )
+        _atomic_write_text(owner, set_niri_gaps(_read_owner(owner), gaps))
+    if border_touched:
+        if not border_auto and not color:
+            color = "#ffffff"
+        if border_auto:
+            color = ""
+        write_window_style_config(root, width, border_auto, color)
+    if reload_niri_config() != 0:
+        sys.stderr.write("window-style: no se pudo recargar niri\n")
+        return 1
+    return 0
+
+
+def window_behavior_apply(assignments: list[str]) -> int:
+    """Valida, persiste y recarga el comportamiento de ventanas de niri."""
+    if not assignments:
+        sys.stderr.write(
+            "uso: caparazon-wm window-behavior --set clave=valor...\n"
+        )
+        return 2
+    if detect_compositor() != "niri":
+        sys.stderr.write("comportamiento: sólo niri\n")
+        return 1
+    try:
+        pairs = _parse_assignments(assignments)
+        focus: bool | None = None
+        center: bool | None = None
+        for key, raw in pairs.items():
+            if key == "focusFollowsMouse":
+                focus = _parse_bool(raw, key)
+            elif key == "centerWindows":
+                center = _parse_bool(raw, key)
+            else:
+                raise ValueError(f"clave desconocida: {key}")
+    except ValueError as exc:
+        sys.stderr.write(f"window-behavior: {exc}\n")
+        return 1
+    root = niri_config_path()
+    chunks = _kdl_file_chunks(root)
+    if focus is not None:
+        owner = (
+            _entry_owner(chunks, _INPUT_BLOCK, _FOCUS_FOLLOWS_ENTRY)
+            or _last_block_owner(chunks, _INPUT_BLOCK)
+            or root
+        )
+        _atomic_write_text(
+            owner,
+            set_niri_focus_follows_mouse(_read_owner(owner), focus),
+        )
+    if center is not None:
+        # El snippet generado del borde se reescribe al tocar estilo: el
+        # centrado debe vivir en un layout persistente (config.d/20 o raíz).
+        generated = window_style_config_path(root)
+        owner = (
+            _entry_owner(
+                chunks, _LAYOUT_BLOCK, _CENTER_SINGLE_ENTRY, exclude=generated
+            )
+            or _entry_owner(
+                chunks, _LAYOUT_BLOCK, _CENTER_FOCUSED_ENTRY, exclude=generated
+            )
+            or _last_block_owner(chunks, _LAYOUT_BLOCK, exclude=generated)
+            or root
+        )
+        _atomic_write_text(
+            owner,
+            set_niri_center_windows(_read_owner(owner), center),
+        )
+    if reload_niri_config() != 0:
+        sys.stderr.write("window-behavior: no se pudo recargar niri\n")
+        return 1
+    return 0
+
+
 # --- configuración de outputs -------------------------------------------------
 
 
@@ -4262,8 +5069,8 @@ def main(argv: list[str] | None = None) -> int:
             "uso: caparazon-wm {detect|active-output|primary-output|monitors|"
             "workspaces|watch-workspaces|windows|watch-windows|"
             "window-action|workspace-switch|power-profile|brightness|nightlight|screenshot|"
-            "record|open|icon-theme|app-theme|cursor-theme|keyboard-layout|theme|"
-            "logout} [args]\n"
+            "record|open|icon-theme|app-theme|cursor-theme|keyboard-layout|"
+            "window-style|window-behavior|theme|logout} [args]\n"
         )
         return 2
     cmd, rest = args[0], args[1:]
@@ -4451,6 +5258,26 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             return keyboard_layout_apply(rest[1], rest[2] if len(rest) == 3 else "")
         sys.stderr.write("uso: caparazon-wm keyboard-layout [--set <layout> [variant]]\n")
+        return 2
+    if cmd == "window-style":
+        if not rest:
+            print(window_style_state().to_json())
+            return 0
+        if rest[0] == "--set":
+            return window_style_apply(rest[1:])
+        sys.stderr.write(
+            "uso: caparazon-wm window-style [--set clave=valor...]\n"
+        )
+        return 2
+    if cmd == "window-behavior":
+        if not rest:
+            print(window_behavior_state().to_json())
+            return 0
+        if rest[0] == "--set":
+            return window_behavior_apply(rest[1:])
+        sys.stderr.write(
+            "uso: caparazon-wm window-behavior [--set clave=valor...]\n"
+        )
         return 2
     if cmd == "logout":
         return logout()

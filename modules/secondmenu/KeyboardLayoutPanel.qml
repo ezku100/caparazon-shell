@@ -1,8 +1,16 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 import "../../theme"
 
+/*
+  Tarjeta de Teclado de Niri configs.
+
+  Los chips cambian de distribución con un clic; el desplegable elige la
+  variante de esa distribución. Como el cambio toca el config de niri, se
+  guarda con el botón Aplicar llamando a `caparazon-wm keyboard-layout`.
+*/
 Item {
     id: root
 
@@ -17,7 +25,28 @@ Item {
     property string noticeMessage: ""
     property bool applying: false
 
-    implicitHeight: content.implicitHeight + 12
+    // Tres filas de dos chips, como la referencia. Cada fila se centra
+    // por separado en la columna estrecha del tablero.
+    readonly property var quickRows: [
+        [
+            { layout: "es", variant: "", label: "Español" },
+            { layout: "latam", variant: "", label: "Latinoamérica" }
+        ],
+        [
+            { layout: "us", variant: "", label: "English (US)" },
+            { layout: "gb", variant: "", label: "English (UK)" }
+        ],
+        [
+            { layout: "fr", variant: "", label: "Français" },
+            { layout: "de", variant: "", label: "Deutsch" }
+        ]
+    ]
+
+    implicitWidth: 300
+    implicitHeight: card.implicitHeight
+    height: implicitHeight
+    // El desplegable flota sobre la tarjeta de abajo.
+    z: variantDropdown.open ? 30 : 0
 
     Component.onCompleted: load.running = true
 
@@ -38,74 +67,95 @@ Item {
         root.pendingLayout = root.layout;
         root.pendingVariant = root.variant;
         root.pendingLabel = root.label;
+        root.errorMessage = "";
     }
 
-    function optionKey(layout, variant) {
-        return layout + "/" + variant;
-    }
-
-    function currentLanguage() {
-        for (const language of root.languages) {
-            if (!Array.isArray(language.options))
+    function fullLabel(layout, variant) {
+        for (let i = 0; i < root.languages.length; i++) {
+            const options = root.languages[i].options;
+            if (!Array.isArray(options))
                 continue;
-            for (const option of language.options) {
-                if (option.layout === root.pendingLayout
-                        && option.variant === root.pendingVariant)
-                    return language;
+            for (let j = 0; j < options.length; j++) {
+                if (options[j].layout === layout
+                        && options[j].variant === variant)
+                    return root.languages[i].label + " · " + options[j].label;
             }
         }
-        return null;
+        return variant.length > 0
+            ? "Personalizada: " + layout + "/" + variant
+            : "Personalizada: " + layout;
     }
 
-    function currentLanguageLabel() {
-        const language = root.currentLanguage();
-        return language ? language.label : "Otra configuración";
+    function variantName(variant) {
+        if (!variant || variant.length === 0)
+            return "Predeterminada";
+        if (variant === "intl")
+            return "Internacional";
+        if (variant === "ca")
+            return "Canadá";
+        return variant;
     }
 
-    function currentOptionKey() {
-        return root.optionKey(root.pendingLayout, root.pendingVariant);
+    function variantOptions() {
+        const result = [];
+        for (let i = 0; i < root.languages.length; i++) {
+            const options = root.languages[i].options;
+            if (!Array.isArray(options))
+                continue;
+            for (let j = 0; j < options.length; j++) {
+                const option = options[j];
+                if (option.layout !== root.pendingLayout)
+                    continue;
+                let seen = false;
+                for (let k = 0; k < result.length; k++) {
+                    if (result[k].key === option.variant)
+                        seen = true;
+                }
+                if (!seen)
+                    result.push({
+                        key: option.variant,
+                        label: root.variantName(option.variant)
+                    });
+            }
+        }
+        if (result.length === 0)
+            result.push({ key: "", label: "Predeterminada" });
+        let currentThere = false;
+        for (let i = 0; i < result.length; i++) {
+            if (result[i].key === root.pendingVariant)
+                currentThere = true;
+        }
+        if (!currentThere) {
+            result.push({
+                key: root.pendingVariant,
+                label: root.variantName(root.pendingVariant)
+            });
+        }
+        return result;
     }
 
-    function currentLanguageOptions() {
-        const language = root.currentLanguage();
-        if (!language)
-            return [];
-        return language.options.map((option) => ({
-            key: root.optionKey(option.layout, option.variant),
-            label: option.label
-        }));
+    function isQuickSelected(chip) {
+        return root.pendingLayout === chip.layout
+            && root.pendingVariant === chip.variant;
     }
 
-    function chooseLanguage(index) {
-        if (root.applying || index < 0 || index >= root.languages.length)
+    function chooseQuick(chip) {
+        if (root.applying)
             return;
-        const language = root.languages[index];
-        if (!Array.isArray(language.options) || language.options.length === 0)
-            return;
-        const option = language.options[0];
         root.errorMessage = "";
         root.noticeMessage = "";
-        root.pendingLayout = option.layout;
-        root.pendingVariant = option.variant;
-        root.pendingLabel = language.label + " · " + option.label;
+        root.pendingLayout = chip.layout;
+        root.pendingVariant = chip.variant;
+        root.pendingLabel = root.fullLabel(chip.layout, chip.variant);
     }
 
     function chooseVariant(key) {
         if (root.applying)
             return;
-        const language = root.currentLanguage();
-        if (!language)
-            return;
-        for (const option of language.options) {
-            if (root.optionKey(option.layout, option.variant) === key) {
-                root.errorMessage = "";
-                root.noticeMessage = "";
-                root.pendingLayout = option.layout;
-                root.pendingVariant = option.variant;
-                root.pendingLabel = language.label + " · " + option.label;
-                return;
-            }
-        }
+        root.errorMessage = "";
+        root.noticeMessage = "";
+        root.pendingVariant = key;
+        root.pendingLabel = root.fullLabel(root.pendingLayout, key);
     }
 
     function hasPendingChange() {
@@ -116,6 +166,7 @@ Item {
     function applyKeyboard() {
         if (root.applying || !root.hasPendingChange())
             return;
+        root.pendingLabel = root.fullLabel(root.pendingLayout, root.pendingVariant);
         root.errorMessage = "";
         root.noticeMessage = "";
         root.applying = true;
@@ -126,6 +177,154 @@ Item {
         apply.running = true;
     }
 
+    ConfigCard {
+        id: card
+
+        width: parent.width
+        height: parent.height
+        title: "Teclado"
+        iconKind: "keyboard"
+        contentSpacing: 6
+
+        // Las tres filas de chips, el desplegable y el botón se reparten el
+        // alto útil con Layout.fillHeight, sin huecos muertos ni bloque
+        // apelotonado en el centro.
+        ColumnLayout {
+            id: quickRows
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 5
+
+            Repeater {
+                model: root.quickRows
+
+                delegate: RowLayout {
+                    id: chipRow
+
+                    required property var modelData
+
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillHeight: true
+                    spacing: 5
+
+                    Repeater {
+                        model: chipRow.modelData
+
+                        delegate: Rectangle {
+                            id: chip
+
+                            required property var modelData
+
+                            readonly property bool selected:
+                                root.isQuickSelected(modelData)
+
+                            Layout.preferredWidth: chipText.implicitWidth + 16
+                            Layout.minimumHeight: 26
+                            Layout.preferredHeight: 26
+                            Layout.maximumHeight: 36
+                            Layout.fillHeight: true
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 9
+                            color: selected
+                                ? Theme.m3Primary
+                                : Theme.chipHover
+
+                            Behavior on color {
+                                ColorAnimation { duration: Theme.durFast }
+                            }
+
+                            Text {
+                                id: chipText
+
+                                anchors.centerIn: parent
+                                text: chip.modelData.label
+                                color: chip.selected
+                                    ? Theme.m3OnPrimary
+                                    : Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                font.weight: chip.selected
+                                    ? Font.DemiBold
+                                    : Font.Normal
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !root.applying
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.chooseQuick(chip.modelData)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        DropdownChoice {
+            id: variantDropdown
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 26
+            Layout.preferredHeight: 32
+            Layout.maximumHeight: 40
+            compact: true
+            options: root.variantOptions()
+            value: root.pendingVariant
+            placeholder: "Predeterminada"
+            available: !root.applying
+            onPicked: (key) => root.chooseVariant(key)
+        }
+
+        Rectangle {
+            id: applyButton
+
+            readonly property bool canApply:
+                !root.applying && root.hasPendingChange()
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 26
+            Layout.preferredHeight: 32
+            Layout.maximumHeight: 40
+            radius: 9
+            color: applyButton.canApply
+                ? Theme.m3Primary
+                : Theme.chipHover
+
+            Text {
+                anchors.centerIn: parent
+                text: root.applying ? "Aplicando…" : "Aplicar"
+                color: applyButton.canApply
+                    ? Theme.m3OnPrimary
+                    : Theme.text
+                font.family: Theme.fontUI
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: applyButton.canApply
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.applyKeyboard()
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: root.errorMessage.length > 0 || root.noticeMessage.length > 0
+            text: root.errorMessage.length > 0
+                ? root.errorMessage
+                : root.noticeMessage
+            color: root.errorMessage.length > 0 ? Theme.m3Error : Theme.textDim
+            font.family: Theme.fontUI
+            font.pixelSize: 9
+            elide: Text.ElideRight
+        }
+    }
+
     Process {
         id: load
 
@@ -133,6 +332,14 @@ Item {
 
         stdout: StdioCollector {
             onStreamFinished: root.applyState(text)
+        }
+
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.errorMessage = message;
+            }
         }
     }
 
@@ -142,7 +349,11 @@ Item {
         command: ["caparazon-wm", "keyboard-layout", "--set"]
 
         stderr: StdioCollector {
-            onStreamFinished: root.errorMessage = String(text || "").trim()
+            onStreamFinished: {
+                const message = String(text || "").trim();
+                if (message.length > 0)
+                    root.errorMessage = message;
+            }
         }
 
         onExited: (exitCode) => {
@@ -155,145 +366,6 @@ Item {
             } else if (root.errorMessage.length === 0) {
                 root.errorMessage = "No se pudo aplicar el teclado";
             }
-        }
-    }
-
-    Column {
-        id: content
-
-        width: parent.width
-        spacing: 8
-
-        Text {
-            width: parent.width
-            text: "Idioma de teclado"
-            color: Theme.text
-            font.family: Theme.fontUI
-            font.pixelSize: 16
-            font.weight: Font.DemiBold
-        }
-
-        Text {
-            width: parent.width
-            text: "Distribución usada por niri al escribir."
-            color: Theme.textDim
-            font.family: Theme.fontUI
-            font.pixelSize: 11
-            elide: Text.ElideRight
-        }
-
-        Text {
-            width: parent.width
-            text: "Idioma"
-            color: Theme.textDim
-            font.family: Theme.fontUI
-            font.pixelSize: 11
-        }
-
-        Grid {
-            id: grid
-
-            width: parent.width
-            columns: Math.max(1, Math.floor(width / 132))
-            spacing: 6
-
-            readonly property int cellWidth: Math.floor(
-                (width - (columns - 1) * spacing) / columns
-            )
-
-            Repeater {
-                model: root.languages
-
-                delegate: Rectangle {
-                    required property var modelData
-                    required property int index
-
-                    width: grid.cellWidth
-                    height: 34
-                    radius: 10
-                    color: root.currentLanguageLabel() === modelData.label
-                        ? Theme.m3Primary
-                        : Theme.chip
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: modelData.label
-                        color: parent.color === Theme.m3Primary
-                            ? Theme.m3OnPrimary
-                            : Theme.text
-                        font.family: Theme.fontUI
-                        font.pixelSize: 12
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.chooseLanguage(index)
-                    }
-                }
-            }
-        }
-
-        Text {
-            width: parent.width
-            text: "Variación"
-            color: Theme.textDim
-            font.family: Theme.fontUI
-            font.pixelSize: 11
-        }
-
-        SegmentedChoice {
-            width: parent.width
-            options: root.currentLanguageOptions()
-            value: root.currentOptionKey()
-            onPicked: (key) => root.chooseVariant(key)
-        }
-
-        Text {
-            width: parent.width
-            text: "Aplicado: " + (root.label || root.pendingLabel || "—")
-            color: Theme.textDim
-            font.family: Theme.fontUI
-            font.pixelSize: 11
-            elide: Text.ElideRight
-        }
-
-        Rectangle {
-            width: parent.width
-            height: 38
-            radius: 12
-            color: !root.applying && root.hasPendingChange()
-                ? Theme.m3Primary
-                : Theme.chip
-
-            Text {
-                anchors.centerIn: parent
-                text: root.applying ? "Aplicando…" : "Aplicar teclado"
-                color: !root.applying && root.hasPendingChange()
-                    ? Theme.m3OnPrimary
-                    : Theme.m3OnSurfaceVariant
-                font.family: Theme.fontUI
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                enabled: !root.applying && root.hasPendingChange()
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.applyKeyboard()
-            }
-        }
-
-        Text {
-            width: parent.width
-            text: root.errorMessage.length > 0 ? root.errorMessage : root.noticeMessage
-            color: root.errorMessage.length > 0 ? Theme.m3Error : Theme.textDim
-            font.family: Theme.fontUI
-            font.pixelSize: 11
-            wrapMode: Text.WordWrap
         }
     }
 }

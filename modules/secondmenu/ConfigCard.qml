@@ -20,8 +20,18 @@ Rectangle {
     // icono vectorial (mismo patrón que RailButton: kanji 猫).
     property string glyph: ""
     property var headerAction: null
+    // Ancho de la zona de acción; las tarjetas con selector compacto la
+    // estrechan para que el título no pierda sitio.
+    property int headerActionWidth: 200
+    // Aire vertical entre controles; las tarjetas 2×2 lo estrechan.
+    property int contentSpacing: 8
 
     default property alias content: contentLayout.data
+
+    // La tarjeta puede dejar que el contenido decida su alto: así los
+    // desplegables y la retroalimentación no recortan el bloque.
+    implicitHeight: 14 + header.height + 8
+        + contentLayout.implicitHeight + 14
 
     radius: Theme.radius
     color: Theme.chip
@@ -114,7 +124,7 @@ Rectangle {
                 verticalCenter: parent.verticalCenter
                 rightMargin: 4
             }
-            width: headerAction ? 200 : 0
+            width: headerAction ? root.headerActionWidth : 0
             height: headerAction ? 44 : 0
             visible: headerAction !== null
 
@@ -138,6 +148,6 @@ Rectangle {
             topMargin: 8
             bottomMargin: 14
         }
-        spacing: 8
+        spacing: root.contentSpacing
     }
 }

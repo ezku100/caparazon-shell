@@ -98,6 +98,46 @@ Canvas {
             ctx.lineTo(13.4, 8.1);
             ctx.lineTo(9.8, 8.4);
             ctx.stroke();
+        } else if (root.kind === "monitor") {
+            ctx.strokeRect(2.2, 3, 13.6, 8.8);
+            ctx.beginPath();
+            ctx.moveTo(9, 11.8);
+            ctx.lineTo(9, 14.4);
+            ctx.moveTo(6.4, 14.6);
+            ctx.lineTo(11.6, 14.6);
+            ctx.stroke();
+        } else if (root.kind === "keyboard") {
+            ctx.strokeRect(1.8, 4.4, 14.4, 9.2);
+            ctx.beginPath();
+            ctx.moveTo(4.6, 7.2);
+            ctx.lineTo(5.4, 7.2);
+            ctx.moveTo(8.2, 7.2);
+            ctx.lineTo(9, 7.2);
+            ctx.moveTo(11.8, 7.2);
+            ctx.lineTo(12.6, 7.2);
+            ctx.moveTo(4.4, 10.4);
+            ctx.lineTo(13.6, 10.4);
+            ctx.stroke();
+        } else if (root.kind === "window") {
+            ctx.strokeRect(2.4, 4.4, 9.4, 9.4);
+            ctx.beginPath();
+            ctx.moveTo(6.2, 4.4);
+            ctx.lineTo(6.2, 2.4);
+            ctx.lineTo(15.6, 2.4);
+            ctx.lineTo(15.6, 11.8);
+            ctx.lineTo(13.6, 11.8);
+            ctx.stroke();
+        } else if (root.kind === "behavior") {
+            ctx.beginPath();
+            ctx.moveTo(2.4, 5.6);
+            ctx.lineTo(15.6, 5.6);
+            ctx.moveTo(2.4, 12.4);
+            ctx.lineTo(15.6, 12.4);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(6.4, 5.6, 2, 0, Math.PI * 2);
+            ctx.arc(11.6, 12.4, 2, 0, Math.PI * 2);
+            ctx.fill();
         } else {
             ctx.strokeRect(2.5, 2.5, 13, 13);
         }
