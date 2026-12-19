@@ -36,9 +36,12 @@ Row {
             width: slot
             height: control.height
             radius: control.compact ? 9 : 12
+            // Superficie interior chipHover, como las filas de las tarjetas
+            // de niri: sobre una tarjeta chip, un segmento chip sería
+            // invisible y la palabra quedaría flotando sin fondo.
             color: segment.current
                 ? Theme.m3Primary
-                : (control.compact ? Theme.chipHover : Theme.chip)
+                : Theme.chipHover
 
             Behavior on color {
                 ColorAnimation { duration: Theme.durFast }

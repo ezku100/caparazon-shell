@@ -48,7 +48,7 @@ def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
     assert "ShellLayout.setDockOnPrimary" in contents
     assert "ShellLayout.setDockOnSecondary" in contents
     assert "ThemeStyle.setStyle(row.modelData.key)" in contents
-    assert "root.setScale(key)" in contents
+    assert "root.setScale(scaleChip.modelData.key)" in contents
     assert "root.musicSettings.setVisualizer" in contents
 
 

@@ -129,7 +129,8 @@ def test_the_panel_offers_the_day_night_mode() -> None:
     contents = PANEL.read_text(encoding="utf-8")
     control = REPOSITORY_ROOT / "modules" / "secondmenu" / "SegmentedChoice.qml"
 
-    assert "Modo día/noche" in contents
+    assert 'label: "Automático"' in contents
+    assert 'label: "Manual"' in contents
     assert "ThemeStyle.setAutoStyle(" in contents
     assert '"auto"' in contents
     assert '"manual"' in contents

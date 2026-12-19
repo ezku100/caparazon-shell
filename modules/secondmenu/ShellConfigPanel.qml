@@ -695,9 +695,11 @@ Flickable {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: 14
+                            // chipHover como los extras de niri configs: la
+                            // tarjeta ya es chip, un chip igual no se ve.
                             color: musicOption.current
                                 ? Theme.m3Primary
-                                : Theme.chip
+                                : Theme.chipHover
 
                             Behavior on color {
                                 ColorAnimation { duration: Theme.durFast }
