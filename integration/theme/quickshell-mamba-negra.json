@@ -1,8 +1,8 @@
 {
   "surface": "#000000",
   "surfaceContainerLowest": "#000000",
-  "surfaceContainerLow": "#080808",
-  "surfaceContainer": "#0F0F0F",
+  "surfaceContainerLow": "#000000",
+  "surfaceContainer": "#000000",
   "surfaceContainerHigh": "#161616",
   "surfaceContainerHighest": "#1E1E1E",
   "fgSurface": "#F2F2F2",
