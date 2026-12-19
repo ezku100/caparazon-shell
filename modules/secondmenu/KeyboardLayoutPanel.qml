@@ -199,11 +199,14 @@ Item {
             Repeater {
                 model: root.quickRows
 
-                delegate: RowLayout {
+                delegate: Row {
                     id: chipRow
 
                     required property var modelData
 
+                    // El ancho lo decide el contenido (dos chips naturales) y
+                    // la fila se centra en la columna; los chips se miden con
+                    // valores explícitos, sin depender de maquetación interna.
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillHeight: true
                     spacing: 5
@@ -219,12 +222,8 @@ Item {
                             readonly property bool selected:
                                 root.isQuickSelected(modelData)
 
-                            Layout.preferredWidth: chipText.implicitWidth + 16
-                            Layout.minimumHeight: 26
-                            Layout.preferredHeight: 26
-                            Layout.maximumHeight: 36
-                            Layout.fillHeight: true
-                            Layout.alignment: Qt.AlignVCenter
+                            width: chipText.implicitWidth + 16
+                            height: 28
                             radius: 9
                             color: selected
                                 ? Theme.m3Primary

@@ -110,10 +110,9 @@ def test_keyboard_chips_are_centered_in_three_rows() -> None:
     assert "readonly property var quickRows: [" in contents
     assert contents.count("Layout.alignment: Qt.AlignHCenter") >= 1
     assert "model: chipRow.modelData" in contents
-    assert "delegate: RowLayout {" in contents
-    assert "Layout.preferredWidth: chipText.implicitWidth + 16" in contents
-    assert "Layout.preferredHeight: 26" in contents
-    assert "Layout.maximumHeight: 36" in contents
+    assert "delegate: Row {" in contents
+    assert "width: chipText.implicitWidth + 16" in contents
+    assert "height: 28" in contents
     assert "font.pixelSize: 11" in contents
 
 
