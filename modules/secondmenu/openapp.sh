@@ -32,6 +32,21 @@ if [[ ! "$entry" =~ ^[A-Za-z0-9._-]+$ ]]; then
     exit 2
 fi
 
+# Lanza el comando desacoplado y FUERA del cgroup del servicio de la shell:
+# systemd mata por defecto todo el cgroup al reiniciarla
+# (KillMode=control-group) y las apps se cerraban en cada reinicio de la
+# shell. "systemd-run --scope" mueve la app a un scope propio, que
+# sobrevive; sin sesión systemd de usuario se lanza a la vieja usanza.
+detached() {
+    if command -v systemd-run >/dev/null 2>&1 \
+            && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR/systemd" ]; then
+        setsid systemd-run --user --scope --collect "$@" \
+            >/dev/null 2>&1 </dev/null &
+    else
+        setsid "$@" >/dev/null 2>&1 </dev/null &
+    fi
+}
+
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 
 # Rutas donde puede vivir el .desktop, del sistema de usuario al del sistema.
@@ -44,14 +59,14 @@ for dir in \
     if [ -f "$dir/$entry.desktop" ]; then
         # Desacoplado: hay .desktop que son AppImage y se quedan colgados del
         # padre; no queremos que el Process de QML espere por ellos.
-        setsid gio launch "$dir/$entry.desktop" "$@" >/dev/null 2>&1 </dev/null &
+        detached gio launch "$dir/$entry.desktop" "$@"
         exit 0
     fi
 done
 
 # Sin archivo a la vista: que KDE lo resuelva por su servicio.
 if command -v kstart >/dev/null 2>&1; then
-    setsid kstart --application "$entry" "$@" >/dev/null 2>&1 </dev/null &
+    detached kstart --application "$entry" "$@"
     exit 0
 fi
 

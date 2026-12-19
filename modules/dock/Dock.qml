@@ -943,7 +943,11 @@ PanelWindow {
 
         const command = newInstance ? app.newCommand : app.command;
         if (command && command.length > 0) {
-            Quickshell.execDetached(command);
+            // Fuera del cgroup del servicio: si no, systemd mata la app al
+            // reiniciar la shell (KillMode=control-group por defecto).
+            Quickshell.execDetached(
+                ["systemd-run", "--user", "--scope", "--collect"]
+                    .concat(command));
             return;
         }
 

@@ -32,6 +32,16 @@ printf '%s\\n' "$@" > "$GIO_LOG"
 exit 0
 """
 
+# Un systemd-run falso: anota la invocación y ejecuta el comando real,
+# igual que hace el de verdad con --scope.
+FAKE_SYSTEMD_RUN = """#!/bin/sh
+printf '%s\\n' "$@" > "$SYSTEMD_RUN_LOG"
+for arg in "$@"; do
+    case $arg in --*) shift ;; *) break ;; esac
+done
+exec "$@"
+"""
+
 
 @pytest.fixture()
 def runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
@@ -48,6 +58,10 @@ def runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]
     gio.write_text(FAKE_GIO, encoding="utf-8")
     gio.chmod(0o755)
 
+    systemd_run = bin_dir / "systemd-run"
+    systemd_run.write_text(FAKE_SYSTEMD_RUN, encoding="utf-8")
+    systemd_run.chmod(0o755)
+
     script = tmp_path / "openapp.sh"
     shutil.copy2(OPEN_APP_SOURCE, script)
     script.chmod(0o755)
@@ -55,6 +69,7 @@ def runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
     monkeypatch.setenv("XDG_DATA_HOME", str(data_home))
     monkeypatch.setenv("GIO_LOG", str(gio_log))
+    monkeypatch.setenv("SYSTEMD_RUN_LOG", str(tmp_path / "systemd-run.log"))
     # Que no aparezca el /usr/share/applications real del sistema.
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
 
@@ -196,3 +211,31 @@ def test_it_does_not_wait_for_the_app(runner: tuple[Path, Path]) -> None:
     assert result.returncode == 0, result.stderr
     # Si esperase, el script no habría terminado con el gio falso ya hecho.
     assert _wait_for_log(gio_log)
+
+
+def test_it_launches_outside_the_shell_service_cgroup(
+    runner: tuple[Path, Path],
+) -> None:
+    """La app va en su propio scope de systemd, no en el cgroup de la shell.
+
+    El servicio de la shell usa el KillMode por defecto (control-group):
+    al reiniciar la shell, systemd mata todo el cgroup, y las apps lanzadas
+    dentro se cerraban. "systemd-run --user --scope" las saca de ahí.
+    """
+    script, gio_log = runner
+    app = script.parent / "data" / "applications" / "nuvio.desktop"
+    app.write_text("[Desktop Entry]\nName=Nuvio\n", encoding="utf-8")
+
+    result = _run(script, "nuvio")
+
+    assert result.returncode == 0, result.stderr
+    run_log = script.parent / "systemd-run.log"
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and not run_log.exists():
+        time.sleep(0.05)
+    logged = run_log.read_text(encoding="utf-8").splitlines()
+    assert logged[:3] == ["--user", "--scope", "--collect"], (
+        "la app debe ir en su propio scope para sobrevivir al reinicio"
+    )
+    assert logged[3] == "gio", "gio sigue siendo el que lanza la app"
+    assert _wait_for_log(gio_log), "el scope debe ejecutar el comando real"
