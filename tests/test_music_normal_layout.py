@@ -33,8 +33,13 @@ def test_the_ambient_background_covers_the_whole_card() -> None:
     )[1].split("id: rail", 1)[0]
 
     assert "readonly property string ambientSource: root.coverSource" in panel
-    assert "readonly property bool ambientActive: !root.compact" in panel
+    assert "readonly property bool ambientActive: true" in panel
     assert "id: ambient\n" not in panel
+    assert "readonly property bool compactAmbient" in ambient
+    assert "visible: !musicAmbient.compactAmbient" in ambient
+    assert "visible: musicAmbient.compactAmbient" in ambient
+    assert "orientation: Gradient.Vertical" in ambient
+    assert "panelLoader.item.compact" in ambient
 
     assert "radius: 24" in ambient
     assert "panelLoader.item.ambientSource" in ambient
@@ -211,7 +216,8 @@ def test_the_title_is_centered_under_the_album() -> None:
     assert "id: metaColumn" in panel
     assert "readonly property real coverCenter: (stage.width - discs.width) / 2" in panel
     assert "+ discs.shift + stage.coverSize / 2" in panel
-    assert "font.family: Theme.fontSerif" in panel
+    assert "font.family: root.compact ? Theme.fontUI : Theme.fontSerif" in panel
+    assert 'readonly property string fontSerif: "Noto Serif"' in theme
     assert "font.pixelSize: 18" in panel
     assert 'readonly property string fontSerif: "Noto Serif"' in theme
 

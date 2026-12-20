@@ -501,10 +501,13 @@ La categoría **Música** del submenú muestra la carátula, el título, el arti
 y los controles del reproductor MPRIS activo. La rueda del ratón cambia de
 reproductor y un clic sobre el álbum pausa o reanuda.
 
-El botón ⛶ activa el **modo compacto**: deja el álbum con el vinilo girando,
-el título y el artista, y pone al pie un espectro que sigue al tema. Como la
-tarjeta de controles se oculta, junto a ⛶ aparece un botón de siguiente pista.
-La elección se recuerda en `~/.cache/caparazon/music-panel.json`, así que se
+El botón ⛶ activa el **modo compacto**: la carátula con el vinilo queda grande
+y centrada sobre el fondo ambiental, con las barras del espectro simétricas a
+ambos lados (crecen desde la línea central y se desvanecen hacia el centro
+para dejar limpia la portada). El título y el artista van debajo, y al pie
+quedan una línea fina de progreso, controles diminutos a la derecha que se
+marcan al pasar el cursor y el botón de volver abajo a la izquierda. La
+elección se recuerda en `~/.cache/caparazon/music-panel.json`, así que se
 mantiene al cerrar el submenú o cambiar de categoría.
 
 El espectro lo dibuja `modules/music/Spectrum.qml` a partir de

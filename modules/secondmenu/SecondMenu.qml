@@ -228,12 +228,15 @@ PanelWindow {
         // Vive en la tarjeta, no en MusicPanel: el panel sólo ocupa el
         // área de contenido y el fondo se cortaba en el rail y los
         // márgenes. Se recorta al radio de la tarjeta y se desvanece al
-        // cambiar de categoría o al entrar al modo compacto.
+        // cambiar de categoría. En compacto se mantiene como resplandor
+        // central detrás del álbum y de las barras.
         ClippingRectangle {
             id: musicAmbient
             anchors.fill: parent
             radius: 24
             color: "transparent"
+            readonly property bool compactAmbient: root.category === "musica"
+                && panelLoader.item && panelLoader.item.compact
             opacity: root.category === "musica"
                 && panelLoader.item
                 && panelLoader.item.ambientActive ? 1 : 0
@@ -255,7 +258,9 @@ PanelWindow {
                     ? panelLoader.item.ambientSource : ""
                 decodeSize: 320
                 duration: 520
-                opacity: Theme.lightSurface ? 0.14 : 0.55
+                opacity: Theme.lightSurface
+                    ? (musicAmbient.compactAmbient ? 0.20 : 0.14)
+                    : (musicAmbient.compactAmbient ? 0.72 : 0.55)
                 layer.enabled: musicAmbient.opacity > 0
                 layer.effect: MultiEffect {
                     blurEnabled: true
@@ -265,8 +270,11 @@ PanelWindow {
                 }
             }
 
+            // Modo normal: oscurecido hacia la derecha para que la letra
+            // flotante se lea sobre el fondo.
             Rectangle {
                 anchors.fill: parent
+                visible: !musicAmbient.compactAmbient
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop {
@@ -283,6 +291,67 @@ PanelWindow {
                         position: 1.0
                         color: Qt.alpha(Theme.surface,
                             Theme.lightSurface ? 1.0 : 0.92)
+                    }
+                }
+            }
+
+            // Modo compacto: mismo resplandor ambiental, pero simétrico y
+            // oscurecido hacia los bordes; el centro queda iluminado tras
+            // la carátula y las barras.
+            Rectangle {
+                anchors.fill: parent
+                visible: musicAmbient.compactAmbient
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop {
+                        position: 0.0
+                        color: Qt.alpha(Theme.surface,
+                            Theme.lightSurface ? 0.72 : 0.86)
+                    }
+                    GradientStop {
+                        position: 0.24
+                        color: Qt.alpha(Theme.surface,
+                            Theme.lightSurface ? 0.22 : 0.20)
+                    }
+                    GradientStop {
+                        position: 0.5
+                        color: Qt.alpha(Theme.surface, 0.0)
+                    }
+                    GradientStop {
+                        position: 0.76
+                        color: Qt.alpha(Theme.surface,
+                            Theme.lightSurface ? 0.22 : 0.20)
+                    }
+                    GradientStop {
+                        position: 1.0
+                        color: Qt.alpha(Theme.surface,
+                            Theme.lightSurface ? 0.72 : 0.86)
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                visible: musicAmbient.compactAmbient
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop {
+                        position: 0.0
+                        color: Qt.alpha(Theme.surface,
+                            Theme.lightSurface ? 0.42 : 0.52)
+                    }
+                    GradientStop {
+                        position: 0.28
+                        color: Qt.alpha(Theme.surface, 0.0)
+                    }
+                    GradientStop {
+                        position: 0.68
+                        color: Qt.alpha(Theme.surface, 0.0)
+                    }
+                    GradientStop {
+                        position: 1.0
+                        color: Qt.alpha(Theme.surface,
+                            Theme.lightSurface ? 0.65 : 0.78)
                     }
                 }
             }

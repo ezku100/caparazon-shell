@@ -148,6 +148,32 @@ function mixColor(from, to, index, count) {
     };
 }
 
+// Altura relativa de una barra lateral. Los niveles medios se realzan para
+// que el visualizador llene el alto de la tarjeta como en el diseño, sin
+// recortar los picos.
+function sideHeight(level) {
+    const v = clamp01(level);
+    if (v <= 0)
+        return 0;
+    return clamp01(Math.pow(v, 0.70) * 1.12);
+}
+
+// Opacidad de una barra del espectro lateral del modo compacto. El valor
+// crece desde el centro (detrás de la carátula, opacidad 0) hacia los dos
+// bordes de la tarjeta (opacidad 1), con una curva suave para que el
+// visualizador se desvanezca sin dejar un corte junto a la portada.
+function sideOpacity(index, count) {
+    const n = Number(count);
+    const i = Number(index);
+    if (!isFinite(n) || n <= 1 || !isFinite(i))
+        return 1;
+    const clamped = Math.max(0, Math.min(n - 1, i));
+    const position = (clamped + 0.5) / n;
+    const distance = Math.abs(position - 0.5) * 2;
+    const t = clamp01((distance - 0.10) / 0.62);
+    return Math.pow(t, 1.35);
+}
+
 // Curva suave para la onda del fondo. Interpola los niveles con una spline
 // de Catmull-Rom: pasa por los puntos y sale redondeada, sin los ángulos
 // que deja unir el renderer de geometría. Se recorta a 0..1 para que la

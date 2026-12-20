@@ -38,6 +38,8 @@ const {
     nextLevels,
     mixColor,
     smoothCurve,
+    sideHeight,
+    sideOpacity,
 } = context;
 
 // Redondea para comparar floats sin que 0.4500000000000001 rompa el caso.
@@ -248,6 +250,39 @@ const cases = [
         detail: "con una sola barra no hay NaN",
         run: () => roundedColor(mixColor(PRIMARY, TERTIARY, 0, 1)),
         expected: roundedColor(PRIMARY),
+    },
+    {
+        id: "side-height-silence",
+        detail: "sin nivel la barra lateral queda a cero",
+        run: () => rounded(sideHeight(0)),
+        expected: 0,
+    },
+    {
+        id: "side-height-boosts-mid",
+        detail: "los niveles medios se realzan para llenar el alto",
+        run: () => {
+            const boosted = sideHeight(0.5);
+            return boosted > 0.5 && boosted <= 1;
+        },
+        expected: true,
+    },
+    {
+        id: "side-height-clamped",
+        detail: "un pico no pasa de uno",
+        run: () => sideHeight(1),
+        expected: 1,
+    },
+    {
+        id: "side-opacity-center",
+        detail: "el centro queda despejado: opacidad cero",
+        run: () => rounded(sideOpacity(31, 64)),
+        expected: 0,
+    },
+    {
+        id: "side-opacity-edge",
+        detail: "los bordes se ven a plena opacidad",
+        run: () => rounded(sideOpacity(0, 64)),
+        expected: 1,
     },
 ];
 

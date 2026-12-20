@@ -129,8 +129,10 @@ Item {
 
     // El fondo ambiental lo pinta SecondMenu en la tarjeta completa: este
     // panel sólo ocupa el área de contenido y antes el efecto se cortaba.
+    // Ahora se mantiene también en compacto, donde es el resplandor tras el
+    // álbum y las barras.
     readonly property string ambientSource: root.coverSource
-    readonly property bool ambientActive: !root.compact
+    readonly property bool ambientActive: true
 
     // Si una carátula no carga, se pasa a la siguiente.
     function artFailed(url) {
@@ -385,6 +387,7 @@ Item {
         property bool available: true
         property bool active: false        // aleatorio / repetir encendidos
         property bool filled: false        // botón principal (play)
+        property bool subtleBackground: false // círculo tenue en compacto
         property int diameter: 40
         property int iconSize: 20
 
@@ -402,7 +405,8 @@ Item {
             anchors.fill: parent
             radius: width / 2
             color: btn.filled ? Theme.m3Primary
-                : (hover.hovered && btn.available ? Theme.chipHover : "transparent")
+                : (hover.hovered && btn.available ? Theme.chipHover
+                    : (btn.subtleBackground ? Theme.chip : "transparent"))
             opacity: btn.filled && !btn.available ? 0.4 : 1
         }
 
@@ -525,9 +529,31 @@ Item {
     readonly property bool compact: musicSettings ? musicSettings.compact : false
     readonly property string visualizer: musicSettings ? musicSettings.visualizer : "vinyl"
 
+    // Franja inferior del modo compacto: controles diminutos y línea de
+    // progreso. Las barras del visualizador reservan este alto para no
+    // invadirla.
+    readonly property int compactFooterHeight: 52
+
     function toggleCompact() {
         if (musicSettings)
             musicSettings.setCompact(!musicSettings.compact);
+    }
+
+    // ── Espectro lateral del modo compacto ────────────────────────────
+    // Ocupa el fondo de todo el panel, detrás del álbum y del título. Sólo
+    // se activa en compacto: en modo normal no gasta CPU y el espectro no
+    // aparece.
+    Spectrum {
+        id: spectrum
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: root.compactFooterHeight
+        visible: root.compact
+        symmetric: true
+        active: root.compact
+        playing: root.playing
     }
 
     // ── Layout ────────────────────────────────────────────────────────
@@ -540,9 +566,9 @@ Item {
         Item {
             id: body
             width: layout.width
-            height: layout.height
-                - (root.compact ? spectrum.height : controlsCard.height)
-                - layout.spacing
+            height: root.compact
+                ? layout.height
+                : layout.height - controlsCard.height - layout.spacing
 
             // Escenario del álbum: ocupa todo el ancho si no hay letra.
             Item {
@@ -560,9 +586,18 @@ Item {
                     Math.min(stage.height - 62, (body.width * 0.5 - 8) / 1.44))
                 readonly property real fullCoverSize: Math.max(90,
                     Math.min(stage.height - 62, (body.width - 8) / 1.44))
+                // En compacto la carátula queda grande y centrada, con aire
+                // a los lados para que se vean las barras del espectro. El
+                // alto se mide sobre el área libre: la franja del pie no
+                // cuenta, o el álbum quedaría pegado al borde superior.
+                readonly property real compactCoverSize: Math.max(90,
+                    Math.min(body.width * 0.46,
+                        (body.height - root.compactFooterHeight) * 0.68))
                 // Tamaño en uso: interpola entre los dos mientras se mezclan.
-                readonly property real coverSize: stage.smallCoverSize
-                    + (stage.fullCoverSize - stage.smallCoverSize) * root.albumMix
+                readonly property real coverSize: root.compact
+                    ? stage.compactCoverSize
+                    : stage.smallCoverSize
+                        + (stage.fullCoverSize - stage.smallCoverSize) * root.albumMix
                 // Decode de la carátula: fijo. Si dependiera del tamaño que
                 // se anima, la imagen se volvería a decodificar en cada
                 // fotograma y la carátula parpadearía al cambiar de tamaño.
@@ -570,9 +605,16 @@ Item {
 
                 Item {
                     id: stageContent
-                    anchors.centerIn: parent
                     width: discs.width
                     height: metaColumn.y + metaColumn.height
+                    x: (parent.width - width) / 2
+                    // En compacto el conjunto (álbum + título) se centra en
+                    // el área libre, descontando la franja del pie; en normal
+                    // se centra en el escenario completo.
+                    y: root.compact
+                        ? Math.max(10, Math.round(
+                            (stage.height - root.compactFooterHeight - height) / 2))
+                        : (parent.height - height) / 2
                     visible: !(root.compact && root.visualizer === "retro")
                     opacity: 0.15 + 0.85 * root.switchPhase
                     scale: 0.97 + 0.03 * root.switchPhase
@@ -670,16 +712,16 @@ Item {
                             stage.width - 16,
                             2 * Math.min(coverCenter, stage.width - coverCenter))
                         x: coverCenter - (stage.width - discs.width) / 2 - width / 2
-                        y: discs.height + 10
+                        y: discs.height + (root.compact ? 8 : 10)
                         width: maxWidth
-                        spacing: 4
+                        spacing: root.compact ? 2 : 4
 
                         Text {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
                             text: root.trackTitle
                             color: Theme.text
-                            font.family: Theme.fontSerif
+                            font.family: root.compact ? Theme.fontUI : Theme.fontSerif
                             font.pixelSize: 18
                             font.weight: Font.Bold
                             elide: Text.ElideRight
@@ -692,7 +734,7 @@ Item {
                                 + (root.rawAlbum ? "  ·  " + root.rawAlbum : "")
                             color: Theme.textDim
                             font.family: Theme.fontUI
-                            font.pixelSize: 12
+                            font.pixelSize: root.compact ? 11 : 12
                             elide: Text.ElideRight
                         }
 
@@ -1207,143 +1249,158 @@ Item {
                 }
             }
         }
-
-        // ── Espectro: el pie del panel en modo compacto ───────────────
-        Spectrum {
-            id: spectrum
-            width: layout.width
-            height: root.compact ? 64 : 0
-            visible: root.compact
-            active: root.compact
-            playing: root.playing
-        }
     }
 
-    // ── Botón de canción anterior (modo compacto) ──────────────────────
-    // Mismo criterio que el de siguiente: discreto y solo en compacto.
+    // ── Pie del modo compacto ─────────────────────────────────────────
+    // Controles diminutos a la derecha (casi invisibles hasta pasar el
+    // cursor), botón de salir a la izquierda y una línea fina de progreso
+    // pegada al borde inferior.
     Item {
-        id: previousTrackButton
-        anchors.top: parent.top
-        anchors.right: nextTrackButton.left
-        anchors.topMargin: 8
-        anchors.rightMargin: 6
-        width: 28
-        height: 28
-        z: 10
+        id: compactFooter
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: root.compactFooterHeight
+        visible: root.compact
+        z: 8
 
-        visible: root.compact && root.hasPlayer
-        opacity: previousHover.hovered ? 1.0 : 0.45
+        Row {
+            id: compactControls
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.bottom: compactProgress.top
+            anchors.bottomMargin: 6
+            height: 28
+            spacing: 4
+            opacity: compactControlsHover.hovered || compactProgress.dragging
+                ? 1.0 : 0.38
 
-        Behavior on opacity {
-            NumberAnimation { duration: 120 }
-        }
+            Behavior on opacity {
+                NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+            }
 
-        Rectangle {
-            anchors.fill: parent
-            radius: width / 2
-            color: Theme.chip
-            border.width: 1
-            border.color: Theme.hairline
-        }
+            HoverHandler {
+                id: compactControlsHover
+                cursorShape: Qt.PointingHandCursor
+            }
 
-        IconImage {
-            anchors.centerIn: parent
-            implicitSize: 15
-            source: IconResolver.firstOf([
-                "media-skip-backward-symbolic",
-                "media-skip-backward"
-            ])
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                colorization: 1.0
-                colorizationColor: previousHover.hovered
-                    ? Theme.iconTintHover
-                    : Theme.iconTintMuted
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 34
+                horizontalAlignment: Text.AlignRight
+                text: root.formatTime(compactProgress.dragging
+                    && root.hasLength
+                    ? compactProgress.dragRatio * root.player.length
+                    : root.displayPosition)
+                color: Theme.textDim
+                font.family: Theme.fontUI
+                font.pixelSize: 10
+            }
+
+            MediaButton {
+                id: previousTrackButton
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "prev"
+                diameter: 24
+                iconSize: 12
+                available: root.hasPlayer && root.player.canGoPrevious
+                onClicked: root.player.previous()
+            }
+
+            MediaButton {
+                id: compactPlayButton
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: root.playing ? "pause" : "play"
+                diameter: 28
+                iconSize: 13
+                subtleBackground: true
+                available: root.hasPlayer && root.player.canTogglePlaying
+                onClicked: root.player.togglePlaying()
+            }
+
+            MediaButton {
+                id: nextTrackButton
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "next"
+                diameter: 24
+                iconSize: 12
+                available: root.hasPlayer && root.player.canGoNext
+                onClicked: root.player.next()
             }
         }
 
-        HoverHandler {
-            id: previousHover
-            cursorShape: Qt.PointingHandCursor
-        }
+        Item {
+            id: compactProgress
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 14
 
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            onClicked: if (root.player) root.player.previous()
-        }
-    }
+            property bool dragging: false
+            property real dragRatio: 0
+            readonly property real shown: dragging ? dragRatio : root.progress
 
-    // ── Botón de siguiente canción (modo compacto) ─────────────────────
-    // En modo compacto la tarjeta de controles está oculta, así que aquí
-    // hace falta una forma discreta de cambiar de pista.
-    Item {
-        id: nextTrackButton
-        anchors.top: parent.top
-        anchors.right: compactButton.left
-        anchors.topMargin: 8
-        anchors.rightMargin: 6
-        width: 28
-        height: 28
-        z: 10
-
-        visible: root.compact && root.hasPlayer
-        opacity: nextHover.hovered ? 1.0 : 0.45
-
-        Behavior on opacity {
-            NumberAnimation { duration: 120 }
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: width / 2
-            color: Theme.chip
-            border.width: 1
-            border.color: Theme.hairline
-        }
-
-        IconImage {
-            anchors.centerIn: parent
-            implicitSize: 15
-            source: IconResolver.firstOf([
-                "media-skip-forward-symbolic",
-                "media-skip-forward"
-            ])
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                colorization: 1.0
-                colorizationColor: nextHover.hovered
-                    ? Theme.iconTintHover
-                    : Theme.iconTintMuted
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 2
+                radius: 1
+                color: Qt.alpha(Theme.m3OutlineVariant, 0.6)
             }
-        }
 
-        HoverHandler {
-            id: nextHover
-            cursorShape: Qt.PointingHandCursor
-        }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                width: parent.width * compactProgress.shown
+                height: 2
+                radius: 1
+                color: Theme.m3Primary
+            }
 
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            onClicked: if (root.player) root.player.next()
+            MouseArea {
+                id: compactSeekArea
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: root.canSeek
+                cursorShape: Qt.PointingHandCursor
+
+                function ratioAt(x) {
+                    return Math.max(0, Math.min(1, x / width));
+                }
+
+                onPressed: mouse => {
+                    compactProgress.dragging = true;
+                    compactProgress.dragRatio = ratioAt(mouse.x);
+                }
+                onPositionChanged: mouse => {
+                    if (pressed) compactProgress.dragRatio = ratioAt(mouse.x);
+                }
+                onReleased: mouse => {
+                    compactProgress.dragRatio = ratioAt(mouse.x);
+                    root.seekTo(compactProgress.dragRatio);
+                    compactProgress.dragging = false;
+                }
+                onCanceled: compactProgress.dragging = false
+            }
         }
     }
 
     // ── Botón de modo compacto ────────────────────────────────────────
-    // Tipo pantalla completa: al pulsarlo, el panel se queda con el álbum y
-    // el espectro. Es discreto, pero siempre está ahí para volver.
+    // En normal va arriba a la derecha para entrar. En compacto baja a la
+    // esquina inferior izquierda, discreto, para volver al modo normal sin
+    // invadir los controles de reproducción.
     Item {
         id: compactButton
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.topMargin: 8
-        anchors.rightMargin: 8
-        width: 28
-        height: 28
+        x: root.compact ? 2 : parent.width - width - 8
+        y: root.compact
+            ? parent.height - compactFooter.height + 5
+            : 8
+        width: root.compact ? 26 : 28
+        height: width
         z: 10
 
-        opacity: compactHover.hovered ? 1.0 : 0.55
+        opacity: compactHover.hovered ? 1.0 : (root.compact ? 0.42 : 0.55)
 
         Behavior on opacity {
             NumberAnimation { duration: 120 }
@@ -1352,14 +1409,16 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width / 2
-            color: Theme.chip
-            border.width: 1
+            color: compactHover.hovered
+                ? Theme.chipHover
+                : (root.compact ? "transparent" : Theme.chip)
+            border.width: root.compact && !compactHover.hovered ? 0 : 1
             border.color: Theme.hairline
         }
 
         IconImage {
             anchors.centerIn: parent
-            implicitSize: 16
+            implicitSize: root.compact ? 14 : 16
             source: IconResolver.firstOf(root.compact
                 ? ["window-restore-symbolic", "window-restore"]
                 : ["view-fullscreen-symbolic", "view-fullscreen"])

@@ -126,14 +126,64 @@ def test_the_spectrum_moves_with_attack_and_release() -> None:
 
 
 def test_the_compact_mode_has_discreet_track_buttons() -> None:
-    """En compacto, donde no hay tarjeta de controles, hay botones de pista."""
-    panel = contents(MUSIC_PANEL)
+    """En compacto, donde no hay tarjeta de controles, hay botones de pista.
 
-    assert "id: nextTrackButton" in panel
-    assert "root.player.next()" in panel
-    assert "id: previousTrackButton" in panel
-    assert "root.player.previous()" in panel
-    assert panel.count("visible: root.compact && root.hasPlayer") >= 2
+    Van en la fila diminuta de la esquina inferior derecha, junto al tiempo
+    y al botón de reproducir/pausar.
+    """
+    panel = contents(MUSIC_PANEL)
+    footer = panel.split("id: compactFooter", 1)[1].split(
+        "id: compactProgress", 1
+    )[0]
+
+    assert "id: nextTrackButton" in footer
+    assert "root.player.next()" in footer
+    assert "id: previousTrackButton" in footer
+    assert "root.player.previous()" in footer
+    assert "id: compactPlayButton" in footer
+    assert "root.player.togglePlaying()" in footer
+    assert "available: root.hasPlayer && root.player.canGoNext" in footer
+    assert "available: root.hasPlayer && root.player.canGoPrevious" in footer
+
+
+def test_the_compact_footer_has_a_thin_progress_line() -> None:
+    """El progreso en compacto es una línea fina casi invisible al pie."""
+    panel = contents(MUSIC_PANEL)
+    footer = panel.split("id: compactFooter", 1)[1].split(
+        "id: compactButton", 1
+    )[0]
+
+    assert "height: 2" in footer
+    assert "width: parent.width * compactProgress.shown" in footer
+    assert "root.seekTo(compactProgress.dragRatio)" in footer
+    assert "color: Theme.m3Primary" in footer
+    assert "compactFooterHeight: 52" in panel
+
+
+def test_the_compact_controls_hide_until_hovered() -> None:
+    """Los controles diminutos sólo se marcan al pasar el cursor."""
+    panel = contents(MUSIC_PANEL)
+    footer = panel.split("id: compactFooter", 1)[1].split(
+        "id: compactProgress", 1
+    )[0]
+
+    assert "opacity: compactControlsHover.hovered" in footer
+    assert "? 1.0 : 0.38" in footer
+    assert "Behavior on opacity" in footer
+
+
+def test_the_compact_exit_button_moves_bottom_left() -> None:
+    """El botón para volver al modo normal queda abajo a la izquierda."""
+    panel = contents(MUSIC_PANEL)
+    button = panel.split("id: compactButton", 1)[1].split(
+        "HoverHandler", 1
+    )[0]
+
+    assert "x: root.compact ? 2 : parent.width - width - 8" in button
+    assert "parent.height - compactFooter.height + 5" in button
+    assert 'root.compact ? "transparent" : Theme.chip' in button
+    assert "window-restore" in button
+    assert "view-fullscreen" in button
 
 
 def test_the_music_panel_avoids_generic_var_properties() -> None:
@@ -187,14 +237,58 @@ def test_the_panel_hides_the_lyrics_in_compact_mode() -> None:
     assert "root.compact" in lyrics_block
 
 
-def test_the_panel_puts_the_spectrum_at_the_bottom() -> None:
-    """El espectro es el pie del panel, no va entre el álbum y el título."""
+def test_the_panel_puts_the_spectrum_behind_the_album() -> None:
+    """En compacto el espectro son barras laterales detrás del álbum.
+
+    Ya no es una fila al pie: ocupa el fondo del panel, reserva la franja
+    del pie y se declara antes del layout para pintarse por detrás.
+    """
+    panel = contents(MUSIC_PANEL)
+    spectrum = panel.split("Spectrum {", 1)[1].split("layout", 1)[0]
+
+    assert "symmetric: true" in spectrum
+    assert "anchors.bottomMargin: root.compactFooterHeight" in spectrum
+    assert "visible: root.compact" in spectrum
+    assert "active: root.compact" in spectrum
+    assert panel.index("id: spectrum") < panel.index("id: layout")
+
+
+def test_the_compact_spectrum_has_symmetric_side_bars() -> None:
+    """Barras altas a los dos lados, simétricas respecto a la línea central."""
+    spectrum = contents(SPECTRUM)
+    side = spectrum.split("id: sideBars", 1)[1]
+
+    assert "property bool symmetric: false" in spectrum
+    assert "readonly property int totalBars: root.barCount * 2" in side
+    assert "readonly property real maxBarHeight: height * 0.86" in side
+    assert "readonly property real centerY: height * 0.5" in side
+    assert "y: sideBars.centerY - height / 2" in side
+    assert "SpectrumMath.sideHeight(level)" in side
+    assert "SpectrumMath.sideOpacity(index, sideBars.totalBars)" in side
+    assert "visible: !root.waveStyle && !root.symmetric" in spectrum
+
+
+def test_the_compact_album_is_centered_under_the_spectrum() -> None:
+    """La carátula compacta se queda grande, arriba y centrada."""
     panel = contents(MUSIC_PANEL)
 
-    assert "Spectrum {" in panel
-    assert "active: root.compact" in panel
-    discs_block = panel.split("id: discs", 1)[1].split("id: lyricsCard", 1)[0]
-    assert "Spectrum {" not in discs_block
+    assert "readonly property real compactCoverSize" in panel
+    assert "Math.min(body.width * 0.46," in panel
+    assert "(body.height - root.compactFooterHeight) * 0.68" in panel
+    assert "(stage.height - root.compactFooterHeight - height) / 2" in panel
+    assert "font.family: root.compact ? Theme.fontUI : Theme.fontSerif" in panel
+
+
+def test_the_compact_spectrum_disappears_on_pause() -> None:
+    """En pausa las barras laterales se funden y dejan sola la carátula."""
+    spectrum = contents(SPECTRUM)
+    side = spectrum.split("id: sideBars", 1)[1].split(
+        "readonly property int totalBars", 1
+    )[0]
+
+    assert "opacity: root.playing ? 1 : 0" in side
+    assert "Behavior on opacity" in side
+    assert "duration: 260" in side
 
 
 def test_the_panel_has_the_compact_button() -> None:

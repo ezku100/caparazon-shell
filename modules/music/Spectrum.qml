@@ -30,6 +30,11 @@ Item {
     // tarjeta de perfil, así que va translúcida.
     property bool waveStyle: false
 
+    // Modo lateral del modo compacto de Música: barras altas simétricas
+    // respecto a la línea central horizontal, repartidas a ambos lados de
+    // la carátula y desvaneciéndose hacia el centro.
+    property bool symmetric: false
+
     // Niveles suavizados del último frame, de 0 a 1. Es `list<real>` y no
     // `property var` por el mismo motivo que la lista de bytes: guardado en
     // una `var`, QML lo devuelve como QVariant y su conversión a JavaScript
@@ -199,7 +204,7 @@ Item {
         anchors.leftMargin: 16
         anchors.rightMargin: 16
         spacing: 3
-        visible: !root.waveStyle
+        visible: !root.waveStyle && !root.symmetric
 
         Repeater {
             model: root.barCount
@@ -218,6 +223,63 @@ Item {
                 radius: Math.min(2, width / 2)
                 color: SpectrumMath.mixColor(
                     Theme.m3Primary, Theme.m3Tertiary, index, root.barCount)
+            }
+        }
+    }
+
+    // ── Modo lateral: barras simétricas de los dos lados ───────────────
+    // Cada lado lleva las 32 bandas del espectro como barras verticales que
+    // crecen hacia arriba y hacia abajo desde la línea central. La opacidad
+    // se desvanece hacia el centro para dejar la carátula despejada. El
+    // componente ocupa toda la tarjeta y el panel lo coloca detrás del
+    // álbum y del título.
+    Item {
+        id: sideBars
+        anchors.fill: parent
+        visible: root.symmetric
+        // En pausa el visualizador desaparece del todo en vez de quedarse
+        // como una fila de puntos: se funde y deja sólo la carátula.
+        opacity: root.playing ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+        }
+
+        readonly property int totalBars: root.barCount * 2
+        readonly property real pitch: width / Math.max(1, totalBars)
+        readonly property real barWidth: Math.max(3, pitch * 0.66)
+        readonly property real maxBarHeight: height * 0.86
+        readonly property real centerY: height * 0.5
+
+        Repeater {
+            model: sideBars.totalBars
+
+            delegate: Rectangle {
+                id: sideBar
+                required property int index
+
+                readonly property bool leftSide: index < root.barCount
+                // Cada lado recorre las bandas de fuera hacia el centro;
+                // así los dos lados no son un espejo exacto y se mueven
+                // como un visualizador estéreo.
+                readonly property int band: leftSide
+                    ? index
+                    : index - root.barCount
+                readonly property real level: band < root.levels.length
+                    ? root.levels[band]
+                    : 0
+
+                x: index * sideBars.pitch
+                    + (sideBars.pitch - sideBars.barWidth) / 2
+                width: sideBars.barWidth
+                height: Math.max(4,
+                    SpectrumMath.sideHeight(level) * sideBars.maxBarHeight)
+                y: sideBars.centerY - height / 2
+                radius: width / 2
+                opacity: SpectrumMath.sideOpacity(index, sideBars.totalBars)
+                color: SpectrumMath.mixColor(
+                    Theme.m3Primary, Theme.m3Tertiary,
+                    index, sideBars.totalBars)
             }
         }
     }
