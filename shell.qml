@@ -2,6 +2,7 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
+import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 import QtQuick
 import "modules/bar"
@@ -48,6 +49,71 @@ ShellRoot {
         id: iconThemeWatcher
     }
 
+    // Sonidos de eventos con el tema de sonido activo de KDE. El script lee
+    // el tema de kdeglobals en cada reproducción: un tema recién instalado
+    // y aplicado en Preferencias suena sin reiniciar la shell. Qt.resolvedUrl
+    // devuelve una URL (file:///...), y execDetached necesita una ruta real.
+    readonly property string playSoundScript: decodeURIComponent(
+        String(Qt.resolvedUrl("scripts/playsound.sh")).replace(/^file:\/\//, ""))
+
+    function playEventSound(event) {
+        if (!soundPrefs.enabled)
+            return;
+        Quickshell.execDetached([shellRoot.playSoundScript, event]);
+    }
+
+    // Preferencias de sonido compartidas: la tarjeta Shell de Configs
+    // escribe el interruptor y aquí se lee con watchChanges, sin reinicio.
+    FileView {
+        id: soundPrefsFile
+        path: ThemeStyle.configDir + "/sound.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+
+        JsonAdapter {
+            id: soundPrefs
+            property bool enabled: true
+        }
+    }
+
+    // Volumen: el sink por defecto agrupa todos los cambios (rueda del
+    // chip, sliders de ajustes rápidos, teclas multimedia). El temporizador
+    // junta los pasos seguidos de un mismo gesto en un solo click.
+    PwObjectTracker {
+        objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : []
+    }
+
+    Timer {
+        id: volumeSoundTimer
+        interval: 200
+        onTriggered: shellRoot.playEventSound("audio-volume-change")
+    }
+
+    Connections {
+        target: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.audio : null
+        function onVolumeChanged() {
+            // Silenciar no es subir ni bajar: no suena, como en Plasma.
+            if (!Pipewire.defaultAudioSink.audio.muted)
+                volumeSoundTimer.restart();
+        }
+    }
+
+    // La actualización encontrada celebra; el fallo del comprobador avisa.
+    // UpdateStatus es un singleton: los avisos valgan con el panel abierto
+    // o cerrado.
+    Connections {
+        target: UpdateStatus
+        function onPendingChanged() {
+            if (UpdateStatus.pending)
+                shellRoot.playEventSound("completion-success");
+        }
+        function onStateChanged() {
+            if (UpdateStatus.state === "error")
+                shellRoot.playEventSound("dialog-error");
+        }
+    }
+
     // Servidor de notificaciones: una sola instancia para toda la shell.
     // Las barras sólo consumen el modelo; así no se pelea el bus D-Bus.
     NotificationServer {
@@ -65,6 +131,13 @@ ShellRoot {
 
             // Mantenerla en trackedNotifications mientras esté viva.
             notification.tracked = true;
+
+            // Sonido del tema activo de KDE: las críticas avisan y el resto
+            // notifica. "No molestar" silencia igual que silencia el chip.
+            if (!quickState.doNotDisturb)
+                shellRoot.playEventSound(
+                    notification.urgency === NotificationUrgency.Critical
+                        ? "dialog-warning" : "message-new-instant");
         }
     }
 

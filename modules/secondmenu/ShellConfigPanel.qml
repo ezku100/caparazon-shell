@@ -378,6 +378,62 @@ Flickable {
         scaleWriter.running = true;
     }
 
+    // El interruptor de sonidos vive en sound.json: se parchea con python3
+    // igual que dock.json, por si el archivo gana claves más adelante.
+    readonly property string soundPrefsPatch: [
+        "import json, os, sys",
+        "path = sys.argv[1]",
+        "wanted = sys.argv[2] == '1'",
+        "os.makedirs(os.path.dirname(path), exist_ok=True)",
+        "data = {}",
+        "try:",
+        "    with open(path, encoding='utf-8') as handle:",
+        "        loaded = json.load(handle)",
+        "    if isinstance(loaded, dict):",
+        "        data = loaded",
+        "except (OSError, ValueError):",
+        "    data = {}",
+        "data['enabled'] = wanted",
+        "tmp = path + '.tmp'",
+        "with open(tmp, 'w', encoding='utf-8') as handle:",
+        "    json.dump(data, handle)",
+        "os.replace(tmp, path)"
+    ].join("\n")
+
+    readonly property bool soundsEnabled: soundPrefsPanel.enabled
+
+    // El tema de sonido lo aplica Plasma en kdeglobals ([Sounds] Theme);
+    // la nota del interruptor lo enseña y watchChanges lo mantiene al día.
+    readonly property string soundTheme: root.parseSoundTheme(kdeGlobalsFile.text())
+
+    function setSoundsEnabled(enabled) {
+        if (root.soundsEnabled === enabled)
+            return;
+        soundPrefsWriter.command = [
+            "python3", "-c", root.soundPrefsPatch,
+            ThemeStyle.configDir + "/sound.json",
+            enabled ? "1" : "0"
+        ];
+        soundPrefsWriter.running = true;
+    }
+
+    function parseSoundTheme(text) {
+        const lines = String(text).split("\n");
+        let inSounds = false;
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (line === "[Sounds]") {
+                inSounds = true;
+                continue;
+            }
+            if (line.startsWith("["))
+                inSounds = false;
+            if (inSounds && line.startsWith("Theme="))
+                return line.slice(6).trim() || "ocean";
+        }
+        return "ocean";
+    }
+
     function updateStatusText() {
         if (!UpdateStatus.loaded || UpdateStatus.repo === "")
             return "Actualizaciones no disponibles.";
@@ -412,8 +468,10 @@ Flickable {
     readonly property real layoutHeight: Math.max(190,
         root.height - root.appearanceHeight - root.dashboardGap)
     readonly property real scaleHeight: Math.max(138, root.height * 0.33)
-    readonly property real musicHeight: Math.max(116, root.height * 0.35)
-    readonly property real shellHeight: Math.max(108,
+    // Música cede un poco de alto y Shell pide más: acoge ahora el
+    // interruptor de sonidos de eventos.
+    readonly property real musicHeight: Math.max(100, root.height * 0.31)
+    readonly property real shellHeight: Math.max(148,
         root.height - root.scaleHeight - root.musicHeight - 2 * root.dashboardGap)
 
     // Qué elemento se está configurando en la tarjeta Barra y dock: "bar" o
@@ -1078,6 +1136,17 @@ Flickable {
                         }
                     }
                 }
+
+                // Sonidos de la shell: el interruptor vive junto a la
+                // tarjeta de actualización; la nota enseña el tema activo.
+                SettingSwitch {
+                    Layout.fillWidth: true
+                    compact: true
+                    label: "Sonidos de eventos"
+                    note: "Tema: " + root.soundTheme
+                    value: root.soundsEnabled
+                    onToggled: root.setSoundsEnabled(!root.soundsEnabled)
+                }
             }
         }
     }
@@ -1111,6 +1180,32 @@ Flickable {
     Process {
         id: scaleWriter
         onExited: shellRestart.running = true
+    }
+
+    FileView {
+        id: soundPrefsFile
+        path: ThemeStyle.configDir + "/sound.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+
+        JsonAdapter {
+            id: soundPrefsPanel
+            property bool enabled: true
+        }
+    }
+
+    Process {
+        id: soundPrefsWriter
+        onExited: soundPrefsFile.reload()
+    }
+
+    FileView {
+        id: kdeGlobalsFile
+        path: Quickshell.env("HOME") + "/.config/kdeglobals"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
     }
 
     // El reinicio va desacoplado en su propia sesión: si muriera con la shell
