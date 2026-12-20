@@ -23,9 +23,11 @@ entry="${1:-}"
 [ -n "$entry" ] || { echo "openapp: falta la entrada" >&2; exit 2; }
 shift || true
 
-# Quita la extensión y cualquier prefijo de aplicación que venga de paso.
+# Quita cualquier prefijo de aplicación que venga de paso. La extensión
+# ".desktop" no se recorta a ciegas: hay ids que la llevan dentro
+# ("org.telegram.desktop" vive en "org.telegram.desktop.desktop") y
+# recortarlos rompe la búsqueda; el bucle de abajo prueba las dos formas.
 entry="${entry#application:}"
-entry="${entry%.desktop}"
 
 if [[ ! "$entry" =~ ^[A-Za-z0-9._-]+$ ]]; then
     echo "openapp: entrada inválida" >&2
@@ -49,24 +51,30 @@ detached() {
 
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 
-# Rutas donde puede vivir el .desktop, del sistema de usuario al del sistema.
-for dir in \
-    "$data_home/applications" \
-    /usr/local/share/applications \
-    /usr/share/applications \
-    "$data_home/flatpak/exports/share/applications" \
-    /var/lib/flatpak/exports/share/applications; do
-    if [ -f "$dir/$entry.desktop" ]; then
-        # Desacoplado: hay .desktop que son AppImage y se quedan colgados del
-        # padre; no queremos que el Process de QML espere por ellos.
-        detached gio launch "$dir/$entry.desktop" "$@"
-        exit 0
-    fi
+# Rutas donde puede vivir el .desktop, del sistema de usuario al del
+# sistema. El id se prueba tal cual y, si no aparece, sin su extensión:
+# cubre los ids con extensión y los de doble sufijo.
+for candidate in "$entry" "${entry%.desktop}"; do
+    [ -n "$candidate" ] || continue
+    for dir in \
+        "$data_home/applications" \
+        /usr/local/share/applications \
+        /usr/share/applications \
+        "$data_home/flatpak/exports/share/applications" \
+        /var/lib/flatpak/exports/share/applications; do
+        if [ -f "$dir/$candidate.desktop" ]; then
+            # Desacoplado: hay .desktop que son AppImage y se quedan
+            # colgados del padre; no queremos que el Process de QML
+            # espere por ellos.
+            detached gio launch "$dir/$candidate.desktop" "$@"
+            exit 0
+        fi
+    done
 done
 
 # Sin archivo a la vista: que KDE lo resuelva por su servicio.
 if command -v kstart >/dev/null 2>&1; then
-    detached kstart --application "$entry" "$@"
+    detached kstart --application "${entry%.desktop}" "$@"
     exit 0
 fi
 

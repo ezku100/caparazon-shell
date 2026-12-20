@@ -213,6 +213,29 @@ def test_it_does_not_wait_for_the_app(runner: tuple[Path, Path]) -> None:
     assert _wait_for_log(gio_log)
 
 
+def test_it_finds_entries_whose_id_ends_in_desktop(
+    runner: tuple[Path, Path],
+) -> None:
+    """El id "org.telegram.desktop" vive en "org.telegram.desktop.desktop".
+
+    Debian nombra así la entrada de Telegram: recortar el sufijo a ciegas
+    dejaba la búsqueda en "org.telegram" y la app caía al kstart de
+    reserva, que se quedaba colgado sin abrir nada.
+    """
+    script, gio_log = runner
+    app = script.parent / "data" / "applications" / "org.telegram.desktop.desktop"
+    app.write_text("[Desktop Entry]\nName=Telegram\n", encoding="utf-8")
+
+    result = _run(script, "org.telegram.desktop")
+
+    assert result.returncode == 0, result.stderr
+    logged = _wait_for_log(gio_log)
+    assert logged, "gio no llegó a ejecutarse"
+    assert logged[1] == str(app)
+    # El kstart de reserva no debe entrar en escena.
+    assert not (script.parent / "kstart.log").exists()
+
+
 def test_it_launches_outside_the_shell_service_cgroup(
     runner: tuple[Path, Path],
 ) -> None:

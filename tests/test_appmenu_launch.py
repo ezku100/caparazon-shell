@@ -164,8 +164,8 @@ def test_openapp_resolves_the_file_before_launching() -> None:
     assert "flatpak/exports/share/applications" in contents, (
         "las entradas de Flatpak viven fuera de las rutas XDG estándar"
     )
-    # Y lanzar con la ruta completa: "$dir/$entry.desktop".
-    assert re.search(r'gio launch "\$dir/\$entry\.desktop"', contents), (
+    # Y lanzar con la ruta completa: "$dir/$candidate.desktop".
+    assert re.search(r'gio launch "\$dir/\$candidate\.desktop"', contents), (
         "gio launch necesita la ruta completa del .desktop"
     )
 
