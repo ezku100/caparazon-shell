@@ -104,6 +104,23 @@ PopupWindow {
             menuState.deactivate(root);
     }
 
+    // Lanza una acción del .desktop fuera del cgroup del servicio: si va
+    // dentro, systemd la mata al reiniciar la shell. Se limpian los códigos
+    // de campo que Quickshell marca con "@@" igual que en Dock.qml.
+    function launchAction(action) {
+        const result = [];
+        const command = action && action.command ? action.command : [];
+        for (let i = 0; i < command.length; ++i) {
+            const arg = String(command[i]);
+            if (arg.indexOf("@@") !== 0)
+                result.push(arg);
+        }
+        if (result.length === 0)
+            return;
+        Quickshell.execDetached(
+            ["systemd-run", "--user", "--scope", "--collect"].concat(result));
+    }
+
     function activate(entry) {
         if (!entry)
             return;
@@ -113,8 +130,8 @@ PopupWindow {
             root.unpinRequested();
         else if (entry.key === "new")
             root.newWindowRequested();
-        else if (entry.action && typeof entry.action.execute === "function")
-            entry.action.execute();
+        else if (entry.action)
+            root.launchAction(entry.action);
         close();
     }
 

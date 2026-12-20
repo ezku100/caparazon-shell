@@ -9,8 +9,10 @@ XDG de aplicaciones (ni en las de Flatpak, que viven fuera de ellas).
 Por eso el dock y el menú central delegan en `openapp.sh`, que busca el
 archivo en todas las rutas de aplicaciones y le pasa a gio la ruta completa.
 
-El camino normal es `entry.execute()`, que sí funciona; este contrato vigila
-el respaldo, que se usa cuando una entrada no trae el método.
+El menú central usa siempre `openapp.sh` cuando la entrada tiene id, aunque
+traiga `execute()`: ese método lanza la app dentro del cgroup del servicio y
+systemd se la lleva al reiniciar la shell. openapp.sh la abre en su propio
+scope para que sobreviva.
 """
 
 from __future__ import annotations
@@ -57,6 +59,44 @@ def test_the_app_menu_delegates_in_openapp() -> None:
     assert "gio" not in body, (
         "gio launch no busca en las rutas XDG: deja de usarse en el respaldo"
     )
+
+
+def test_the_app_menu_launches_ids_through_openapp_before_execute() -> None:
+    """Con id se va siempre por openapp.sh, no por execute().
+
+    execute() lanza el proceso dentro del cgroup de caparazon-shell.service:
+    al reiniciar la shell, systemd mata el cgroup entero y la app se cierra.
+    """
+    body = _strip_comments(launch_function())
+
+    assert re.search(r"if\s*\(\s*entry\.id\s*\)", body), (
+        "la rama de entry.id debe ir primero: es la que saca la app del cgroup"
+    )
+    assert body.index("entry.id") < body.index("entry.execute"), (
+        "entry.execute sólo puede quedar como respaldo sin id"
+    )
+    assert "openAppScript" in body.split("entry.execute", 1)[0], (
+        "la rama de entry.id debe lanzar openAppScript"
+    )
+
+
+def test_the_dock_menu_actions_are_scoped_out_of_the_shell_cgroup() -> None:
+    """Las acciones del .desktop (nueva ventana, etc.) también van en scope.
+
+    DockMenu las lanzaba con action.execute(), dentro del cgroup del
+    servicio: al reiniciar la shell se cerraban igual que las apps.
+    """
+    dock_menu = (
+        REPOSITORY_ROOT / "modules" / "dock" / "DockMenu.qml"
+    ).read_text(encoding="utf-8")
+    launch = _strip_comments(_function_body(dock_menu, "launchAction"))
+    activate = _strip_comments(_function_body(dock_menu, "activate"))
+
+    assert '"systemd-run"' in launch
+    assert '"--scope"' in launch
+    assert "action.execute" not in launch
+    assert "action.execute" not in activate
+    assert "launchAction(entry.action)" in activate
 
 
 def test_the_app_menu_still_adds_the_desktop_extension() -> None:

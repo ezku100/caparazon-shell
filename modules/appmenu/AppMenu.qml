@@ -233,9 +233,11 @@ PanelWindow {
         if (!entry)
             return;
         root.close();
-        if (typeof entry.execute === "function")
-            entry.execute();
-        else if (entry.id) {
+        // Siempre por openapp.sh, aunque la entrada traiga execute():
+        // execute() lanza el proceso dentro del cgroup del servicio y
+        // systemd se lo lleva al reiniciar la shell. openapp.sh lo abre en
+        // su propio scope para que la app sobreviva al reinicio.
+        if (entry.id) {
             // "gio launch" trata su argumento como una RUTA, no como un id de
             // .desktop: con "gio launch nuvio.desktop" busca ./nuvio.desktop
             // en el directorio actual y falla. openapp.sh resuelve el archivo
@@ -246,6 +248,9 @@ PanelWindow {
                 ? desktopId
                 : desktopId + ".desktop";
             Quickshell.execDetached([root.openAppScript, withExtension]);
+        } else if (typeof entry.execute === "function") {
+            // Sin id no hay .desktop que resolver: queda el método directo.
+            entry.execute();
         }
     }
 
