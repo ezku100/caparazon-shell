@@ -34,13 +34,19 @@ def test_the_shell_wires_the_player_script() -> None:
     # Qt.resolvedUrl devuelve file:///: hay que convertirlo a ruta real.
     assert 'replace(/^file:\\/\\//, "")' in contents
 
-    assert "function playEventSound(event)" in contents
+    assert "function playEventSound(event, volume)" in contents
     assert "soundPrefs.enabled" in contents, (
         "el interruptor de Configs debe poder silenciar los sonidos"
     )
     assert "sound.json" in contents
     assert "watchChanges: true" in contents, (
         "cambiar el interruptor no debe exigir reiniciar la shell"
+    )
+    assert "property int notificationVolume: 100" in contents, (
+        "el volumen de notificaciones se guarda en sound.json"
+    )
+    assert "soundPrefs.notificationVolume" in contents, (
+        "las notificaciones deben sonar al volumen elegido"
     )
 
 

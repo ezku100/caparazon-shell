@@ -501,10 +501,14 @@ La categoría **Música** del submenú muestra la carátula, el título, el arti
 y los controles del reproductor MPRIS activo. La rueda del ratón cambia de
 reproductor y un clic sobre el álbum pausa o reanuda.
 
-El botón ⛶ activa el **modo compacto**: la carátula con el vinilo queda grande
-y centrada sobre el fondo ambiental, con las barras del espectro simétricas a
+El botón ⛶ activa el **modo compacto**: el bloque de la carátula con el vinilo
+queda grande y centrado en horizontal; el vinilo sale por la derecha y el
+álbum se corre lo justo para equilibrar el conjunto, y en pausa el álbum
+recupera el centro. El título y el artista se mantienen fijos debajo sin
+moverse al salir el vinilo.
+Todo va sobre el fondo ambiental, con las barras del espectro simétricas a
 ambos lados (crecen desde la línea central y se desvanecen hacia el centro
-para dejar limpia la portada). El título y el artista van debajo, y al pie
+para dejar limpia la portada). Al pie
 quedan una línea fina de progreso, controles diminutos a la derecha que se
 marcan al pasar el cursor y el botón de volver abajo a la izquierda. La
 elección se recuerda en `~/.cache/caparazon/music-panel.json`, así que se
@@ -537,6 +541,13 @@ calendario se conecta con su **dirección secreta en formato iCal**.
    la rejilla.
 
 Repite con cada calendario que quieras ver; cada uno lleva su propio color.
+
+En la columna derecha, el icono de altavoz del título **Notificaciones** abre
+un deslizador compacto que ajusta el sonido de los avisos de 0 a 100 %. Permanece
+oculto hasta pulsarlo. La elección se guarda en
+`~/.config/caparazon/sound.json`, junto al interruptor de sonidos de eventos, y
+se mantiene al reiniciar la shell o la PC. Los demás sonidos de la shell
+(volumen y actualizaciones) no cambian.
 
 ### Gestionar los calendarios
 

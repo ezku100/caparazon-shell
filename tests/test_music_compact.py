@@ -259,12 +259,14 @@ def test_the_compact_spectrum_has_symmetric_side_bars() -> None:
     side = spectrum.split("id: sideBars", 1)[1]
 
     assert "property bool symmetric: false" in spectrum
-    assert "readonly property int totalBars: root.barCount * 2" in side
+    assert "readonly property int barsPerSide: Math.max(1, Math.ceil(root.barCount / 2))" in side
+    assert "readonly property int totalBars: barsPerSide * 2" in side
     assert "readonly property real maxBarHeight: height * 0.86" in side
     assert "readonly property real centerY: height * 0.5" in side
     assert "y: sideBars.centerY - height / 2" in side
     assert "SpectrumMath.sideHeight(level)" in side
     assert "SpectrumMath.sideOpacity(index, sideBars.totalBars)" in side
+    assert "return (first + second) / 2;" in side
     assert "visible: !root.waveStyle && !root.symmetric" in spectrum
 
 
@@ -277,6 +279,26 @@ def test_the_compact_album_is_centered_under_the_spectrum() -> None:
     assert "(body.height - root.compactFooterHeight) * 0.68" in panel
     assert "(stage.height - root.compactFooterHeight - height) / 2" in panel
     assert "font.family: root.compact ? Theme.fontUI : Theme.fontSerif" in panel
+
+
+def test_the_compact_cover_stays_centered_with_the_vinyl_out_or_hidden() -> None:
+    """El bloque álbum + vinilo queda centrado en los dos estados.
+
+    Con el vinilo desplegado se centra el conjunto (álbum a la izquierda y
+    vinilo a la derecha); en pausa, al esconderse el vinilo detrás, el álbum
+    ocupa el centro. La info se queda fija en el centro del escenario.
+    """
+    panel = contents(MUSIC_PANEL)
+    stage_content = panel.split("id: stageContent", 1)[1].split(
+        "id: discs", 1
+    )[0]
+    meta = panel.split("id: metaColumn", 1)[1].split("Text {", 1)[0]
+
+    assert "x: root.compact\n                        ? (stage.width - width) / 2" in stage_content
+    assert "readonly property real maxWidth: root.compact" in meta
+    assert "Math.min(360, stage.width - 16)" in meta
+    assert "? stage.width / 2 - width / 2 - stageContent.x" in meta
+    assert "+ discs.shift + stage.coverSize / 2" in meta
 
 
 def test_the_compact_spectrum_disappears_on_pause() -> None:

@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Reproduce el sonido de un evento con el tema de sonido activo de KDE.
 #
-#   playsound.sh <evento>
+#   playsound.sh <evento> [volumen]
+#
+# `volumen` es un porcentaje de 0 a 100; sin él suena al 100 %. La shell
+# pasa el volumen elegido para las notificaciones, así se puede bajar sin
+# tocar el volumen general del sistema.
 #
 # Los eventos usan los nombres de la especificación XDG de temas de
 # sonido (dialog-warning, audio-volume-change, message-new-instant...),
@@ -23,6 +27,16 @@ event="${1:-}"
 # metacaracteres.
 if [[ ! "$event" =~ ^[A-Za-z0-9._-]+$ ]]; then
     exit 0
+fi
+
+# Volumen opcional en porcentaje. Un valor raro no rompe el sonido: se
+# vuelve al 100 %.
+volume="${2:-100}"
+if [[ ! "$volume" =~ ^[0-9]+$ ]]; then
+    volume=100
+else
+    volume=$((10#$volume))
+    [ "$volume" -le 100 ] || volume=100
 fi
 
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -47,7 +61,7 @@ for name in "$theme" freedesktop ocean oxygen; do
             for ext in oga ogg wav flac; do
                 if [ -f "$base/$event.$ext" ]; then
                     # Desacoplado: el sonido sigue aunque la shell muera.
-                    setsid mpv --no-video --really-quiet \
+                    setsid mpv --no-video --volume="$volume" --really-quiet \
                         "$base/$event.$ext" >/dev/null 2>&1 </dev/null &
                     exit 0
                 fi

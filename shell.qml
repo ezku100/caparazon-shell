@@ -56,14 +56,19 @@ ShellRoot {
     readonly property string playSoundScript: decodeURIComponent(
         String(Qt.resolvedUrl("scripts/playsound.sh")).replace(/^file:\/\//, ""))
 
-    function playEventSound(event) {
+    function playEventSound(event, volume) {
         if (!soundPrefs.enabled)
             return;
-        Quickshell.execDetached([shellRoot.playSoundScript, event]);
+        const command = [shellRoot.playSoundScript, event];
+        if (volume !== undefined)
+            command.push(String(Math.max(0, Math.min(100, Math.round(volume)))));
+        Quickshell.execDetached(command);
     }
 
     // Preferencias de sonido compartidas: la tarjeta Shell de Configs
     // escribe el interruptor y aquí se lee con watchChanges, sin reinicio.
+    // El volumen de notificaciones vive en el mismo fichero para que
+    // sobreviva a reinicios y lo pueda cambiar el menú de Calendario.
     FileView {
         id: soundPrefsFile
         path: ThemeStyle.configDir + "/sound.json"
@@ -74,7 +79,24 @@ ShellRoot {
         JsonAdapter {
             id: soundPrefs
             property bool enabled: true
+            property int notificationVolume: 100
         }
+    }
+
+    // Crea sound.json si aún no existe: FileView vigila el fichero y, sin
+    // él, el primer cambio hecho desde el menú podría no reflejarse hasta
+    // reiniciar la shell.
+    Process {
+        id: soundPrefsInit
+        running: true
+        command: [
+            "bash", "-c",
+            "mkdir -p \"$1\"; [ -f \"$2\" ] || printf '%s\\n' '{\"enabled\":true,\"notificationVolume\":100}' > \"$2\"",
+            "bash",
+            ThemeStyle.configDir,
+            ThemeStyle.configDir + "/sound.json"
+        ]
+        onExited: soundPrefsFile.reload()
     }
 
     // Volumen: el sink por defecto agrupa todos los cambios (rueda del
@@ -134,10 +156,13 @@ ShellRoot {
 
             // Sonido del tema activo de KDE: las críticas avisan y el resto
             // notifica. "No molestar" silencia igual que silencia el chip.
+            // El volumen es el elegido en Calendario > Volumen y sólo afecta
+            // a los avisos, no al resto de sonidos de la shell.
             if (!quickState.doNotDisturb)
                 shellRoot.playEventSound(
                     notification.urgency === NotificationUrgency.Critical
-                        ? "dialog-warning" : "message-new-instant");
+                        ? "dialog-warning" : "message-new-instant",
+                    soundPrefs.notificationVolume);
         }
     }
 

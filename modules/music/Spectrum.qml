@@ -245,9 +245,13 @@ Item {
             NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
         }
 
-        readonly property int totalBars: root.barCount * 2
+        // La mitad de barras por lado con el doble de grosor: los pares de
+        // bandas de cava se promedian y las barras se notan mucho mejor sin
+        // perder el degradado ni la simetría.
+        readonly property int barsPerSide: Math.max(1, Math.ceil(root.barCount / 2))
+        readonly property int totalBars: barsPerSide * 2
         readonly property real pitch: width / Math.max(1, totalBars)
-        readonly property real barWidth: Math.max(3, pitch * 0.66)
+        readonly property real barWidth: Math.max(6, pitch * 0.80)
         readonly property real maxBarHeight: height * 0.86
         readonly property real centerY: height * 0.5
 
@@ -258,16 +262,20 @@ Item {
                 id: sideBar
                 required property int index
 
-                readonly property bool leftSide: index < root.barCount
+                readonly property bool leftSide: index < sideBars.barsPerSide
                 // Cada lado recorre las bandas de fuera hacia el centro;
                 // así los dos lados no son un espejo exacto y se mueven
                 // como un visualizador estéreo.
-                readonly property int band: leftSide
+                readonly property int band: (leftSide
                     ? index
-                    : index - root.barCount
-                readonly property real level: band < root.levels.length
-                    ? root.levels[band]
-                    : 0
+                    : index - sideBars.barsPerSide) * 2
+                readonly property real level: {
+                    const first = band < root.levels.length
+                        ? root.levels[band] : 0;
+                    const second = band + 1 < root.levels.length
+                        ? root.levels[band + 1] : 0;
+                    return (first + second) / 2;
+                }
 
                 x: index * sideBars.pitch
                     + (sideBars.pitch - sideBars.barWidth) / 2

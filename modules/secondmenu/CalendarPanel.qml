@@ -166,6 +166,10 @@ Item {
         }
     }
 
+    NotificationSoundSettings {
+        id: notificationSound
+    }
+
     CalendarService {
         id: calendar
     }
@@ -725,6 +729,10 @@ Item {
                     model: root.notificationHistory
                     quickState: root.quickState
                     showTitle: true
+                    showVolumeControl: true
+                    volume: notificationSound.volume
+                    onVolumeCommitted: (value) =>
+                        notificationSound.setVolume(value)
                     onNotificationActivated: root.notificationActivated(entry)
                 }
 

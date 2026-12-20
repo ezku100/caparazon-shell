@@ -18,7 +18,15 @@ Item {
     // conmutador Notificaciones/Eventos), así que aquí puede ocultarse.
     property bool showTitle: true
 
+    // Volumen de avisos: oculto tras un botón de altavoz en el título; al
+    // pulsarlo se despliega un deslizador compacto. La shell de la barra no
+    // lo activa, solo la categoría Calendario.
+    property bool showVolumeControl: false
+    property real volume: 100
+    property bool volumeOpen: false
+
     signal notificationActivated(string entry)
+    signal volumeCommitted(real value)
 
     readonly property int count: model ? model.count : 0
     readonly property int maxCollapsed: 2
@@ -77,23 +85,105 @@ Item {
                 font.weight: Font.DemiBold
             }
 
-            Rectangle {
+            Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.count > 0
-                width: 22
-                height: 22
-                radius: 11
-                color: Theme.chipHover
+                spacing: 4
 
-                Text {
-                    anchors.centerIn: parent
-                    text: root.count
-                    color: Theme.text
-                    font.family: Theme.fontUI
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
+                Rectangle {
+                    id: volumeButton
+                    visible: root.showVolumeControl
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: root.volumeOpen
+                        ? Theme.m3Primary
+                        : (volumeHover.hovered ? Theme.chipHover : "transparent")
+
+                    IconImage {
+                        anchors.centerIn: parent
+                        implicitSize: 13
+                        source: IconResolver.firstOf(
+                            root.volume <= 0 ? ["audio-volume-muted"]
+                            : root.volume < 40 ? ["audio-volume-low"]
+                            : root.volume < 75 ? ["audio-volume-medium"]
+                            : ["audio-volume-high"])
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1.0
+                            colorizationColor: root.volumeOpen
+                                ? Theme.m3OnPrimary : Theme.textDim
+                        }
+                    }
+
+                    HoverHandler {
+                        id: volumeHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton
+                        onClicked: root.volumeOpen = !root.volumeOpen
+                    }
                 }
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.count > 0
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: Theme.chipHover
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.count
+                        color: Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+                }
+            }
+        }
+
+        Item {
+            id: volumeRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: titleRow.bottom
+            height: root.volumeOpen ? 28 : 0
+            opacity: root.volumeOpen ? 1 : 0
+            clip: true
+
+            Behavior on height {
+                NumberAnimation {
+                    duration: 180
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 140
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            SettingSlider {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.topMargin: 4
+                compact: true
+                label: "Volumen"
+                from: 0
+                to: 100
+                step: 5
+                suffix: " %"
+                value: root.volume
+                onCommitted: (value) => root.volumeCommitted(Math.round(value))
             }
         }
 
@@ -260,7 +350,7 @@ Item {
             id: listArea
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: titleRow.bottom
+            anchors.top: volumeRow.bottom
             anchors.topMargin: 8
             anchors.bottom: root.hasMore ? expandRow.top : actionRow.top
             anchors.bottomMargin: 8

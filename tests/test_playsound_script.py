@@ -208,6 +208,34 @@ def test_a_missing_event_is_silent(runner: tuple[Path, Path]) -> None:
     assert not mpv_log.exists(), "no debe llamarse a mpv sin archivo"
 
 
+def test_it_applies_the_requested_volume(
+    runner: tuple[Path, Path],
+) -> None:
+    """El volumen de notificaciones llega a mpv como porcentaje."""
+    script, mpv_log = runner
+
+    result = _run(script, "bell", "35")
+
+    assert result.returncode == 0, result.stderr
+    logged = _wait_for_log(mpv_log)
+    assert logged, "mpv no llegó a ejecutarse"
+    assert "--volume=35" in logged
+
+
+def test_it_ignores_an_invalid_volume(
+    runner: tuple[Path, Path],
+) -> None:
+    """Un volumen raro no rompe el sonido: se usa el 100 %."""
+    script, mpv_log = runner
+
+    result = _run(script, "bell", "alto")
+
+    assert result.returncode == 0, result.stderr
+    logged = _wait_for_log(mpv_log)
+    assert logged
+    assert "--volume=100" in logged
+
+
 def test_it_does_not_wait_for_the_sound(runner: tuple[Path, Path]) -> None:
     """El sonido se desacopla: el script no se queda esperándolo."""
     script, mpv_log = runner

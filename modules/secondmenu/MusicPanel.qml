@@ -607,7 +607,14 @@ Item {
                     id: stageContent
                     width: discs.width
                     height: metaColumn.y + metaColumn.height
-                    x: (parent.width - width) / 2
+                    // En compacto se centra el conjunto álbum + vinilo: al
+                    // salir el vinilo por la derecha, el álbum se corre un
+                    // poco a la izquierda para que el bloque entero quede
+                    // centrado; al esconderse el vinilo el álbum vuelve al
+                    // centro. En normal el escenario entero se centra.
+                    x: root.compact
+                        ? (stage.width - width) / 2
+                        : (parent.width - width) / 2
                     // En compacto el conjunto (álbum + título) se centra en
                     // el área libre, descontando la franja del pie; en normal
                     // se centra en el escenario completo.
@@ -703,15 +710,21 @@ Item {
                     }
 
                     // Título y artista centrados bajo el álbum (no bajo el
-                    // vinilo, que sobresale por la derecha).
+                    // vinilo, que sobresale por la derecha). En compacto el
+                    // ancho es fijo y el texto queda clavado en el centro del
+                    // escenario: el álbum se mueve al salir el vinilo, pero
+                    // la info de la canción no acompaña ese desplazamiento.
                     Column {
                         id: metaColumn
                         readonly property real coverCenter: (stage.width - discs.width) / 2
                             + discs.shift + stage.coverSize / 2
-                        readonly property real maxWidth: Math.min(360,
-                            stage.width - 16,
-                            2 * Math.min(coverCenter, stage.width - coverCenter))
-                        x: coverCenter - (stage.width - discs.width) / 2 - width / 2
+                        readonly property real maxWidth: root.compact
+                            ? Math.min(360, stage.width - 16)
+                            : Math.min(360, stage.width - 16,
+                                2 * Math.min(coverCenter, stage.width - coverCenter))
+                        x: root.compact
+                            ? stage.width / 2 - width / 2 - stageContent.x
+                            : coverCenter - (stage.width - discs.width) / 2 - width / 2
                         y: discs.height + (root.compact ? 8 : 10)
                         width: maxWidth
                         spacing: root.compact ? 2 : 4
