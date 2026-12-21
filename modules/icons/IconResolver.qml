@@ -160,6 +160,14 @@ Singleton {
         }
     }
 
+    // El índice se construye línea a línea en vez de esperar a tener toda la
+    // salida y recorrerla de golpe: con StdioCollector se acumulaban decenas
+    // de miles de líneas en texto y luego en un bucle síncrono, y el heap de
+    // V4 llegaba a crecer ~100 MB antes de poder recolectar basura. Con
+    // SplitParser cada línea vuelve al bucle de eventos y la memoria se
+    // mantiene estable.
+    property var scanMap: ({})
+
     Process {
         id: iconScan
 
@@ -167,32 +175,29 @@ Singleton {
             'for d in "$@"; do depth=2; case "$d" in deep:*) depth=4; d="${d#deep:}";; esac; [ -d "$d" ] && find "$d" -maxdepth "$depth" \\( -type f -o -xtype f \\) -printf "%f\\t%p\\n"; done 2>/dev/null',
             "caparazon-icons"].concat(root.userIconRoots).concat(root.themeIconRoots.map((path) => "deep:" + path))
 
-        stdout: StdioCollector {
-            id: iconOutput
-
-            onStreamFinished: {
-                const map = {};
-                const lines = String(iconOutput.text || "").split("\n");
-                for (let i = 0; i < lines.length; ++i) {
-                    const tab = lines[i].indexOf("\t");
-                    if (tab < 1)
-                        continue;
-                    const name = IconNames.stem(lines[i].slice(0, tab));
-                    if (name.length === 0)
-                        continue;
-                    const path = lines[i].slice(tab + 1);
-                    const current = map[name];
-                    if (current !== undefined) {
-                        if (!CompositorService.niri)
-                            continue;
-                        if (IconNames.iconRank(path, root.themeSearchOrder) <= IconNames.iconRank(current, root.themeSearchOrder))
-                            continue;
-                    }
-                    map[name] = path;
+        stdout: SplitParser {
+            onRead: function(line) {
+                const tab = line.indexOf("\t");
+                if (tab < 1)
+                    return;
+                const name = IconNames.stem(line.slice(0, tab));
+                if (name.length === 0)
+                    return;
+                const path = line.slice(tab + 1);
+                const current = root.scanMap[name];
+                if (current !== undefined) {
+                    if (!CompositorService.niri)
+                        return;
+                    if (IconNames.iconRank(path, root.themeSearchOrder) <= IconNames.iconRank(current, root.themeSearchOrder))
+                        return;
                 }
-                root.userIcons = map;
+                root.scanMap[name] = path;
             }
         }
+
+        onRunningChanged: if (running)
+            root.scanMap = ({})
+        onExited: root.userIcons = root.scanMap
     }
 
     // URL del icono si algo lo resuelve; "" si no hay ninguno. Las rutas se
