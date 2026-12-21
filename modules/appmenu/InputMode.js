@@ -64,6 +64,12 @@ function transition(state, event) {
         next.cursor = next.hovered >= 0 ? next.hovered : 0;
         return next;
     }
+    if (event.type === "select") {
+        next.mode = "mouse";
+        next.travel = 0;
+        next.cursor = Math.max(0, Number(event.index) || 0);
+        return next;
+    }
     if (event.type === "reset") {
         next.cursor = 0;
         return next;

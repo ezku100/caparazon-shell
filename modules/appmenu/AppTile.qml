@@ -48,6 +48,8 @@ Item {
     }
 
     signal activated()
+    // Clic derecho sobre la tarjeta: el menú pide el menú flotante de la app.
+    signal contextRequested()
 
     // IconResolver.resolved() ya prueba los candidatos de un nombre (exacto,
     // sin -symbolic, minúsculas, dominios invertidos) y resuelve también rutas
@@ -191,8 +193,14 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated()
+        onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton) {
+                root.contextRequested();
+                return;
+            }
+            root.activated();
+        }
     }
 }
