@@ -94,7 +94,7 @@ PanelWindow {
         const entries = DesktopEntries.applications
             ? DesktopEntries.applications.values
             : [];
-        return root.filterApps(entries, root.category, searchInput.text);
+        return root.applyHidden(root.filterApps(entries, root.category, searchInput.text));
     }
     readonly property var filteredEmojis: EmojiData.search(searchInput.text)
     readonly property var clipboardItems: root.clipboardHistory
@@ -165,14 +165,26 @@ PanelWindow {
     property rect tileMenuAnchor: Qt.rect(0, 0, 0, 0)
     readonly property var tileMenuActions: root.quickActionsFor(root.tileMenuEntry)
 
+    // Apps ocultas de la cuadrícula: sus ids viven en
+    // ~/.config/caparazon/hidden-apps.json. Ctrl+H con el menú abierto las
+    // enseña otra vez, al final y atenuadas, para poder recuperarlas.
+    readonly property string hiddenPath: root.configHome + "/caparazon/hidden-apps.json"
+    property bool showHidden: false
+    readonly property var hiddenApps: {
+        const list = hiddenAdapter.hidden;
+        return list && typeof list.length === "number" ? list : [];
+    }
+
     // Cualquier cambio de contexto cierra el menú flotante del tile.
     onModeChanged: root.closeTileMenu()
     onCategoryChanged: root.closeTileMenu()
     onAppsViewChanged: root.closeTileMenu()
     onSpotlightActiveChanged: root.closeTileMenu()
     onActiveChanged: {
-        if (!root.active)
+        if (!root.active) {
             root.closeTileMenu();
+            root.showHidden = false;
+        }
     }
 
     readonly property var queryInfo: AppMenuLogic.parseQuery(searchInput.text)
@@ -203,7 +215,7 @@ PanelWindow {
         const result = [];
         for (let i = 0; i < ids.length; ++i) {
             const entry = root.findAppById(ids[i]);
-            if (entry)
+            if (entry && !root.isHidden(entry))
                 result.push(entry);
         }
         return result;
@@ -237,6 +249,23 @@ PanelWindow {
         JsonAdapter {
             id: usageAdapter
             property var launches: []
+        }
+    }
+
+    // Ids de las apps que el usuario escondió de la cuadrícula. Mismo
+    // trato que los anclados: archivo propio, vigilado y con escritura
+    // atómica para que la shell viva en otra sesión no lo corrompa.
+    FileView {
+        id: hiddenFile
+        path: root.hiddenPath
+        watchChanges: true
+        atomicWrites: true
+        printErrors: false
+        onFileChanged: reload()
+
+        JsonAdapter {
+            id: hiddenAdapter
+            property var hidden: []
         }
     }
 
@@ -483,6 +512,71 @@ PanelWindow {
         root.tileMenuEntry = null;
     }
 
+    // ── Apps ocultas ─────────────────────────────────────────────────
+    // La lista guarda los ids tal cual llegaron; la comparación pasa por
+    // AppMenuLogic.idsMatch, que tolera el ".desktop" con o sin extensión.
+    function isHidden(entry) {
+        if (!entry || !entry.id)
+            return false;
+        for (let i = 0; i < root.hiddenApps.length; ++i) {
+            if (AppMenuLogic.idsMatch(root.hiddenApps[i], entry.id))
+                return true;
+        }
+        return false;
+    }
+
+    function saveHidden(list) {
+        hiddenAdapter.hidden = list;
+        hiddenFile.writeAdapter();
+    }
+
+    function hideEntry(entry) {
+        if (!entry || !entry.id || root.isHidden(entry))
+            return;
+        root.saveHidden(root.hiddenApps.concat([String(entry.id)]));
+    }
+
+    function unhideEntry(entry) {
+        if (!entry || !entry.id)
+            return;
+        const next = [];
+        for (let i = 0; i < root.hiddenApps.length; ++i) {
+            const id = root.hiddenApps[i];
+            if (!AppMenuLogic.idsMatch(id, entry.id))
+                next.push(id);
+        }
+        if (next.length !== root.hiddenApps.length)
+            root.saveHidden(next);
+    }
+
+    function toggleHide(entry) {
+        if (root.isHidden(entry))
+            root.unhideEntry(entry);
+        else
+            root.hideEntry(entry);
+    }
+
+    // Por defecto las ocultas no salen; con Ctrl+H vuelven al final de la
+    // cuadrícula, atenuadas, para poder recuperarlas desde su menú.
+    function applyHidden(list) {
+        const visible = [];
+        const hidden = [];
+        for (let i = 0; i < list.length; ++i) {
+            const entry = list[i];
+            if (entry && root.isHidden(entry))
+                hidden.push(entry);
+            else
+                visible.push(entry);
+        }
+        return root.showHidden ? visible.concat(hidden) : visible;
+    }
+
+    function toggleHidden() {
+        root.showHidden = !root.showHidden;
+        root.closeTileMenu();
+        root.resetSelection();
+    }
+
     function quickActionsFor(entry) {
         const result = [];
         if (!entry)
@@ -629,7 +723,7 @@ PanelWindow {
     function rankSpotlightApps(query) {
         const list = root.filterApps(root.allApps, "all", query)
             .filter(function(entry) {
-                return root.entryNameMatches(entry, query);
+                return !root.isHidden(entry) && root.entryNameMatches(entry, query);
             });
         const q = String(query || "").trim().toLowerCase();
         function score(entry) {
@@ -1478,6 +1572,14 @@ PanelWindow {
         onActivated: root.close()
     }
 
+    // Ctrl+H con el menú de apps abierto: enseña o vuelve a esconder las
+    // apps ocultas de la cuadrícula.
+    Shortcut {
+        sequence: "Ctrl+H"
+        enabled: root.active && root.mode === "apps"
+        onActivated: root.toggleHidden()
+    }
+
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -2093,6 +2195,7 @@ PanelWindow {
                                             anchors.fill: parent
                                             entry: modelData
                                             selected: false
+                                            dimmed: root.isHidden(modelData)
                                             onActivated: root.launchEntry(modelData)
                                             onContextRequested: root.openTileMenu(modelData, recentCell)
                                         }
@@ -2129,6 +2232,14 @@ PanelWindow {
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold
                             }
+                        }
+
+                        Text {
+                            visible: root.showHidden
+                            text: "Las apps ocultas van al final, atenuadas · Ctrl+H para esconderlas otra vez"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
                         }
                     }
 
@@ -2195,6 +2306,7 @@ PanelWindow {
                                 width: Math.min(146, parent.width - 8)
                                 entry: modelData
                                 selected: root.safeIndex === index
+                                dimmed: root.isHidden(modelData)
                                 onActivated: root.launchEntry(modelData)
                                 onHoverEntered: root.noteHover(index)
                                 onHoverExited: root.noteHoverExit(index)
@@ -3244,6 +3356,17 @@ PanelWindow {
                             onActivated: root.openEntryLocation(root.tileMenuEntry)
                         }
 
+                        TileMenuRow {
+                            label: root.isHidden(root.tileMenuEntry)
+                                ? "Mostrar" : "Ocultar"
+                            icon: root.isHidden(root.tileMenuEntry)
+                                ? "view-visible" : "view-hidden"
+                            onActivated: {
+                                root.toggleHide(root.tileMenuEntry);
+                                root.closeTileMenu();
+                            }
+                        }
+
                         // Acciones estándar del .desktop (nueva ventana,
                         // perfil nuevo, etc.), como en el modo lista.
                         Repeater {
@@ -3269,15 +3392,6 @@ PanelWindow {
                             color: Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 11
-                        }
-
-                        Text {
-                            visible: root.tileMenuEntry !== null
-                            width: parent.width
-                            text: root.usageSummary(root.tileMenuEntry)
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 10
                         }
                     }
                 }

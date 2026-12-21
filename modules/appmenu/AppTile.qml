@@ -13,6 +13,10 @@ Item {
     // Seleccionada por el cursor del menú: el dispositivo que esté mandando
     // (flechas o ratón) decide cuál es.
     property bool selected: false
+    // App oculta visible con Ctrl+H: se dibuja atenuada al final de la
+    // cuadrícula, pero sigue siendo interactiva para poder recuperar.
+    property bool dimmed: false
+    opacity: root.dimmed ? 0.45 : 1.0
 
     // El puntero está sobre la tarjeta. El menú lo necesita para mover el
     // cursor cuando el ratón es el que manda.
