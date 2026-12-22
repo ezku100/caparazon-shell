@@ -1,9 +1,9 @@
 """Contrato del visualizador de audio de fondo.
 
-El visualizador ocupa el monitor principal en una capa layer-shell por encima
-del wallpaper y por debajo de ventanas, barra y dock. Se elige en Configs ->
-Música entre quitar, barras y ondas, y comparte el sampler con los demás
-espectros de la shell.
+El visualizador ocupa el cuarto inferior del monitor principal en una capa
+layer-shell por encima del wallpaper y por debajo de ventanas, barra y dock.
+Se elige en Configs -> Música entre quitar, barras y ondas, y comparte el
+sampler con los demás espectros de la shell.
 """
 
 from __future__ import annotations
@@ -33,13 +33,17 @@ def test_the_background_visualizer_exists() -> None:
     assert VISUALIZER.is_file()
 
 
-def test_the_visualizer_covers_the_primary_screen() -> None:
+def test_the_visualizer_covers_the_bottom_quarter_of_the_screen() -> None:
     visualizer = contents(VISUALIZER)
     shell = contents(SHELL)
 
     assert "PanelWindow {" in visualizer
-    for edge in ("top", "bottom", "left", "right"):
+    for edge in ("bottom", "left", "right"):
         assert f"{edge}: true" in visualizer
+    assert "top: true" not in visualizer
+    assert "readonly property real heightFraction: 0.25" in visualizer
+    assert "implicitHeight: Math.round(" in visualizer
+    assert "root.heightFraction" in visualizer
     assert "exclusionMode: ExclusionMode.Ignore" in visualizer
     assert "exclusiveZone: 0" in visualizer
     assert "focusable: false" in visualizer
