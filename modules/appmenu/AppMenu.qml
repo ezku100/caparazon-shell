@@ -223,6 +223,10 @@ PanelWindow {
 
     FileView {
         id: pinsFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: root.pinsPath
         watchChanges: true
         atomicWrites: true
@@ -240,6 +244,10 @@ PanelWindow {
 
     FileView {
         id: usageFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: root.usagePath
         watchChanges: true
         atomicWrites: true
@@ -257,6 +265,10 @@ PanelWindow {
     // atómica para que la shell viva en otra sesión no lo corrompa.
     FileView {
         id: hiddenFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: root.hiddenPath
         watchChanges: true
         atomicWrites: true

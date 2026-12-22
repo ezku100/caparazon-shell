@@ -84,6 +84,10 @@ Item {
     // reventaba (QJSEngine::create) cada vez que recargaba la shell.
     FileView {
         id: waves
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: Quickshell.env("HOME") + "/.cache/caparazon/waves.json"
         watchChanges: true
         printErrors: false

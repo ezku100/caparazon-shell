@@ -63,10 +63,22 @@ for candidate in "$entry" "${entry%.desktop}"; do
         "$data_home/flatpak/exports/share/applications" \
         /var/lib/flatpak/exports/share/applications; do
         if [ -f "$dir/$candidate.desktop" ]; then
-            # Desacoplado: hay .desktop que son AppImage y se quedan
-            # colgados del padre; no queremos que el Process de QML
-            # espere por ellos.
-            detached gio launch "$dir/$candidate.desktop" "$@"
+            desktop_file="$dir/$candidate.desktop"
+            # Las entradas DBusActivatable no se pueden lanzar con "gio launch":
+            # ese proceso sale antes de que el bus termine de activar el
+            # servicio y el Activate pendiente se pierde, así que la app queda
+            # arrancada como servicio pero sin ventana (Flatseal). Con
+            # "gapplication launch" se espera a que la activación complete.
+            if command -v gapplication >/dev/null 2>&1 \
+                    && grep -qiE '^DBusActivatable=true[[:space:]]*$' "$desktop_file"; then
+                app_id="$(basename "$desktop_file" .desktop)"
+                detached gapplication launch "$app_id" "$@"
+            else
+                # Desacoplado: hay .desktop que son AppImage y se quedan
+                # colgados del padre; no queremos que el Process de QML
+                # espere por ellos.
+                detached gio launch "$dir/$candidate.desktop" "$@"
+            fi
             exit 0
         fi
     done

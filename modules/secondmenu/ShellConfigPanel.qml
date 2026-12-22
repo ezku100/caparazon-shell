@@ -1153,6 +1153,10 @@ Flickable {
 
     FileView {
         id: dockConfigFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: ThemeStyle.configDir + "/dock.json"
         watchChanges: true
         printErrors: false
@@ -1171,6 +1175,10 @@ Flickable {
 
     FileView {
         id: scaleFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: ThemeStyle.configDir + "/scale.env"
         watchChanges: true
         printErrors: false
@@ -1184,6 +1192,10 @@ Flickable {
 
     FileView {
         id: soundPrefsFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: ThemeStyle.configDir + "/sound.json"
         watchChanges: true
         printErrors: false
@@ -1202,6 +1214,10 @@ Flickable {
 
     FileView {
         id: kdeGlobalsFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: Quickshell.env("HOME") + "/.config/kdeglobals"
         watchChanges: true
         printErrors: false
@@ -1220,6 +1236,10 @@ Flickable {
 
     FileView {
         id: materialFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: ThemeStyle.palettePathFor("material")
         watchChanges: true
         printErrors: false
@@ -1236,6 +1256,10 @@ Flickable {
 
     FileView {
         id: oledFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: ThemeStyle.palettePathFor("oled")
         watchChanges: true
         printErrors: false
@@ -1252,6 +1276,10 @@ Flickable {
 
     FileView {
         id: perlaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: ThemeStyle.palettePathFor("perla")
         watchChanges: true
         printErrors: false
@@ -1268,6 +1296,10 @@ Flickable {
 
     FileView {
         id: ghostFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: ThemeStyle.palettePathFor("ghost")
         watchChanges: true
         printErrors: false
@@ -1284,6 +1316,10 @@ Flickable {
 
     FileView {
         id: mambaNegraFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: ThemeStyle.palettePathFor("mamba-negra")
         watchChanges: true
         printErrors: false

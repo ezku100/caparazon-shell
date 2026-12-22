@@ -262,3 +262,39 @@ def test_it_launches_outside_the_shell_service_cgroup(
     )
     assert logged[3] == "gio", "gio sigue siendo el que lanza la app"
     assert _wait_for_log(gio_log), "el scope debe ejecutar el comando real"
+
+
+def test_it_uses_gapplication_for_dbus_activatable_entries(
+    runner: tuple[Path, Path],
+) -> None:
+    """Una app DBusActivatable necesita esperar a la activación del bus.
+
+    "gio launch" sale enseguida; si el servicio aún no ha tomado el nombre,
+    el Activate pendiente se pierde y la app queda como servicio sin ventana.
+    "gapplication launch" sí espera a que el bus complete la activación.
+    """
+    script, gio_log = runner
+    app = script.parent / "data" / "applications" / "com.github.tchx84.Flatseal.desktop"
+    app.write_text(
+        "[Desktop Entry]\nName=Flatseal\nDBusActivatable=true\n",
+        encoding="utf-8",
+    )
+    gapp_log = script.parent / "gapplication.log"
+    gapp = script.parent / "bin" / "gapplication"
+    gapp.write_text(
+        f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{gapp_log}'\nexit 0\n",
+        encoding="utf-8",
+    )
+    gapp.chmod(0o755)
+
+    result = _run(script, "com.github.tchx84.Flatseal")
+
+    assert result.returncode == 0, result.stderr
+    deadline = time.monotonic() + 10
+    logged: list[str] = []
+    while time.monotonic() < deadline and not logged:
+        if gapp_log.exists():
+            logged = gapp_log.read_text(encoding="utf-8").splitlines()
+        time.sleep(0.05)
+    assert logged == ["launch", "com.github.tchx84.Flatseal"]
+    assert not gio_log.exists(), "una app DBusActivatable no debe pasar por gio"

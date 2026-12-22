@@ -73,6 +73,10 @@ Item {
 
     FileView {
         id: file
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: root.settingsPath
         watchChanges: true
         printErrors: false

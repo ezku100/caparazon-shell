@@ -102,6 +102,10 @@ PanelWindow {
 
     FileView {
         id: pinsFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
         path: dock.pinsPath
         watchChanges: true
         atomicWrites: true
