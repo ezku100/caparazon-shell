@@ -9,16 +9,7 @@
 para ofrecer una experiencia visual unificada, dinámica y lista para utilizar,
 sin reemplazar el escritorio Plasma.**
 
-<!--
-  CAPTURA PRINCIPAL (pendiente de subir):
-  docs/screenshots/01-escritorio.png
-  Escritorio completo en KDE Plasma: barra flotante arriba, dock abajo,
-  fondo de escritorio y el estilo de color Material activo.
-  Formato PNG, resolución nativa (máx. 3840 px de ancho), sin datos personales.
-  Para publicarla, descomenta la línea siguiente:
-
 ![Escritorio de Caparazón Shell en KDE Plasma: barra flotante y dock](docs/screenshots/01-escritorio.png)
--->
 
 ---
 
@@ -167,33 +158,52 @@ Un segundo panel con pestañas (clic en el reloj o atajo) que incluye:
 
 ## 4. Galería de capturas
 
-> **Nota**: la galería está en preparación. Las capturas se añadirán en
-> `docs/screenshots/`; los espacios quedan reservados abajo.
+Capturas en KDE Plasma con el estilo Material activo:
+
+### Escritorio
+
+![Escritorio completo en KDE Plasma](docs/screenshots/01-escritorio.png)
+
+### Menú central de aplicaciones
+
+![Menú central abierto con el buscador y categorías](docs/screenshots/02-menu-central.png)
+
+### Smart Dock
+
+![Dock con menú contextual de una app agrupada](docs/screenshots/03-dock-contextual.png)
+
+### Ajustes rápidos
+
+![Panel de ajustes rápidos](docs/screenshots/04-ajustes-rapidos.png)
+
+### Calendario
+
+![Panel de calendario](docs/screenshots/05-calendario.png)
+
+### Música
+
+Modo compacto:
+
+![Panel de música en modo compacto](docs/screenshots/06-musica-compacto.png)
+
+Modo normal:
+
+![Panel de música en modo normal](docs/screenshots/06-musica-normal.png)
+
+### Monitor del sistema
+
+![Monitor del sistema con las gráficas históricas](docs/screenshots/07-monitor-sistema.png)
+
+### Configs de Caparazón Shell
+
+![Panel Configs de Caparazón Shell](docs/screenshots/08-configs.png)
 
 <!--
-  CAPTURAS PENDIENTES — subirlas a docs/screenshots/ y descomentar cada bloque.
-  Especificación común: PNG, estilo de color Material (oscuro), sin datos
-  personales visibles, resolución nativa (máx. 3840 px de ancho).
+  CAPTURAS PENDIENTES — subir a docs/screenshots/ y descomentar:
 
-  01-escritorio.png        Escritorio completo (Plasma): barra + dock + fondo.
-  02-menu-central.png      Menú central abierto con el buscador y categorías.
-  03-dock-contextual.png   Dock con menú contextual de una app agrupada.
-  04-ajustes-rapidos.png   Panel de ajustes rápidos (Wi-Fi, audio, brillo…).
-  05-calendario.png        Panel de calendario con eventos de Google.
-  06-musica.png            Panel de música en modo compacto con espectro.
-  07-monitor-sistema.png   Monitor del sistema con las gráficas históricas.
-  08-configs.png           Panel "Configs de Caparazón Shell" (estilos/escala).
-  09-menu-sesion.png       Menú de sesión con la despedida en japonés.
-  10-niri.png              Escritorio completo en la sesión niri (Alpha).
+  09-menu-sesion.png   Menú de sesión con la despedida en japonés.
+  10-niri.png          Escritorio completo en la sesión niri (Alpha).
 
-![Escritorio completo](docs/screenshots/01-escritorio.png)
-![Menú central de aplicaciones](docs/screenshots/02-menu-central.png)
-![Dock con menú contextual](docs/screenshots/03-dock-contextual.png)
-![Panel de ajustes rápidos](docs/screenshots/04-ajustes-rapidos.png)
-![Panel de calendario](docs/screenshots/05-calendario.png)
-![Panel de música](docs/screenshots/06-musica.png)
-![Monitor del sistema](docs/screenshots/07-monitor-sistema.png)
-![Panel de configuración](docs/screenshots/08-configs.png)
 ![Menú de sesión](docs/screenshots/09-menu-sesion.png)
 ![Sesión niri](docs/screenshots/10-niri.png)
 -->
