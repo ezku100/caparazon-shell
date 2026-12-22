@@ -18,7 +18,7 @@ PanelWindow {
 
     // El Loader de shell.qml sólo lo crea cuando está activado.
     property bool enabled: false
-    // "bars" o "waves".
+    // "bars", "waves" o "solid".
     property string visualizerStyle: "bars"
     // Alto del visualizador como fracción de la pantalla: un cuarto.
     readonly property real heightFraction: 0.25
@@ -86,12 +86,18 @@ PanelWindow {
             active: root.enabled && root.playing
             playing: root.playing
             waveStyle: root.visualizerStyle === "waves"
-            detailBars: Math.max(32, Math.min(128,
-                Math.round(root.width / 18)))
+            solidStyle: root.visualizerStyle === "solid"
+            // Las sólidas imitan las 32 cápsulas gruesas del modo compacto;
+            // las finas se interpolan para llenar pantallas anchas.
+            detailBars: root.visualizerStyle === "solid"
+                ? 0
+                : Math.max(32, Math.min(128,
+                    Math.round(root.width / 18)))
             barInset: 0
             barSpacing: 4
             barRadius: 2
-            opacity: root.visualizerStyle === "waves" ? 0.86 : 0.58
+            opacity: root.visualizerStyle === "waves" ? 0.86
+                : root.visualizerStyle === "solid" ? 1.0 : 0.58
         }
     }
 }

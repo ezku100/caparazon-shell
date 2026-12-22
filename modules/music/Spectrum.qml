@@ -46,6 +46,11 @@ Item {
     // la carátula y desvaneciéndose hacia el centro.
     property bool symmetric: false
 
+    // Barras sólidas del visualizador de fondo: mismo aspecto de cápsulas
+    // gruesas y degradado del modo compacto, pero opacas y creciendo sólo
+    // hacia arriba desde el borde inferior.
+    property bool solidStyle: false
+
     // Niveles suavizados del último frame, de 0 a 1. Es `list<real>` y no
     // `property var` por el mismo motivo que la lista de bytes: guardado en
     // una `var`, QML lo devuelve como QVariant y su conversión a JavaScript
@@ -223,7 +228,7 @@ Item {
         anchors.leftMargin: root.barInset
         anchors.rightMargin: root.barInset
         spacing: root.barSpacing
-        visible: !root.waveStyle && !root.symmetric
+        visible: !root.waveStyle && !root.symmetric && !root.solidStyle
 
         Repeater {
             model: root.rowBars
@@ -242,6 +247,45 @@ Item {
                 radius: Math.min(root.barRadius, width / 2)
                 color: SpectrumMath.mixColor(
                     Theme.m3Primary, Theme.m3Tertiary, index, root.rowBars)
+            }
+        }
+    }
+
+    // ── Barras sólidas ────────────────────────────────────────────────
+    // Mismas cápsulas gruesas y degradado que el modo compacto, sin
+    // transparencia ni desvanecido: nacen del borde inferior y crecen sólo
+    // hacia arriba, a todo el ancho.
+    Item {
+        id: solidBars
+        anchors.fill: parent
+        visible: root.solidStyle
+
+        readonly property int totalBars: Math.max(1, root.barCount)
+        readonly property real pitch: width / totalBars
+        readonly property real barWidth: Math.max(6, pitch * 0.80)
+        readonly property real maxBarHeight: height * 0.86
+
+        Repeater {
+            model: solidBars.totalBars
+
+            delegate: Rectangle {
+                id: solidBar
+                required property int index
+
+                readonly property real level: index < root.levels.length
+                    ? root.levels[index]
+                    : 0
+
+                x: index * solidBars.pitch
+                    + (solidBars.pitch - solidBars.barWidth) / 2
+                width: solidBars.barWidth
+                height: Math.max(4,
+                    SpectrumMath.sideHeight(level) * solidBars.maxBarHeight)
+                y: solidBars.height - height
+                radius: width / 2
+                color: SpectrumMath.mixColor(
+                    Theme.m3Primary, Theme.m3Tertiary,
+                    index, solidBars.totalBars)
             }
         }
     }

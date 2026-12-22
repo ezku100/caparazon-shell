@@ -28,10 +28,10 @@ Item {
     // Se apaga o se enciende desde Configs > Música.
     property bool desktopVisualizer: false
 
-    // Forma del visualizador de fondo: "bars" o "waves".
+    // Forma del visualizador de fondo: "bars", "waves" o "solid".
     property string desktopVisualizerStyle: "bars"
 
-    // Estado compacto para el selector de Configs: "off", "bars" o "waves".
+    // Estado para el selector de Configs: "off", "bars", "waves" o "solid".
     readonly property string desktopVisualizerMode:
         root.desktopVisualizer ? root.desktopVisualizerStyle : "off"
 
@@ -71,9 +71,9 @@ Item {
         root.desktopVisualizer = value;
     }
 
-    // Cambia la forma del visualizador de fondo: "bars" o "waves".
+    // Cambia la forma del visualizador de fondo: "bars", "waves" o "solid".
     function setDesktopVisualizerStyle(value) {
-        if (value !== "bars" && value !== "waves")
+        if (value !== "bars" && value !== "waves" && value !== "solid")
             return;
         if (root.desktopVisualizerStyle === value)
             return;
@@ -81,13 +81,13 @@ Item {
         root.desktopVisualizerStyle = value;
     }
 
-    // Selector de tres estados de Configs: "off", "bars" o "waves".
+    // Selector de Configs: "off", "bars", "waves" o "solid".
     function setDesktopVisualizerMode(value) {
         if (value === "off") {
             root.setDesktopVisualizer(false);
             return;
         }
-        if (value !== "bars" && value !== "waves")
+        if (value !== "bars" && value !== "waves" && value !== "solid")
             return;
         root.desktopVisualizerStyle = value;
         root.setDesktopVisualizer(true);
@@ -151,8 +151,10 @@ Item {
             root.compact = adapter.compact;
             root.visualizer = adapter.visualizer === "retro" ? "retro" : "vinyl";
             root.desktopVisualizer = adapter.desktopVisualizer === true;
-            root.desktopVisualizerStyle = adapter.desktopVisualizerStyle === "waves"
-                ? "waves" : "bars";
+            root.desktopVisualizerStyle =
+                adapter.desktopVisualizerStyle === "waves" ? "waves"
+                : adapter.desktopVisualizerStyle === "solid" ? "solid"
+                : "bars";
             root.loaded = true;
         }
     }
