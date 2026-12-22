@@ -293,12 +293,14 @@ ShellRoot {
         property bool keepAwake: false
     }
 
-    // Ventana auxiliar de 1×1 px. El protocolo de inactividad de Wayland
-    // exige una ventana visible asociada al inhibidor, así que se mapea una
-    // mínima en vez de usar la barra (que puede ocultarse).
+    // Ventana auxiliar de 1×1 px para el inhibidor de inactividad. El
+    // protocolo de Wayland exige una ventana mapeada asociada al inhibidor,
+    // pero una ventana visible cuesta su propio contexto GL y su hilo de
+    // render aunque mida 1×1: sólo se mapea mientras "mantener despierto"
+    // está activo.
     PanelWindow {
         id: keepAwakeWindow
-        visible: true
+        visible: shellRoot.quickState.keepAwake
         implicitWidth: 1
         implicitHeight: 1
         color: "transparent"

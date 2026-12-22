@@ -136,10 +136,13 @@ export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-kde}"
 
 # Bajo systemd la shell va en primer plano: systemd la gestiona y la puede
 # reiniciar. Fuera de systemd se daemoniza, como siempre.
+# El bucle de render básico de Qt Quick sigue usando OpenGL (sombras y
+# MultiEffect intactos) pero sin el hilo de sincronización del vsync, que
+# ahorra varios contextos y memoria en una shell con varias ventanas.
 if [ -n "${INVOCATION_ID:-}" ]; then
-    exec env MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 mesa_glthread=false \
+    exec env MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 mesa_glthread=false QSG_RENDER_LOOP=basic \
         quickshell -p "$shell_dir"
 fi
 
-exec env MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 mesa_glthread=false \
+exec env MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 mesa_glthread=false QSG_RENDER_LOOP=basic \
     quickshell -p "$shell_dir" -d

@@ -1022,6 +1022,7 @@ def test_the_shell_inhibits_the_idle_with_the_wayland_protocol() -> None:
     assert "IdleInhibitor" in contents
     assert "implicitWidth: 1" in contents
     assert "implicitHeight: 1" in contents
+    assert "visible: shellRoot.quickState.keepAwake" in contents
 
 
 def test_do_not_disturb_suppresses_the_notification_chip() -> None:
