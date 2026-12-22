@@ -27,7 +27,9 @@ def test_the_dock_cover_falls_back_to_the_profile_picture() -> None:
     assert 'import "../profile"' in widget
     assert "profile.avatarSource" in widget
     assert "root.coverSource" in widget
-    assert "source: root.coverSource" in widget
+    # La copia oculta del dock no carga la carátula: sólo la orientación
+    # activa conecta la fuente.
+    assert 'root.hasPlayer && root.orientationActive' in widget
 
 
 def test_music_widget_emits_activated_signal() -> None:

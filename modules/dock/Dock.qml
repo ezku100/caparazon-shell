@@ -590,6 +590,7 @@ PanelWindow {
                 // no los mueve en vertical, así que se centran aquí.
                 MusicWidget {
                     id: musicWidget
+                    orientationActive: !dock.vertical
                     y: Math.round((dockRow.height - height) / 2)
                     onActivated: dock.openMusicMenu()
                 }
@@ -633,6 +634,7 @@ PanelWindow {
                     id: musicTile
                     compact: true
                     expanded: dock.musicExpanded
+                    orientationActive: dock.vertical
                     x: Math.round((dockColumn.width - width) / 2)
                     onActivated: dock.openMusicMenu()
                 }

@@ -136,6 +136,11 @@ Item {
     property bool hovering: false
     property bool expanded: false
 
+    // El dock mantiene dos copias del widget, una por orientación, y sólo una
+    // se ve. La oculta no debe descargar ni decodificar la carátula: en una
+    // pista de YouTube eso arrastra TLS y el decodificador de imágenes.
+    property bool orientationActive: true
+
     readonly property int cardHeight: 42
     readonly property int buttonsHeight: 76
 
@@ -245,7 +250,11 @@ Item {
                 Image {
                     id: coverImage
                     anchors.fill: parent
-                    source: root.coverSource
+                    // Sin reproductor o en la copia oculta del dock no se
+                    // descarga nada: la carátula de YouTube arrastra TLS y el
+                    // decodificador de imágenes aunque no se vea.
+                    source: root.hasPlayer && root.orientationActive
+                        ? root.coverSource : ""
                     sourceSize.width: 34
                     sourceSize.height: 34
                     fillMode: Image.PreserveAspectCrop
