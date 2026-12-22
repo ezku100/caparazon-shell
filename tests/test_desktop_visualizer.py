@@ -44,8 +44,8 @@ def test_the_visualizer_covers_the_bottom_quarter_of_the_screen() -> None:
     assert "readonly property real heightFraction: 0.25" in visualizer
     assert "implicitHeight: Math.round(" in visualizer
     assert "root.heightFraction" in visualizer
-    assert "exclusionMode: ExclusionMode.Ignore" in visualizer
-    assert "exclusiveZone: 0" in visualizer
+    assert "exclusiveZone: -2" in visualizer
+    assert "exclusionMode: ExclusionMode.Ignore" not in visualizer
     assert "focusable: false" in visualizer
     assert "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None" in visualizer
     assert "mask: Region {" in visualizer
