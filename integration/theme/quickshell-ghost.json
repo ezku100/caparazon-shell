@@ -9,11 +9,11 @@
   "fgSurfaceVariant": "#56534D",
   "outline": "#9B968C",
   "outlineVariant": "#D6D1C7",
-  "primary": "{{colors.primary.light.hex}}",
-  "fgPrimary": "{{colors.on_primary.light.hex}}",
-  "secondary": "{{colors.secondary.light.hex}}",
-  "tertiary": "{{colors.tertiary.light.hex}}",
-  "error": "{{colors.error.light.hex}}",
-  "errorContainer": "{{colors.error_container.light.hex}}",
-  "fgErrorContainer": "{{colors.on_error_container.light.hex}}"
+  "primary": "{{colors.primary.dark.hex}}",
+  "fgPrimary": "{{colors.on_primary.dark.hex}}",
+  "secondary": "{{colors.secondary.dark.hex}}",
+  "tertiary": "{{colors.tertiary.dark.hex}}",
+  "error": "{{colors.error.dark.hex}}",
+  "errorContainer": "{{colors.error_container.dark.hex}}",
+  "fgErrorContainer": "{{colors.on_error_container.dark.hex}}"
 }

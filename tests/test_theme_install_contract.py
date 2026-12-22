@@ -374,11 +374,10 @@ def test_the_descriptors_cover_the_five_styles() -> None:
     assert ghost["name"] == "caparazon-shell-ghost"
     assert mamba["name"] == "caparazon-shell-mamba-negra"
     assert oled["saturation"] == 1.45
+    assert ghost["saturation"] == 1.45
     assert "saturation" not in material
     assert "saturation" not in perla
-    # Ghost y Mamba Negra no suben la saturación: Mamba usa la misma
-    # intensidad de acento que Perla.
-    assert "saturation" not in ghost
+    # Mamba Negra no sube la saturación: usa la intensidad de acento de Perla.
     assert "saturation" not in mamba
     assert oled["output_path"] == "~/.cache/caparazon/colors-oled.json"
     assert perla["output_path"] == "~/.cache/caparazon/colors-perla.json"
@@ -442,9 +441,13 @@ def test_ghost_keeps_a_white_base_but_the_capsule_stands_out() -> None:
     values = [ghost[key] for key in scale]
     assert values == sorted(values, reverse=True), values
 
-    # El texto, los contornos y los acentos son los de Perla.
+    # El texto y los contornos son los de Perla; los acentos, los de OLED.
     for key in ("fgSurface", "fgSurfaceVariant", "outline", "outlineVariant"):
         assert ghost[key] == perla[key]
+    oled = cast(
+        "dict[str, str]",
+        json.loads((THEME_DIR / "quickshell-oled.json").read_text(encoding="utf-8")),
+    )
     for key in (
         "primary",
         "fgPrimary",
@@ -454,7 +457,8 @@ def test_ghost_keeps_a_white_base_but_the_capsule_stands_out() -> None:
         "errorContainer",
         "fgErrorContainer",
     ):
-        assert ghost[key] == perla[key]
+        assert ghost[key] == oled[key]
+    assert ghost["primary"] == "{{colors.primary.dark.hex}}"
 
 
 def test_mamba_negra_is_oled_with_perla_accent_intensity() -> None:

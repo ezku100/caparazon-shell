@@ -19,8 +19,8 @@ import "../music"
   - las cinco paletas se generan con accent-theme y el acento de KDE;
     Material usa los roles oscuros tal cual, OLED parte de ellos y sube la
     saturación, Perla usa los roles claros, Ghost parte de Perla con
-    superficies blancas puras y Mamba Negra parte de OLED sin el boost de
-    saturación. El panel sólo cambia ThemeStyle; MatugenPalette lee la
+    superficies blancas puras pero con los acentos de OLED, y Mamba Negra
+    parte de OLED sin el boost de saturación. El panel sólo cambia ThemeStyle; MatugenPalette lee la
     paleta elegida y el resto de la interfaz se repinta sola.
 
   - el modo del dock (dinámico o anclado) vive en la clave "dockPinned" de
@@ -118,7 +118,7 @@ Flickable {
         {
             key: "ghost",
             label: "Ghost",
-            note: "Base blanca pura con las cápsulas en un blanco casi igual."
+            note: "Base blanca pura con los acentos vivos de OLED."
         },
         {
             key: "mamba-negra",
