@@ -229,6 +229,7 @@ Item {
         anchors.rightMargin: root.barInset
         spacing: root.barSpacing
         visible: !root.waveStyle && !root.symmetric && !root.solidStyle
+            && root.hasActivity
 
         Repeater {
             model: root.rowBars
@@ -259,11 +260,12 @@ Item {
     Item {
         id: solidBars
         anchors.fill: parent
-        visible: root.solidStyle
+        // Sin sonido (silencio o pausa) no deja rastro de barras mínimas.
+        visible: root.solidStyle && root.hasActivity
 
         readonly property int totalBars: Math.max(1, root.rowBars)
         readonly property real pitch: width / totalBars
-        readonly property real barWidth: Math.max(2, pitch * 0.45)
+        readonly property real barWidth: Math.max(2, pitch * 0.60)
         readonly property real maxBarHeight: height * 0.86
 
         Repeater {
@@ -283,6 +285,9 @@ Item {
                     solidBars.barWidth / 2,
                     SpectrumMath.sideHeight(level) * solidBars.maxBarHeight)
 
+                // Las bandas en silencio no se dibujan: evita la fila de
+                // muñones pegados al borde cuando no suena nada.
+                visible: level > 0.01
                 x: index * solidBars.pitch
                     + (solidBars.pitch - solidBars.barWidth) / 2
                 width: solidBars.barWidth

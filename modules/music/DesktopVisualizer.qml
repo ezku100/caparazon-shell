@@ -10,8 +10,9 @@ import "../../theme"
   Vive en la capa inferior de layer-shell (Bottom): por encima del wallpaper
   y por debajo de ventanas, barra y dock. Ocupa la franja inferior del monitor
   principal: un cuarto de su alto y todo el ancho. Las barras y la onda nacen
-  del borde inferior y se dibujan a todo el ancho. La forma se elige en
-  Configs de Caparazón Shell > Música y se apaga desde el mismo selector.
+  del borde inferior y se dibujan a todo el ancho mientras hay sonido; en
+  pausa o silencio no se muestran. La forma se elige en Configs de Caparazón
+  Shell > Música y se apaga desde el mismo selector.
 */
 PanelWindow {
     id: root

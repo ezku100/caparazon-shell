@@ -92,9 +92,10 @@ def test_the_solid_style_matches_compact_bars_growing_up() -> None:
     )[0]
 
     assert "property bool solidStyle: false" in spectrum
-    assert "visible: root.solidStyle" in solid
+    assert "visible: root.solidStyle && root.hasActivity" in solid
     assert "readonly property int totalBars: Math.max(1, root.rowBars)" in solid
-    assert "readonly property real barWidth: Math.max(2, pitch * 0.45)" in solid
+    assert "readonly property real barWidth: Math.max(2, pitch * 0.60)" in solid
+    assert "visible: level > 0.01" in solid
     assert "SpectrumMath.sideHeight(level)" in solid
     assert "height: visibleHeight + width / 2" in solid
     assert "y: solidBars.height - visibleHeight" in solid
@@ -103,6 +104,8 @@ def test_the_solid_style_matches_compact_bars_growing_up() -> None:
     assert "opacity:" not in solid
     assert "Math.max(64, Math.min(160," in visualizer
     assert 'root.visualizerStyle === "solid" ? 1.0 : 0.58' in visualizer
+    assert "visible: !root.waveStyle && !root.symmetric && !root.solidStyle" in spectrum
+    assert "&& root.hasActivity" in spectrum
 
 
 def test_the_spectrum_resamples_the_wide_bar_layout() -> None:
