@@ -139,23 +139,22 @@ def test_el_submenu_acompana_con_rail_y_panel() -> None:
     )
 
 
-def test_los_tres_menus_se_montan_al_arranque_para_abrir_sin_reconstruir() -> None:
-    # Los tres menus quedan montados desde el arranque: reconstruir cientos de
-    # delegates e iconos en cada apertura era lo que hacia pesada la apertura.
-    # `visible` sigue gobernando el mapeo real y `armed` conserva la animacion
-    # de entrada con un turno de retraso.
+def test_los_tres_menus_solo_se_montan_mientras_estan_abiertos() -> None:
+    # Cada ventana de menu se carga bajo demanda al abrirse y se destruye al
+    # cerrarse, para no mantener vivas las tres en cada barra. `armed` retrasa
+    # un turno el estado activo para conservar la animacion de entrada.
     for component in ("PowerMenu", "AppMenu", "SecondMenu"):
         block = loader_block(component)
-        assert "active: true" in block, (
-            f"el Loader de {component} debe montar la ventana siempre"
+        assert "active: true" not in block, (
+            f"el Loader de {component} no debe montar la ventana siempre"
         )
-        assert ".opened" not in block, (
-            f"el Loader de {component} no debe depender de opened"
+        assert ".opened" in block, (
+            f"el Loader de {component} debe montarse al abrir"
         )
-        assert ".closing" not in block, (
-            f"el Loader de {component} no debe depender de closing"
+        assert ".closing" in block, (
+            f"el Loader de {component} debe seguir vivo durante el cierre"
         )
-    for path in (APPMENU, SECONDMENU):
+    for path in (APPMENU, SECONDMENU, POWERMENU):
         text = source(path)
         assert "property bool armed: false" in text, (
             f"{path}: falta el retraso de un turno para la animacion de entrada"

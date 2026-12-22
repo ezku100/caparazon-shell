@@ -20,9 +20,12 @@ PanelWindow {
     required property var menuScreen
 
     readonly property bool opened: menuState ? menuState.opened : false
-    readonly property bool active: opened
+    // El Loader de la barra monta esta ventana al abrir. Sin `armed` nacería
+    // ya con `active` en true y los Behavior de entrada no tendrían ninguna
+    // transición que animar; se enciende un turno después del montaje.
+    property bool armed: false
+    readonly property bool active: armed && opened
         && menuState
-        && menuState.activeScreen === screen
         && menuState.activeScreen === screen
     property bool closing: false
     readonly property int animDuration: 260
@@ -116,23 +119,36 @@ PanelWindow {
         onTriggered: root.executePending()
     }
 
+    function enterOpened() {
+        closing = false;
+        closeTimer.stop();
+        farewellTextTimer.stop();
+        typingTimer.stop();
+        farewellActionTimer.stop();
+        farewell = false;
+        farewellVisible = false;
+        farewellMessage = "";
+        pendingAction = "";
+        typedChars = 0;
+        scrim.opacity = 0;
+        Qt.callLater(function() {
+            if (root.opened)
+                scrim.opacity = 0.52;
+        });
+    }
+
+    Component.onCompleted: {
+        // Si el Loader monta la ventana ya abierta, onOpenedChanged no
+        // dispara: se aplica aquí el estado inicial y se arma un turno
+        // después para que la entrada tenga transición que animar.
+        if (root.opened)
+            root.enterOpened();
+        Qt.callLater(function() { root.armed = true; });
+    }
+
     onOpenedChanged: {
         if (opened) {
-            closing = false;
-            closeTimer.stop();
-            farewellTextTimer.stop();
-            typingTimer.stop();
-            farewellActionTimer.stop();
-            farewell = false;
-            farewellVisible = false;
-            farewellMessage = "";
-            pendingAction = "";
-            typedChars = 0;
-            scrim.opacity = 0;
-            Qt.callLater(function() {
-                if (root.opened)
-                    scrim.opacity = 0.52;
-            });
+            enterOpened();
         } else {
             cancelFarewell();
             scrim.opacity = 0;
@@ -170,8 +186,8 @@ PanelWindow {
         Qt.callLater(function() { Quickshell.execDetached(command); });
     }
 
-    // La ventana queda cacheada (ver Bar.qml): se mapea solo en la pantalla
-    // que abrio el menu y durante su despedida.
+    // La ventana vive solo mientras el menu esta abierto o cerrando (ver
+    // Bar.qml): se mapea solo en la pantalla que lo abrio.
     visible: (opened || closing)
         && root.menuState
         && root.menuState.activeScreen === root.menuScreen

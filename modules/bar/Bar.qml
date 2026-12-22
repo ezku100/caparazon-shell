@@ -124,8 +124,11 @@ PanelWindow {
     readonly property bool atLeft: bar.position === "left"
     readonly property bool atRight: bar.position === "right"
     readonly property bool vertical: bar.atLeft || bar.atRight
-    // Bandeja activa según la orientación: la de la fila o la de la columna.
-    readonly property var activeTray: bar.vertical ? trayV : tray
+    // Cada orientación vive en su propio Loader: solo se instancia el grupo
+    // que se ve. La bandeja activa se expone a través del item cargado.
+    readonly property var activeTray: bar.vertical
+        ? (verticalContent.item ? verticalContent.item.trayV : trayFallback)
+        : (horizontalContent.item ? horizontalContent.item.tray : trayFallback)
 
     anchors {
         top: bar.vertical ? true : !bar.atBottom
@@ -434,332 +437,374 @@ PanelWindow {
             }
         }
 
-            // ── Izquierda: escritorios + ventana activa ────────────────
-            // Módulos independientes: el selector queda anclado a la
-            // izquierda y la ventana activa crece hacia la derecha sin
-            // desplazarlo.
-            LauncherButton {
-                id: launcher
-                visible: !bar.vertical
-                anchors {
-                left: parent.left; leftMargin: bar.edgeMargin
-                verticalCenter: barCenterV.verticalCenter
-            }
-                onActivated: bar.openAppMenu()
-            }
-
-            Workspaces {
-                id: workspaces
-                visible: !bar.vertical
-                vertical: bar.vertical
-                screenName: bar.screen ? bar.screen.name : ""
-                service: bar.workspacesService
-                anchors {
-                    left: launcher.right; leftMargin: 14
-                    verticalCenter: barCenterV.verticalCenter
-                }
-            }
-
-            ActiveWindow {
-                visible: !bar.vertical && appId !== ""
-                vertical: bar.vertical
-                anchors {
-                    left: workspaces.right; leftMargin: 20
-                    verticalCenter: barCenterV.verticalCenter
-                }
-                appId: bar.activeWindowAppId
-                compact: bar.compactBar
-            }
-
-            // ── Centro: actualización + reloj + notificación activa ──
-            // El grupo completo se centra. Al entrar una actualización o
-            // una notificación, el reloj corre y el chip aparece a su lado.
-            Row {
-                id: centerCluster
-                visible: !bar.vertical
-                anchors {
-                    horizontalCenter: parent.horizontalCenter
-                    verticalCenter: barCenterV.verticalCenter
-                }
-                spacing: 8
-
-                UpdateChip {
-                    onActivated: bar.openSecondMenu("configs")
-                }
-                Clock {
-                    compact: bar.compactBar
-                    tipAbove: bar.atBottom
-                    barAtLeft: bar.atLeft
-                    onActivated: bar.openSecondMenu()
-                }
-                NotificationChip {
-                    server: bar.notificationServer
-                    suppressed: bar.quickState
-                        ? bar.quickState.doNotDisturb : false
-                }
-                MediaChip {}
-            }
-
-            // ── Derecha: recursos + bandeja + red + volumen ───────────
-            // El monitor se ancla por separado para que al cambiar su
-            // contenido no mueva la bandeja.
-            // En pantallas angostas (barra compacta) los anillos no caben
-            // junto al reloj, así que aparecen sólo cuando la bandeja está
-            // plegada: ocupan el hueco que ésta deja libre. Se ven los que
-            // estén activos en el panel del monitor del sistema.
-            ResourceMonitor {
-                id: resourceMonitor
-
-                readonly property bool ringsShown:
-                    !bar.compactBar || tray.collapsed
-
-                visible: !bar.vertical && opacity > 0
-                opacity: ringsShown ? 1 : 0
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Theme.durFast + 60
-                        easing.type: Easing.OutCubic
+        Loader {
+            id: horizontalContent
+            anchors.fill: parent
+            active: !bar.vertical
+            sourceComponent: Component {
+                Item {
+                    anchors.fill: parent
+                    property alias tray: tray
+                    // Centro visible de la franja: los grupos se anclan a un
+                    // hermano dentro de este componente (los anchors no
+                    // cruzan a los hermanos del Loader).
+                    Item {
+                        id: barCenterV
+                        y: bar.atBottom
+                            ? Theme.shadowPad + Theme.barHeight / 2
+                            : Theme.barHeight / 2
+                        width: 0
+                        height: 0
                     }
-                }
 
-                transform: Translate {
-                    x: resourceMonitor.ringsShown ? 0 : 10
-
-                    Behavior on x {
-                        NumberAnimation {
-                            duration: Theme.durFast + 60
-                            easing.type: Easing.OutCubic
+                        // ── Izquierda: escritorios + ventana activa ────────────────
+                        // Módulos independientes: el selector queda anclado a la
+                        // izquierda y la ventana activa crece hacia la derecha sin
+                        // desplazarlo.
+                        LauncherButton {
+                            id: launcher
+                            visible: !bar.vertical
+                            anchors {
+                            left: parent.left; leftMargin: bar.edgeMargin
+                            verticalCenter: barCenterV.verticalCenter
                         }
-                    }
-                }
+                            onActivated: bar.openAppMenu()
+                        }
 
-                anchors {
-                    right: rightCluster.left; rightMargin: 16
-                    verticalCenter: barCenterV.verticalCenter
-                }
-                cpu: bar.cpuUsage
-                ram: bar.ramUsage
-                gpu: bar.gpuUsage
-                swap: bar.swapUsage
-                network: bar.networkUsage
-                temperature: bar.resources ? bar.resources.temperature : 0
-                resources: bar.resources
-                tipAbove: bar.atBottom
-                onActivated: bar.openSecondMenu("sistema")
-            }
+                        Workspaces {
+                            id: workspaces
+                            visible: !bar.vertical
+                            vertical: bar.vertical
+                            screenName: bar.screen ? bar.screen.name : ""
+                            service: bar.workspacesService
+                            anchors {
+                                left: launcher.right; leftMargin: 14
+                                verticalCenter: barCenterV.verticalCenter
+                            }
+                        }
 
-            Row {
-                id: rightCluster
-                visible: !bar.vertical
-                anchors {
-                    right: parent.right; rightMargin: bar.edgeMargin
-                    verticalCenter: barCenterV.verticalCenter
-                }
-                // Misma separación monitor ↔ bandeja ↔ grupo de red.
-                spacing: 16
+                        ActiveWindow {
+                            visible: !bar.vertical && appId !== ""
+                            vertical: bar.vertical
+                            anchors {
+                                left: workspaces.right; leftMargin: 20
+                                verticalCenter: barCenterV.verticalCenter
+                            }
+                            appId: bar.activeWindowAppId
+                            compact: bar.compactBar
+                        }
 
-                Tray {
-                    id: tray
-                    trayMenuState: bar.trayMenuState
-                    menusAbove: bar.atBottom
-                }
+                        // ── Centro: actualización + reloj + notificación activa ──
+                        // El grupo completo se centra. Al entrar una actualización o
+                        // una notificación, el reloj corre y el chip aparece a su lado.
+                        Row {
+                            id: centerCluster
+                            visible: !bar.vertical
+                            anchors {
+                                horizontalCenter: parent.horizontalCenter
+                                verticalCenter: barCenterV.verticalCenter
+                            }
+                            spacing: 8
 
-                // Iconos de estado juntos, con su ritmo interno corto.
-                Row {
-                    spacing: 4
+                            UpdateChip {
+                                onActivated: bar.openSecondMenu("configs")
+                            }
+                            Clock {
+                                compact: bar.compactBar
+                                tipAbove: bar.atBottom
+                                barAtLeft: bar.atLeft
+                                onActivated: bar.openSecondMenu()
+                            }
+                            NotificationChip {
+                                server: bar.notificationServer
+                                suppressed: bar.quickState
+                                    ? bar.quickState.doNotDisturb : false
+                            }
+                            MediaChip {}
+                        }
 
-                    Network {}
-                    PowerProfile {}
-                    BluetoothIndicator {}
-                    MicVolume {}
-                    Volume {}
-                    QuickSettingsButton {
-                        onActivated: bar.openSecondMenu("rapidas")
-                    }
-                    PowerButton {
-                        onActivated: bar.openPowerMenu()
-                    }
-                }
-            }
+                        // ── Derecha: recursos + bandeja + red + volumen ───────────
+                        // El monitor se ancla por separado para que al cambiar su
+                        // contenido no mueva la bandeja.
+                        // En pantallas angostas (barra compacta) los anillos no caben
+                        // junto al reloj, así que aparecen sólo cuando la bandeja está
+                        // plegada: ocupan el hueco que ésta deja libre. Se ven los que
+                        // estén activos en el panel del monitor del sistema.
+                        ResourceMonitor {
+                            id: resourceMonitor
 
-            // ── Barra vertical: tres grupos apilados ──────────────────
-            // Arriba selector + escritorios + ventana activa; al centro
-            // actualización + reloj + aviso + medio; al pie recursos,
-            // bandeja e iconos de estado. Sólo existe en los laterales.
-            // Los tres grupos usan ColumnLayout y no Column: con una
-            // Column, el ancho del grupo lo definía el hijo más ancho, así
-            // que al desplegarse la bandeja el grupo se re-anchuraba y sus
-            // hijos, alineados al borde izquierdo, se iban de lado. Aquí el
-            // ancho es fijo y cada hijo se centra en la barra.
-            ColumnLayout {
-                id: verticalTop
-                visible: bar.vertical
-                width: Theme.barHeight
-                anchors {
-                    top: parent.top; topMargin: Theme.padH + Theme.radiusTop
-                    horizontalCenter: barCenter.horizontalCenter
-                }
-                spacing: 14
+                            readonly property bool ringsShown:
+                                !bar.compactBar || tray.collapsed
 
-                LauncherButton {
-                    id: launcherV
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                    onActivated: bar.openAppMenu()
-                }
+                            visible: !bar.vertical && opacity > 0
+                            opacity: ringsShown ? 1 : 0
 
-                Workspaces {
-                    id: workspacesV
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                    vertical: true
-                    screenName: bar.screen ? bar.screen.name : ""
-                    service: bar.workspacesService
-                }
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: Theme.durFast + 60
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
 
-                ActiveWindow {
-                    id: activeWindowV
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                    vertical: true
-                    appId: bar.activeWindowAppId
-                    compact: bar.compactBar
-                }
-            }
+                            transform: Translate {
+                                x: resourceMonitor.ringsShown ? 0 : 10
 
-            ColumnLayout {
-                id: verticalCenter
-                visible: bar.vertical
-                width: Theme.barHeight
-                anchors {
-                    horizontalCenter: barCenter.horizontalCenter
-                    verticalCenter: parent.verticalCenter
-                }
-                spacing: 8
+                                Behavior on x {
+                                    NumberAnimation {
+                                        duration: Theme.durFast + 60
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
 
-                UpdateChip {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                    vertical: true
-                    onActivated: bar.openSecondMenu("configs")
-                }
-                Clock {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                    vertical: true
-                    tipAbove: false
-                    barAtLeft: bar.atLeft
-                    compact: bar.compactBar
-                    onActivated: bar.openSecondMenu()
-                }
-                NotificationChip {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                    server: bar.notificationServer
-                    suppressed: bar.quickState
-                        ? bar.quickState.doNotDisturb : false
-                    vertical: true
-                }
-                MediaChip {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                    vertical: true
-                }
-            }
+                            anchors {
+                                right: rightCluster.left; rightMargin: 16
+                                verticalCenter: barCenterV.verticalCenter
+                            }
+                            cpu: bar.cpuUsage
+                            ram: bar.ramUsage
+                            gpu: bar.gpuUsage
+                            swap: bar.swapUsage
+                            network: bar.networkUsage
+                            temperature: bar.resources ? bar.resources.temperature : 0
+                            resources: bar.resources
+                            tipAbove: bar.atBottom
+                            onActivated: bar.openSecondMenu("sistema")
+                        }
 
-            // El pie de la barra vertical se ancla por dentro en vez de
-            // fluir en una columna: los iconos de sistema quedan pegados al
-            // borde inferior, la bandeja crece hacia arriba desde encima de
-            // ellos y los anillos se apoyan sobre la bandeja. Así, al
-            // plegar, el borde inferior de la bandeja no se mueve y el
-            // grupo no se recompone: nada se va de lado.
-            ColumnLayout {
-                id: verticalStatusIcons
-                visible: bar.vertical
-                width: Theme.barHeight
-                anchors {
-                    bottom: parent.bottom; bottomMargin: Theme.padH + Theme.radiusTop
-                    horizontalCenter: barCenter.horizontalCenter
-                }
-                spacing: 4
+                        Row {
+                            id: rightCluster
+                            visible: !bar.vertical
+                            anchors {
+                                right: parent.right; rightMargin: bar.edgeMargin
+                                verticalCenter: barCenterV.verticalCenter
+                            }
+                            // Misma separación monitor ↔ bandeja ↔ grupo de red.
+                            spacing: 16
 
-                Network {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                }
-                PowerProfile {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                }
-                BluetoothIndicator {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                }
-                MicVolume {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                }
-                Volume {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                }
-                QuickSettingsButton {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                    onActivated: bar.openSecondMenu("rapidas")
-                }
-                PowerButton {
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignHCenter
-                    onActivated: bar.openPowerMenu()
-                }
-            }
+                            Tray {
+                                id: tray
+                                trayMenuState: bar.trayMenuState
+                                menusAbove: bar.atBottom
+                            }
 
-            Tray {
-                id: trayV
-                shown: bar.vertical
-                vertical: true
-                barAtLeft: bar.atLeft
-                trayMenuState: bar.trayMenuState
-                menusAbove: true
-                anchors {
-                    bottom: verticalStatusIcons.top; bottomMargin: 16
-                    horizontalCenter: barCenter.horizontalCenter
-                }
-            }
+                            // Iconos de estado juntos, con su ritmo interno corto.
+                            Row {
+                                spacing: 4
 
-            ResourceMonitor {
-                id: resourceMonitorV
-                visible: bar.vertical && opacity > 0
-                vertical: true
-                barAtLeft: bar.atLeft
-                cpu: bar.cpuUsage
-                ram: bar.ramUsage
-                gpu: bar.gpuUsage
-                swap: bar.swapUsage
-                network: bar.networkUsage
-                temperature: bar.resources ? bar.resources.temperature : 0
-                resources: bar.resources
-                tipAbove: false
-                // En vertical la bandeja desplegada crece bajo los anillos y
-                // los empujaría fuera de la barra: se apartan mientras esté
-                // abierta.
-                readonly property bool ringsShown: trayV.collapsed
-                opacity: ringsShown ? 1 : 0
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Theme.durFast + 60
-                        easing.type: Easing.OutCubic
-                    }
-                }
-                onActivated: bar.openSecondMenu("sistema")
-                anchors {
-                    bottom: trayV.top; bottomMargin: 16
-                    horizontalCenter: barCenter.horizontalCenter
+                                Network {}
+                                PowerProfile {}
+                                BluetoothIndicator {}
+                                MicVolume {}
+                                Volume {}
+                                QuickSettingsButton {
+                                    onActivated: bar.openSecondMenu("rapidas")
+                                }
+                                PowerButton {
+                                    onActivated: bar.openPowerMenu()
+                                }
+                            }
+                        }
                 }
             }
         }
+
+        Loader {
+            id: verticalContent
+            anchors.fill: parent
+            active: bar.vertical
+            sourceComponent: Component {
+                Item {
+                    anchors.fill: parent
+                    property alias trayV: trayV
+                    Item {
+                        id: barCenter
+                        x: frame.barCenterX
+                        width: 0
+                        height: 0
+                    }
+
+                        // ── Barra vertical: tres grupos apilados ──────────────────
+                        // Arriba selector + escritorios + ventana activa; al centro
+                        // actualización + reloj + aviso + medio; al pie recursos,
+                        // bandeja e iconos de estado. Sólo existe en los laterales.
+                        // Los tres grupos usan ColumnLayout y no Column: con una
+                        // Column, el ancho del grupo lo definía el hijo más ancho, así
+                        // que al desplegarse la bandeja el grupo se re-anchuraba y sus
+                        // hijos, alineados al borde izquierdo, se iban de lado. Aquí el
+                        // ancho es fijo y cada hijo se centra en la barra.
+                        ColumnLayout {
+                            id: verticalTop
+                            visible: bar.vertical
+                            width: Theme.barHeight
+                            anchors {
+                                top: parent.top; topMargin: Theme.padH + Theme.radiusTop
+                                horizontalCenter: barCenter.horizontalCenter
+                            }
+                            spacing: 14
+
+                            LauncherButton {
+                                id: launcherV
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openAppMenu()
+                            }
+
+                            Workspaces {
+                                id: workspacesV
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                vertical: true
+                                screenName: bar.screen ? bar.screen.name : ""
+                                service: bar.workspacesService
+                            }
+
+                            ActiveWindow {
+                                id: activeWindowV
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                vertical: true
+                                appId: bar.activeWindowAppId
+                                compact: bar.compactBar
+                            }
+                        }
+
+                        ColumnLayout {
+                            id: verticalCenter
+                            visible: bar.vertical
+                            width: Theme.barHeight
+                            anchors {
+                                horizontalCenter: barCenter.horizontalCenter
+                                verticalCenter: parent.verticalCenter
+                            }
+                            spacing: 8
+
+                            UpdateChip {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                vertical: true
+                                onActivated: bar.openSecondMenu("configs")
+                            }
+                            Clock {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                vertical: true
+                                tipAbove: false
+                                barAtLeft: bar.atLeft
+                                compact: bar.compactBar
+                                onActivated: bar.openSecondMenu()
+                            }
+                            NotificationChip {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                server: bar.notificationServer
+                                suppressed: bar.quickState
+                                    ? bar.quickState.doNotDisturb : false
+                                vertical: true
+                            }
+                            MediaChip {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                vertical: true
+                            }
+                        }
+
+                        // El pie de la barra vertical se ancla por dentro en vez de
+                        // fluir en una columna: los iconos de sistema quedan pegados al
+                        // borde inferior, la bandeja crece hacia arriba desde encima de
+                        // ellos y los anillos se apoyan sobre la bandeja. Así, al
+                        // plegar, el borde inferior de la bandeja no se mueve y el
+                        // grupo no se recompone: nada se va de lado.
+                        ColumnLayout {
+                            id: verticalStatusIcons
+                            visible: bar.vertical
+                            width: Theme.barHeight
+                            anchors {
+                                bottom: parent.bottom; bottomMargin: Theme.padH + Theme.radiusTop
+                                horizontalCenter: barCenter.horizontalCenter
+                            }
+                            spacing: 4
+
+                            Network {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+                            PowerProfile {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+                            BluetoothIndicator {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+                            MicVolume {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+                            Volume {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+                            QuickSettingsButton {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openSecondMenu("rapidas")
+                            }
+                            PowerButton {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openPowerMenu()
+                            }
+                        }
+
+                        Tray {
+                            id: trayV
+                            shown: bar.vertical
+                            vertical: true
+                            barAtLeft: bar.atLeft
+                            trayMenuState: bar.trayMenuState
+                            menusAbove: true
+                            anchors {
+                                bottom: verticalStatusIcons.top; bottomMargin: 16
+                                horizontalCenter: barCenter.horizontalCenter
+                            }
+                        }
+
+                        ResourceMonitor {
+                            id: resourceMonitorV
+                            visible: bar.vertical && opacity > 0
+                            vertical: true
+                            barAtLeft: bar.atLeft
+                            cpu: bar.cpuUsage
+                            ram: bar.ramUsage
+                            gpu: bar.gpuUsage
+                            swap: bar.swapUsage
+                            network: bar.networkUsage
+                            temperature: bar.resources ? bar.resources.temperature : 0
+                            resources: bar.resources
+                            tipAbove: false
+                            // En vertical la bandeja desplegada crece bajo los anillos y
+                            // los empujaría fuera de la barra: se apartan mientras esté
+                            // abierta.
+                            readonly property bool ringsShown: trayV.collapsed
+                            opacity: ringsShown ? 1 : 0
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: Theme.durFast + 60
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                            onActivated: bar.openSecondMenu("sistema")
+                            anchors {
+                                bottom: trayV.top; bottomMargin: 16
+                                horizontalCenter: barCenter.horizontalCenter
+                            }
+                        }
+                }
+            }
+        }
+        }
+
 
     // Barreras modales a los lados de la bandeja: mientras hay un menú
     // abierto, un clic en el resto de la barra lo cierra. La fila de la
@@ -848,11 +893,13 @@ PanelWindow {
     }
 
     Loader {
-        // La ventana del menu de sesion se monta siempre: si el Loader
-        // la recreara al abrir, el componente naceria ya en reposo y sus
-        // Behavior de entrada no tendrian nada que animar. El menu decide
-        // cuando mapearse con su propiedad visible.
-        active: true
+        // El menu se monta al abrir y se destruye al cerrar: mantener las
+        // tres ventanas vivas en cada barra costaba decenas de MB. PowerMenu
+        // usa `armed` para conservar la animacion de entrada aunque el
+        // componente nazca ya abierto.
+        active: bar.powerMenuState !== null
+            && (bar.powerMenuState.opened || bar.powerMenuState.closing)
+            && bar.powerMenuState.activeScreen === bar.modelData
         sourceComponent: PowerMenu {
             screen: bar.screen
             menuScreen: bar.modelData
@@ -861,7 +908,9 @@ PanelWindow {
     }
 
     Loader {
-        active: true
+        active: bar.appMenuState !== null
+            && (bar.appMenuState.opened || bar.appMenuState.closing)
+            && bar.appMenuState.activeScreen === bar.modelData
         sourceComponent: AppMenu {
             screen: bar.screen
             menuScreen: bar.modelData
@@ -871,7 +920,9 @@ PanelWindow {
     }
 
     Loader {
-        active: true
+        active: bar.secondMenuState !== null
+            && (bar.secondMenuState.opened || bar.secondMenuState.closing)
+            && bar.secondMenuState.activeScreen === bar.modelData
         sourceComponent: SecondMenu {
             screen: bar.screen
             menuScreen: bar.modelData
@@ -890,4 +941,5 @@ PanelWindow {
             onPowerRequested: bar.openPowerMenu()
         }
     }
+    Item { id: trayFallback; visible: false; width: 0; height: 0 }
 }

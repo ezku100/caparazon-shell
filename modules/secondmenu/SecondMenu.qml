@@ -111,8 +111,8 @@ PanelWindow {
         root.close();
     }
 
-    // La ventana queda cacheada (ver Bar.qml): se mapea solo en la pantalla
-    // que abrio el menu y durante su despedida.
+    // La ventana vive solo mientras el menu esta abierto o cerrando (ver
+    // Bar.qml): se mapea solo en la pantalla que lo abrio.
     visible: (root.opened || root.closing)
         && root.menuState
         && root.menuState.activeScreen === root.menuScreen
