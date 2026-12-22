@@ -91,6 +91,11 @@ Flickable {
             key: "waves",
             label: "Ondas",
             note: "Onda suave rellena desde el borde inferior."
+        },
+        {
+            key: "solid",
+            label: "Sólidas",
+            note: "Barras redondeadas y opacas como el modo compacto."
         }
     ]
 

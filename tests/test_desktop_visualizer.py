@@ -2,8 +2,8 @@
 
 El visualizador ocupa el cuarto inferior del monitor principal en una capa
 layer-shell por encima del wallpaper y por debajo de ventanas, barra y dock.
-Se elige en Configs -> Música entre quitar, barras y ondas, y comparte el
-sampler con los demás espectros de la shell.
+Se elige en Configs -> Música entre quitar, barras, ondas o sólidas, y
+comparte el sampler con los demás espectros de la shell.
 """
 
 from __future__ import annotations
@@ -74,12 +74,33 @@ def test_the_visualizer_draws_bars_and_waves_from_the_bottom() -> None:
 
     assert "Spectrum {" in visualizer
     assert 'waveStyle: root.visualizerStyle === "waves"' in visualizer
-    assert "detailBars: Math.max(32, Math.min(128," in visualizer
+    assert 'solidStyle: root.visualizerStyle === "solid"' in visualizer
+    assert 'detailBars: root.visualizerStyle === "solid"' in visualizer
+    assert "Math.max(32, Math.min(128," in visualizer
     assert "barInset: 0" in visualizer
     assert "active: root.enabled && root.playing" in visualizer
     assert "opacity: root.playing ? 1 : 0" in visualizer
     assert "Behavior on opacity" in visualizer
     assert "isPlaying" in visualizer
+
+
+def test_the_solid_style_matches_compact_bars_growing_up() -> None:
+    spectrum = contents(SPECTRUM)
+    visualizer = contents(VISUALIZER)
+    solid = spectrum.split("id: solidBars", 1)[1].split(
+        "id: sideBars", 1
+    )[0]
+
+    assert "property bool solidStyle: false" in spectrum
+    assert "visible: root.solidStyle" in solid
+    assert "readonly property int totalBars: Math.max(1, root.barCount)" in solid
+    assert "readonly property real barWidth: Math.max(6, pitch * 0.80)" in solid
+    assert "SpectrumMath.sideHeight(level)" in solid
+    assert "y: solidBars.height - height" in solid
+    assert "radius: width / 2" in solid
+    assert "SpectrumMath.sideOpacity" not in solid
+    assert "opacity:" not in solid
+    assert 'root.visualizerStyle === "solid" ? 1.0 : 0.58' in visualizer
 
 
 def test_the_spectrum_resamples_the_wide_bar_layout() -> None:
@@ -106,15 +127,22 @@ def test_the_settings_persist_the_background_visualizer() -> None:
     assert 'property string desktopVisualizerStyle: "bars"' in adapter
     assert "adapter.desktopVisualizer === true" in settings
     assert 'adapter.desktopVisualizerStyle === "waves"' in settings
+    assert 'adapter.desktopVisualizerStyle === "solid"' in settings
+    assert 'value !== "solid"' in settings
     assert 'desktopVisualizer\\":false' in settings
 
 
-def test_configs_offer_remove_bars_and_waves() -> None:
+def test_configs_offer_all_background_visualizer_styles() -> None:
     panel = contents(PANEL)
 
-    for key in ('key: "off"', 'key: "bars"', 'key: "waves"'):
+    for key in ('key: "off"', 'key: "bars"', 'key: "waves"', 'key: "solid"'):
         assert key in panel
-    for label in ('label: "Quitar"', 'label: "Barras"', 'label: "Ondas"'):
+    for label in (
+        'label: "Quitar"',
+        'label: "Barras"',
+        'label: "Ondas"',
+        'label: "Sólidas"',
+    ):
         assert label in panel
     assert "root.desktopVisualizerRows" in panel
     assert "root.currentDesktopVisualizerMode" in panel
