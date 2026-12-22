@@ -102,10 +102,25 @@ def test_the_solid_style_matches_compact_bars_growing_up() -> None:
     assert "radius: width / 2" in solid
     assert "SpectrumMath.sideOpacity" not in solid
     assert "opacity:" not in solid
-    assert "Math.max(64, Math.min(160," in visualizer
     assert 'root.visualizerStyle === "solid" ? 1.0 : 0.58' in visualizer
     assert "visible: !root.waveStyle && !root.symmetric && !root.solidStyle" in spectrum
     assert "&& root.hasActivity" in spectrum
+
+
+def test_the_solid_bars_use_one_independent_band_per_bar() -> None:
+    """Cada barra sólida sale de su propia banda, sin interpolar una ola."""
+    visualizer = contents(VISUALIZER)
+    spectrum_math = contents(SPECTRUM_MATH)
+    feed = contents(REPOSITORY_ROOT / "modules" / "music" / "spectrumfeed.py")
+
+    assert "BARS = 128" in feed
+    assert "var SOURCE_BARS = 128;" in spectrum_math
+    assert "var BARS = 32;" in spectrum_math
+    assert "function downmixLevels(" in spectrum_math
+    assert "if (playing && source.length > count)" in spectrum_math
+    assert "SpectrumMath.SOURCE_BARS" in visualizer
+    assert "barCount: root.visualizerStyle === \"solid\"" in visualizer
+    assert "detailBars: root.visualizerStyle === \"solid\"\n                ? 0" in visualizer
 
 
 def test_the_spectrum_resamples_the_wide_bar_layout() -> None:

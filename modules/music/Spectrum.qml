@@ -26,9 +26,10 @@ Item {
 
     property int barCount: SpectrumMath.BARS
 
-    // Barras visibles para el ancho disponible: las bandas de cava son 32,
-    // pero el visualizador de fondo las interpola para no verse como
-    // bloques enormes en pantallas anchas. 0 = usar barCount tal cual.
+    // Barras visibles para el ancho disponible: cava publica 128 bandas,
+    // pero el modo compacto pinta 32 y el visualizador de fondo interpolaba
+    // para no verse como bloques enormes en pantallas anchas. 0 = usar
+    // barCount tal cual, sin remuestreo.
     property int detailBars: 0
 
     // Aspecto de las barras: márgenes, separación y radio. El visualizador
@@ -121,8 +122,8 @@ Item {
             root.barCount, SpectrumMath.ATTACK, SpectrumMath.RELEASE)
     }
 
-    // Niveles que se pintan como barras: con detailBars se interpolan las
-    // 32 bandas a lo ancho de la pantalla; en el panel bastan las originales.
+    // Niveles que se pintan como barras: con detailBars se interpolan los
+    // niveles a lo ancho de la pantalla; en el panel bastan los originales.
     readonly property list<real> shownLevels: root.detailBars > 0
         ? SpectrumMath.resampleLevels(root.levels, root.detailBars)
         : root.levels
