@@ -26,6 +26,17 @@ Item {
 
     property int barCount: SpectrumMath.BARS
 
+    // Barras visibles para el ancho disponible: las bandas de cava son 32,
+    // pero el visualizador de fondo las interpola para no verse como
+    // bloques enormes en pantallas anchas. 0 = usar barCount tal cual.
+    property int detailBars: 0
+
+    // Aspecto de las barras: márgenes, separación y radio. El visualizador
+    // de fondo las pega a los bordes y les da un margen mínimo.
+    property real barInset: 16
+    property real barSpacing: 3
+    property real barRadius: 2
+
     // Modo onda: una curva suave en vez de barras. Se usa de fondo en la
     // tarjeta de perfil, así que va translúcida.
     property bool waveStyle: false
@@ -43,39 +54,34 @@ Item {
 
     implicitHeight: 64
 
-    onActiveChanged: {
-        if (active) {
-            // El propio sampler se guarda de duplicados: si ya hay uno con
-            // este datadir, el nuevo se sale solo.
-            feed.running = true;
-        } else {
-            stopSampler();
-            root.levels = [];
+    // El sampler (spectrumfeed.py; se detiene con spectrumfeed[.]py) vive en
+    // el singleton SpectrumFeed: varios espectros pueden estar activos a la
+    // vez y sólo se para cuando se va el último cliente.
+    property bool holdingFeed: false
+
+    function syncFeed() {
+        if (root.active && !root.holdingFeed) {
+            root.holdingFeed = true;
+            SpectrumFeed.acquire();
+        } else if (!root.active && root.holdingFeed) {
+            root.holdingFeed = false;
+            SpectrumFeed.release();
         }
     }
 
-    function stopSampler() {
-        if (feedStop.running)
-            return;
-
-        feedStop.running = true;
+    onActiveChanged: {
+        root.syncFeed();
+        if (!root.active)
+            root.levels = [];
     }
 
-    // Arranca el sampler de cava.
-    Process {
-        id: feed
-        command: [
-            "python3",
-            Quickshell.shellPath("modules/music/spectrumfeed.py"),
-            Quickshell.env("HOME") + "/.cache/caparazon"
-        ]
-    }
+    Component.onCompleted: root.syncFeed()
 
-    // Para el sampler. El patrón con corchetes no coincide con el propio
-    // pkill, así que no se mata a sí mismo.
-    Process {
-        id: feedStop
-        command: ["pkill", "-f", "spectrumfeed[.]py"]
+    Component.onDestruction: {
+        if (root.holdingFeed) {
+            root.holdingFeed = false;
+            SpectrumFeed.release();
+        }
     }
 
     // Los bytes que publica el sampler. La lista es `list<int>` y no
@@ -109,6 +115,15 @@ Item {
             wavesAdapter.spec, root.levels, root.playing,
             root.barCount, SpectrumMath.ATTACK, SpectrumMath.RELEASE)
     }
+
+    // Niveles que se pintan como barras: con detailBars se interpolan las
+    // 32 bandas a lo ancho de la pantalla; en el panel bastan las originales.
+    readonly property list<real> shownLevels: root.detailBars > 0
+        ? SpectrumMath.resampleLevels(root.levels, root.detailBars)
+        : root.levels
+    readonly property int rowBars: root.detailBars > 0
+        ? root.detailBars
+        : root.barCount
 
     // Hay actividad si alguna banda está por encima del suelo. Sin música
     // los niveles caen a cero y la onda desaparece.
@@ -205,28 +220,28 @@ Item {
 
     Row {
         anchors.fill: parent
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16
-        spacing: 3
+        anchors.leftMargin: root.barInset
+        anchors.rightMargin: root.barInset
+        spacing: root.barSpacing
         visible: !root.waveStyle && !root.symmetric
 
         Repeater {
-            model: root.barCount
+            model: root.rowBars
 
             delegate: Rectangle {
                 id: bar
 
-                readonly property real level: index < root.levels.length
-                    ? root.levels[index]
+                readonly property real level: index < root.shownLevels.length
+                    ? root.shownLevels[index]
                     : 0
 
-                width: (parent.width - (root.barCount - 1) * parent.spacing)
-                    / root.barCount
+                width: (parent.width - (root.rowBars - 1) * parent.spacing)
+                    / Math.max(1, root.rowBars)
                 height: Math.max(2, level * parent.height)
                 anchors.bottom: parent.bottom
-                radius: Math.min(2, width / 2)
+                radius: Math.min(root.barRadius, width / 2)
                 color: SpectrumMath.mixColor(
-                    Theme.m3Primary, Theme.m3Tertiary, index, root.barCount)
+                    Theme.m3Primary, Theme.m3Tertiary, index, root.rowBars)
             }
         }
     }

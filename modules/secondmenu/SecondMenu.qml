@@ -38,9 +38,10 @@ PanelWindow {
     property var metricSamples: []
     property var resources: null
 
-    // Preferencia compartida entre la categoría Música y sus Configs: una
-    // sola instancia evita que dos MusicSettings se pisen al guardar.
-    readonly property var musicSettings: musicSettingsStore
+    // Preferencia compartida entre la categoría Música, sus Configs y el
+    // visualizador de fondo. La instancia vive en shell.qml para que siga
+    // viva con el menú cerrado.
+    property var musicSettings: null
 
     readonly property bool opened: menuState ? menuState.opened : false
     // El Loader de la barra monta esta ventana al abrir. Sin `armed` nacería
@@ -536,10 +537,6 @@ PanelWindow {
                 }
             }
         }
-    }
-
-    MusicSettings {
-        id: musicSettingsStore
     }
 
     Process {

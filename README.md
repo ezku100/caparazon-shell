@@ -105,7 +105,8 @@ Un segundo panel con pestañas (clic en el reloj o atajo) que incluye:
   de notificaciones.
 - **Música**: carátula, título, artista y controles del reproductor MPRIS
   activo; cambio de reproductor con la rueda; modo compacto con vinilo y
-  espectro de audio en vivo.
+  espectro de audio en vivo; visualizador de fondo a pantalla completa
+  (barras u ondas) en el monitor principal.
 - **Monitor del sistema**: gráficas históricas de CPU/RAM/GPU/swap/red,
   temperatura y modelo de CPU.
 - **Configs de Caparazón Shell**: escala de la interfaz, estilos de color,
@@ -648,7 +649,12 @@ Caché de 15 minutos en `~/.cache/caparazon/calendar/`; sin red muestra lo
   (`xesam:url`).
 - La rueda cambia de reproductor; el modo compacto (botón ⛶) deja la carátula
   grande con el vinilo y el espectro de `cava`.
-- La elección de modo se recuerda en `~/.cache/caparazon/music-panel.json`.
+- En **Configs → Música** se elige el visualizador de fondo (o se quita):
+  **barras** u **ondas** nacen del borde inferior, ocupan toda la pantalla
+  principal sobre el wallpaper y quedan detrás de barra, dock y ventanas.
+  Sólo pinta y gasta `cava` mientras hay música sonando.
+- La elección de modo y del visualizador se recuerda en
+  `~/.cache/caparazon/music-panel.json`.
 
 ## 9. Actualización y mantenimiento
 

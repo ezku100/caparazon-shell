@@ -5,7 +5,9 @@ import QtQuick
 /*
   Recuerda el modo compacto de la categoría Música.
 
-  El fichero es un JSON mínimo: {"compact": true, "visualizer": "vinyl"}.
+  El fichero es un JSON mínimo:
+  {"compact": true, "visualizer": "vinyl", "desktopVisualizer": false,
+   "desktopVisualizerStyle": "bars"}.
   Vive en la caché de Caparazón y se escribe de forma atómica (a un .tmp y
   renombrando), como el resto de estado del repo.
 */
@@ -22,12 +24,25 @@ Item {
     // Visualizador del modo compacto: "vinyl" (disco) o "retro" (cassette).
     property string visualizer: "vinyl"
 
+    // Visualizador de fondo a pantalla completa en el monitor principal.
+    // Se apaga o se enciende desde Configs > Música.
+    property bool desktopVisualizer: false
+
+    // Forma del visualizador de fondo: "bars" o "waves".
+    property string desktopVisualizerStyle: "bars"
+
+    // Estado compacto para el selector de Configs: "off", "bars" o "waves".
+    readonly property string desktopVisualizerMode:
+        root.desktopVisualizer ? root.desktopVisualizerStyle : "off"
+
     // true cuando ya se leyó el fichero: antes de eso no se guarda nada,
     // para no pisar la preferencia con el valor por defecto.
     property bool loaded: false
 
     onCompactChanged: save()
     onVisualizerChanged: save()
+    onDesktopVisualizerChanged: save()
+    onDesktopVisualizerStyleChanged: save()
 
     // Cambia el modo compacto desde el panel. Si el valor no cambia no hace
     // nada, así la carga inicial no reescribe el fichero.
@@ -48,12 +63,44 @@ Item {
         root.visualizer = value;
     }
 
+    // Enciende o apaga el visualizador de fondo.
+    function setDesktopVisualizer(value) {
+        if (root.desktopVisualizer === value)
+            return;
+
+        root.desktopVisualizer = value;
+    }
+
+    // Cambia la forma del visualizador de fondo: "bars" o "waves".
+    function setDesktopVisualizerStyle(value) {
+        if (value !== "bars" && value !== "waves")
+            return;
+        if (root.desktopVisualizerStyle === value)
+            return;
+
+        root.desktopVisualizerStyle = value;
+    }
+
+    // Selector de tres estados de Configs: "off", "bars" o "waves".
+    function setDesktopVisualizerMode(value) {
+        if (value === "off") {
+            root.setDesktopVisualizer(false);
+            return;
+        }
+        if (value !== "bars" && value !== "waves")
+            return;
+        root.desktopVisualizerStyle = value;
+        root.setDesktopVisualizer(true);
+    }
+
     function save() {
         if (!loaded)
             return;
 
         adapter.compact = root.compact;
         adapter.visualizer = root.visualizer;
+        adapter.desktopVisualizer = root.desktopVisualizer;
+        adapter.desktopVisualizerStyle = root.desktopVisualizerStyle;
         file.writeAdapter();
     }
 
@@ -63,7 +110,7 @@ Item {
         running: true
         command: [
             "bash", "-c",
-            "mkdir -p \"$1\"; [ -f \"$2\" ] || printf '%s\\n' '{\"compact\":false,\"visualizer\":\"vinyl\"}' > \"$2\"",
+            "mkdir -p \"$1\"; [ -f \"$2\" ] || printf '%s\\n' '{\"compact\":false,\"visualizer\":\"vinyl\",\"desktopVisualizer\":false,\"desktopVisualizerStyle\":\"bars\"}' > \"$2\"",
             "bash",
             root.settingsDir,
             root.settingsPath
@@ -86,6 +133,8 @@ Item {
             id: adapter
             property bool compact: false
             property string visualizer: "vinyl"
+            property bool desktopVisualizer: false
+            property string desktopVisualizerStyle: "bars"
         }
     }
 
@@ -101,6 +150,9 @@ Item {
 
             root.compact = adapter.compact;
             root.visualizer = adapter.visualizer === "retro" ? "retro" : "vinyl";
+            root.desktopVisualizer = adapter.desktopVisualizer === true;
+            root.desktopVisualizerStyle = adapter.desktopVisualizerStyle === "waves"
+                ? "waves" : "bars";
             root.loaded = true;
         }
     }

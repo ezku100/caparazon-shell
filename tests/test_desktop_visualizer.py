@@ -1,0 +1,161 @@
+"""Contrato del visualizador de audio de fondo.
+
+El visualizador ocupa el monitor principal en una capa layer-shell por encima
+del wallpaper y por debajo de ventanas, barra y dock. Se elige en Configs ->
+Música entre quitar, barras y ondas, y comparte el sampler con los demás
+espectros de la shell.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+VISUALIZER = REPOSITORY_ROOT / "modules" / "music" / "DesktopVisualizer.qml"
+SETTINGS = REPOSITORY_ROOT / "modules" / "music" / "MusicSettings.qml"
+SPECTRUM = REPOSITORY_ROOT / "modules" / "music" / "Spectrum.qml"
+SPECTRUM_MATH = REPOSITORY_ROOT / "modules" / "music" / "SpectrumMath.js"
+FEED = REPOSITORY_ROOT / "theme" / "SpectrumFeed.qml"
+THEME_QMLDIR = REPOSITORY_ROOT / "theme" / "qmldir"
+SHELL = REPOSITORY_ROOT / "shell.qml"
+PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "ShellConfigPanel.qml"
+
+
+def contents(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def test_the_background_visualizer_exists() -> None:
+    assert VISUALIZER.is_file()
+
+
+def test_the_visualizer_covers_the_primary_screen() -> None:
+    visualizer = contents(VISUALIZER)
+    shell = contents(SHELL)
+
+    assert "PanelWindow {" in visualizer
+    for edge in ("top", "bottom", "left", "right"):
+        assert f"{edge}: true" in visualizer
+    assert "exclusionMode: ExclusionMode.Ignore" in visualizer
+    assert "exclusiveZone: 0" in visualizer
+    assert "focusable: false" in visualizer
+    assert "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None" in visualizer
+    assert "mask: Region {" in visualizer
+    assert "width: 0" in visualizer
+    assert "height: 0" in visualizer
+
+    assert 'import "modules/music"' in shell
+    assert "MusicSettings {" in shell
+    assert "DesktopVisualizer {" in shell
+    assert "screen: ShellLayout.primaryScreen" in shell
+    assert "shellRoot.musicSettingsStore.loaded" in shell
+    assert "shellRoot.musicSettingsStore.desktopVisualizer" in shell
+    assert "ShellLayout.primaryScreen !== null" in shell
+
+
+def test_the_visualizer_lives_above_wallpaper_and_behind_panels() -> None:
+    visualizer = contents(VISUALIZER)
+
+    # Bottom queda sobre Background (wallpaper) y debajo de Top/Overlay.
+    assert "WlrLayershell.layer: WlrLayer.Bottom" in visualizer
+    assert "WlrLayer.Background" not in visualizer
+
+
+def test_the_visualizer_draws_bars_and_waves_from_the_bottom() -> None:
+    visualizer = contents(VISUALIZER)
+
+    assert "Spectrum {" in visualizer
+    assert 'waveStyle: root.visualizerStyle === "waves"' in visualizer
+    assert "detailBars: Math.max(32, Math.min(128," in visualizer
+    assert "barInset: 0" in visualizer
+    assert "active: root.enabled && root.playing" in visualizer
+    assert "opacity: root.playing ? 1 : 0" in visualizer
+    assert "Behavior on opacity" in visualizer
+    assert "isPlaying" in visualizer
+
+
+def test_the_spectrum_resamples_the_wide_bar_layout() -> None:
+    spectrum = contents(SPECTRUM)
+
+    assert "property int detailBars: 0" in spectrum
+    assert "SpectrumMath.resampleLevels(root.levels, root.detailBars)" in spectrum
+    assert "readonly property int rowBars" in spectrum
+    assert "anchors.bottom: parent.bottom" in spectrum
+
+
+def test_the_settings_persist_the_background_visualizer() -> None:
+    settings = contents(SETTINGS)
+
+    assert "property bool desktopVisualizer: false" in settings
+    assert 'property string desktopVisualizerStyle: "bars"' in settings
+    assert "function setDesktopVisualizer(" in settings
+    assert "function setDesktopVisualizerStyle(" in settings
+    assert "function setDesktopVisualizerMode(" in settings
+    assert "adapter.desktopVisualizer = root.desktopVisualizer" in settings
+    assert "adapter.desktopVisualizerStyle = root.desktopVisualizerStyle" in settings
+    adapter = settings.split("JsonAdapter {", 1)[1]
+    assert "property bool desktopVisualizer: false" in adapter
+    assert 'property string desktopVisualizerStyle: "bars"' in adapter
+    assert "adapter.desktopVisualizer === true" in settings
+    assert 'adapter.desktopVisualizerStyle === "waves"' in settings
+    assert 'desktopVisualizer\\":false' in settings
+
+
+def test_configs_offer_remove_bars_and_waves() -> None:
+    panel = contents(PANEL)
+
+    for key in ('key: "off"', 'key: "bars"', 'key: "waves"'):
+        assert key in panel
+    for label in ('label: "Quitar"', 'label: "Barras"', 'label: "Ondas"'):
+        assert label in panel
+    assert "root.desktopVisualizerRows" in panel
+    assert "root.currentDesktopVisualizerMode" in panel
+    assert "root.musicSettings.setDesktopVisualizerMode(key)" in panel
+
+
+def test_the_sampler_is_shared_by_active_spectra() -> None:
+    feed = contents(FEED)
+    spectrum = contents(SPECTRUM)
+    qmldir = contents(THEME_QMLDIR)
+
+    assert "singleton SpectrumFeed 1.0 SpectrumFeed.qml" in qmldir
+    assert "property int clients: 0" in feed
+    assert "function acquire()" in feed
+    assert "function release()" in feed
+    assert "spectrumfeed.py" in feed
+    assert "spectrumfeed[.]py" in feed
+    assert "root.clients === 1" in feed
+    assert "root.clients === 0" in feed
+    assert "SpectrumFeed.acquire()" in spectrum
+    assert "SpectrumFeed.release()" in spectrum
+
+
+def test_the_resampling_does_not_scale_levels_as_bytes() -> None:
+    """Los niveles ya vienen en 0..1: no se dividen otra vez entre 255."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node no disponible")
+    script = """
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = process.argv[1];
+const source = fs.readFileSync(path, "utf8")
+    .replace(/^\\s*\\.pragma\\s+library\\s*$/m, "");
+const context = vm.createContext({});
+vm.runInContext(source, context);
+const out = context.resampleLevels([0, 1], 3);
+console.log(out.map((value) => Number(value.toFixed(6))).join(":"));
+"""
+    result = subprocess.run(  # noqa: S603
+        [node, "-e", script, str(SPECTRUM_MATH)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "0:0.5:1"

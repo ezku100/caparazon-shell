@@ -26,6 +26,7 @@ PanelWindow {
     property var trayMenuState: null
     property var notificationServer: null
     property var workspacesService: null
+    property var musicSettings: null
     property string activeWindowAppId: ""
     // Apagada desde el panel: se oculta, no se destruye (sus menús siguen
     // disponibles desde el dock y los atajos).
@@ -929,6 +930,7 @@ PanelWindow {
             menuState: bar.secondMenuState
             notificationHistory: bar.notificationHistory
             quickState: bar.quickState
+            musicSettings: bar.musicSettings
             cpuUsage: bar.cpuUsage
             ramUsage: bar.ramUsage
             gpuUsage: bar.gpuUsage

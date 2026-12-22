@@ -9,6 +9,7 @@ import "modules/bar"
 import "modules/appmenu"
 import "modules/dock"
 import "modules/icons"
+import "modules/music"
 import "theme"
 
 // Caparazón — punto de entrada.
@@ -19,6 +20,34 @@ ShellRoot {
     // Watcher de la ventana activa: un solo journalctl para todas las barras.
     ActiveWindowService {
         id: activeWindowService
+    }
+
+    // Preferencias de Música compartidas por el panel, Configs y el
+    // visualizador de fondo: una sola instancia evita que se pisen al
+    // guardar y mantiene viva la preferencia con el menú cerrado.
+    MusicSettings {
+        id: musicSettingsStore
+    }
+
+    // Visualizador de audio de fondo: la ventana sólo existe mientras está
+    // activado en Configs > Música. Se coloca sobre el wallpaper y detrás de
+    // barra, dock y ventanas, y se funde cuando no hay reproducción.
+    Component {
+        id: desktopVisualizerComponent
+
+        DesktopVisualizer {
+            enabled: shellRoot.musicSettingsStore.desktopVisualizer
+            visualizerStyle: shellRoot.musicSettingsStore.desktopVisualizerStyle
+            screen: ShellLayout.primaryScreen
+        }
+    }
+
+    Loader {
+        id: desktopVisualizerLoader
+        active: shellRoot.musicSettingsStore.loaded
+            && shellRoot.musicSettingsStore.desktopVisualizer
+            && ShellLayout.primaryScreen !== null
+        sourceComponent: desktopVisualizerComponent
     }
 
     // Arranca (si hace falta) el puente KWin que publica escritorios ocupados.
@@ -493,6 +522,7 @@ ShellRoot {
             trayMenuState: shellRoot.trayMenuState
             notificationServer: notifServer
             activeWindowAppId: activeWindowService.appId
+            musicSettings: shellRoot.musicSettingsStore
             cpuUsage: resourceService.cpu
             ramUsage: resourceService.ram
             gpuUsage: resourceService.gpu

@@ -522,8 +522,9 @@ Item {
     }
 
     // ── Modo compacto ────────────────────────────────────────────────
-    // La instancia vive en SecondMenu y se comparte con las Configs para que
-    // ambas vistas lean y escriban la misma preferencia.
+    // La instancia vive en shell.qml y se comparte con las Configs y el
+    // visualizador de fondo para que todos lean y escriban la misma
+    // preferencia.
     property var musicSettings: null
 
     readonly property bool compact: musicSettings ? musicSettings.compact : false
