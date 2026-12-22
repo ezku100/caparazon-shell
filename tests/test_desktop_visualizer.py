@@ -93,13 +93,15 @@ def test_the_solid_style_matches_compact_bars_growing_up() -> None:
 
     assert "property bool solidStyle: false" in spectrum
     assert "visible: root.solidStyle" in solid
-    assert "readonly property int totalBars: Math.max(1, root.barCount)" in solid
-    assert "readonly property real barWidth: Math.max(6, pitch * 0.80)" in solid
+    assert "readonly property int totalBars: Math.max(1, root.rowBars)" in solid
+    assert "readonly property real barWidth: Math.max(2, pitch * 0.45)" in solid
     assert "SpectrumMath.sideHeight(level)" in solid
-    assert "y: solidBars.height - height" in solid
+    assert "height: visibleHeight + width / 2" in solid
+    assert "y: solidBars.height - visibleHeight" in solid
     assert "radius: width / 2" in solid
     assert "SpectrumMath.sideOpacity" not in solid
     assert "opacity:" not in solid
+    assert "Math.max(64, Math.min(160," in visualizer
     assert 'root.visualizerStyle === "solid" ? 1.0 : 0.58' in visualizer
 
 

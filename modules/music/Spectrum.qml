@@ -46,9 +46,9 @@ Item {
     // la carátula y desvaneciéndose hacia el centro.
     property bool symmetric: false
 
-    // Barras sólidas del visualizador de fondo: mismo aspecto de cápsulas
-    // gruesas y degradado del modo compacto, pero opacas y creciendo sólo
-    // hacia arriba desde el borde inferior.
+    // Barras sólidas del visualizador de fondo: barras finas y numerosas,
+    // opacas y con el degradado del modo compacto, creciendo sólo hacia
+    // arriba desde el borde inferior sin redondeo visible en la base.
     property bool solidStyle: false
 
     // Niveles suavizados del último frame, de 0 a 1. Es `list<real>` y no
@@ -252,17 +252,18 @@ Item {
     }
 
     // ── Barras sólidas ────────────────────────────────────────────────
-    // Mismas cápsulas gruesas y degradado que el modo compacto, sin
-    // transparencia ni desvanecido: nacen del borde inferior y crecen sólo
-    // hacia arriba, a todo el ancho.
+    // Barras finas y numerosas con el degradado del modo compacto, sin
+    // transparencia ni desvanecido. Crecen sólo hacia arriba y la base se
+    // alarga más allá del borde inferior para que último redondeo quede
+    // recortado por la pantalla y no se note de dónde nacen.
     Item {
         id: solidBars
         anchors.fill: parent
         visible: root.solidStyle
 
-        readonly property int totalBars: Math.max(1, root.barCount)
+        readonly property int totalBars: Math.max(1, root.rowBars)
         readonly property real pitch: width / totalBars
-        readonly property real barWidth: Math.max(6, pitch * 0.80)
+        readonly property real barWidth: Math.max(2, pitch * 0.45)
         readonly property real maxBarHeight: height * 0.86
 
         Repeater {
@@ -272,16 +273,21 @@ Item {
                 id: solidBar
                 required property int index
 
-                readonly property real level: index < root.levels.length
-                    ? root.levels[index]
+                readonly property real level: index < root.shownLevels.length
+                    ? root.shownLevels[index]
                     : 0
+                // La altura visible nunca baja de medio ancho: así la
+                // cápsula conserva el radio superior y su base queda
+                // siempre fuera del borde de la pantalla.
+                readonly property real visibleHeight: Math.max(
+                    solidBars.barWidth / 2,
+                    SpectrumMath.sideHeight(level) * solidBars.maxBarHeight)
 
                 x: index * solidBars.pitch
                     + (solidBars.pitch - solidBars.barWidth) / 2
                 width: solidBars.barWidth
-                height: Math.max(4,
-                    SpectrumMath.sideHeight(level) * solidBars.maxBarHeight)
-                y: solidBars.height - height
+                height: visibleHeight + width / 2
+                y: solidBars.height - visibleHeight
                 radius: width / 2
                 color: SpectrumMath.mixColor(
                     Theme.m3Primary, Theme.m3Tertiary,
