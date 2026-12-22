@@ -105,8 +105,8 @@ A second panel with tabs (click on the clock or shortcut) that includes:
   history.
 - **Music**: cover art, title, artist and controls for the active MPRIS player;
   player switching with the wheel; compact mode with vinyl and live audio
-  spectrum; full-screen background visualizer (bars or waves) on the primary
-  monitor.
+  spectrum; background visualizer (bars or waves) in the bottom quarter of
+  the primary monitor.
 - **System monitor**: historical CPU/RAM/GPU/swap/network graphs, temperature
   and CPU model.
 - **Caparazón Shell Configs**: interface scale, color styles, bar and dock
@@ -651,9 +651,10 @@ last seen items. Read-only: it does not create or edit events.
 - The wheel switches players; compact mode (⛶ button) leaves the large cover
   with vinyl and the `cava` spectrum.
 - **Configs → Music** selects the background visualizer (or turns it off):
-  **bars** or **waves** rise from the bottom edge, span the whole primary
-  screen over the wallpaper and stay behind the bar, dock and windows. It only
-  draws and runs `cava` while music is playing.
+  **bars** or **waves** rise from the bottom edge and fill the bottom quarter
+  of the primary screen across its full width, over the wallpaper and behind
+  the bar, dock and windows. It only draws and runs `cava` while music is
+  playing.
 - The mode and visualizer choices are remembered in
   `~/.cache/caparazon/music-panel.json`.
 

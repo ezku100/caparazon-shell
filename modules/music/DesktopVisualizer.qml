@@ -8,10 +8,10 @@ import "../../theme"
   Visualizador de audio de fondo.
 
   Vive en la capa inferior de layer-shell (Bottom): por encima del wallpaper
-  y por debajo de ventanas, barra y dock. Ocupa todo el monitor principal.
-  Las barras y la onda nacen del borde inferior y se dibujan a todo el ancho.
-  La forma se elige en Configs de Caparazón Shell > Música y se apaga desde
-  el mismo selector.
+  y por debajo de ventanas, barra y dock. Ocupa la franja inferior del monitor
+  principal: un cuarto de su alto y todo el ancho. Las barras y la onda nacen
+  del borde inferior y se dibujan a todo el ancho. La forma se elige en
+  Configs de Caparazón Shell > Música y se apaga desde el mismo selector.
 */
 PanelWindow {
     id: root
@@ -20,6 +20,8 @@ PanelWindow {
     property bool enabled: false
     // "bars" o "waves".
     property string visualizerStyle: "bars"
+    // Alto del visualizador como fracción de la pantalla: un cuarto.
+    readonly property real heightFraction: 0.25
 
     readonly property list<MprisPlayer> players: Mpris.players
         && Mpris.players.values ? Mpris.players.values : []
@@ -32,14 +34,17 @@ PanelWindow {
         return false;
     }
 
-    // A pantalla completa, pegada a todos los bordes desde la capa más baja.
+    // Sólo la franja inferior: un cuarto del alto, a todo el ancho. Queda
+    // anclada abajo para quedar detrás de la barra o el dock que estén
+    // abajo, sin taparlos.
     visible: root.enabled
     anchors {
-        top: true
         left: true
         right: true
         bottom: true
     }
+    implicitHeight: Math.round(
+        (root.screen ? root.screen.height : 1080) * root.heightFraction)
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     focusable: false
