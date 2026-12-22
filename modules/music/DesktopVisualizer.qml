@@ -45,8 +45,12 @@ PanelWindow {
     }
     implicitHeight: Math.round(
         (root.screen ? root.screen.height : 1080) * root.heightFraction)
-    exclusionMode: ExclusionMode.Ignore
-    exclusiveZone: 0
+    // Ignora la zona exclusiva de la barra/dock de abajo: si no, la
+    // superficie se recorta a la altura del área de trabajo y el
+    // visualizador flota encima en vez de nacer del borde físico.
+    // ExclusionMode.Ignore usa -1 como centinela, pero Quickshell 0.3.2 lo
+    // escala con QT_SCALE_FACTOR; -2 conserva el signo en todas las escalas.
+    exclusiveZone: -2
     focusable: false
     color: "transparent"
     // Bottom queda sobre el fondo del escritorio (Background) y debajo de
