@@ -52,8 +52,8 @@ def test_the_visualizer_covers_the_primary_screen() -> None:
     assert "MusicSettings {" in shell
     assert "DesktopVisualizer {" in shell
     assert "screen: ShellLayout.primaryScreen" in shell
-    assert "shellRoot.musicSettingsStore.loaded" in shell
-    assert "shellRoot.musicSettingsStore.desktopVisualizer" in shell
+    assert "musicSettingsStore.loaded" in shell
+    assert "musicSettingsStore.desktopVisualizer" in shell
     assert "ShellLayout.primaryScreen !== null" in shell
 
 
