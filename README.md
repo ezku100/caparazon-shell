@@ -42,41 +42,31 @@ sin reemplazar el escritorio Plasma.**
 ## 1. ¿Qué es Caparazón Shell?
 
 Caparazón Shell es una capa de interfaz escrita en QML con
-[Quickshell](https://github.com/quickshell-mirror/quickshell) que integra en un
-solo proyecto lo que normalmente exige horas de configuración suelta: barra
-flotante, dock con agrupación de ventanas, menú central de aplicaciones,
+[Quickshell](https://github.com/quickshell-mirror/quickshell) para KDE Plasma:
+barra flotante, dock con agrupación de ventanas, menú central de aplicaciones,
 menú secundario con paneles (calendario, música, monitor del sistema, ajustes
 rápidos y configuración), notificaciones, tema dinámico Material 3 y
-herramientas de sistema.
+herramientas de sistema en un solo proyecto.
 
-Caparazón Shell **no sustituye KDE Plasma**: convive con él y lo aprovecha.
-El escritorio, el gestor de ventanas KWin, los servicios de Plasma
-(energía, pantallas, atajos globales, acento de color) siguen siendo de
-Plasma; Caparazón aporta una interfaz coherente por encima, con sus propias
-animaciones y elementos visuales que funcionan como parte de una misma
-experiencia.
+**No sustituye KDE Plasma**: KWin y los servicios de Plasma (energía, pantallas,
+atajos globales, acento de color) siguen siendo el motor. Caparazón aporta la
+interfaz, las animaciones y una experiencia coherente encima.
 
-El objetivo es sencillo: que un usuario instale, reinicie la sesión y tenga un
-escritorio moderno y completo sin configurar widget a widget, panel a panel ni
-tema a tema.
+El objetivo: instalar, reiniciar la sesión y tener un escritorio moderno sin
+configurar widget a widget.
 
 ## 2. Filosofía y objetivos
 
-- **Complementaria, no sustituta.** Caparazón no reemplaza Plasma: es una capa
-  de interfaz que se apoya en sus capacidades, servicios y funcionalidades.
-  La shell no habla con KWin por su cuenta: todo pasa por `caparazon-wm`, un
-  único punto de contacto con el compositor.
+- **Complementaria, no sustituta.** Se apoya en Plasma; todo el contacto con
+  el compositor pasa por `caparazon-wm`.
 - **Experiencia unificada.** Barra, dock, menús, avisos y paneles comparten
-  tokens de diseño, animaciones y comportamiento. Nada se siente pegado.
-- **Dinámica por defecto.** La paleta Material 3 se genera desde el color de
-  acento de KDE y se recarga en caliente: cambiar el acento repinta la shell
-  al instante, sin reiniciar nada.
-- **Lista para usar.** Un instalador deja la shell arrancando con la sesión,
-  registra el atajo global, instala el tema dinámico y comprueba que la paleta
-  generada está completa antes de darte por bien servido.
-- **Honestidad técnica.** Cada dependencia está documentada, incluidas las que
-  solo hacen falta para una funcionalidad concreta. Nada de descubrir a
-  posteriori que falta una herramienta.
+  tokens de diseño, animaciones y comportamiento.
+- **Dinámica por defecto.** La paleta Material 3 sale del acento de KDE y se
+  recarga en caliente.
+- **Lista para usar.** El instalador deja la shell arrancando con la sesión,
+  registra el atajo global e instala el tema dinámico.
+- **Honestidad técnica.** Cada dependencia está documentada, incluidas las
+  opcionales de cada función.
 
 ## 3. Características
 
@@ -228,21 +218,18 @@ Distribuciones de referencia (base APT):
 | [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Probada | Probada |
 | Otras Ubuntu 26.10 con Plasma 6 | Ubuntu 26.10 | Potencialmente compatible | Potencialmente compatible |
 
-- **Probada** significa que la shell se instala y ejecuta en esa base tal
-  como documenta este README.
-- **Potencialmente compatible** significa que la base cumple los requisitos
-  (Qt 6, Quickshell 0.3+, Plasma 6 o niri 26.04) pero no se ha verificado de
-  primera mano: revísalos antes de instalar.
+- **Probada**: la shell se instala y ejecuta en esa base tal como documenta
+  este README.
+- **Potencialmente compatible**: cumple los requisitos (Qt 6, Quickshell 0.3+,
+  Plasma 6 o niri 26.04) pero no se ha verificado de primera mano.
 
-Plasma 6 se exige porque la integración usa KWin sobre Wayland, KGlobalAccel,
-Solid y kscreen. Versiones anteriores de Plasma o sesiones X11 no están
-soportadas.
+Requiere Plasma 6 sobre Wayland (usa KWin, KGlobalAccel, Solid y kscreen). No
+soporta Plasma 5 ni X11.
 
 ## 6. Requisitos y dependencias
 
-Auditoría completa de lo que Caparazón Shell necesita. Cada herramienta indica
-el paquete APT que la aporta y para qué se usa exactamente dentro del proyecto
-(verificado en el código).
+Dependencias verificadas en el código, con el paquete APT que las aporta y su
+uso dentro del proyecto.
 
 ### Requisitos previos
 
@@ -321,10 +308,9 @@ escritorio.
 | `xdg-desktop-portal-gnome` + `gnome-keyring` | mismos paquetes | Portal de escritorio y llavero en sesiones niri (ver [sección Niri](#10-caparazón-shell-for-niri--alpha)) |
 | `waywallen-layer-shell` | binario externo (release) | Fondo de pantalla animado de Waywallen en niri (ver [sección Niri](#10-caparazón-shell-for-niri--alpha)) |
 
-> **Nota**: `wtype` no tiene paquete en Debian/Ubuntu. En niri se puede
-> instalar desde el repositorio de tu distribución o compilarlo
-> ([wtype en GitHub](https://github.com/atx/wtype)); si no está, la shell
-> degrada con elegancia (el emoji se copia al portapapeles).
+`wtype` no tiene paquete en Debian/Ubuntu; se compila desde
+[wtype en GitHub](https://github.com/atx/wtype). Sin él, el emoji se copia al
+portapapeles.
 
 ## 7. Instalación
 
@@ -334,19 +320,16 @@ propios: ver [Caparazón Shell for Niri — Alpha](#10-caparazón-shell-for-niri
 
 ### 7.1 Repositorios de paquetes necesarios
 
-Dos piezas no están (o no en la versión requerida) en todas las bases, y se
-obtienen del **repositorio de Dux Labs** (la comunidad de DMS, que mantiene
-builds de `quickshell` y `matugen` para Debian, Ubuntu y derivadas):
+**Quickshell** y **matugen** se obtienen del repositorio de **Dux Labs**
+(comunidad de DMS):
 
-- **Debian Testing / Sid** (Soplos, PikaOS y derivadas): canal OBS
-  `home:duxlabs-dev:dux-repo`. En Debian Testing `quickshell` ya está en los
-  repositorios oficiales; `matugen` sale de este canal. En PikaOS los paquetes
-  están en los repositorios propios de PikaOS, no hace falta añadir nada.
-- **Ubuntu 26.10 / Kubuntu 26.10**: PPA `ppa:duxlabs/dux-repo` (publica
-  `quickshell` y `matugen`, entre otros, para 26.04 y 26.10).
+- **Debian Testing / Sid**: canal OBS `home:duxlabs-dev:dux-repo`
+  (`matugen`; en Debian Testing `quickshell` ya está en los repos oficiales).
+  En PikaOS están en sus propios repositorios.
+- **Ubuntu 26.10 / Kubuntu 26.10**: PPA `ppa:duxlabs/dux-repo`.
 
 La grabación de pantalla usa **GPU Screen Recorder** desde Flathub
-(`com.dec05eba.gpu_screen_recorder`), así que hace falta Flathub configurado.
+(`com.dec05eba.gpu_screen_recorder`).
 
 ### 7.2 Preparar la base: Debian Testing (Soplos Linux y derivadas)
 
@@ -378,16 +361,14 @@ sudo apt install -y \
 flatpak install -y flathub com.dec05eba.gpu_screen_recorder
 ```
 
-Notas para esta base:
+Notas:
 
-- KWin, `plasma-workspace`, `kde-spectacle` y el portal de Plasma ya vienen
-  con el escritorio: no hace falta añadirlos.
-- `network-manager`, `bluez`, `pipewire` y `wireplumber` también vienen con
-  Plasma; se listan porque una instalación mínima de KDE puede no traerlos.
-- **No instales `power-profiles-daemon`**: en Plasma el perfil energético lo
-  lleva el powerdevil de KDE, y tener los dos motores puede pelear por el
-  governor de la CPU. Ese paquete solo hace falta en la sesión niri (ver
-  [sección 10](#10-caparazón-shell-for-niri--alpha)).
+- `plasma-workspace`, `kde-spectacle` y el portal de Plasma ya vienen con el
+  escritorio. `network-manager`, `bluez`, `pipewire` y `wireplumber` también,
+  pero se listan para instalaciones mínimas.
+- No instales `power-profiles-daemon` en Plasma: el perfil lo lleva powerdevil
+  y los dos motores pueden pelear por el governor de la CPU. Solo hace falta
+  en [niri](#10-caparazón-shell-for-niri--alpha).
 
 ### 7.3 Preparar la base: Debian Sid (PikaOS y derivadas)
 
@@ -423,9 +404,6 @@ sudo apt install -y \
 flatpak install -y flathub com.dec05eba.gpu_screen_recorder
 ```
 
-En PikaOS el mismo `apt install` funciona con los nombres indicados; si algún
-paquete viniera ya de los repos de PikaOS, apt lo resolverá sin conflicto.
-
 ### 7.4 Preparar la base: Ubuntu 26.10 (Kubuntu 26.10 y derivadas)
 
 Probada sobre Kubuntu 26.10 con KDE Plasma y con la sesión niri de la
@@ -455,14 +433,12 @@ sudo apt install -y \
 flatpak install -y flathub com.dec05eba.gpu_screen_recorder
 ```
 
-Notas para esta base:
+Notas:
 
-- La grabadora va **vía Flatpak**: Caparazón lanza siempre
-  `flatpak run com.dec05eba.gpu_screen_recorder`, así que el paso 4 es el que
-  importa (existe también el paquete `gpu-screen-recorder` en `universe`, pero
-  no lo usa la shell).
-- `kde-spectacle` viene con Kubuntu; si tu instalación de Plasma es mínima,
-  añádelo al comando.
+- La grabadora va **vía Flatpak** (`flatpak run
+  com.dec05eba.gpu_screen_recorder`); el paquete `gpu-screen-recorder` de
+  `universe` no lo usa la shell.
+- `kde-spectacle` viene con Kubuntu; añádelo si tu instalación es mínima.
 
 ### 7.5 Instalar Caparazón Shell
 
@@ -474,61 +450,80 @@ cd caparazon-shell
 ./install.sh
 ```
 
-**Qué hace el instalador** (inspección de `install.sh`):
+**Qué hace el instalador**:
 
-1. Comprueba dependencias críticas (`quickshell`, `python3-dateutil`) y se
-   detiene indicando el comando `apt` exacto si falta algo.
-2. Copia la shell a `~/.config/quickshell/caparazon` (o reutiliza una copia
-   existente si el arranque automático ya apunta a ella, por ejemplo tu clon).
-3. Instala el **servicio de systemd de usuario** `caparazon-shell.service`,
-   que arranca la shell con la sesión y la mantiene reiniciándola si cae.
-   El lanzador (`scripts/caparazon-shell`) aplica la escala configurada y el
-   entorno de sesión que systemd no hereda.
-4. Instala el **puente de escritorios** en `~/.local/bin` (`caparazon-wm`,
-   `caparazon-shell-ipc`, `caparazon-shell-path`, guardián, actualizador,
-   demonio `ezku-desktops`) y el script de KWin `ezkudesktops`.
-5. Registra el **atajo global**: un lanzador de servicio de KDE con la tecla
-   **Meta**, anotado en `~/.config/kglobalshortcutsrc` (libera el `Meta` de
-   plasmashell moviéndolo a `Alt+F1`). En niri no toca nada: los atajos están
-   en el bloque `binds` del dotfile.
-6. Conecta el **tema dinámico**: clona el motor
-   [`accent-theme`](https://github.com/ezku100/accent-theme), registra las
-   plantillas de la shell (los cinco estilos de color), genera las paletas y
-   **valida** que contienen todos los tokens; si falta alguno, falla diciendo
-   cuál. En niri se salta el motor y la shell usa su paleta Material de
+1. Comprueba `quickshell` y `python3-dateutil`; si faltan, indica el `apt`
+   exacto.
+2. Copia la shell a `~/.config/quickshell/caparazon` (reutiliza la copia
+   existente si el arranque ya apunta a ella).
+3. Instala el servicio de usuario `caparazon-shell.service`, que arranca con
+   la sesión y reinicia la shell si cae. El lanzador
+   (`scripts/caparazon-shell`) aplica la escala y el entorno de sesión.
+4. Instala en `~/.local/bin` (`caparazon-wm`, `caparazon-shell-ipc`,
+   `caparazon-shell-path`, guardián, actualizador, demonio `ezku-desktops`) y
+   el script de KWin `ezkudesktops`.
+5. Registra el atajo global **Meta** en `kglobalshortcutsrc` (mueve el
+   lanzador de Plasma a `Alt+F1`). En niri los atajos van en el bloque `binds`.
+6. Clona el motor [`accent-theme`](https://github.com/ezku100/accent-theme),
+   registra las plantillas de los cinco estilos, genera las paletas y valida
+   que no falte ningún token. En niri se salta y la shell usa su paleta de
    reserva.
-7. Pregunta antes de copiar el **dotfile de niri** (solo si
-   `~/.config/niri/config.kdl` no existe; nunca pisa una config propia). Si
-   solo vas a usar **KDE Plasma**, responde `n`: el dotfile es de la
-   implementación de niri y no hace falta para Plasma.
-8. Instala el **actualizador** automático y deja la configuración en
-   `~/.config/caparazon/update.conf`.
+7. Pregunta antes de copiar el dotfile de niri (solo si
+   `~/.config/niri/config.kdl` no existe). En Plasma responde `n`.
+8. Instala el actualizador automático (`~/.config/caparazon/update.conf`).
 
 Opciones:
 
 ```bash
 ./install.sh                # instala (pregunta antes de copiar el dotfile de niri)
 ./install.sh -y             # instala sin preguntar (acepta el dotfile de niri)
-CAPARAZON_ASSUME_YES=1 ./install.sh   # equivalente, para instalaciones no interactivas
+CAPARAZON_ASSUME_YES=1 ./install.sh   # equivalente, no interactivo
 ./install.sh desinstalar    # quita todo lo que instaló
 ./install.sh help           # ayuda
 ```
 
-Variables de entorno útiles: `CAPARAZON_COMPOSITOR=kde|niri` fuerza la
-detección de la sesión, y `ACCENT_THEME_REPO`/`ACCENT_THEME_SOURCE` permiten
-apuntar a otro motor de tema.
+Variables: `CAPARAZON_COMPOSITOR=kde|niri` fuerza la detección de sesión;
+`ACCENT_THEME_REPO` y `ACCENT_THEME_SOURCE` apuntan a otro motor de tema.
 
-Al terminar, el instalador te indica cómo probarla al momento:
+Para probarla al momento:
 
 ```bash
 quickshell -p ~/.config/quickshell/caparazon
 ```
 
-En el siguiente inicio de sesión arranca sola (servicio de systemd
-`caparazon-shell.service`). Si instalaste con la sesión ya abierta en Plasma,
-reinicia KWin (o cierra y abre la sesión) para que recoja el atajo global.
+En el siguiente inicio de sesión arranca sola. Si instalaste con Plasma ya
+abierto, reinicia KWin (o la sesión) para que recoja el atajo global.
 
-### 7.6 Solución de problemas
+### 7.6 Atajo global manual en KDE
+
+El instalador crea `~/.local/share/applications/net.local.quickshell-2.desktop`
+y escribe el atajo en `~/.config/kglobalshortcutsrc`, pero KWin lo aplica al
+reiniciar la sesión. Si la tecla **Meta** sigue abriendo el lanzador de Plasma
+o no abre el menú:
+
+1. Abre **Configuración del sistema → Teclado → Atajos de teclado**, busca
+   **Caparazon Menu** (sección **Servicios del sistema**) y asígnale **Meta**.
+2. Cambia **Activar lanzador de aplicaciones** (Plasma) de **Meta** a
+   **Alt+F1** o quítale el atajo: KGlobalAccel no dispara dos acciones con la
+   misma tecla.
+3. Si prefieres editarlo a mano, deja en `~/.config/kglobalshortcutsrc`:
+
+   ```ini
+   [services][net.local.quickshell-2.desktop]
+   _launch=Meta
+   ```
+
+   después ejecuta `kbuildsycoca6 --noincremental` y reinicia la sesión (o
+   KWin).
+
+El comando que lanza el atajo (útil para probarlo o crear el `.desktop` si
+falta, con `X-KDE-GlobalAccel-CommandShortcut=true`):
+
+```bash
+quickshell -p ~/.config/quickshell/caparazon ipc call menu toggle
+```
+
+### 7.7 Solución de problemas
 
 - **La shell no aparece tras reiniciar.** Ejecuta el script de reparación desde
   el clon; arregla permisos del lanzador, reescribe el servicio apuntando a la
@@ -597,11 +592,9 @@ clima, y el registro del actualizador (`update.log`).
 
 ### Escala de la interfaz
 
-Configs → *Escala* aplica un factor (`0.5`–`1.5`) escribiendo
-`~/.config/caparazon/scale.env` y recargando el servicio de systemd, que lo
-lee como `EnvironmentFile`. Si el drop-in o el archivo no existen, systemd
-arranca igual con escala 1: la configuración nunca puede dejar la shell sin
-arrancar.
+Configs → *Escala* aplica un factor (`0.5`–`1.5`) en
+`~/.config/caparazon/scale.env` y recarga el servicio de systemd, que lo lee
+como `EnvironmentFile`. Si el archivo falta, arranca con escala 1.
 
 ### Tema y estilos de color
 
@@ -634,9 +627,8 @@ por los perfiles que el motor declara disponibles en tu hardware.
 3. **Pegar** toma la dirección del portapapeles; ponle nombre y color y
    **Guardar**.
 
-Cada calendario se cachea 15 minutos (`~/.cache/caparazon/calendar/`), así que
-sin red el panel sigue mostrando lo último visto. Solo lectura: no crea ni
-edita eventos. La credencial no sale del sistema; `gcal.py` es su único dueño.
+Caché de 15 minutos en `~/.cache/caparazon/calendar/`; sin red muestra lo
+último visto. Solo lectura: no crea ni edita eventos.
 
 ### Música
 
@@ -650,20 +642,17 @@ edita eventos. La credencial no sale del sistema; `gcal.py` es su único dueño.
 
 La shell se actualiza sola:
 
-- Cada hora (y 20 segundos tras arrancar) consulta GitHub; si hay commits
-  nuevos, aparece un chip con punto rojo junto al reloj y el reloj se sacude
-  como con una notificación.
+- Cada hora (y a los 20 s de arrancar) consulta GitHub. Si hay commits nuevos,
+  aparece un chip con punto rojo junto al reloj.
 - Al pulsarlo se abre Configs → **Actualizar ahora**, que trae los cambios,
-  ejecuta `install.sh` y reinicia la shell. La actualización corre en una
-  unidad transitoria de systemd (`caparazon-update`) para que el reinicio no
-  la interrumpa.
-- **Buscar actualizaciones** consulta al momento y deja el resultado en la
-  propia fila ("Estás al día", "N commits nuevos", "sin conexión"...).
-- El botón no toca nada si el clon tiene cambios locales sin commit: el aviso
-  queda en gris y toca actualizar a mano. Cada intento queda en
-  `~/.cache/caparazon/update.log`.
+  ejecuta `install.sh` y reinicia la shell en una unidad transitoria
+  (`caparazon-update`).
+- **Buscar actualizaciones** consulta al momento y muestra el resultado en la
+  fila.
+- Si el clon tiene cambios locales sin commit, el botón queda en gris. Cada
+  intento se registra en `~/.cache/caparazon/update.log`.
 
-A mano, el mismo camino de siempre:
+A mano:
 
 ```bash
 cd caparazon-shell
@@ -671,7 +660,7 @@ git pull --ff-only
 ./install.sh
 ```
 
-Para desinstalar por completo:
+Para desinstalar:
 
 ```bash
 ./install.sh desinstalar
@@ -679,19 +668,16 @@ Para desinstalar por completo:
 
 Quita la copia instalada, el servicio de systemd, los binarios de
 `~/.local/bin`, el script de KWin, el atajo global y el registro del motor de
-tema. La configuración previa y el dotfile de niri no se tocan.
+tema. No toca tu configuración ni el dotfile de niri.
 
 ## 10. Caparazón Shell for Niri — Alpha
 
-> **Estado: ALPHA.** Esta implementación está en desarrollo activo: puede
-> presentar limitaciones y cambiar sin previo aviso. La experiencia objetivo
-> es la misma que en Plasma, adaptada al compositor
-> [niri](https://github.com/YaLTeR/niri) (≥ 26.04).
+> **Estado: ALPHA.** En desarrollo activo; puede cambiar sin aviso. Es la
+> misma shell adaptada al compositor [niri](https://github.com/YaLTeR/niri)
+> (≥ 26.04).
 
-Caparazón Shell for Niri **no es un proyecto aparte**: es la misma shell con
-una capa de integración específica, porque niri no es KWin. Cambia el puente
-con el compositor (IPC `niri msg --json` en lugar de D-Bus/KWin), los atajos
-viven en el dotfile de niri y el tema de iconos lo fija la propia shell.
+Caparazón Shell for Niri usa IPC `niri msg --json` en lugar de D-Bus/KWin, los
+atajos viven en el dotfile de niri y el tema de iconos lo fija la shell.
 
 | | KDE Plasma | Niri (Alpha) |
 | --- | --- | --- |
@@ -714,16 +700,16 @@ fuentes…). Lo que cambia en niri es el compositor y su capa de sesión:
 
 | Componente | Paquete / origen | Para qué |
 | --- | --- | --- |
-| `niri` ≥ 26.04 | Repositorio de Dux Labs (Debian/Ubuntu) o repos de tu distro | El compositor. Su paquete Debian arrastra `xwayland-satellite` (apps X11) como dependencia |
-| `playerctl` | `playerctl` | Teclas multimedia (`XF86AudioPlay/Next/Prev`) del bloque `binds` |
-| `power-profiles-daemon` | `power-profiles-daemon` | Perfil energético: en niri no hay powerdevil, este motor es el que responde |
-| `papirus-icon-theme` | `papirus-icon-theme` | Tema de iconos por defecto en niri (nadie más lo configura) |
+| `niri` ≥ 26.04 | Repositorio de Dux Labs (Debian/Ubuntu) o repos de tu distro | Compositor. Arrastra `xwayland-satellite` para apps X11 |
+| `playerctl` | `playerctl` | Teclas multimedia del bloque `binds` |
+| `power-profiles-daemon` | `power-profiles-daemon` | Perfil energético (en niri no hay powerdevil) |
+| `papirus-icon-theme` | `papirus-icon-theme` | Tema de iconos por defecto en niri |
 | `wlsunset` | `wlsunset` | Luz nocturna fuera de KWin |
-| `xdg-desktop-portal-gnome` | `xdg-desktop-portal-gnome` (con `--no-install-recommends`) | Selector de archivos, impresión, capturas, permisos |
-| `gnome-keyring` | `gnome-keyring` | Implementación del portal Secret que usa el portal |
-| `polkit-kde-agent-1` | `polkit-kde-agent-1` | Diálogos de autenticación (`plasma-polkit-agent.service`, que arranca el dotfile) |
-| `kitty` | `kitty` | Terminal del atajo `Mod+Return` del dotfile (cámbialo por la tuya) |
-| `waywallen-layer-shell` | [Release de waywallen-display](https://github.com/waywallen/waywallen-display/releases) → `~/.local/bin` | Fondo de pantalla animado de Waywallen: el Flatpak no expone `zwlr_layer_shell_v1`, este cliente nativo pinta la capa `background` |
+| `xdg-desktop-portal-gnome` | `xdg-desktop-portal-gnome` (con `--no-install-recommends`) | Selector de archivos, capturas y permisos |
+| `gnome-keyring` | `gnome-keyring` | Portal Secret |
+| `polkit-kde-agent-1` | `polkit-kde-agent-1` | Diálogos de autenticación (`plasma-polkit-agent.service`) |
+| `kitty` | `kitty` | Terminal de `Mod+Return` (cámbialo por la tuya) |
+| `waywallen-layer-shell` | [Release de waywallen-display](https://github.com/waywallen/waywallen-display/releases) → `~/.local/bin` | Fondo animado de Waywallen (release manual) |
 
 El repositorio de Dux Labs es el mismo que en la sección 7; si ya lo añadiste
 para `matugen`, solo te faltan los paquetes:
@@ -752,33 +738,28 @@ tar -xzf waywallen-layer-shell-<version>-<arch>.tar.gz
 install -Dm755 waywallen-layer-shell-<version>-<arch>/waywallen-layer-shell ~/.local/bin/
 ```
 
-El portal se instala **sin recommends** porque `xdg-desktop-portal-gnome`
-arrastra `gnome-shell`, `gnome-settings-daemon` y `papers`; con
-`--no-install-recommends` solo entra el backend y lo que necesita de verdad
-(`nautilus` se queda: es dependencia dura del portal).
+`--no-install-recommends` evita arrastrar `gnome-shell`, `gnome-settings-daemon`
+y `papers`.
 
-> **Plasma + niri en la misma máquina**: la configuración convive sin
-> problemas, pero no instales `power-profiles-daemon` si vas a pasar la mayoría
-> del tiempo en Plasma: powerdevil y este daemon pueden pelear por el governor
-> de la CPU. Instálalo solo si vas a usar la sesión niri.
+Si convives con Plasma, instala `power-profiles-daemon` solo si vas a usar
+niri a diario: powerdevil y este daemon pueden pelear por el governor de la
+CPU.
 
 ### Instalación en niri
 
 El mismo `./install.sh` detecta la sesión niri y adapta todo:
 
-- No instala el motor `accent-theme` (exclusivo de Plasma); la shell arranca
-  con su paleta Material por defecto.
-- No toca `kglobalshortcutsrc`: los atajos los aporta el bloque `binds` del
+- No instala `accent-theme` (exclusivo de Plasma); usa la paleta Material por
+  defecto.
+- No toca `kglobalshortcutsrc`: los atajos van en el bloque `binds` del
   dotfile.
-- **Pregunta** antes de copiar el dotfile modular a
-  `~/.config/niri/config.kdl` y **solo lo hace si no existe** (nunca pisa una
-  config propia; si ya hay una, sugiere `diff`). Con `./install.sh -y` lo
-  acepta sin preguntar.
-- Ajusta el **tema de iconos** en el config de niri: respeta el que ya esté
-  configurado e instalado; si el config apunta a un tema inexistente, elige el
-  primero disponible entre el tema de KDE, `Papirus-Dark`, `Tela-circle-dark`,
-  `Adwaita` y `breeze`.
-- Valida el dotfile con `niri validate` antes de dejarlo instalado.
+- Pregunta antes de copiar el dotfile a `~/.config/niri/config.kdl` y solo si
+  no existe (`./install.sh -y` lo acepta sin preguntar; si ya hay uno, sugiere
+  `diff`).
+- Ajusta el tema de iconos en el config de niri si el que apunta no existe
+  (elige entre el de KDE, `Papirus-Dark`, `Tela-circle-dark`, `Adwaita` y
+  `breeze`).
+- Valida el dotfile con `niri validate`.
 
 El arranque de la sesión lo cubre `integration/niri/config.d/50-startup.kdl`:
 importa el entorno para systemd, reconstruye la caché de apps
@@ -788,28 +769,23 @@ KDE y el portal de GNOME.
 
 ### Tema de aplicaciones en niri
 
-En niri no hay Plasma que repinte GTK y Qt cuando cambia el color de acento.
-Eso lo resuelve el motor `accent-theme`: genera la paleta desde el wallpaper
-de Waywallen y escribe los colores de GTK 3/4, de Qt y de `kdeglobals`. La
-shell solo sigue lo que pone KDE.
-
-Cuando KDE cambia el tema de iconos o el de cursor, el vigilante lee
-`kdeglobals`, propaga el cambio a niri y a GTK y reinicia la shell, que carga
-los iconos una sola vez al arrancar. El vigilante de wallpaper es el motor
-`accent-theme`, que aplica la paleta a GTK y a Qt sin pasar por la shell:
+En niri no hay Plasma que repinte GTK y Qt. El motor `accent-theme` genera la
+paleta desde el wallpaper de Waywallen y escribe los colores de GTK 3/4, Qt y
+`kdeglobals`. El vigilante de wallpaper es el motor `accent-theme`, que aplica
+la paleta sin pasar por la shell; los cambios de tema de iconos o cursor en
+KDE se leen de `kdeglobals` y se propagan a niri y GTK.
 
 ```bash
 caparazon-wm theme status      # estado del tema automático (JSON)
 caparazon-wm kde-theme-sync    # lleva a niri y a GTK los temas de KDE
 ```
 
-El instalador además copia las plantillas de aplicaciones de la shell
-(GTK 3/4, Qt5/Qt6 vía `qt5ct`/`qt6ct` y Kvantum) a
-`~/.config/caparazon/app-theme/`, y `caparazon-wm` expone el subcomando
-`app-theme` para volcar la paleta a apps concretas (cava, ghostty, kitty,
-konsole, Steam, Zen, Kate, Heroic). El comando `caparazon-wm app-theme` y
-`caparazon-wm app-theme --set <token>` siguen disponibles para diagnósticos y
-scripts; los paneles de **Niri configs** ya no lo usan.
+El instalador copia las plantillas de aplicaciones (GTK 3/4, Qt5/Qt6 vía
+`qt5ct`/`qt6ct` y Kvantum) a `~/.config/caparazon/app-theme/`. Los comandos
+`caparazon-wm app-theme` y `caparazon-wm app-theme --set <token>` vuelcan la
+paleta a apps concretas (cava, ghostty, kitty, konsole, Steam, Zen, Kate,
+Heroic) para diagnósticos y scripts; los paneles de **Niri configs** ya no
+los usan.
 
 ### Atajos de teclado en niri
 
@@ -872,9 +848,8 @@ caparazon-shell/
 └── install.sh
 ```
 
-`shell.qml` crea **una sola instancia** de cada servicio (ventana activa,
-escritorios, recursos, portapapeles, notificaciones) y reparte el estado a las
-barras y docks de cada monitor: no se duplica ningún proceso por pantalla.
+`shell.qml` crea una sola instancia de cada servicio y reparte el estado a las
+barras y docks de cada monitor.
 
 ### Integración con el compositor
 
@@ -900,9 +875,8 @@ caparazon-wm logout            # cerrar sesión según el compositor
 ```
 
 Los watchers (`watch-workspaces`, `watch-windows`) emiten una línea JSON por
-evento; el QML solo parsea esa salida. En KWin, los datos de escritorios viajan
-por el journal del compositor leído con `journalctl -f` (evita un proceso por
-monitor); en niri, por el `event-stream` del IPC.
+evento. En KWin los datos viajan por el journal del compositor
+(`journalctl -f`); en niri, por el `event-stream` del IPC.
 
 ### Bucle de desarrollo
 
@@ -913,9 +887,8 @@ quickshell -p ~/Projects/caparazon-shell
 journalctl --user -f _COMM=quickshell
 ```
 
-Este repositorio es la fuente de verdad: se edita aquí y se commitea. Para
-trabajar sobre el clon, deja el arranque automático apuntando a esa ruta (el
-instalador respeta una copia existente y no crea una segunda).
+El repositorio es la fuente de verdad: edita y commitea aquí. El instalador
+respeta una copia existente y no crea una segunda.
 
 Tests con pytest (venv en `.venv`, utilidades con `uv`):
 
