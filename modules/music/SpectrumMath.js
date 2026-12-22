@@ -66,6 +66,51 @@ function asLevels(source) {
     return values;
 }
 
+// Reparte los niveles disponibles (ya normalizados a 0..1) entre el número
+// de barras que se van a pintar, interpolando linealmente. Las 32 bandas de
+// cava se ven como bloques enormes a pantalla completa; con 96 barras el
+// dibujo conserva la forma del espectro y llena todo el ancho.
+function resampleLevels(values, count) {
+    var source = asLevels(values);
+    var total = Number(count);
+    if (!isFinite(total) || total <= 0)
+        return [];
+    total = Math.floor(total);
+
+    if (source.length === 0) {
+        var zeros = [];
+        for (var z = 0; z < total; ++z)
+            zeros.push(0);
+        return zeros;
+    }
+
+    if (source.length === 1) {
+        var single = clamp01(source[0]);
+        var repeated = [];
+        for (var r = 0; r < total; ++r)
+            repeated.push(single);
+        return repeated;
+    }
+
+    var out = [];
+    for (var i = 0; i < total; ++i) {
+        var position = total > 1
+            ? (i * (source.length - 1)) / (total - 1)
+            : 0;
+        var low = Math.floor(position);
+        var high = Math.min(low + 1, source.length - 1);
+        var fraction = position - low;
+        var left = Number(source[low]);
+        var right = Number(source[high]);
+        if (!isFinite(left))
+            left = 0;
+        if (!isFinite(right))
+            right = 0;
+        out.push(clamp01(left + (right - left) * fraction));
+    }
+    return out;
+}
+
 // Mezcla cada barra con sus vecinas. Sin esto cada bin va por libre y las
 // barras parpadean solas; mezcladas se mueven a bandas, como en un
 // analizador de espectro.
