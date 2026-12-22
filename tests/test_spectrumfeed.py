@@ -1,7 +1,7 @@
 """Contrato del sampler del espectro del modo compacto de Música.
 
 ``spectrumfeed.py`` es una adaptación del ``wavefeed.py`` del plugin de
-Noctalia: arranca cava con salida raw a un FIFO y publica 32 valores en
+Noctalia: arranca cava con salida raw a un FIFO y publica 128 valores en
 ``waves.json``. Se llamó distinto a propósito para que su ``pkill`` no mate
 el sampler del plugin.
 """
@@ -29,11 +29,13 @@ def load_module() -> ModuleType:
     return module
 
 
-def test_the_cava_config_asks_for_32_bars(tmp_path: Path) -> None:
-    """El espectro tiene que tener 32 barras."""
-    config = load_module().cava_config(str(tmp_path / "prueba.fifo"))
+def test_the_cava_config_asks_for_128_bars(tmp_path: Path) -> None:
+    """Cava publica 128 bandas: una por barra sólida independiente."""
+    module = load_module()
+    config = module.cava_config(str(tmp_path / "prueba.fifo"))
 
-    assert "bars = 32" in config
+    assert module.BARS == 128
+    assert "bars = 128" in config
 
 
 def test_the_cava_config_writes_raw_8_bit_to_the_fifo(tmp_path: Path) -> None:
@@ -101,7 +103,7 @@ def test_split_frames_takes_whole_frames_and_keeps_the_remainder() -> None:
     """La lectura no bloqueante puede dejar medio frame: no se pierde."""
     module = load_module()
 
-    frames, rest = module.split_frames(bytes(range(70)))
+    frames, rest = module.split_frames(bytes(range(140)))
 
-    assert frames == [bytes(range(32)), bytes(range(32, 64))]
-    assert rest == bytes(range(64, 70))
+    assert frames == [bytes(range(128))]
+    assert rest == bytes(range(128, 140))

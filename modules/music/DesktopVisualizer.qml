@@ -3,6 +3,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import QtQuick
 import "../../theme"
+import "SpectrumMath.js" as SpectrumMath
 
 /*
   Visualizador de audio de fondo.
@@ -88,12 +89,15 @@ PanelWindow {
             playing: root.playing
             waveStyle: root.visualizerStyle === "waves"
             solidStyle: root.visualizerStyle === "solid"
-            // Las sólidas son finas y numerosas, con el degradado del modo
-            // compacto; las translúcidas se interpolan para llenar
+            // Las sólidas usan una barra por banda real del sampler (sin
+            // interpolar) para que cada una se mueva por separado, como en
+            // el modo compacto; las translúcidas se interpolan para llenar
             // pantallas anchas sin bloques enormes.
+            barCount: root.visualizerStyle === "solid"
+                ? SpectrumMath.SOURCE_BARS
+                : SpectrumMath.BARS
             detailBars: root.visualizerStyle === "solid"
-                ? Math.max(64, Math.min(160,
-                    Math.round(root.width / 15)))
+                ? 0
                 : Math.max(32, Math.min(128,
                     Math.round(root.width / 18)))
             barInset: 0

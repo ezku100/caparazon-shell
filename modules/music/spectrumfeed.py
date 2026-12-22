@@ -2,8 +2,9 @@
 """Sampler de espectro para el modo compacto de Música.
 
 Es una adaptación del ``wavefeed.py`` del plugin de Noctalia: lee el FIFO raw
-de cava en bucle y escribe ``waves.json`` con los 32 niveles del frame, para
-que el panel los pinte sin tener que hablar con cava.
+de cava en bucle y escribe ``waves.json`` con los 128 niveles del frame, para
+que el panel los pinte sin tener que hablar con cava y el visualizador de
+fondo tenga una banda independiente por barra.
 
 Se llama ``spectrumfeed.py`` y no ``wavefeed.py`` a propósito: el sampler del
 plugin de Noctalia se detiene con ``pkill -f wavefeed[.]py`` y este con
@@ -18,7 +19,9 @@ import subprocess
 import sys
 import time
 
-BARS = 32
+# 128 bandas: el modo compacto las agrupa en sus 32 barras y el visualizador
+# de fondo sólido usa una por barra, sin interpolar.
+BARS = 128
 RATE = 30
 # cava mide la salida real, así que con el volumen bajo el espectro se encoge.
 # Se normaliza contra un pico de referencia que se mueve despacio en los dos
@@ -78,7 +81,7 @@ def running(pattern):
 
 def cava_config(fifo):
     """La configuración de cava que usa el sampler."""
-    return (f"[general]\nframerate = {RATE}\nbars = 32\n"
+    return (f"[general]\nframerate = {RATE}\nbars = {BARS}\n"
             "autosens = 1\nsensitivity = 100\nsleep_timer = 3\n"
             "[output]\nmethod = raw\nchannels = mono\n"
             "mono_option = average\n"

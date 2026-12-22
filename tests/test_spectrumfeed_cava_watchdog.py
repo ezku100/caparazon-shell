@@ -33,7 +33,7 @@ fifo = next(
 fd = os.open(fifo, os.O_WRONLY)
 i = 0
 while True:
-    os.write(fd, bytes(((i * 13 + j) % 200) + 40 for j in range(32)))
+    os.write(fd, bytes(((i * 13 + j) % 200) + 40 for j in range(128)))
     i += 1
     time.sleep(1 / 30)
 """

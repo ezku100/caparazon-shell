@@ -30,11 +30,13 @@ try {
 }
 
 const {
+    SOURCE_BARS,
     BARS,
     ATTACK,
     RELEASE,
     levelFromByte,
     smooth,
+    downmixLevels,
     nextLevels,
     resampleLevels,
     mixColor,
@@ -102,6 +104,26 @@ const cases = [
         detail: "sin datos el visualizador recibe barras a cero",
         run: () => resampleLevels([], 2).map(rounded).join(":"),
         expected: "0:0",
+    },
+    {
+        id: "source-bars",
+        detail: "el sampler publica 128 bandas y el compacto pinta 32 barras",
+        run: () => `${SOURCE_BARS}:${BARS}`,
+        expected: "128:32",
+    },
+    {
+        id: "downmix-averages-groups",
+        detail: "reducir bandas promedia cada grupo sin interpolar",
+        run: () => downmixLevels([255, 0, 0, 0], 2).map(rounded).join(":"),
+        expected: "0.5:0",
+    },
+    {
+        id: "downmix-keeps-real-bands",
+        detail: "con más bandas que barras cada barra sale de su grupo real",
+        run: () => nextLevels(
+            [255, 0, 0, 0], [0, 0], true, 2, 1
+        ).map(rounded).join("|"),
+        expected: "0.375|0.125",
     },
     {
         id: "curve-ends",

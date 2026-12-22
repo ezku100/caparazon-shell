@@ -653,9 +653,10 @@ Caché de 15 minutos en `~/.cache/caparazon/calendar/`; sin red muestra lo
   **barras**, **ondas** o **sólidas** nacen del borde inferior y ocupan un
   cuarto del alto de la pantalla principal a todo el ancho, sobre el wallpaper
   y detrás de barra, dock y ventanas. Las sólidas son barras finas, juntas y
-  opacas con el degradado del modo compacto, crecen sólo hacia arriba y su
-  base no muestra redondeo al nacer del borde. En pausa o silencio desaparecen
-  por completo. Sólo pinta y gasta `cava` mientras hay música sonando.
+  opacas con el degradado del modo compacto; cada una usa su propia banda del
+  espectro y se mueve por separado, crecen sólo hacia arriba y su base no
+  muestra redondeo al nacer del borde. En pausa o silencio desaparecen por
+  completo. Sólo pinta y gasta `cava` mientras hay música sonando.
 - La elección de modo y del visualizador se recuerda en
   `~/.cache/caparazon/music-panel.json`.
 
