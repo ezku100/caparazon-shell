@@ -225,7 +225,7 @@ Distribuciones de referencia (base APT):
 | Otras Debian Testing con Plasma 6 | Debian Testing | Potencialmente compatible | Potencialmente compatible |
 | [PikaOS](https://www.pikaos.com/) 4 | Debian Sid | Probada | Probada |
 | Otras Debian Sid con Plasma 6 | Debian Sid | Potencialmente compatible | Potencialmente compatible |
-| [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Potencialmente compatible | Potencialmente compatible |
+| [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Probada | Probada |
 | Otras Ubuntu 26.10 con Plasma 6 | Ubuntu 26.10 | Potencialmente compatible | Potencialmente compatible |
 
 - **Probada** significa que la shell se instala y ejecuta en esa base tal
@@ -328,19 +328,22 @@ escritorio.
 
 ## 7. Instalación
 
+Este apartado documenta la instalación de la **implementación principal:
+KDE Plasma**. La implementación para niri es independiente y tiene requisitos
+propios: ver [Caparazón Shell for Niri — Alpha](#10-caparazón-shell-for-niri--alpha).
+
 ### 7.1 Repositorios de paquetes necesarios
 
-Tres piezas no están (o no en la versión requerida) en todas las bases, y se
+Dos piezas no están (o no en la versión requerida) en todas las bases, y se
 obtienen del **repositorio de Dux Labs** (la comunidad de DMS, que mantiene
-builds de `niri`, `quickshell` y `matugen` para Debian, Ubuntu y derivadas):
+builds de `quickshell` y `matugen` para Debian, Ubuntu y derivadas):
 
 - **Debian Testing / Sid** (Soplos, PikaOS y derivadas): canal OBS
   `home:duxlabs-dev:dux-repo`. En Debian Testing `quickshell` ya está en los
-  repositorios oficiales; `niri` y `matugen` salen de este canal.
+  repositorios oficiales; `matugen` sale de este canal. En PikaOS los paquetes
+  están en los repositorios propios de PikaOS, no hace falta añadir nada.
 - **Ubuntu 26.10 / Kubuntu 26.10**: PPA `ppa:duxlabs/dux-repo` (publica
-  `quickshell`, `niri`, `matugen` y `xwayland-satellite` para 26.04 y 26.10).
-- **PikaOS**: los paquetes están en los repositorios propios de PikaOS, no
-  hace falta añadir nada.
+  `quickshell` y `matugen`, entre otros, para 26.04 y 26.10).
 
 La grabación de pantalla usa **GPU Screen Recorder** desde Flathub
 (`com.dec05eba.gpu_screen_recorder`), así que hace falta Flathub configurado.
@@ -348,7 +351,7 @@ La grabación de pantalla usa **GPU Screen Recorder** desde Flathub
 ### 7.2 Preparar la base: Debian Testing (Soplos Linux y derivadas)
 
 ```bash
-# 1) Repositorio de Dux Labs (niri y matugen)
+# 1) Repositorio de Dux Labs (aporta matugen)
 sudo install -dm755 /etc/apt/keyrings
 curl -fsSL https://download.opensuse.org/repositories/home:/duxlabs-dev:/dux-repo/Debian_Testing/Release.key \
   | gpg --dearmor | sudo tee /etc/apt/keyrings/home-duxlabs-dev-dux-repo.gpg >/dev/null
@@ -359,19 +362,17 @@ echo 'deb [signed-by=/etc/apt/keyrings/home-duxlabs-dev-dux-repo.gpg] https://do
 sudo apt install -y flatpak
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
-# 3) Todo lo que necesita Caparazón Shell
+# 3) Todo lo que necesita Caparazón Shell en KDE Plasma
 sudo apt update
 sudo apt install -y \
   quickshell \
   qml6-module-qtquick-effects qml6-module-qtquick-layouts qml6-module-qtquick-shapes \
   qdbus-qt6 dbus-bin libglib2.0-bin libkscreen-bin libkf6config-bin libkf6service-bin \
-  wl-clipboard playerctl python3 python3-dateutil python3-gi \
-  matugen niri \
+  wl-clipboard python3 python3-dateutil python3-gi matugen \
   inotify-tools util-linux git curl xdg-utils xdg-user-dirs procps \
-  power-profiles-daemon wlsunset ddcutil cava mpv \
+  ddcutil cava mpv flatpak \
   network-manager bluez pipewire wireplumber \
-  fonts-noto-core fonts-noto-cjk papirus-icon-theme \
-  flatpak
+  fonts-noto-core fonts-noto-cjk
 
 # 4) Grabadora de pantalla (Flatpak)
 flatpak install -y flathub com.dec05eba.gpu_screen_recorder
@@ -379,50 +380,44 @@ flatpak install -y flathub com.dec05eba.gpu_screen_recorder
 
 Notas para esta base:
 
-- En una sesión **Plasma**, KWin, `plasma-workspace`, `kde-spectacle` y el
-  portal de Plasma ya están instalados con el escritorio: no hace falta
-  añadirlos. Puedes omitir `niri`, `wlsunset` y `playerctl` si no vas a usar
-  la implementación de niri.
-- En una sesión **solo niri**, añade lo de la
-  [sección Niri](#10-caparazón-shell-for-niri--alpha) (portales, polkit, fondo
-  de Waywallen y dotfile).
-- `power-profiles-daemon` viene incluido en el comando para que la experiencia
-  sea completa, pero si usas **Plasma a diario** y no vas a usar la sesión
-  niri, puedes omitirlo: en Plasma el perfil lo lleva el powerdevil de KDE y
-  tener los dos motores puede pelear por el governor de la CPU. El instalador
-  avisa si falta en una sesión niri.
+- KWin, `plasma-workspace`, `kde-spectacle` y el portal de Plasma ya vienen
+  con el escritorio: no hace falta añadirlos.
+- `network-manager`, `bluez`, `pipewire` y `wireplumber` también vienen con
+  Plasma; se listan porque una instalación mínima de KDE puede no traerlos.
+- **No instales `power-profiles-daemon`**: en Plasma el perfil energético lo
+  lleva el powerdevil de KDE, y tener los dos motores puede pelear por el
+  governor de la CPU. Ese paquete solo hace falta en la sesión niri (ver
+  [sección 10](#10-caparazón-shell-for-niri--alpha)).
 
 ### 7.3 Preparar la base: Debian Sid (PikaOS y derivadas)
 
-PikaOS trae `quickshell` y `niri` en sus propios repositorios. Si tu base es
-Debian Sid pura (u otra derivada sin esos paquetes), añade el canal OBS de
+PikaOS trae `quickshell` y `matugen` en sus propios repositorios. Si tu base
+es Debian Sid pura (u otra derivada sin esos paquetes), añade el canal OBS de
 Dux Labs para `Debian_Unstable`:
 
 ```bash
-# 1) Repositorio de Dux Labs (niri y matugen)
+# 1) Repositorio de Dux Labs (aporta matugen)
 sudo install -dm755 /etc/apt/keyrings
 curl -fsSL https://download.opensuse.org/repositories/home:/duxlabs-dev:/dux-repo/Debian_Unstable/Release.key \
   | gpg --dearmor | sudo tee /etc/apt/keyrings/home-duxlabs-dev-dux-repo.gpg >/dev/null
 echo 'deb [signed-by=/etc/apt/keyrings/home-duxlabs-dev-dux-repo.gpg] https://download.opensuse.org/repositories/home:/duxlabs-dev:/dux-repo/Debian_Unstable/ /' \
   | sudo tee /etc/apt/sources.list.d/dux-repo.list
 
-# 2) Flathub
+# 2) Flathub (grabación de pantalla)
 sudo apt install -y flatpak
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
-# 3) Todo lo que necesita Caparazón Shell
+# 3) Todo lo que necesita Caparazón Shell en KDE Plasma
 sudo apt update
 sudo apt install -y \
   quickshell \
   qml6-module-qtquick-effects qml6-module-qtquick-layouts qml6-module-qtquick-shapes \
   qdbus-qt6 dbus-bin libglib2.0-bin libkscreen-bin libkf6config-bin libkf6service-bin \
-  wl-clipboard playerctl python3 python3-dateutil python3-gi \
-  matugen niri \
+  wl-clipboard python3 python3-dateutil python3-gi matugen \
   inotify-tools util-linux git curl xdg-utils xdg-user-dirs procps \
-  power-profiles-daemon wlsunset ddcutil cava mpv \
+  ddcutil cava mpv flatpak \
   network-manager bluez pipewire wireplumber \
-  fonts-noto-core fonts-noto-cjk papirus-icon-theme \
-  flatpak
+  fonts-noto-core fonts-noto-cjk
 
 # 4) Grabadora de pantalla (Flatpak)
 flatpak install -y flathub com.dec05eba.gpu_screen_recorder
@@ -433,27 +428,28 @@ paquete viniera ya de los repos de PikaOS, apt lo resolverá sin conflicto.
 
 ### 7.4 Preparar la base: Ubuntu 26.10 (Kubuntu 26.10 y derivadas)
 
+Probada sobre Kubuntu 26.10 con KDE Plasma y con la sesión niri de la
+[sección 10](#10-caparazón-shell-for-niri--alpha).
+
 ```bash
-# 1) PPA de Dux Labs (quickshell, niri y matugen; soporta 26.04 y 26.10)
+# 1) PPA de Dux Labs (aporta quickshell y matugen; soporta 26.04 y 26.10)
 sudo add-apt-repository -y ppa:duxlabs/dux-repo
 
-# 2) Flathub
+# 2) Flathub (grabación de pantalla)
 sudo apt install -y flatpak
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
-# 3) Todo lo que necesita Caparazón Shell
+# 3) Todo lo que necesita Caparazón Shell en KDE Plasma
 sudo apt update
 sudo apt install -y \
   quickshell \
   qml6-module-qtquick-effects qml6-module-qtquick-layouts qml6-module-qtquick-shapes \
   qdbus-qt6 dbus-bin libglib2.0-bin libkscreen-bin libkf6config-bin libkf6service-bin \
-  wl-clipboard playerctl python3 python3-dateutil python3-gi \
-  matugen niri \
+  wl-clipboard python3 python3-dateutil python3-gi matugen \
   inotify-tools util-linux git curl xdg-utils xdg-user-dirs procps \
-  power-profiles-daemon wlsunset ddcutil cava mpv \
+  ddcutil cava mpv flatpak \
   network-manager bluez pipewire wireplumber \
-  fonts-noto-core fonts-noto-cjk papirus-icon-theme \
-  flatpak
+  fonts-noto-core fonts-noto-cjk
 
 # 4) Grabadora de pantalla (Flatpak)
 flatpak install -y flathub com.dec05eba.gpu_screen_recorder
@@ -467,9 +463,6 @@ Notas para esta base:
   no lo usa la shell).
 - `kde-spectacle` viene con Kubuntu; si tu instalación de Plasma es mínima,
   añádelo al comando.
-- Este bloque **no se ha verificado de primera mano** sobre Kubuntu 26.10: los
-  nombres siguen el mismo esquema Debian/Ubuntu, pero revísalos si tu derivada
-  renombra algún paquete.
 
 ### 7.5 Instalar Caparazón Shell
 
@@ -505,7 +498,9 @@ cd caparazon-shell
    cuál. En niri se salta el motor y la shell usa su paleta Material de
    reserva.
 7. Pregunta antes de copiar el **dotfile de niri** (solo si
-   `~/.config/niri/config.kdl` no existe; nunca pisa una config propia).
+   `~/.config/niri/config.kdl` no existe; nunca pisa una config propia). Si
+   solo vas a usar **KDE Plasma**, responde `n`: el dotfile es de la
+   implementación de niri y no hace falta para Plasma.
 8. Instala el **actualizador** automático y deja la configuración en
    `~/.config/caparazon/update.conf`.
 
@@ -713,22 +708,44 @@ Las distribuciones compatibles son las mismas bases de referencia del
 
 ### Requisitos y dependencias específicas de niri
 
-Todo lo de la [tabla de dependencias](#6-requisitos-y-dependencias) que marca
-"Niri" o "Ambas", más:
+Parte de lo común ya está preparada con los comandos de la
+[sección 7](#7-instalación) (Quickshell, módulos QML, calendario, Flathub,
+fuentes…). Lo que cambia en niri es el compositor y su capa de sesión:
 
 | Componente | Paquete / origen | Para qué |
 | --- | --- | --- |
 | `niri` ≥ 26.04 | Repositorio de Dux Labs (Debian/Ubuntu) o repos de tu distro | El compositor. Su paquete Debian arrastra `xwayland-satellite` (apps X11) como dependencia |
-| `xdg-desktop-portal-gnome` | `xdg-desktop-portal-gnome` (con `--no-install-recommends` para no arrastrar el escritorio GNOME) | Selector de archivos, impresión, capturas, permisos |
+| `playerctl` | `playerctl` | Teclas multimedia (`XF86AudioPlay/Next/Prev`) del bloque `binds` |
+| `power-profiles-daemon` | `power-profiles-daemon` | Perfil energético: en niri no hay powerdevil, este motor es el que responde |
+| `papirus-icon-theme` | `papirus-icon-theme` | Tema de iconos por defecto en niri (nadie más lo configura) |
+| `wlsunset` | `wlsunset` | Luz nocturna fuera de KWin |
+| `xdg-desktop-portal-gnome` | `xdg-desktop-portal-gnome` (con `--no-install-recommends`) | Selector de archivos, impresión, capturas, permisos |
 | `gnome-keyring` | `gnome-keyring` | Implementación del portal Secret que usa el portal |
 | `polkit-kde-agent-1` | `polkit-kde-agent-1` | Diálogos de autenticación (`plasma-polkit-agent.service`, que arranca el dotfile) |
-| `waywallen-layer-shell` | [Release de waywallen-display](https://github.com/waywallen/waywallen-display/releases) → `~/.local/bin` | Fondo de pantalla animado de Waywallen: el Flatpak no expone `zwlr_layer_shell_v1`, este cliente nativo pinta la capa `background` |
 | `kitty` | `kitty` | Terminal del atajo `Mod+Return` del dotfile (cámbialo por la tuya) |
+| `waywallen-layer-shell` | [Release de waywallen-display](https://github.com/waywallen/waywallen-display/releases) → `~/.local/bin` | Fondo de pantalla animado de Waywallen: el Flatpak no expone `zwlr_layer_shell_v1`, este cliente nativo pinta la capa `background` |
+
+El repositorio de Dux Labs es el mismo que en la sección 7; si ya lo añadiste
+para `matugen`, solo te faltan los paquetes:
 
 ```bash
-# Portales, polkit y terminal (sobre lo ya instalado en la sección 7)
-sudo apt install --no-install-recommends xdg-desktop-portal-gnome
-sudo apt install -y gnome-keyring polkit-kde-agent-1 kitty
+# Debian Testing (Soplos y derivadas): canal OBS de Dux Labs
+sudo install -dm755 /etc/apt/keyrings
+curl -fsSL https://download.opensuse.org/repositories/home:/duxlabs-dev:/dux-repo/Debian_Testing/Release.key \
+  | gpg --dearmor | sudo tee /etc/apt/keyrings/home-duxlabs-dev-dux-repo.gpg >/dev/null
+echo 'deb [signed-by=/etc/apt/keyrings/home-duxlabs-dev-dux-repo.gpg] https://download.opensuse.org/repositories/home:/duxlabs-dev:/dux-repo/Debian_Testing/ /' \
+  | sudo tee /etc/apt/sources.list.d/dux-repo.list
+
+# Debian Sid (PikaOS y derivadas): misma receta con Debian_Unstable
+#   .../home:/duxlabs-dev:/dux-repo/Debian_Unstable/Release.key
+# Ubuntu 26.10 / Kubuntu 26.10: PPA
+#   sudo add-apt-repository -y ppa:duxlabs/dux-repo
+
+sudo apt update
+sudo apt install -y \
+  niri playerctl power-profiles-daemon papirus-icon-theme wlsunset kitty \
+  polkit-kde-agent-1 gnome-keyring
+sudo apt install -y --no-install-recommends xdg-desktop-portal-gnome
 
 # Fondo de Waywallen (opcional): release manual
 tar -xzf waywallen-layer-shell-<version>-<arch>.tar.gz
@@ -739,6 +756,11 @@ El portal se instala **sin recommends** porque `xdg-desktop-portal-gnome`
 arrastra `gnome-shell`, `gnome-settings-daemon` y `papers`; con
 `--no-install-recommends` solo entra el backend y lo que necesita de verdad
 (`nautilus` se queda: es dependencia dura del portal).
+
+> **Plasma + niri en la misma máquina**: la configuración convive sin
+> problemas, pero no instales `power-profiles-daemon` si vas a pasar la mayoría
+> del tiempo en Plasma: powerdevil y este daemon pueden pelear por el governor
+> de la CPU. Instálalo solo si vas a usar la sesión niri.
 
 ### Instalación en niri
 
