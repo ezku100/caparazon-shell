@@ -266,7 +266,7 @@ Item {
 
         readonly property int totalBars: Math.max(1, root.rowBars)
         readonly property real pitch: width / totalBars
-        readonly property real barWidth: Math.max(2, pitch * 0.60)
+        readonly property real barWidth: Math.max(2, pitch * 0.70)
         readonly property real maxBarHeight: height * 0.86
 
         Repeater {

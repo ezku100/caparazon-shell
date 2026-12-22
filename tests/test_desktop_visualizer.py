@@ -94,7 +94,7 @@ def test_the_solid_style_matches_compact_bars_growing_up() -> None:
     assert "property bool solidStyle: false" in spectrum
     assert "visible: root.solidStyle && root.hasActivity" in solid
     assert "readonly property int totalBars: Math.max(1, root.rowBars)" in solid
-    assert "readonly property real barWidth: Math.max(2, pitch * 0.60)" in solid
+    assert "readonly property real barWidth: Math.max(2, pitch * 0.70)" in solid
     assert "visible: level > 0.01" in solid
     assert "SpectrumMath.sideHeight(level)" in solid
     assert "height: visibleHeight + width / 2" in solid
