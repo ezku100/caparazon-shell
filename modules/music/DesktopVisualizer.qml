@@ -87,10 +87,12 @@ PanelWindow {
             playing: root.playing
             waveStyle: root.visualizerStyle === "waves"
             solidStyle: root.visualizerStyle === "solid"
-            // Las sólidas imitan las 32 cápsulas gruesas del modo compacto;
-            // las finas se interpolan para llenar pantallas anchas.
+            // Las sólidas son finas y numerosas, con el degradado del modo
+            // compacto; las translúcidas se interpolan para llenar
+            // pantallas anchas sin bloques enormes.
             detailBars: root.visualizerStyle === "solid"
-                ? 0
+                ? Math.max(64, Math.min(160,
+                    Math.round(root.width / 15)))
                 : Math.max(32, Math.min(128,
                     Math.round(root.width / 18)))
             barInset: 0

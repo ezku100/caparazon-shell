@@ -653,9 +653,10 @@ last seen items. Read-only: it does not create or edit events.
 - **Configs → Music** selects the background visualizer (or turns it off):
   **bars**, **waves** or **solid** rise from the bottom edge and fill the
   bottom quarter of the primary screen across its full width, over the
-  wallpaper and behind the bar, dock and windows. The solid style uses the
-  thick opaque capsules of compact mode, growing upward only. It only draws
-  and runs `cava` while music is playing.
+  wallpaper and behind the bar, dock and windows. The solid style uses thin,
+  numerous opaque bars with the compact mode gradient, growing upward only
+  with no visible rounding at the bottom edge. It only draws and runs `cava`
+  while music is playing.
 - The mode and visualizer choices are remembered in
   `~/.cache/caparazon/music-panel.json`.
 
