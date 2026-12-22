@@ -36,16 +36,16 @@ ShellRoot {
         id: desktopVisualizerComponent
 
         DesktopVisualizer {
-            enabled: shellRoot.musicSettingsStore.desktopVisualizer
-            visualizerStyle: shellRoot.musicSettingsStore.desktopVisualizerStyle
+            enabled: musicSettingsStore.desktopVisualizer
+            visualizerStyle: musicSettingsStore.desktopVisualizerStyle
             screen: ShellLayout.primaryScreen
         }
     }
 
     Loader {
         id: desktopVisualizerLoader
-        active: shellRoot.musicSettingsStore.loaded
-            && shellRoot.musicSettingsStore.desktopVisualizer
+        active: musicSettingsStore.loaded
+            && musicSettingsStore.desktopVisualizer
             && ShellLayout.primaryScreen !== null
         sourceComponent: desktopVisualizerComponent
     }
@@ -522,7 +522,7 @@ ShellRoot {
             trayMenuState: shellRoot.trayMenuState
             notificationServer: notifServer
             activeWindowAppId: activeWindowService.appId
-            musicSettings: shellRoot.musicSettingsStore
+            musicSettings: musicSettingsStore
             cpuUsage: resourceService.cpu
             ramUsage: resourceService.ram
             gpuUsage: resourceService.gpu
