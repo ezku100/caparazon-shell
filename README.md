@@ -1,5 +1,7 @@
 # Caparazón Shell
 
+**Español** | [English](README.en.md)
+
 ![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-blue)
 ![KDE Plasma 6 · Wayland](https://img.shields.io/badge/KDE_Plasma-6_%C2%B7_Wayland-1d99f3)
 ![Quickshell 0.3+](https://img.shields.io/badge/Quickshell-0.3%2B-41cd52)
