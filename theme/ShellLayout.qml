@@ -35,13 +35,9 @@ Item {
     property string savedBarPosition: "top"
     property string savedDockPosition: "bottom"
     property real savedBarWidth: 0.88
-    property int savedDockWidth: 0
     // Ancho normal de la barra como fracción del monitor; el Modo Marea lo
     // guarda y lo restaura al salir.
     property real barWidth: 0.88
-    // Ancho vivo del dock principal (lo publica Dock.qml) para guardarlo al
-    // entrar en Modo Marea.
-    property int liveDockWidth: 0
     // Mientras true, barra y dock se repliegan antes de cambiar de borde;
     // así el salto no se ve y el cambio se siente como una transición.
     property bool mareaSwitching: false
@@ -84,8 +80,6 @@ Item {
             root.savedBarPosition = root.barPosition;
             root.savedDockPosition = root.dockPosition;
             root.savedBarWidth = root.barWidth;
-            if (root.liveDockWidth > 0)
-                root.savedDockWidth = root.liveDockWidth;
         } else {
             // Restaura las posiciones y el ancho previos a la entrada.
             root.syncing = true;
@@ -252,8 +246,7 @@ Item {
                 + ",\"mareaActive\":" + (root.mareaActive ? "true" : "false")
                 + ",\"savedBarPosition\":\"" + root.savedBarPosition + "\""
                 + ",\"savedDockPosition\":\"" + root.savedDockPosition + "\""
-                + ",\"savedBarWidth\":" + root.savedBarWidth
-                + ",\"savedDockWidth\":" + root.savedDockWidth + "}",
+                + ",\"savedBarWidth\":" + root.savedBarWidth + "}",
             root.configPath
         ];
         writer.running = true;
@@ -287,7 +280,7 @@ Item {
                 + "\"barPosition\":\"top\",\"dockPosition\":\"bottom\","
                 + "\"barWidth\":0.88,\"mareaActive\":false,"
                 + "\"savedBarPosition\":\"top\",\"savedDockPosition\":\"bottom\","
-                + "\"savedBarWidth\":0.88,\"savedDockWidth\":0}' > \"$2\"",
+                + "\"savedBarWidth\":0.88}' > \"$2\"",
             "bash",
             root.configDir,
             root.configPath
@@ -321,7 +314,6 @@ Item {
             property string savedBarPosition: "top"
             property string savedDockPosition: "bottom"
             property real savedBarWidth: 0.88
-            property int savedDockWidth: 0
         }
     }
 
@@ -349,8 +341,6 @@ Item {
             root.savedBarWidth = (typeof adapter.savedBarWidth === "number"
                 && adapter.savedBarWidth >= 0.4 && adapter.savedBarWidth <= 1.0)
                 ? adapter.savedBarWidth : 0.88;
-            root.savedDockWidth = adapter.savedDockWidth > 0
-                ? adapter.savedDockWidth : 0;
             root.savedBarPosition = root.validEdge(adapter.savedBarPosition)
                 ? adapter.savedBarPosition : root.barPosition;
             root.savedDockPosition = root.validEdge(adapter.savedDockPosition)

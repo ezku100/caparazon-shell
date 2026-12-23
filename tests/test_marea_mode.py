@@ -1,10 +1,11 @@
 """Contrato del Modo Marea: interruptor, posiciones guardadas y persistencia.
 
 El Modo Marea vive en ShellLayout: al activarlo la barra pasa arriba y el dock
-abajo sin tocar sus preferencias de posición, y guarda posiciones y anchos
-previos en display.json para restaurarlos al desactivarlo o tras reiniciar la
-shell. El interruptor sustituye a la tile "Captura" en Configs rápidas sin
-borrar la lógica de captura.
+abajo sin tocar sus preferencias de posición, y guarda posiciones y el ancho
+previo de la barra en display.json para restaurarlos al desactivarlo o tras
+reiniciar la shell. El ancho del dock no se guarda ni se fuerza: el dock lo
+deriva siempre de su contenido. El interruptor sustituye a la tile "Captura"
+en Configs rápidas sin borrar la lógica de captura.
 """
 
 from __future__ import annotations
@@ -31,7 +32,6 @@ def test_the_layout_persists_the_marea_state_and_snapshots() -> None:
         'property string savedBarPosition: "top"',
         'property string savedDockPosition: "bottom"',
         "property real savedBarWidth: 0.88",
-        "property int savedDockWidth: 0",
         "property real barWidth: 0.88",
         "property bool mareaSwitching: false",
     ):
@@ -42,12 +42,14 @@ def test_the_layout_persists_the_marea_state_and_snapshots() -> None:
         r'\"savedBarPosition\"',
         r'\"savedDockPosition\"',
         r'\"savedBarWidth\"',
-        r'\"savedDockWidth\"',
     ):
         assert key in layout
     assert "property bool mareaActive: false" in layout.split("JsonAdapter {", 1)[1]
     assert "adapter.mareaActive === true" in layout
     assert "function applyMareaSwitch()" in layout
+    # El ancho del dock es derivado (targetWidth); no se persiste ni se pisa.
+    assert "savedDockWidth" not in layout
+    assert "liveDockWidth" not in layout
 
 
 def test_the_marea_mode_forces_top_and_bottom_positions() -> None:
@@ -70,9 +72,20 @@ def test_the_marea_transition_retracts_bar_and_dock_before_switching() -> None:
     assert "property real reveal: 0" in dock
     assert "onMareaSwitchingChanged()" in dock
     assert "ShellLayout.mareaSwitching ? 0 : 1" in dock
-    assert "onMareaActiveChanged()" in dock
-    assert "dock.dockWidth = ShellLayout.savedDockWidth;" in dock
     assert "ShellLayout.effectiveBarWidth" in bar
+
+
+def test_the_dock_keeps_sizing_itself_from_its_content() -> None:
+    dock = contents(DOCK)
+
+    # Regresión: al salir de Modo Marea se forzaba dockWidth al ancho
+    # guardado, que podía quedar obsoleto y hacer que el widget de música y
+    # los iconos se salieran del dock. El dock sigue calculando targetWidth.
+    assert "savedDockWidth" not in dock
+    assert "liveDockWidth" not in dock
+    assert "dock.dockWidth =" not in dock
+    assert "readonly property int targetWidth" in dock
+    assert "dockWidth = targetWidth;" in dock
 
 
 def test_the_quick_settings_toggle_replaces_capture_without_removing_it() -> None:
@@ -112,23 +125,42 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert visualizer_path.is_file()
     assert "readonly property real minHeight: Theme.barHeight" in visualizer
     assert "Math.round(Theme.barHeight * 1.5)" in visualizer
+    assert "readonly property int waveBars: 96" in visualizer
+    assert "barCount: root.waveBars" in visualizer
     assert "MprisPlayer" in visualizer
     assert "isPlaying" in visualizer
     assert "mareaStyle: true" in visualizer
     assert "mareaMinHeight: root.minHeight" in visualizer
     assert "mareaMaxHeight: root.maxHeight" in visualizer
     assert "mareaColor: Theme.m3Surface" in visualizer
+    assert "mareaEdgeColor: Theme.m3Primary" in visualizer
 
     # El relleno nace de y=0 (borde superior) y la curva marca el borde
-    # inferior entre el mínimo y el máximo, también en silencio.
+    # inferior entre el mínimo y el máximo, también en silencio. Las olas
+    # son más estrechas (96 bandas), los niveles se realzan y el borde
+    # inferior lleva un trazo de énfasis suavizado.
     assert "property bool mareaStyle: false" in spectrum
     assert "property real mareaMinHeight: Theme.barHeight" in spectrum
     assert "property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)" in spectrum
     assert "property color mareaColor: Theme.m3Surface" in spectrum
+    assert "property color mareaEdgeColor: Theme.m3Primary" in spectrum
+    assert "property real mareaEdgeWidth: 2" in spectrum
+    assert "property real mareaGain: 1.35" in spectrum
+    assert "property real mareaGamma: 0.65" in spectrum
+    assert "readonly property list<point> mareaEdge:" in spectrum
     assert "readonly property list<point> mareaFill:" in spectrum
     assert "pts.push(Qt.point(0, 0));" in spectrum
-    assert "minH + v * (maxH - minH)" in spectrum
+    assert "minY + v * (maxY - minY)" in spectrum
+    assert "Math.pow(Math.min(1, v * root.mareaGain)," in spectrum
+    assert "SpectrumMath.smoothCurve(levels, 8)" in spectrum
     assert "fillColor: root.mareaColor" in spectrum
+    assert "fillColor: \"transparent\"" in spectrum
+    assert "strokeColor: root.mareaEdgeColor" in spectrum
+    assert "strokeWidth: root.mareaEdgeWidth" in spectrum
+    assert "capStyle: ShapePath.RoundCap" in spectrum
+    assert "joinStyle: ShapePath.RoundJoin" in spectrum
+    assert "antialiasing: true" in spectrum
+    assert "smooth: true" in spectrum
     assert "visible: root.mareaStyle" in spectrum
     assert "&& !root.mareaStyle && root.hasActivity" in spectrum
 
