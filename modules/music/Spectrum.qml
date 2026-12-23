@@ -257,6 +257,7 @@ Item {
         visible: root.mareaStyle
         antialiasing: true
         smooth: true
+        preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             fillColor: root.mareaColor
@@ -274,6 +275,7 @@ Item {
         visible: root.mareaStyle
         antialiasing: true
         smooth: true
+        preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             fillColor: "transparent"

@@ -161,6 +161,9 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "joinStyle: ShapePath.RoundJoin" in spectrum
     assert "antialiasing: true" in spectrum
     assert "smooth: true" in spectrum
+    # Las curvas se pintan con el renderizador con antialiasing: el trazo
+    # de énfasis no sale escalonado.
+    assert spectrum.count("preferredRendererType: Shape.CurveRenderer") == 2
     assert "visible: root.mareaStyle" in spectrum
     assert "&& !root.mareaStyle && root.hasActivity" in spectrum
 
@@ -173,3 +176,14 @@ def test_the_marea_visualizer_only_runs_while_the_mode_is_active() -> None:
     assert "active: bar.marea && bar.shown" in bar
     assert "MareaVisualizer {" in bar
     assert "bar.marea ? Math.round(Theme.barHeight * 1.5)" in bar
+
+
+def test_the_shared_sampler_restarts_if_it_dies_with_clients() -> None:
+    feed = contents(REPOSITORY_ROOT / "theme" / "SpectrumFeed.qml")
+
+    # Al recargar la shell, el pkill de la instancia anterior puede matar al
+    # sampler recién lanzado; si hay clientes debe relanzarse solo para que
+    # los visualizadores no se queden congelados.
+    assert "onExited:" in feed
+    assert "if (root.clients > 0 && !rearmTimer.running)" in feed
+    assert "rearmTimer.restart();" in feed

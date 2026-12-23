@@ -40,6 +40,14 @@ Item {
             Quickshell.shellPath("modules/music/spectrumfeed.py"),
             Quickshell.env("HOME") + "/.cache/caparazon"
         ]
+
+        // Si el sampler se cae mientras hay clientes (por ejemplo al
+        // cruzarse el pkill de una recarga de la shell con el proceso
+        // nuevo), se relanza solo: así los visualizadores no se congelan.
+        onExited: {
+            if (root.clients > 0 && !rearmTimer.running)
+                rearmTimer.restart();
+        }
     }
 
     // Para el sampler. El patrón con corchetes no coincide con el propio
