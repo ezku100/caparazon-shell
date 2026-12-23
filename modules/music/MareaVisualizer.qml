@@ -45,7 +45,6 @@ Item {
         mareaMaxHeight: root.maxHeight
         mareaColor: Theme.m3Surface
         mareaEdgeColor: Theme.m3Primary
-        mareaEdgeEndColor: Theme.m3Tertiary
         mareaEdgeWidth: 2
         mareaGlowWidth: 4
         mareaGlowOpacity: 0.12
