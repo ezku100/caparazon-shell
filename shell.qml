@@ -23,7 +23,7 @@ ShellRoot {
     }
 
     // Preferencias de Música compartidas por el panel, Configs y el
-    // visualizador de fondo: una sola instancia evita que se pisen al
+    // visualizador Michi: una sola instancia evita que se pisen al
     // guardar y mantiene viva la preferencia con el menú cerrado.
     MusicSettings {
         id: musicSettingsStore

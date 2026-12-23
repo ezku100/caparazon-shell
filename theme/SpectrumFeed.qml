@@ -7,7 +7,7 @@ import QtQuick
   Sampler compartido del espectro de audio.
 
   Varios componentes pueden necesitar waves.json a la vez: el modo compacto
-  de Música, las ondas de Ajustes rápidos y el visualizador de fondo. El
+  de Música, las ondas de Ajustes rápidos y el visualizador Michi. El
   sampler (modules/music/spectrumfeed.py) se arranca con el primer cliente y
   se detiene cuando se va el último, así ninguno mata el trabajo de otro.
 */
