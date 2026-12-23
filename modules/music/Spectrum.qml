@@ -324,9 +324,10 @@ Item {
         root.mareaCurve(root.mareaControlPoints())
 
     // Relleno de la ola: de la parte superior (y=-1, para no dejar rendija
-    // en el borde) hasta dentro de la propia línea (nunca por debajo de su
-    // borde exterior) y de x=-4 a w+8. Así no asoma ninguna rebaba clara
-    // entre el borde y el fondo.
+    // en el borde) hasta pasar por debajo de la línea y de su brillo, y de
+    // x=-4 a w+8. Así el trazo se apoya siempre en el relleno opaco y su
+    // antialiasing no se mezcla con el fondo claro, que dejaba píxeles
+    // blanquecinos entre el borde y el fondo.
     readonly property list<point> mareaFillPath: {
         const path = [];
         const w = root.width;
@@ -337,7 +338,7 @@ Item {
         if (!curve || curve.length < 2)
             return path;
         const lineW = Math.max(1, root.mareaEdgeWidth);
-        const underlap = Math.max(0, lineW * 0.5 - 0.35);
+        const underlap = Math.max(lineW, root.mareaGlowWidth) * 0.5 + 1;
         path.push(Qt.point(-4, -1));
         for (let i = 0; i < curve.length; ++i) {
             path.push(Qt.point(curve[i].x,
