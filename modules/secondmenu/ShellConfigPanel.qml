@@ -51,7 +51,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     interactive: contentHeight > height
 
-    // Preferencia compartida con MusicPanel y el visualizador de fondo (la
+    // Preferencia compartida con MusicPanel y el visualizador Michi (la
     // instancia vive en shell.qml).
     property var musicSettings: null
 
@@ -79,23 +79,23 @@ Flickable {
     readonly property var desktopVisualizerRows: [
         {
             key: "off",
-            label: "Quitar",
-            note: "Apaga el visualizador de fondo."
+            label: "Dormido",
+            note: "Apaga el visualizador y deja descansar al michi."
         },
         {
             key: "bars",
-            label: "Barras",
-            note: "Barras verticales desde el borde inferior."
+            label: "Bigotes",
+            note: "Barras verticales que se mueven como bigotes."
         },
         {
             key: "waves",
-            label: "Ondas",
-            note: "Onda suave rellena desde el borde inferior."
+            label: "Colita",
+            note: "Onda suave que se agita como una colita."
         },
         {
             key: "solid",
-            label: "Sólidas",
-            note: "Barras redondeadas y opacas como el modo compacto."
+            label: "Patitas",
+            note: "Barras redondeadas y opacas que crecen desde abajo."
         }
     ]
 
@@ -760,7 +760,7 @@ Flickable {
                 title: "Música"
                 subtitle: "Compacto: "
                     + root.labelFor(root.visualizerRows, root.currentVisualizer).toLowerCase()
-                    + " · Fondo: "
+                    + " · Michi: "
                     + root.labelFor(root.desktopVisualizerRows,
                         root.currentDesktopVisualizerMode).toLowerCase()
                 iconKind: "music"
@@ -841,8 +841,8 @@ Flickable {
                         }
                     }
 
-                    // Visualizador de fondo a pantalla completa. Un solo
-                    // selector de tres estados: quitarlo o elegir barras/ondas.
+                    // Visualizador Michi a pantalla completa. Un solo
+                    // selector: dormirlo o elegir bigotes, colita o patitas.
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 24
@@ -850,7 +850,7 @@ Flickable {
 
                         Text {
                             Layout.preferredWidth: 40
-                            text: "Fondo"
+                            text: "Michi"
                             color: Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 10
