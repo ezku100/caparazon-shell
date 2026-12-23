@@ -8,6 +8,7 @@ import "../../theme"
 import "../../components"
 import "../appmenu"
 import "../secondmenu"
+import "../music"
 import "BarSmartHide.js" as BarSmartHide
 
 // Caparazón — barra superior.
@@ -165,9 +166,13 @@ PanelWindow {
     implicitWidth: bar.vertical
         ? Theme.barHeight + Theme.shadowPad
         : (screen ? screen.width : 0)
+    // En Modo Marea la ventana crece hasta el alto máximo del visualizador
+    // (1.5 veces la barra) para que la onda quepa; la franja reservada a las
+    // ventanas sigue siendo sólo la barra (exclusiveZone).
     implicitHeight: bar.vertical
         ? (screen ? screen.height : 0)
-        : Theme.barHeight + Theme.shadowPad
+        : (bar.marea ? Math.round(Theme.barHeight * 1.5)
+            : Theme.barHeight + Theme.shadowPad)
     // Dinámica y oculta no reserva franja: las ventanas llegan al borde.
     exclusiveZone: bar.shown
         ? BarSmartHide.exclusiveZone(bar.anchored, Theme.barHeight)
@@ -239,6 +244,36 @@ PanelWindow {
         NumberAnimation {
             duration: bar.wantsReveal ? 460 : 220
             easing.type: Easing.OutCubic
+        }
+    }
+
+    // Modo Marea: visualizador de onda rellena como fondo de la barra. El
+    // Loader sólo existe mientras el modo está activo; al salir se desvanece
+    // durante el repliegue de la barra antes de destruirse.
+    Loader {
+        id: mareaVisualizer
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+        }
+        height: Math.round(Theme.barHeight * 1.5)
+        active: bar.marea && bar.shown
+        opacity: (bar.marea
+            && !(ShellLayout.mareaSwitching && !ShellLayout.pendingMareaActive))
+            ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.dur
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        sourceComponent: Component {
+            MareaVisualizer {
+                anchors.fill: parent
+            }
         }
     }
 

@@ -102,3 +102,42 @@ def test_the_marea_bar_spans_full_width_without_background() -> None:
     assert bar.count("opacity: bar.marea ? 0 : 1") == 2
     assert bar.count("Behavior on opacity") >= 2
     assert "bar.marea ? parent.width : parent.width - 2 * Theme.shadowPad" in bar
+
+
+def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
+    visualizer_path = REPOSITORY_ROOT / "modules" / "music" / "MareaVisualizer.qml"
+    spectrum = contents(REPOSITORY_ROOT / "modules" / "music" / "Spectrum.qml")
+    visualizer = contents(visualizer_path)
+
+    assert visualizer_path.is_file()
+    assert "readonly property real minHeight: Theme.barHeight" in visualizer
+    assert "Math.round(Theme.barHeight * 1.5)" in visualizer
+    assert "MprisPlayer" in visualizer
+    assert "isPlaying" in visualizer
+    assert "mareaStyle: true" in visualizer
+    assert "mareaMinHeight: root.minHeight" in visualizer
+    assert "mareaMaxHeight: root.maxHeight" in visualizer
+    assert "mareaColor: Theme.m3Surface" in visualizer
+
+    # El relleno nace de y=0 (borde superior) y la curva marca el borde
+    # inferior entre el mínimo y el máximo, también en silencio.
+    assert "property bool mareaStyle: false" in spectrum
+    assert "property real mareaMinHeight: Theme.barHeight" in spectrum
+    assert "property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)" in spectrum
+    assert "property color mareaColor: Theme.m3Surface" in spectrum
+    assert "readonly property list<point> mareaFill:" in spectrum
+    assert "pts.push(Qt.point(0, 0));" in spectrum
+    assert "minH + v * (maxH - minH)" in spectrum
+    assert "fillColor: root.mareaColor" in spectrum
+    assert "visible: root.mareaStyle" in spectrum
+    assert "&& !root.mareaStyle && root.hasActivity" in spectrum
+
+
+def test_the_marea_visualizer_only_runs_while_the_mode_is_active() -> None:
+    bar = contents(BAR)
+
+    assert 'import "../music"' in bar
+    assert "id: mareaVisualizer" in bar
+    assert "active: bar.marea && bar.shown" in bar
+    assert "MareaVisualizer {" in bar
+    assert "bar.marea ? Math.round(Theme.barHeight * 1.5)" in bar
