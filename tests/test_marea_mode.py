@@ -134,36 +134,60 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "mareaMaxHeight: root.maxHeight" in visualizer
     assert "mareaColor: Theme.m3Surface" in visualizer
     assert "mareaEdgeColor: Theme.m3Primary" in visualizer
+    assert "mareaEdgeEndColor: Theme.m3Tertiary" in visualizer
+    assert "mareaEdgeWidth: 1" in visualizer
+    assert "mareaGlowWidth: 3" in visualizer
+    assert "mareaGlowOpacity: 0.15" in visualizer
 
-    # El relleno nace de y=0 (borde superior) y la curva marca el borde
-    # inferior entre el mínimo y el máximo, también en silencio. Las olas
-    # son más estrechas (96 bandas), los niveles se realzan y el borde
-    # inferior lleva un trazo de énfasis suavizado.
+    # Una sola capa: el interruptor de dos capas se retiró y ya no hay
+    # Canvas (el Shape con CurveRenderer rinde mejor y no cuesta CPU).
+    assert "mareaSecondLayer" not in spectrum
+    assert "secondLayer" not in visualizer
+    assert "Canvas" not in spectrum
+
+    # Una sola figura Shape: relleno opaco con solape lateral y bajo la
+    # línea, brillo ancho tenue y línea de 1 px con degradado simple.
     assert "property bool mareaStyle: false" in spectrum
     assert "property real mareaMinHeight: Theme.barHeight" in spectrum
     assert "property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)" in spectrum
     assert "property color mareaColor: Theme.m3Surface" in spectrum
     assert "property color mareaEdgeColor: Theme.m3Primary" in spectrum
-    assert "property real mareaEdgeWidth: 2" in spectrum
-    assert "property real mareaGain: 1.35" in spectrum
-    assert "property real mareaGamma: 0.65" in spectrum
-    assert "readonly property list<point> mareaEdge:" in spectrum
-    assert "readonly property list<point> mareaFill:" in spectrum
-    assert "pts.push(Qt.point(0, 0));" in spectrum
-    assert "minY + v * (maxY - minY)" in spectrum
-    assert "Math.pow(Math.min(1, v * root.mareaGain)," in spectrum
-    assert "SpectrumMath.smoothCurve(levels, 8)" in spectrum
+    assert "property color mareaEdgeEndColor: Theme.m3Tertiary" in spectrum
+    assert "property real mareaEdgeWidth: 1" in spectrum
+    assert "property real mareaGlowWidth: 3" in spectrum
+    assert "property real mareaGlowOpacity: 0.15" in spectrum
+    assert "id: mareaShape" in spectrum
+    assert spectrum.count("preferredRendererType: Shape.CurveRenderer") == 1
+    assert spectrum.count("fillGradient: LinearGradient {") == 2
     assert "fillColor: root.mareaColor" in spectrum
-    assert "fillColor: \"transparent\"" in spectrum
-    assert "strokeColor: root.mareaEdgeColor" in spectrum
-    assert "strokeWidth: root.mareaEdgeWidth" in spectrum
-    assert "capStyle: ShapePath.RoundCap" in spectrum
-    assert "joinStyle: ShapePath.RoundJoin" in spectrum
-    assert "antialiasing: true" in spectrum
-    assert "smooth: true" in spectrum
-    # Las curvas se pintan con el renderizador con antialiasing: el trazo
-    # de énfasis no sale escalonado.
-    assert spectrum.count("preferredRendererType: Shape.CurveRenderer") == 2
+    assert 'strokeColor: "transparent"' in spectrum
+
+    # 64 puntos por curva con tres frecuencias para que no se repita. La x
+    # se redondea a píxel entero; la y queda fraccionaria para que la ola
+    # se mueva fluida a 30 fps y no salga a saltos de píxel.
+    assert "const count = 64;" in spectrum
+    assert "Math.PI * 5 * t + phase" in spectrum
+    assert "Math.PI * 8 * t - phase * 1.37 + 0.9" in spectrum
+    assert "Math.PI * 12 * t + phase * 0.71 + 1.7" in spectrum
+    assert "const x = Math.round(-4 + (w + 8) * t);" in spectrum
+    assert "pts.push(Qt.point(-4, -1));" in spectrum
+    assert "root.mareaY(t, phase) + 1" in spectrum
+
+    # El relleno se traslapa bajo la línea y 4 px a cada lado; la banda del
+    # borde se pinta con degradado. Sin blur, MultiEffect ni sombras.
+    assert "function mareaBand(width)" in spectrum
+    assert "const half = width * 0.5;" in spectrum
+    for forbidden in ("MultiEffect", "DropShadow", "layer.enabled", "blur"):
+        assert forbidden not in spectrum
+
+    # Graves suben la amplitud; agudos aceleran la fase, con suavizado.
+    assert "property real mareaPhase: 0" in spectrum
+    assert "property real mareaBass: 0" in spectrum
+    assert "property real mareaTreble: 0" in spectrum
+    assert "function tickMarea()" in spectrum
+    assert "root.mareaBass +=" in spectrum
+    assert "root.mareaTreble +=" in spectrum
+    assert "const speed = 0.85 + root.mareaTreble * 1.85;" in spectrum
     assert "visible: root.mareaStyle" in spectrum
     assert "&& !root.mareaStyle && root.hasActivity" in spectrum
 

@@ -52,21 +52,24 @@ Item {
     // arriba desde el borde inferior sin redondeo visible en la base.
     property bool solidStyle: false
 
-    // Modo Marea: silueta rellena anclada al borde superior y creciendo
-    // hacia abajo. Nunca baja del alto mínimo (ni en silencio) ni pasa del
-    // máximo; el color es el fondo del estilo activo y el borde inferior
-    // lleva el color de énfasis para que la silueta no se pierda.
+    // Modo Marea: una ola rellena anclada al borde superior y creciendo
+    // hacia abajo. Se dibuja en una sola figura Shape (un paso de render),
+    // con 64 puntos y trazo de 1 px. El relleno se traslapa bajo el borde y
+    // a los lados para que no asomen rendijas.
     property bool mareaStyle: false
     property real mareaMinHeight: Theme.barHeight
     property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)
     property color mareaColor: Theme.m3Surface
     property color mareaEdgeColor: Theme.m3Primary
-    property real mareaEdgeWidth: 2
-    // Realce de los niveles: la música suele llegar baja y la onda apenas
-    // se percibía. Se gana algo de amplitud y se empujan los niveles medios
-    // sin recortar los picos.
-    property real mareaGain: 1.35
-    property real mareaGamma: 0.65
+    property color mareaEdgeEndColor: Theme.m3Tertiary
+    property real mareaEdgeWidth: 1
+    property real mareaGlowWidth: 3
+    property real mareaGlowOpacity: 0.15
+    // Fase y energía suavizadas que animan la ola (las actualiza el timer).
+    property real mareaPhase: 0
+    property real mareaBass: 0
+    property real mareaTreble: 0
+    property double mareaLastTick: 0
 
     // Niveles suavizados del último frame, de 0 a 1. Es `list<real>` y no
     // `property var` por el mismo motivo que la lista de bytes: guardado en
@@ -133,9 +136,13 @@ Item {
         running: root.active
         interval: 33
         repeat: true
-        onTriggered: root.levels = SpectrumMath.nextLevels(
-            wavesAdapter.spec, root.levels, root.playing,
-            root.barCount, SpectrumMath.ATTACK, SpectrumMath.RELEASE)
+        onTriggered: {
+            root.levels = SpectrumMath.nextLevels(
+                wavesAdapter.spec, root.levels, root.playing,
+                root.barCount, SpectrumMath.ATTACK, SpectrumMath.RELEASE)
+            if (root.mareaStyle)
+                root.tickMarea()
+        }
     }
 
     // Niveles que se pintan como barras: con detailBars se interpolan los
@@ -195,62 +202,143 @@ Item {
     }
 
 
-    // Curva del Modo Marea: el borde inferior de la silueta, entre el alto
-    // mínimo (la barra) y el máximo (1.5 veces la barra). Se muestrea con
-    // más puntos y bandas más estrechas para que las olas no sean tan
-    // anchas y el borde salga fino. En silencio queda una banda plana del
-    // alto mínimo, así la barra siempre tiene relleno detrás.
-    readonly property list<point> mareaEdge: {
+    // Energía suavizada de los graves: sube la amplitud de la ola.
+    readonly property real mareaPulse: Math.min(1,
+        Math.pow(Math.max(0, root.mareaBass), 0.62) * 1.25)
+
+    // Un tick de Marea: calcula la energía de graves (extremo grave del
+    // espectro) y agudos (extremo agudo), las suaviza y avanza la fase.
+    // Los graves suben la amplitud; los agudos aceleran el movimiento.
+    function tickMarea() {
+        const now = Date.now();
+        const dt = root.mareaLastTick > 0
+            ? Math.min(0.1, Math.max(0.008, (now - root.mareaLastTick) / 1000))
+            : 0.033;
+        root.mareaLastTick = now;
+
+        let bassSum = 0;
+        let bassCount = 0;
+        let trebleSum = 0;
+        let trebleCount = 0;
+        const levels = root.levels;
+        const n = levels.length;
+        if (n > 0) {
+            const bassEnd = Math.max(1, Math.floor(n * 0.22));
+            for (let i = 0; i < bassEnd; ++i) {
+                bassSum += Number(levels[i]) || 0;
+                bassCount += 1;
+            }
+            const trebleStart = Math.max(bassEnd, Math.floor(n * 0.62));
+            for (let i = trebleStart; i < n; ++i) {
+                trebleSum += Number(levels[i]) || 0;
+                trebleCount += 1;
+            }
+        }
+        const bassTarget = bassCount > 0
+            ? Math.min(1, (bassSum / bassCount) * 2.4) : 0;
+        const trebleTarget = trebleCount > 0
+            ? Math.min(1, (trebleSum / trebleCount) * 3.2) : 0;
+        root.mareaBass += (bassTarget - root.mareaBass)
+            * (bassTarget > root.mareaBass ? 0.30 : 0.06);
+        root.mareaTreble += (trebleTarget - root.mareaTreble)
+            * (trebleTarget > root.mareaTreble ? 0.26 : 0.05);
+
+        // En silencio (agudos a cero) la deriva sigue siendo lenta pero
+        // perceptible; los agudos aceleran el avance.
+        const speed = 0.85 + root.mareaTreble * 1.85;
+        root.mareaPhase += dt * speed;
+    }
+
+    // Altura de la onda en t (0..1 a lo ancho, con 4 px de margen a cada
+    // lado). Tres frecuencias distintas evitan que el patrón se repita.
+    // La x se redondea a píxel entero; la y queda fraccionaria para que el
+    // movimiento a 30 fps no salte de píxel en píxel.
+    function mareaY(t, phase) {
+        const h = root.height;
+        const lineW = Math.max(1, root.mareaEdgeWidth);
+        const minH = Math.max(0, Math.min(h, Math.round(root.mareaMinHeight)));
+        const maxH = Math.max(minH,
+            Math.min(h, Math.round(root.mareaMaxHeight)));
+        const topY = minH;
+        const bottomY = Math.max(topY, maxH - lineW * 0.5);
+        const midY = (topY + bottomY) * 0.5;
+        const amp = (bottomY - topY) * 0.5 * (0.5 + 0.5 * root.mareaPulse);
+        const wave =
+            0.46 * Math.sin(2 * Math.PI * 5 * t + phase)
+            + 0.32 * Math.sin(2 * Math.PI * 8 * t - phase * 1.37 + 0.9)
+            + 0.22 * Math.sin(2 * Math.PI * 12 * t + phase * 0.71 + 1.7);
+        const norm = Math.max(-1, Math.min(1, wave * 1.22));
+        return Math.max(topY, Math.min(bottomY, midY + norm * amp));
+    }
+
+    // Relleno de la ola: de la parte superior (y=-1, para no dejar rendija
+    // en el borde) hasta 1 px por debajo de la línea, y de x=-4 a w+8.
+    // Así el relleno opaco queda debajo del trazo y tapa el antialiasing.
+    readonly property list<point> mareaFillPath: {
         const pts = [];
         const w = root.width;
-        if (!root.mareaStyle || w <= 0)
+        const h = root.height;
+        if (!root.mareaStyle || w <= 0 || h <= 0)
             return pts;
-        const count = Math.max(2, root.barCount);
-        const levels = [];
+        const phase = root.mareaPhase;
+        const count = 64;
+        pts.push(Qt.point(-4, -1));
+        let lastX = -4;
         for (let i = 0; i < count; ++i) {
-            let v = i < root.levels.length ? Number(root.levels[i]) : 0;
-            if (!isFinite(v))
-                v = 0;
-            v = Math.max(0, Math.min(1, v));
-            v = Math.min(1, Math.pow(Math.min(1, v * root.mareaGain),
-                root.mareaGamma));
-            levels.push(v);
+            const t = i / (count - 1);
+            const x = Math.round(-4 + (w + 8) * t);
+            const y = Math.min(h, root.mareaY(t, phase) + 1);
+            pts.push(Qt.point(x, y));
+            lastX = x;
         }
-        const curve = SpectrumMath.smoothCurve(levels, 8);
-        if (curve.length < 2)
-            return pts;
-        const edgeHalf = Math.max(0, root.mareaEdgeWidth) * 0.5;
-        const minH = Math.max(0, root.mareaMinHeight);
-        const maxH = Math.max(minH, root.mareaMaxHeight);
-        const minY = Math.min(maxH - edgeHalf,
-            Math.max(edgeHalf, minH));
-        const maxY = Math.max(minY, maxH - edgeHalf);
-        for (let i = 0; i < curve.length; ++i) {
-            const v = Math.max(0, Math.min(1, curve[i]));
-            const x = (i * w) / (curve.length - 1);
-            pts.push(Qt.point(x, minY + v * (maxY - minY)));
-        }
+        pts.push(Qt.point(lastX, -1));
         return pts;
     }
 
-    // Relleno del Modo Marea: cierra la curva por el borde superior (y=0).
-    readonly property list<point> mareaFill: {
+    // Banda cerrada alrededor de la curva, de `width` px de grosor. Se
+    // pinta como relleno con degradado porque ShapePath no acepta
+    // degradados en el trazo.
+    function mareaBand(width) {
         const pts = [];
         const w = root.width;
-        const curve = root.mareaEdge;
-        if (!root.mareaStyle || w <= 0 || curve.length < 2)
+        const h = root.height;
+        if (!root.mareaStyle || w <= 0 || h <= 0)
             return pts;
-        pts.push(Qt.point(0, 0));
-        for (let i = 0; i < curve.length; ++i)
-            pts.push(curve[i]);
-        pts.push(Qt.point(w, 0));
-        pts.push(Qt.point(0, 0));
+        const phase = root.mareaPhase;
+        const count = 64;
+        const half = width * 0.5;
+        const xs = [];
+        const ys = [];
+        for (let i = 0; i < count; ++i) {
+            const t = i / (count - 1);
+            xs.push(-4 + (w + 8) * t);
+            ys.push(root.mareaY(t, phase));
+        }
+        const nx = [];
+        const ny = [];
+        for (let i = 0; i < count; ++i) {
+            const a = Math.max(0, i - 1);
+            const b = Math.min(count - 1, i + 1);
+            const dx = xs[b] - xs[a];
+            const dy = ys[b] - ys[a];
+            const len = Math.sqrt(dx * dx + dy * dy) || 1;
+            nx.push(-dy / len);
+            ny.push(dx / len);
+        }
+        for (let i = 0; i < count; ++i)
+            pts.push(Qt.point(xs[i] + nx[i] * half, ys[i] + ny[i] * half));
+        for (let i = count - 1; i >= 0; --i)
+            pts.push(Qt.point(xs[i] - nx[i] * half, ys[i] - ny[i] * half));
         return pts;
     }
 
-    // ── Modo Marea ────────────────────────────────────────────────────
-    // Relleno y borde en Shapes separados: el relleno queda debajo y el
-    // trazo de énfasis encima, sin que la marea lo tape.
+    readonly property list<point> mareaEdgePath:
+        root.mareaBand(Math.max(1, root.mareaEdgeWidth))
+    readonly property list<point> mareaGlowPath:
+        root.mareaBand(Math.max(root.mareaEdgeWidth, root.mareaGlowWidth))
+
+    // Una sola figura: relleno opaco, brillo ancho y línea fina encima.
+    // CurveRenderer da antialiasing real por fragmento (sin escalones).
     Shape {
         id: mareaShape
         anchors.fill: parent
@@ -264,28 +352,57 @@ Item {
             strokeColor: "transparent"
 
             PathPolyline {
-                path: root.mareaFill
+                path: root.mareaFillPath
             }
         }
-    }
-
-    Shape {
-        id: mareaEdgeShape
-        anchors.fill: parent
-        visible: root.mareaStyle
-        antialiasing: true
-        smooth: true
-        preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             fillColor: "transparent"
-            strokeColor: root.mareaEdgeColor
-            strokeWidth: root.mareaEdgeWidth
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
+            strokeColor: "transparent"
+            fillGradient: LinearGradient {
+                x1: 0
+                y1: 0
+                x2: root.width
+                y2: 0
+                GradientStop {
+                    position: 0
+                    color: Qt.rgba(root.mareaEdgeColor.r,
+                        root.mareaEdgeColor.g, root.mareaEdgeColor.b,
+                        root.mareaEdgeColor.a * root.mareaGlowOpacity)
+                }
+                GradientStop {
+                    position: 1
+                    color: Qt.rgba(root.mareaEdgeEndColor.r,
+                        root.mareaEdgeEndColor.g, root.mareaEdgeEndColor.b,
+                        root.mareaEdgeEndColor.a * root.mareaGlowOpacity)
+                }
+            }
 
             PathPolyline {
-                path: root.mareaEdge
+                path: root.mareaGlowPath
+            }
+        }
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: "transparent"
+            fillGradient: LinearGradient {
+                x1: 0
+                y1: 0
+                x2: root.width
+                y2: 0
+                GradientStop {
+                    position: 0
+                    color: root.mareaEdgeColor
+                }
+                GradientStop {
+                    position: 1
+                    color: root.mareaEdgeEndColor
+                }
+            }
+
+            PathPolyline {
+                path: root.mareaEdgePath
             }
         }
     }
