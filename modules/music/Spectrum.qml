@@ -52,6 +52,14 @@ Item {
     // arriba desde el borde inferior sin redondeo visible en la base.
     property bool solidStyle: false
 
+    // Modo Marea: silueta rellena anclada al borde superior y creciendo
+    // hacia abajo. Nunca baja del alto mínimo (ni en silencio) ni pasa del
+    // máximo; el color es el fondo del estilo activo.
+    property bool mareaStyle: false
+    property real mareaMinHeight: Theme.barHeight
+    property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)
+    property color mareaColor: Theme.m3Surface
+
     // Niveles suavizados del último frame, de 0 a 1. Es `list<real>` y no
     // `property var` por el mismo motivo que la lista de bytes: guardado en
     // una `var`, QML lo devuelve como QVariant y su conversión a JavaScript
@@ -179,6 +187,50 @@ Item {
     }
 
 
+    // Silueta rellena del Modo Marea: el borde superior queda pegado a y=0
+    // y la curva marca el borde inferior, entre el alto mínimo (la barra) y
+    // el máximo (1.5 veces la barra). En silencio queda una banda plana del
+    // alto mínimo, así la barra siempre tiene relleno detrás.
+    readonly property list<point> mareaFill: {
+        const pts = [];
+        const w = root.width;
+        if (!root.mareaStyle || w <= 0)
+            return pts;
+        const count = Math.max(2, root.barCount);
+        const levels = [];
+        for (let i = 0; i < count; ++i)
+            levels.push(Math.max(0, Math.min(1,
+                i < root.levels.length ? root.levels[i] : 0)));
+        const curve = SpectrumMath.smoothCurve(levels, 6);
+        const minH = Math.max(0, root.mareaMinHeight);
+        const maxH = Math.max(minH, root.mareaMaxHeight);
+        pts.push(Qt.point(0, 0));
+        for (let i = 0; i < curve.length; ++i) {
+            const v = Math.max(0, Math.min(1, curve[i]));
+            const x = curve.length > 1 ? (i * w) / (curve.length - 1) : 0;
+            pts.push(Qt.point(x, minH + v * (maxH - minH)));
+        }
+        pts.push(Qt.point(w, 0));
+        pts.push(Qt.point(0, 0));
+        return pts;
+    }
+
+    // ── Modo Marea ────────────────────────────────────────────────────
+    Shape {
+        id: mareaShape
+        anchors.fill: parent
+        visible: root.mareaStyle
+
+        ShapePath {
+            fillColor: root.mareaColor
+            strokeColor: "transparent"
+
+            PathPolyline {
+                path: root.mareaFill
+            }
+        }
+    }
+
     // ── Modo onda ─────────────────────────────────────────────────────
     // Relleno y trazo van en Shapes separados, no en dos ShapePath del
     // mismo Shape: ahí el orden de dibujado no es el que se declara y el
@@ -230,7 +282,7 @@ Item {
         anchors.rightMargin: root.barInset
         spacing: root.barSpacing
         visible: !root.waveStyle && !root.symmetric && !root.solidStyle
-            && root.hasActivity
+            && !root.mareaStyle && root.hasActivity
 
         Repeater {
             model: root.rowBars
