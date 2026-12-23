@@ -2618,10 +2618,11 @@ Item {
                             Layout.fillHeight: true
                             Layout.minimumHeight: 56
                             iconSource: IconResolver.firstOf([
-                                "applets-screenshooter", "camera-photo"
+                                "audio-waveform", "waveform", "audio-x-generic"
                             ])
-                            title: "Captura"
-                            onActivated: root.takeScreenshot()
+                            title: "Modo Marea"
+                            active: ShellLayout.mareaOn
+                            onActivated: ShellLayout.toggleMarea()
                         }
 
                         QuickMiniTile {

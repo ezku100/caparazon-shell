@@ -91,8 +91,9 @@ PanelWindow {
     }
 
     // Barra FLOTANTE: no abarca todo el ancho. Márgenes laterales simétricos
-    // => queda centrada y pegada al borde elegido (de ahí "nace").
-    readonly property int sideMargin: Math.round(((screen ? screen.width : 1920) * (1 - Theme.barWidthFrac)) / 2)
+    // => queda centrada y pegada al borde elegido (de ahí "nace"). El ancho
+    // lo da ShellLayout.barWidth (0.88 normal; el Modo Marea lo ajusta).
+    readonly property int sideMargin: Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.barWidth)) / 2)
 
     // Aire de los extremos en la barra horizontal: el labio del trazo deja
     // la pared visible radiusTop px dentro del frame y el aire de la sombra
@@ -120,6 +121,7 @@ PanelWindow {
         BarSmartHide.stateFor(bar.anchored, bar.pointerOnBar)
     readonly property bool wantsReveal:
         bar.shown && (bar.anchored || bar.smartState === "revealed")
+            && !ShellLayout.mareaSwitching
 
     readonly property bool atBottom: bar.position === "bottom"
     readonly property bool atLeft: bar.position === "left"
