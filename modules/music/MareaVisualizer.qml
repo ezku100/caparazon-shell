@@ -46,8 +46,8 @@ Item {
         mareaColor: Theme.m3Surface
         mareaEdgeColor: Theme.m3Primary
         mareaEdgeEndColor: Theme.m3Tertiary
-        mareaEdgeWidth: 1
-        mareaGlowWidth: 3
-        mareaGlowOpacity: 0.15
+        mareaEdgeWidth: 2
+        mareaGlowWidth: 4
+        mareaGlowOpacity: 0.12
     }
 }

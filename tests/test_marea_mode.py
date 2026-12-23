@@ -135,9 +135,9 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "mareaColor: Theme.m3Surface" in visualizer
     assert "mareaEdgeColor: Theme.m3Primary" in visualizer
     assert "mareaEdgeEndColor: Theme.m3Tertiary" in visualizer
-    assert "mareaEdgeWidth: 1" in visualizer
-    assert "mareaGlowWidth: 3" in visualizer
-    assert "mareaGlowOpacity: 0.15" in visualizer
+    assert "mareaEdgeWidth: 2" in visualizer
+    assert "mareaGlowWidth: 4" in visualizer
+    assert "mareaGlowOpacity: 0.12" in visualizer
 
     # Una sola capa: el interruptor de dos capas se retiró y ya no hay
     # Canvas (el Shape con CurveRenderer rinde mejor y no cuesta CPU).
@@ -153,30 +153,37 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "property color mareaColor: Theme.m3Surface" in spectrum
     assert "property color mareaEdgeColor: Theme.m3Primary" in spectrum
     assert "property color mareaEdgeEndColor: Theme.m3Tertiary" in spectrum
-    assert "property real mareaEdgeWidth: 1" in spectrum
-    assert "property real mareaGlowWidth: 3" in spectrum
-    assert "property real mareaGlowOpacity: 0.15" in spectrum
+    assert "property real mareaEdgeWidth: 2" in spectrum
+    assert "property real mareaGlowWidth: 4" in spectrum
+    assert "property real mareaGlowOpacity: 0.12" in spectrum
     assert "id: mareaShape" in spectrum
     assert spectrum.count("preferredRendererType: Shape.CurveRenderer") == 1
     assert spectrum.count("fillGradient: LinearGradient {") == 2
     assert "fillColor: root.mareaColor" in spectrum
     assert 'strokeColor: "transparent"' in spectrum
 
-    # 64 puntos por curva con tres frecuencias para que no se repita. La x
-    # se redondea a píxel entero; la y queda fraccionaria para que la ola
-    # se mueva fluida a 30 fps y no salga a saltos de píxel.
-    assert "const count = 64;" in spectrum
+    # 64 puntos de control con tres frecuencias para que no se repita. La
+    # curva se suaviza con Catmull-Rom (3 tramos por segmento) para que no
+    # se vean esquinas de polilínea; la x se redondea a píxel entero y la y
+    # queda fraccionaria para que la ola se mueva fluida a 30 fps.
+    assert "function mareaControlPoints()" in spectrum
+    assert "for (let i = 0; i < 64; ++i)" in spectrum
     assert "Math.PI * 5 * t + phase" in spectrum
     assert "Math.PI * 8 * t - phase * 1.37 + 0.9" in spectrum
     assert "Math.PI * 12 * t + phase * 0.71 + 1.7" in spectrum
-    assert "const x = Math.round(-4 + (w + 8) * t);" in spectrum
-    assert "pts.push(Qt.point(-4, -1));" in spectrum
-    assert "root.mareaY(t, phase) + 1" in spectrum
+    assert "Math.round(-4 + (w + 8) * t)" in spectrum
+    assert "function mareaCurve(pts)" in spectrum
+    assert "const steps = 3;" in spectrum
+    assert "path.push(Qt.point(-4, -1));" in spectrum
 
-    # El relleno se traslapa bajo la línea y 4 px a cada lado; la banda del
-    # borde se pinta con degradado. Sin blur, MultiEffect ni sombras.
+    # El relleno se traslapa 4 px a cada lado y termina por dentro de la
+    # línea (nunca por debajo de su borde exterior), así no asoma rebaba
+    # clara entre el borde y el fondo. La banda del borde se pinta con
+    # degradado. Sin blur, MultiEffect ni sombras.
     assert "function mareaBand(width)" in spectrum
     assert "const half = width * 0.5;" in spectrum
+    assert "const underlap = Math.max(0, lineW * 0.5 - 0.35);" in spectrum
+    assert "curve[i].y + underlap" in spectrum
     for forbidden in ("MultiEffect", "DropShadow", "layer.enabled", "blur"):
         assert forbidden not in spectrum
 
