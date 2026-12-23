@@ -25,6 +25,81 @@ Item {
     // Barra anclada (siempre visible y reservando franja) o dinámica
     // (oculta hasta que el ratón toca el borde), como el dock.
     property bool barAnchored: true
+
+    // ── Modo Marea ───────────────────────────────────────────────────────
+    // Barra arriba a todo el ancho, dock abajo y el visualizador Marea como
+    // fondo de la barra. Guarda las posiciones y anchos previos para
+    // restaurarlos al desactivarlo; todo se persiste en display.json para
+    // que sobreviva a un reinicio de la shell.
+    property bool mareaActive: false
+    property string savedBarPosition: "top"
+    property string savedDockPosition: "bottom"
+    property real savedBarWidth: 0.88
+    property int savedDockWidth: 0
+    // Ancho normal de la barra como fracción del monitor; el Modo Marea lo
+    // guarda y lo restaura al salir.
+    property real barWidth: 0.88
+    // Ancho vivo del dock principal (lo publica Dock.qml) para guardarlo al
+    // entrar en Modo Marea.
+    property int liveDockWidth: 0
+    // Mientras true, barra y dock se repliegan antes de cambiar de borde;
+    // así el salto no se ve y el cambio se siente como una transición.
+    property bool mareaSwitching: false
+    property bool pendingMareaActive: false
+
+    // Posiciones efectivas que consumen Bar.qml y Dock.qml.
+    readonly property string effectiveBarPosition:
+        root.mareaActive ? "top" : root.barPosition
+    readonly property string effectiveDockPosition:
+        root.mareaActive ? "bottom" : root.dockPosition
+    // Estado visible del interruptor: refleja el destino durante la
+    // transición para que el chip responda al instante.
+    readonly property bool mareaOn: root.mareaSwitching
+        ? root.pendingMareaActive : root.mareaActive
+
+    function validEdge(value) {
+        return value === "top" || value === "bottom"
+            || value === "left" || value === "right";
+    }
+
+    function setMareaActive(value) {
+        const target = value === true;
+        if (target === root.mareaOn)
+            return;
+        root.pendingMareaActive = target;
+        root.mareaSwitching = true;
+        mareaApply.restart();
+    }
+
+    function toggleMarea() {
+        root.setMareaActive(!root.mareaOn);
+    }
+
+    function applyMareaSwitch() {
+        if (root.pendingMareaActive) {
+            root.savedBarPosition = root.barPosition;
+            root.savedDockPosition = root.dockPosition;
+            root.savedBarWidth = root.barWidth;
+            if (root.liveDockWidth > 0)
+                root.savedDockWidth = root.liveDockWidth;
+        } else {
+            // Restaura las posiciones y el ancho previos a la entrada.
+            root.syncing = true;
+            root.barPosition = root.savedBarPosition;
+            root.dockPosition = root.savedDockPosition;
+            root.syncing = false;
+            root.barWidth = root.savedBarWidth;
+        }
+        root.mareaActive = root.pendingMareaActive;
+        root.mareaSwitching = false;
+    }
+
+    Timer {
+        id: mareaApply
+        interval: 240
+        repeat: false
+        onTriggered: root.applyMareaSwitch()
+    }
     property bool loaded: false
     property bool syncing: false
 
@@ -152,6 +227,8 @@ Item {
     onBarPositionChanged: if (!root.syncing) root.save()
     onBarAnchoredChanged: if (!root.syncing) root.save()
     onDockPositionChanged: if (!root.syncing) root.save()
+    onBarWidthChanged: if (!root.syncing) root.save()
+    onMareaActiveChanged: if (!root.syncing) root.save()
 
     function save() {
         if (!root.loaded)
@@ -166,7 +243,13 @@ Item {
                 + ",\"dockSecondary\":" + (root.dockOnSecondary ? "true" : "false")
                 + ",\"barPosition\":\"" + root.barPosition + "\""
                 + ",\"dockPosition\":\"" + root.dockPosition + "\""
-                + ",\"barAnchored\":" + (root.barAnchored ? "true" : "false") + "}",
+                + ",\"barAnchored\":" + (root.barAnchored ? "true" : "false")
+                + ",\"barWidth\":" + root.barWidth
+                + ",\"mareaActive\":" + (root.mareaActive ? "true" : "false")
+                + ",\"savedBarPosition\":\"" + root.savedBarPosition + "\""
+                + ",\"savedDockPosition\":\"" + root.savedDockPosition + "\""
+                + ",\"savedBarWidth\":" + root.savedBarWidth
+                + ",\"savedDockWidth\":" + root.savedDockWidth + "}",
             root.configPath
         ];
         writer.running = true;
@@ -197,7 +280,10 @@ Item {
             "mkdir -p \"$1\"; [ -f \"$2\" ] || "
                 + "printf '%s\\n' '{\"barPrimary\":true,\"barSecondary\":true,"
                 + "\"dockPrimary\":true,\"dockSecondary\":true,"
-                + "\"barPosition\":\"top\",\"dockPosition\":\"bottom\"}' > \"$2\"",
+                + "\"barPosition\":\"top\",\"dockPosition\":\"bottom\","
+                + "\"barWidth\":0.88,\"mareaActive\":false,"
+                + "\"savedBarPosition\":\"top\",\"savedDockPosition\":\"bottom\","
+                + "\"savedBarWidth\":0.88,\"savedDockWidth\":0}' > \"$2\"",
             "bash",
             root.configDir,
             root.configPath
@@ -226,6 +312,12 @@ Item {
             property string dockPosition: "bottom"
             // false = barra dinámica (se oculta y sale al borde).
             property bool barAnchored: true
+            property real barWidth: 0.88
+            property bool mareaActive: false
+            property string savedBarPosition: "top"
+            property string savedDockPosition: "bottom"
+            property real savedBarWidth: 0.88
+            property int savedDockWidth: 0
         }
     }
 
@@ -247,6 +339,20 @@ Item {
             root.dockPosition = ["top", "left", "right"].indexOf(adapter.dockPosition) >= 0
                 ? adapter.dockPosition : "bottom";
             root.barAnchored = adapter.barAnchored !== false;
+            root.barWidth = (typeof adapter.barWidth === "number"
+                && adapter.barWidth >= 0.4 && adapter.barWidth <= 1.0)
+                ? adapter.barWidth : 0.88;
+            root.savedBarWidth = (typeof adapter.savedBarWidth === "number"
+                && adapter.savedBarWidth >= 0.4 && adapter.savedBarWidth <= 1.0)
+                ? adapter.savedBarWidth : 0.88;
+            root.savedDockWidth = adapter.savedDockWidth > 0
+                ? adapter.savedDockWidth : 0;
+            root.savedBarPosition = root.validEdge(adapter.savedBarPosition)
+                ? adapter.savedBarPosition : root.barPosition;
+            root.savedDockPosition = root.validEdge(adapter.savedDockPosition)
+                ? adapter.savedDockPosition : root.dockPosition;
+            root.mareaActive = adapter.mareaActive === true;
+            root.pendingMareaActive = root.mareaActive;
             root.syncing = false;
             root.loaded = true;
         }
