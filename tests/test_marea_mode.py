@@ -193,10 +193,12 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "const steps = 3;" in spectrum
     assert "path.push(Qt.point(-4, -1));" in spectrum
 
-    # El relleno se traslapa 4 px a cada lado y termina por dentro de la
-    # línea (nunca por debajo de su borde exterior), así no asoma rebaba
-    # clara entre el borde y el fondo. Sin blur, MultiEffect ni sombras.
-    assert "const underlap = Math.max(0, lineW * 0.5 - 0.35);" in spectrum
+    # El relleno se traslapa 4 px a cada lado y pasa por debajo de la línea
+    # y de su brillo: el trazo se apoya en el relleno opaco y su
+    # antialiasing no se mezcla con el fondo claro (eso dejaba píxeles
+    # blanquecinos entre el borde y el fondo). Sin blur, MultiEffect ni
+    # sombras.
+    assert "const underlap = Math.max(lineW, root.mareaGlowWidth) * 0.5 + 1;" in spectrum
     assert "curve[i].y + underlap" in spectrum
     assert "path.push(Qt.point(-4, -1));" in spectrum
     for forbidden in ("MultiEffect", "DropShadow", "layer.enabled", "blur"):
