@@ -18,8 +18,8 @@ Item {
 
     readonly property real minHeight: Theme.barHeight
     readonly property real maxHeight: Math.round(Theme.barHeight * 1.5)
-    // Más bandas que el espectro compacto (32): olas más estrechas y
-    // frecuentes a lo ancho de toda la pantalla.
+    // Bandas del espectro que alimentan la energía de graves/agudos de la
+    // ola (el dibujo de Marea usa su propia curva de 64 puntos).
     readonly property int waveBars: 96
 
     readonly property list<MprisPlayer> players: Mpris.players
@@ -45,5 +45,9 @@ Item {
         mareaMaxHeight: root.maxHeight
         mareaColor: Theme.m3Surface
         mareaEdgeColor: Theme.m3Primary
+        mareaEdgeEndColor: Theme.m3Tertiary
+        mareaEdgeWidth: 1
+        mareaGlowWidth: 3
+        mareaGlowOpacity: 0.15
     }
 }
