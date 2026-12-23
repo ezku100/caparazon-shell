@@ -47,11 +47,15 @@ Item {
     property bool mareaSwitching: false
     property bool pendingMareaActive: false
 
-    // Posiciones efectivas que consumen Bar.qml y Dock.qml.
+    // Posiciones y ancho efectivos que consumen Bar.qml y Dock.qml.
     readonly property string effectiveBarPosition:
         root.mareaActive ? "top" : root.barPosition
     readonly property string effectiveDockPosition:
         root.mareaActive ? "bottom" : root.dockPosition
+    // En Modo Marea la barra ocupa todo el ancho del monitor; al salir
+    // vuelve a su fracción guardada.
+    readonly property real effectiveBarWidth:
+        root.mareaActive ? 1.0 : root.barWidth
     // Estado visible del interruptor: refleja el destino durante la
     // transición para que el chip responda al instante.
     readonly property bool mareaOn: root.mareaSwitching

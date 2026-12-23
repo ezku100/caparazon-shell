@@ -92,8 +92,11 @@ PanelWindow {
 
     // Barra FLOTANTE: no abarca todo el ancho. Márgenes laterales simétricos
     // => queda centrada y pegada al borde elegido (de ahí "nace"). El ancho
-    // lo da ShellLayout.barWidth (0.88 normal; el Modo Marea lo ajusta).
-    readonly property int sideMargin: Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.barWidth)) / 2)
+    // lo da ShellLayout.effectiveBarWidth (0.88 normal; 1.0 en Modo Marea).
+    readonly property int sideMargin: Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
+    // Modo Marea: barra a todo el ancho y fondo transparente para que se vea
+    // el visualizador que va detrás.
+    readonly property bool marea: ShellLayout.mareaActive
 
     // Aire de los extremos en la barra horizontal: el labio del trazo deja
     // la pared visible radiusTop px dentro del frame y el aire de la sombra
@@ -145,8 +148,12 @@ PanelWindow {
     margins {
         top: 0
         bottom: 0
-        left: bar.atLeft ? 0 : bar.sideMargin - Theme.shadowPad
-        right: bar.atRight ? 0 : bar.sideMargin - Theme.shadowPad
+        left: bar.vertical
+            ? (bar.atLeft ? 0 : bar.sideMargin - Theme.shadowPad)
+            : (bar.marea ? 0 : bar.sideMargin - Theme.shadowPad)
+        right: bar.vertical
+            ? (bar.atRight ? 0 : bar.sideMargin - Theme.shadowPad)
+            : (bar.marea ? 0 : bar.sideMargin - Theme.shadowPad)
     }
 
     // Acabado SÓLIDO tipo Material 3 (sin blur ni borde): superficie opaca.
@@ -395,6 +402,15 @@ PanelWindow {
             y: glass.y
             width: glass.width
             height: glass.height
+            // En Modo Marea no hay superficie ni sombra: el fondo se funde.
+            opacity: bar.marea ? 0 : 1
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.dur
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             blurMax: 32
             shadowEnabled: true
@@ -423,10 +439,23 @@ PanelWindow {
             // Horizontal: ocupa el ancho y deja el aire de la sombra a los
             // lados. Vertical: ocupa el alto completo y deja ese aire hacia
             // dentro de la pantalla.
-            x: bar.vertical ? (bar.atLeft ? 0 : parent.width - width) : Theme.shadowPad
+            x: bar.vertical
+                ? (bar.atLeft ? 0 : parent.width - width)
+                : (bar.marea ? 0 : Theme.shadowPad)
             y: bar.vertical ? 0 : (bar.atBottom ? parent.height - height : 0)
-            width: bar.vertical ? Theme.barHeight : parent.width - 2 * Theme.shadowPad
+            width: bar.vertical
+                ? Theme.barHeight
+                : (bar.marea ? parent.width : parent.width - 2 * Theme.shadowPad)
             height: bar.vertical ? parent.height : Theme.barHeight
+            // El fondo de la barra desaparece en Modo Marea con fundido.
+            opacity: bar.marea ? 0 : 1
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.dur
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             // Sin borde: la silueta la define el contraste de la
             // superficie contra el fondo (estilo Material 3).

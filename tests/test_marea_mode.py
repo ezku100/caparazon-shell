@@ -72,7 +72,7 @@ def test_the_marea_transition_retracts_bar_and_dock_before_switching() -> None:
     assert "ShellLayout.mareaSwitching ? 0 : 1" in dock
     assert "onMareaActiveChanged()" in dock
     assert "dock.dockWidth = ShellLayout.savedDockWidth;" in dock
-    assert "ShellLayout.barWidth" in bar
+    assert "ShellLayout.effectiveBarWidth" in bar
 
 
 def test_the_quick_settings_toggle_replaces_capture_without_removing_it() -> None:
@@ -85,3 +85,20 @@ def test_the_quick_settings_toggle_replaces_capture_without_removing_it() -> Non
     # La lógica de captura se queda: función y proceso siguen disponibles.
     assert "function takeScreenshot()" in quick
     assert 'command: ["caparazon-wm", "screenshot"]' in quick
+
+
+def test_the_marea_bar_spans_full_width_without_background() -> None:
+    layout = contents(LAYOUT)
+    bar = contents(BAR)
+
+    assert "root.mareaActive ? 1.0 : root.barWidth" in layout
+    assert "ShellLayout.effectiveBarWidth" in bar
+    assert "readonly property bool marea: ShellLayout.mareaActive" in bar
+    # Márgenes laterales a cero en horizontal; el contenido conserva su
+    # edgeMargin y al salir vuelve el margen normal.
+    assert ": (bar.marea ? 0 : bar.sideMargin - Theme.shadowPad)" in bar
+    # Fondo y sombra se funden a transparente solo con el modo activo.
+    assert "opacity: bar.marea ? 0 : 1" in bar
+    assert bar.count("opacity: bar.marea ? 0 : 1") == 2
+    assert bar.count("Behavior on opacity") >= 2
+    assert "bar.marea ? parent.width : parent.width - 2 * Theme.shadowPad" in bar
