@@ -105,7 +105,7 @@ A second panel with tabs (click on the clock or shortcut) that includes:
   history.
 - **Music**: cover art, title, artist and controls for the active MPRIS player;
   player switching with the wheel; compact mode with vinyl and live audio
-  spectrum; **Michi** visualizer (whiskers, tail or paws) in the bottom
+  spectrum; background visualizer (bars, waves or solid bars) in the bottom
   quarter of the primary monitor.
 - **System monitor**: historical CPU/RAM/GPU/swap/network graphs, temperature
   and CPU model.
@@ -650,15 +650,14 @@ last seen items. Read-only: it does not create or edit events.
   (`xesam:url`).
 - The wheel switches players; compact mode (⛶ button) leaves the large cover
   with vinyl and the `cava` spectrum.
-- **Configs → Music** selects the **Michi** visualizer (or leaves it
-  **Dormido** / asleep): **Bigotes** (bars), **Colita** (waves) and
-  **Patitas** (solid bars) rise from the bottom edge and fill the bottom
-  quarter of the primary screen across its full width, over the wallpaper and
-  behind the bar, dock and windows. **Patitas** uses thin, closely packed
-  opaque bars with the compact mode gradient; each bar uses its own spectrum
-  band and moves independently, grows upward only with no visible rounding at
-  the bottom edge. They disappear entirely on pause or silence. It only draws
-  and runs `cava` while music is playing.
+- **Configs → Music** selects the background visualizer (or turns it off):
+  **bars**, **waves** or **solid** rise from the bottom edge and fill the
+  bottom quarter of the primary screen across its full width, over the
+  wallpaper and behind the bar, dock and windows. The solid style uses thin,
+  closely packed opaque bars with the compact mode gradient; each bar uses
+  its own spectrum band and moves independently, grows upward only with no
+  visible rounding at the bottom edge. They disappear entirely on pause or
+  silence. It only draws and runs `cava` while music is playing.
 - The mode and visualizer choices are remembered in
   `~/.cache/caparazon/music-panel.json`.
 

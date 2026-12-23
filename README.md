@@ -105,8 +105,8 @@ Un segundo panel con pestañas (clic en el reloj o atajo) que incluye:
   de notificaciones.
 - **Música**: carátula, título, artista y controles del reproductor MPRIS
   activo; cambio de reproductor con la rueda; modo compacto con vinilo y
-  espectro de audio en vivo; visualizador **Michi** (bigotes, colita o
-  patitas) en el cuarto inferior del monitor principal.
+  espectro de audio en vivo; visualizador de fondo (barras, ondas o barras
+  sólidas) en el cuarto inferior del monitor principal.
 - **Monitor del sistema**: gráficas históricas de CPU/RAM/GPU/swap/red,
   temperatura y modelo de CPU.
 - **Configs de Caparazón Shell**: escala de la interfaz, estilos de color,
@@ -649,15 +649,14 @@ Caché de 15 minutos en `~/.cache/caparazon/calendar/`; sin red muestra lo
   (`xesam:url`).
 - La rueda cambia de reproductor; el modo compacto (botón ⛶) deja la carátula
   grande con el vinilo y el espectro de `cava`.
-- En **Configs → Música** se elige el visualizador **Michi** (o se deja
-  **Dormido**): **Bigotes** (barras), **Colita** (ondas) y **Patitas** (barras
-  sólidas) nacen del borde inferior y ocupan un cuarto del alto de la pantalla
-  principal a todo el ancho, sobre el wallpaper y detrás de barra, dock y
-  ventanas. **Patitas** usa barras finas, juntas y opacas con el degradado del
-  modo compacto; cada una usa su propia banda del espectro y se mueve por
-  separado, crecen sólo hacia arriba y su base no muestra redondeo al nacer
-  del borde. En pausa o silencio desaparecen por completo. Sólo pinta y gasta
-  `cava` mientras hay música sonando.
+- En **Configs → Música** se elige el visualizador de fondo (o se quita):
+  **barras**, **ondas** o **sólidas** nacen del borde inferior y ocupan un
+  cuarto del alto de la pantalla principal a todo el ancho, sobre el wallpaper
+  y detrás de barra, dock y ventanas. Las sólidas son barras finas, juntas y
+  opacas con el degradado del modo compacto; cada una usa su propia banda del
+  espectro y se mueve por separado, crecen sólo hacia arriba y su base no
+  muestra redondeo al nacer del borde. En pausa o silencio desaparecen por
+  completo. Sólo pinta y gasta `cava` mientras hay música sonando.
 - La elección de modo y del visualizador se recuerda en
   `~/.cache/caparazon/music-panel.json`.
 

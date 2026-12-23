@@ -152,20 +152,20 @@ def test_the_settings_persist_the_background_visualizer() -> None:
     assert 'desktopVisualizer\\":false' in settings
 
 
-def test_configs_offer_all_michi_visualizer_styles() -> None:
+def test_configs_offer_all_background_visualizer_styles() -> None:
     panel = contents(PANEL)
 
     for key in ('key: "off"', 'key: "bars"', 'key: "waves"', 'key: "solid"'):
         assert key in panel
     for label in (
-        'label: "Dormido"',
-        'label: "Bigotes"',
-        'label: "Colita"',
-        'label: "Patitas"',
+        'label: "Silencio"',
+        'label: "Escamas"',
+        'label: "Mareas"',
+        'label: "Núcleo"',
     ):
         assert label in panel
-    assert 'text: "Michi"' in panel
-    assert '" · Michi: "' in panel
+    assert 'text: "Visualizadores"' in panel
+    assert '" · Fondo: "' not in panel
     assert 'text: "Fondo"' not in panel
     assert "root.desktopVisualizerRows" in panel
     assert "root.currentDesktopVisualizerMode" in panel
