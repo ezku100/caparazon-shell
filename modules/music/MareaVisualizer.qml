@@ -18,6 +18,9 @@ Item {
 
     readonly property real minHeight: Theme.barHeight
     readonly property real maxHeight: Math.round(Theme.barHeight * 1.5)
+    // Más bandas que el espectro compacto (32): olas más estrechas y
+    // frecuentes a lo ancho de toda la pantalla.
+    readonly property int waveBars: 96
 
     readonly property list<MprisPlayer> players: Mpris.players
         && Mpris.players.values ? Mpris.players.values : []
@@ -36,9 +39,11 @@ Item {
         anchors.fill: parent
         active: true
         playing: root.playing
+        barCount: root.waveBars
         mareaStyle: true
         mareaMinHeight: root.minHeight
         mareaMaxHeight: root.maxHeight
         mareaColor: Theme.m3Surface
+        mareaEdgeColor: Theme.m3Primary
     }
 }

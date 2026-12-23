@@ -54,11 +54,19 @@ Item {
 
     // Modo Marea: silueta rellena anclada al borde superior y creciendo
     // hacia abajo. Nunca baja del alto mínimo (ni en silencio) ni pasa del
-    // máximo; el color es el fondo del estilo activo.
+    // máximo; el color es el fondo del estilo activo y el borde inferior
+    // lleva el color de énfasis para que la silueta no se pierda.
     property bool mareaStyle: false
     property real mareaMinHeight: Theme.barHeight
     property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)
     property color mareaColor: Theme.m3Surface
+    property color mareaEdgeColor: Theme.m3Primary
+    property real mareaEdgeWidth: 2
+    // Realce de los niveles: la música suele llegar baja y la onda apenas
+    // se percibía. Se gana algo de amplitud y se empujan los niveles medios
+    // sin recortar los picos.
+    property real mareaGain: 1.35
+    property real mareaGamma: 0.65
 
     // Niveles suavizados del último frame, de 0 a 1. Es `list<real>` y no
     // `property var` por el mismo motivo que la lista de bytes: guardado en
@@ -187,39 +195,68 @@ Item {
     }
 
 
-    // Silueta rellena del Modo Marea: el borde superior queda pegado a y=0
-    // y la curva marca el borde inferior, entre el alto mínimo (la barra) y
-    // el máximo (1.5 veces la barra). En silencio queda una banda plana del
+    // Curva del Modo Marea: el borde inferior de la silueta, entre el alto
+    // mínimo (la barra) y el máximo (1.5 veces la barra). Se muestrea con
+    // más puntos y bandas más estrechas para que las olas no sean tan
+    // anchas y el borde salga fino. En silencio queda una banda plana del
     // alto mínimo, así la barra siempre tiene relleno detrás.
-    readonly property list<point> mareaFill: {
+    readonly property list<point> mareaEdge: {
         const pts = [];
         const w = root.width;
         if (!root.mareaStyle || w <= 0)
             return pts;
         const count = Math.max(2, root.barCount);
         const levels = [];
-        for (let i = 0; i < count; ++i)
-            levels.push(Math.max(0, Math.min(1,
-                i < root.levels.length ? root.levels[i] : 0)));
-        const curve = SpectrumMath.smoothCurve(levels, 6);
+        for (let i = 0; i < count; ++i) {
+            let v = i < root.levels.length ? Number(root.levels[i]) : 0;
+            if (!isFinite(v))
+                v = 0;
+            v = Math.max(0, Math.min(1, v));
+            v = Math.min(1, Math.pow(Math.min(1, v * root.mareaGain),
+                root.mareaGamma));
+            levels.push(v);
+        }
+        const curve = SpectrumMath.smoothCurve(levels, 8);
+        if (curve.length < 2)
+            return pts;
+        const edgeHalf = Math.max(0, root.mareaEdgeWidth) * 0.5;
         const minH = Math.max(0, root.mareaMinHeight);
         const maxH = Math.max(minH, root.mareaMaxHeight);
-        pts.push(Qt.point(0, 0));
+        const minY = Math.min(maxH - edgeHalf,
+            Math.max(edgeHalf, minH));
+        const maxY = Math.max(minY, maxH - edgeHalf);
         for (let i = 0; i < curve.length; ++i) {
             const v = Math.max(0, Math.min(1, curve[i]));
-            const x = curve.length > 1 ? (i * w) / (curve.length - 1) : 0;
-            pts.push(Qt.point(x, minH + v * (maxH - minH)));
+            const x = (i * w) / (curve.length - 1);
+            pts.push(Qt.point(x, minY + v * (maxY - minY)));
         }
+        return pts;
+    }
+
+    // Relleno del Modo Marea: cierra la curva por el borde superior (y=0).
+    readonly property list<point> mareaFill: {
+        const pts = [];
+        const w = root.width;
+        const curve = root.mareaEdge;
+        if (!root.mareaStyle || w <= 0 || curve.length < 2)
+            return pts;
+        pts.push(Qt.point(0, 0));
+        for (let i = 0; i < curve.length; ++i)
+            pts.push(curve[i]);
         pts.push(Qt.point(w, 0));
         pts.push(Qt.point(0, 0));
         return pts;
     }
 
     // ── Modo Marea ────────────────────────────────────────────────────
+    // Relleno y borde en Shapes separados: el relleno queda debajo y el
+    // trazo de énfasis encima, sin que la marea lo tape.
     Shape {
         id: mareaShape
         anchors.fill: parent
         visible: root.mareaStyle
+        antialiasing: true
+        smooth: true
 
         ShapePath {
             fillColor: root.mareaColor
@@ -227,6 +264,26 @@ Item {
 
             PathPolyline {
                 path: root.mareaFill
+            }
+        }
+    }
+
+    Shape {
+        id: mareaEdgeShape
+        anchors.fill: parent
+        visible: root.mareaStyle
+        antialiasing: true
+        smooth: true
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: root.mareaEdgeColor
+            strokeWidth: root.mareaEdgeWidth
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: root.mareaEdge
             }
         }
     }

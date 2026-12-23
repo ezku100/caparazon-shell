@@ -383,33 +383,14 @@ PanelWindow {
     }
 
     property real reveal: 0
-    // Modo Marea: el dock principal publica su ancho vivo para que
-    // ShellLayout lo guarde y lo restaure al salir. El repliegue durante el
-    // cambio de borde reutiliza la animación de entrada del dock.
-    readonly property bool primaryDock: dock.screen === ShellLayout.primaryScreen
-
-    Binding {
-        target: ShellLayout
-        property: "liveDockWidth"
-        value: dock.dockWidth
-        when: dock.primaryDock
-    }
-
+    // Modo Marea: el repliegue durante el cambio de borde reutiliza la
+    // animación de entrada del dock. El ancho no se toca: lo deriva siempre
+    // el propio dock de su contenido (targetWidth).
     Connections {
         target: ShellLayout
 
         function onMareaSwitchingChanged() {
             dock.reveal = ShellLayout.mareaSwitching ? 0 : 1;
-        }
-
-        function onMareaActiveChanged() {
-            if (!ShellLayout.loaded || ShellLayout.mareaActive
-                    || !dock.primaryDock)
-                return;
-            if (ShellLayout.savedDockWidth > 0) {
-                widthBounce.stop();
-                dock.dockWidth = ShellLayout.savedDockWidth;
-            }
         }
     }
 
