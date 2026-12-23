@@ -54,17 +54,18 @@ Item {
 
     // Modo Marea: una ola rellena anclada al borde superior y creciendo
     // hacia abajo. Se dibuja en una sola figura Shape (un paso de render),
-    // con 64 puntos y trazo de 1 px. El relleno se traslapa bajo el borde y
-    // a los lados para que no asomen rendijas.
+    // con 64 puntos de control suavizados por Catmull-Rom y trazo de 2 px.
+    // El relleno se traslapa por dentro del borde y a los lados para que no
+    // asomen rendijas ni rebabas claras.
     property bool mareaStyle: false
     property real mareaMinHeight: Theme.barHeight
     property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)
     property color mareaColor: Theme.m3Surface
     property color mareaEdgeColor: Theme.m3Primary
     property color mareaEdgeEndColor: Theme.m3Tertiary
-    property real mareaEdgeWidth: 1
-    property real mareaGlowWidth: 3
-    property real mareaGlowOpacity: 0.15
+    property real mareaEdgeWidth: 2
+    property real mareaGlowWidth: 4
+    property real mareaGlowOpacity: 0.12
     // Fase y energía suavizadas que animan la ola (las actualiza el timer).
     property real mareaPhase: 0
     property real mareaBass: 0
@@ -251,8 +252,6 @@ Item {
 
     // Altura de la onda en t (0..1 a lo ancho, con 4 px de margen a cada
     // lado). Tres frecuencias distintas evitan que el patrón se repita.
-    // La x se redondea a píxel entero; la y queda fraccionaria para que el
-    // movimiento a 30 fps no salte de píxel en píxel.
     function mareaY(t, phase) {
         const h = root.height;
         const lineW = Math.max(1, root.mareaEdgeWidth);
@@ -271,28 +270,77 @@ Item {
         return Math.max(topY, Math.min(bottomY, midY + norm * amp));
     }
 
-    // Relleno de la ola: de la parte superior (y=-1, para no dejar rendija
-    // en el borde) hasta 1 px por debajo de la línea, y de x=-4 a w+8.
-    // Así el relleno opaco queda debajo del trazo y tapa el antialiasing.
-    readonly property list<point> mareaFillPath: {
+    // Puntos de control de la curva: 64 a todo el ancho.
+    function mareaControlPoints() {
         const pts = [];
         const w = root.width;
         const h = root.height;
         if (!root.mareaStyle || w <= 0 || h <= 0)
             return pts;
         const phase = root.mareaPhase;
-        const count = 64;
-        pts.push(Qt.point(-4, -1));
-        let lastX = -4;
-        for (let i = 0; i < count; ++i) {
-            const t = i / (count - 1);
-            const x = Math.round(-4 + (w + 8) * t);
-            const y = Math.min(h, root.mareaY(t, phase) + 1);
-            pts.push(Qt.point(x, y));
-            lastX = x;
+        for (let i = 0; i < 64; ++i) {
+            const t = i / 63;
+            pts.push({
+                x: Math.round(-4 + (w + 8) * t),
+                y: root.mareaY(t, phase)
+            });
         }
-        pts.push(Qt.point(lastX, -1));
         return pts;
+    }
+
+    // Catmull-Rom con 3 subdivisiones por tramo: la curva pasa por los 64
+    // puntos de control y sale lisa, sin esquinas de polilínea.
+    function mareaCurve(pts) {
+        const out = [];
+        const n = pts.length;
+        if (n < 2)
+            return out;
+        const steps = 3;
+        for (let i = 0; i < n - 1; ++i) {
+            const p0 = pts[Math.max(0, i - 1)];
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const p3 = pts[Math.min(n - 1, i + 2)];
+            for (let s = 0; s < steps; ++s) {
+                const t = s / steps;
+                const t2 = t * t;
+                const t3 = t2 * t;
+                out.push({
+                    x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t
+                        + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2
+                        + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+                    y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * t
+                        + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2
+                        + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+                });
+            }
+        }
+        out.push(pts[n - 1]);
+        return out;
+    }
+
+    // Relleno de la ola: de la parte superior (y=-1, para no dejar rendija
+    // en el borde) hasta dentro de la propia línea (nunca por debajo de su
+    // borde exterior) y de x=-4 a w+8. Así no asoma ninguna rebaba clara
+    // entre el borde y el fondo.
+    readonly property list<point> mareaFillPath: {
+        const path = [];
+        const w = root.width;
+        const h = root.height;
+        if (!root.mareaStyle || w <= 0 || h <= 0)
+            return path;
+        const curve = root.mareaCurve(root.mareaControlPoints());
+        if (curve.length < 2)
+            return path;
+        const lineW = Math.max(1, root.mareaEdgeWidth);
+        const underlap = Math.max(0, lineW * 0.5 - 0.35);
+        path.push(Qt.point(-4, -1));
+        for (let i = 0; i < curve.length; ++i) {
+            path.push(Qt.point(curve[i].x,
+                Math.min(h, curve[i].y + underlap)));
+        }
+        path.push(Qt.point(curve[curve.length - 1].x, -1));
+        return path;
     }
 
     // Banda cerrada alrededor de la curva, de `width` px de grosor. Se
@@ -304,31 +352,28 @@ Item {
         const h = root.height;
         if (!root.mareaStyle || w <= 0 || h <= 0)
             return pts;
-        const phase = root.mareaPhase;
-        const count = 64;
+        const curve = root.mareaCurve(root.mareaControlPoints());
+        const n = curve.length;
+        if (n < 2)
+            return pts;
         const half = width * 0.5;
-        const xs = [];
-        const ys = [];
-        for (let i = 0; i < count; ++i) {
-            const t = i / (count - 1);
-            xs.push(-4 + (w + 8) * t);
-            ys.push(root.mareaY(t, phase));
-        }
         const nx = [];
         const ny = [];
-        for (let i = 0; i < count; ++i) {
+        for (let i = 0; i < n; ++i) {
             const a = Math.max(0, i - 1);
-            const b = Math.min(count - 1, i + 1);
-            const dx = xs[b] - xs[a];
-            const dy = ys[b] - ys[a];
+            const b = Math.min(n - 1, i + 1);
+            const dx = curve[b].x - curve[a].x;
+            const dy = curve[b].y - curve[a].y;
             const len = Math.sqrt(dx * dx + dy * dy) || 1;
             nx.push(-dy / len);
             ny.push(dx / len);
         }
-        for (let i = 0; i < count; ++i)
-            pts.push(Qt.point(xs[i] + nx[i] * half, ys[i] + ny[i] * half));
-        for (let i = count - 1; i >= 0; --i)
-            pts.push(Qt.point(xs[i] - nx[i] * half, ys[i] - ny[i] * half));
+        for (let i = 0; i < n; ++i)
+            pts.push(Qt.point(curve[i].x + nx[i] * half,
+                curve[i].y + ny[i] * half));
+        for (let i = n - 1; i >= 0; --i)
+            pts.push(Qt.point(curve[i].x - nx[i] * half,
+                curve[i].y - ny[i] * half));
         return pts;
     }
 
