@@ -28,7 +28,7 @@ Item {
     // Se apaga o se enciende desde Configs > Música.
     property bool desktopVisualizer: false
 
-    // Forma del visualizador Michi: "bars", "waves" o "solid".
+    // Forma del visualizador de fondo: "bars", "waves" o "solid".
     property string desktopVisualizerStyle: "bars"
 
     // Estado para el selector de Configs: "off", "bars", "waves" o "solid".
@@ -63,7 +63,7 @@ Item {
         root.visualizer = value;
     }
 
-    // Enciende o apaga el visualizador Michi.
+    // Enciende o apaga el visualizador de fondo.
     function setDesktopVisualizer(value) {
         if (root.desktopVisualizer === value)
             return;
@@ -71,7 +71,7 @@ Item {
         root.desktopVisualizer = value;
     }
 
-    // Cambia la forma del visualizador Michi: "bars", "waves" o "solid".
+    // Cambia la forma del visualizador de fondo: "bars", "waves" o "solid".
     function setDesktopVisualizerStyle(value) {
         if (value !== "bars" && value !== "waves" && value !== "solid")
             return;

@@ -27,7 +27,7 @@ Item {
     property int barCount: SpectrumMath.BARS
 
     // Barras visibles para el ancho disponible: cava publica 128 bandas,
-    // pero el modo compacto pinta 32 y el visualizador Michi interpolaba
+    // pero el modo compacto pinta 32 y el visualizador de fondo interpolaba
     // para no verse como bloques enormes en pantallas anchas. 0 = usar
     // barCount tal cual, sin remuestreo.
     property int detailBars: 0
@@ -47,7 +47,7 @@ Item {
     // la carátula y desvaneciéndose hacia el centro.
     property bool symmetric: false
 
-    // Barras sólidas del visualizador Michi: barras finas y numerosas,
+    // Barras sólidas del visualizador de fondo: barras finas y numerosas,
     // opacas y con el degradado del modo compacto, creciendo sólo hacia
     // arriba desde el borde inferior sin redondeo visible en la base.
     property bool solidStyle: false

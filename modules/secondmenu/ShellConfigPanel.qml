@@ -51,7 +51,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     interactive: contentHeight > height
 
-    // Preferencia compartida con MusicPanel y el visualizador Michi (la
+    // Preferencia compartida con MusicPanel y el visualizador de fondo (la
     // instancia vive en shell.qml).
     property var musicSettings: null
 
@@ -79,23 +79,23 @@ Flickable {
     readonly property var desktopVisualizerRows: [
         {
             key: "off",
-            label: "Dormido",
-            note: "Apaga el visualizador y deja descansar al michi."
+            label: "Silencio",
+            note: "Apaga el visualizador."
         },
         {
             key: "bars",
-            label: "Bigotes",
-            note: "Barras verticales que se mueven como bigotes."
+            label: "Escamas",
+            note: "Escamas que crecen desde el borde inferior."
         },
         {
             key: "waves",
-            label: "Colita",
-            note: "Onda suave que se agita como una colita."
+            label: "Mareas",
+            note: "Marea suave que rellena el borde inferior."
         },
         {
             key: "solid",
-            label: "Patitas",
-            note: "Barras redondeadas y opacas que crecen desde abajo."
+            label: "Núcleo",
+            note: "Barras redondeadas y opacas, como el modo compacto."
         }
     ]
 
@@ -758,22 +758,33 @@ Flickable {
                 width: root.rightColumnWidth
                 height: root.musicHeight
                 title: "Música"
-                subtitle: "Compacto: "
-                    + root.labelFor(root.visualizerRows, root.currentVisualizer).toLowerCase()
-                    + " · Michi: "
-                    + root.labelFor(root.desktopVisualizerRows,
-                        root.currentDesktopVisualizerMode).toLowerCase()
                 iconKind: "music"
 
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: 4
+                    spacing: 6
 
+                    // Vinilo / Cassette: una sola línea compacta (icono
+                    // inline + texto), con la misma etiqueta a la izquierda
+                    // que la fila de visualizadores para que todo alinee.
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 30
-                        spacing: 8
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 26
+                        spacing: 6
+
+                        Text {
+                            Layout.preferredWidth: 72
+                            Layout.fillHeight: true
+                            verticalAlignment: Text.AlignVCenter
+                            text: "Compacto"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 9
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
 
                         Repeater {
                             model: root.visualizerRows
@@ -788,7 +799,7 @@ Flickable {
 
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                radius: 14
+                                radius: 13
                                 // chipHover como los extras de niri configs: la
                                 // tarjeta ya es chip, un chip igual no se ve.
                                 color: musicOption.current
@@ -799,14 +810,14 @@ Flickable {
                                     ColorAnimation { duration: Theme.durFast }
                                 }
 
-                                Column {
+                                Row {
                                     anchors.centerIn: parent
-                                    spacing: 2
+                                    spacing: 5
 
                                     ConfigIcon {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: 15
-                                        height: 15
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 13
+                                        height: 13
                                         kind: musicOption.modelData.key === "retro"
                                             ? "cassette"
                                             : "vinyl"
@@ -816,13 +827,13 @@ Flickable {
                                     }
 
                                     Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        anchors.verticalCenter: parent.verticalCenter
                                         text: musicOption.modelData.label
                                         color: musicOption.current
                                             ? Theme.m3OnPrimary
                                             : Theme.text
                                         font.family: Theme.fontUI
-                                        font.pixelSize: 11
+                                        font.pixelSize: 10
                                         font.weight: musicOption.current
                                             ? Font.DemiBold
                                             : Font.Normal
@@ -841,26 +852,29 @@ Flickable {
                         }
                     }
 
-                    // Visualizador Michi a pantalla completa. Un solo
-                    // selector: dormirlo o elegir bigotes, colita o patitas.
+                    // Visualizadores a pantalla completa: silencio o un
+                    // estilo de visualizador.
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 24
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 26
                         spacing: 6
 
                         Text {
-                            Layout.preferredWidth: 40
-                            text: "Michi"
+                            Layout.preferredWidth: 72
+                            Layout.fillHeight: true
+                            verticalAlignment: Text.AlignVCenter
+                            text: "Visualizadores"
                             color: Theme.textDim
                             font.family: Theme.fontUI
-                            font.pixelSize: 10
+                            font.pixelSize: 9
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
 
                         SegmentedChoice {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 24
+                            Layout.alignment: Qt.AlignVCenter
                             compact: true
                             options: root.desktopVisualizerRows
                             value: root.currentDesktopVisualizerMode
