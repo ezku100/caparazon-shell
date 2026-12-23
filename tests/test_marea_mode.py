@@ -134,7 +134,6 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "mareaMaxHeight: root.maxHeight" in visualizer
     assert "mareaColor: Theme.m3Surface" in visualizer
     assert "mareaEdgeColor: Theme.m3Primary" in visualizer
-    assert "mareaEdgeEndColor: Theme.m3Tertiary" in visualizer
     assert "mareaEdgeWidth: 2" in visualizer
     assert "mareaGlowWidth: 4" in visualizer
     assert "mareaGlowOpacity: 0.12" in visualizer
@@ -146,21 +145,39 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "Canvas" not in spectrum
 
     # Una sola figura Shape: relleno opaco con solape lateral y bajo la
-    # línea, brillo ancho tenue y línea de 1 px con degradado simple.
+    # línea, brillo ancho tenue y línea continua de 2 px con trazo nativo.
     assert "property bool mareaStyle: false" in spectrum
     assert "property real mareaMinHeight: Theme.barHeight" in spectrum
     assert "property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)" in spectrum
     assert "property color mareaColor: Theme.m3Surface" in spectrum
     assert "property color mareaEdgeColor: Theme.m3Primary" in spectrum
-    assert "property color mareaEdgeEndColor: Theme.m3Tertiary" in spectrum
     assert "property real mareaEdgeWidth: 2" in spectrum
     assert "property real mareaGlowWidth: 4" in spectrum
     assert "property real mareaGlowOpacity: 0.12" in spectrum
     assert "id: mareaShape" in spectrum
     assert spectrum.count("preferredRendererType: Shape.CurveRenderer") == 1
-    assert spectrum.count("fillGradient: LinearGradient {") == 2
     assert "fillColor: root.mareaColor" in spectrum
     assert 'strokeColor: "transparent"' in spectrum
+    assert "mareaEdgeEndColor" not in spectrum
+    assert "mareaEdgeEndColor" not in visualizer
+
+    # La línea y su brillo son trazos nativos continuos: un solo
+    # PathPolyline cada uno. Partirlos en tramos para un degradado dejaba
+    # juntas visibles y se desgarraba al moverse.
+    marea_block = spectrum[spectrum.index("id: mareaShape"):]
+    marea_block = marea_block[:marea_block.index("// ── Modo onda")]
+    assert marea_block.count("ShapePath {") == 3
+    assert marea_block.count("PathPolyline") == 3
+    assert "strokeColor: root.mareaEdgeColor" in marea_block
+    assert "strokeWidth: root.mareaEdgeWidth" in marea_block
+    assert "strokeWidth: root.mareaGlowWidth" in marea_block
+    assert marea_block.count("capStyle: ShapePath.RoundCap") == 2
+    assert marea_block.count("joinStyle: ShapePath.RoundJoin") == 2
+    assert "fillGradient" not in marea_block
+    for chunked in ("mareaChunks", "mareaSegment", "mareaEdgeMix", "mareaBand"):
+        assert chunked not in spectrum
+    assert "readonly property var mareaPoints" in spectrum
+    assert "readonly property list<point> mareaStrokePath" in spectrum
 
     # 64 puntos de control con tres frecuencias para que no se repita. La
     # curva se suaviza con Catmull-Rom (3 tramos por segmento) para que no
@@ -178,12 +195,10 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
 
     # El relleno se traslapa 4 px a cada lado y termina por dentro de la
     # línea (nunca por debajo de su borde exterior), así no asoma rebaba
-    # clara entre el borde y el fondo. La banda del borde se pinta con
-    # degradado. Sin blur, MultiEffect ni sombras.
-    assert "function mareaBand(width)" in spectrum
-    assert "const half = width * 0.5;" in spectrum
+    # clara entre el borde y el fondo. Sin blur, MultiEffect ni sombras.
     assert "const underlap = Math.max(0, lineW * 0.5 - 0.35);" in spectrum
     assert "curve[i].y + underlap" in spectrum
+    assert "path.push(Qt.point(-4, -1));" in spectrum
     for forbidden in ("MultiEffect", "DropShadow", "layer.enabled", "blur"):
         assert forbidden not in spectrum
 

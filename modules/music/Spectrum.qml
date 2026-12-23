@@ -54,15 +54,14 @@ Item {
 
     // Modo Marea: una ola rellena anclada al borde superior y creciendo
     // hacia abajo. Se dibuja en una sola figura Shape (un paso de render),
-    // con 64 puntos de control suavizados por Catmull-Rom y trazo de 2 px.
-    // El relleno se traslapa por dentro del borde y a los lados para que no
-    // asomen rendijas ni rebabas claras.
+    // con 64 puntos de control suavizados por Catmull-Rom y un trazo
+    // continuo de 2 px. El relleno se traslapa por dentro del borde y a los
+    // lados para que no asomen rendijas ni rebabas claras.
     property bool mareaStyle: false
     property real mareaMinHeight: Theme.barHeight
     property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)
     property color mareaColor: Theme.m3Surface
     property color mareaEdgeColor: Theme.m3Primary
-    property color mareaEdgeEndColor: Theme.m3Tertiary
     property real mareaEdgeWidth: 2
     property real mareaGlowWidth: 4
     property real mareaGlowOpacity: 0.12
@@ -319,6 +318,11 @@ Item {
         return out;
     }
 
+    // Curva muestreada una sola vez por frame; el relleno y los tramos del
+    // trazo la comparten para no recalcularla 30 veces por tick.
+    readonly property var mareaPoints:
+        root.mareaCurve(root.mareaControlPoints())
+
     // Relleno de la ola: de la parte superior (y=-1, para no dejar rendija
     // en el borde) hasta dentro de la propia línea (nunca por debajo de su
     // borde exterior) y de x=-4 a w+8. Así no asoma ninguna rebaba clara
@@ -329,8 +333,8 @@ Item {
         const h = root.height;
         if (!root.mareaStyle || w <= 0 || h <= 0)
             return path;
-        const curve = root.mareaCurve(root.mareaControlPoints());
-        if (curve.length < 2)
+        const curve = root.mareaPoints;
+        if (!curve || curve.length < 2)
             return path;
         const lineW = Math.max(1, root.mareaEdgeWidth);
         const underlap = Math.max(0, lineW * 0.5 - 0.35);
@@ -343,47 +347,21 @@ Item {
         return path;
     }
 
-    // Banda cerrada alrededor de la curva, de `width` px de grosor. Se
-    // pinta como relleno con degradado porque ShapePath no acepta
-    // degradados en el trazo.
-    function mareaBand(width) {
+    // Trazo continuo de la curva (un solo PathPolyline para la línea y
+    // otro para su brillo). Partir el trazo en tramos por el degradado
+    // hacía que se vieran juntas y desgarros al moverse.
+    readonly property list<point> mareaStrokePath: {
         const pts = [];
-        const w = root.width;
-        const h = root.height;
-        if (!root.mareaStyle || w <= 0 || h <= 0)
+        const curve = root.mareaPoints;
+        if (!curve || curve.length < 2)
             return pts;
-        const curve = root.mareaCurve(root.mareaControlPoints());
-        const n = curve.length;
-        if (n < 2)
-            return pts;
-        const half = width * 0.5;
-        const nx = [];
-        const ny = [];
-        for (let i = 0; i < n; ++i) {
-            const a = Math.max(0, i - 1);
-            const b = Math.min(n - 1, i + 1);
-            const dx = curve[b].x - curve[a].x;
-            const dy = curve[b].y - curve[a].y;
-            const len = Math.sqrt(dx * dx + dy * dy) || 1;
-            nx.push(-dy / len);
-            ny.push(dx / len);
-        }
-        for (let i = 0; i < n; ++i)
-            pts.push(Qt.point(curve[i].x + nx[i] * half,
-                curve[i].y + ny[i] * half));
-        for (let i = n - 1; i >= 0; --i)
-            pts.push(Qt.point(curve[i].x - nx[i] * half,
-                curve[i].y - ny[i] * half));
+        for (let i = 0; i < curve.length; ++i)
+            pts.push(Qt.point(curve[i].x, curve[i].y));
         return pts;
     }
 
-    readonly property list<point> mareaEdgePath:
-        root.mareaBand(Math.max(1, root.mareaEdgeWidth))
-    readonly property list<point> mareaGlowPath:
-        root.mareaBand(Math.max(root.mareaEdgeWidth, root.mareaGlowWidth))
-
-    // Una sola figura: relleno opaco, brillo ancho y línea fina encima.
-    // CurveRenderer da antialiasing real por fragmento (sin escalones).
+    // Una sola figura: relleno opaco debajo y la línea (con su brillo) por
+    // encima, en trazos nativos continuos con CurveRenderer.
     Shape {
         id: mareaShape
         anchors.fill: parent
@@ -403,51 +381,27 @@ Item {
 
         ShapePath {
             fillColor: "transparent"
-            strokeColor: "transparent"
-            fillGradient: LinearGradient {
-                x1: 0
-                y1: 0
-                x2: root.width
-                y2: 0
-                GradientStop {
-                    position: 0
-                    color: Qt.rgba(root.mareaEdgeColor.r,
-                        root.mareaEdgeColor.g, root.mareaEdgeColor.b,
-                        root.mareaEdgeColor.a * root.mareaGlowOpacity)
-                }
-                GradientStop {
-                    position: 1
-                    color: Qt.rgba(root.mareaEdgeEndColor.r,
-                        root.mareaEdgeEndColor.g, root.mareaEdgeEndColor.b,
-                        root.mareaEdgeEndColor.a * root.mareaGlowOpacity)
-                }
-            }
+            strokeColor: Qt.rgba(root.mareaEdgeColor.r,
+                root.mareaEdgeColor.g, root.mareaEdgeColor.b,
+                root.mareaEdgeColor.a * root.mareaGlowOpacity)
+            strokeWidth: root.mareaGlowWidth
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
 
             PathPolyline {
-                path: root.mareaGlowPath
+                path: root.mareaStrokePath
             }
         }
 
         ShapePath {
             fillColor: "transparent"
-            strokeColor: "transparent"
-            fillGradient: LinearGradient {
-                x1: 0
-                y1: 0
-                x2: root.width
-                y2: 0
-                GradientStop {
-                    position: 0
-                    color: root.mareaEdgeColor
-                }
-                GradientStop {
-                    position: 1
-                    color: root.mareaEdgeEndColor
-                }
-            }
+            strokeColor: root.mareaEdgeColor
+            strokeWidth: root.mareaEdgeWidth
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
 
             PathPolyline {
-                path: root.mareaEdgePath
+                path: root.mareaStrokePath
             }
         }
     }
