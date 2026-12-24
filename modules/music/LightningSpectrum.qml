@@ -8,129 +8,162 @@ import "SpectrumMath.js" as SpectrumMath
 /*
   LightningSpectrum — espectro de audio con rayos.
 
-  Una versión estilizada del espectro que dibuja barras como rayos
-  con resplandor, ramificaciones y partículas. Se basa en la maqueta
-  de JavaScript con <canvas> incluida en las instrucciones.
-
-  Usa la misma fuente de datos que Spectrum (waves.json vía
-  spectrumfeed.py).
+  Estética:
+    - Resplandor inferior que sube con los graves.
+    - Línea base brillante.
+    - Cada barra es un rayo (línea quebrada y temblorosa), núcleo fino y halo.
+    - Púntito en la punta del pico, circulito que se desprende al picar.
+  Datos: recibe `values` (lista 0..1), no conoce la fuente de audio.
 */
 Item {
     id: root
 
-    // Visible y con sampler en marcha.
-    property bool active: false
+    // Valor por barra, 0..1. Se recibe del exterior (SpectrumMath o spectrumfeed).
+    property var values: []
 
-    // Hay reproducción: si no, las barras decaen a cero.
-    property bool playing: false
+    // Si es false, no se repinta nada y los temporizadores se detienen.
+    property bool active: true
 
-    // Número de barras (32, 48 o 72).
+    // Si es false, las barras caen a cero y se detiene el repintado.
+    property bool playing: true
+
+    // Número de barras: 32, 48 o 72.
     property int barCount: 48
 
     // Intensidad del temblor y ramificaciones (0 a 1).
     property real intensity: 0.7
 
+    // Colores del rayo (derivados del acento / color de la carátula).
+    property color colorLow: Theme.m3Primary
+    property color colorMid: Theme.m3Primary
+    property color colorHigh: Theme.m3Primary
+
     // Altura máxima de las barras (fracción del alto).
     property real maxHeightRatio: 0.72
 
-    // Niveles suavizados del último frame, de 0 a 1.
-    property list<real> levels: []
-
-    implicitHeight: 64
-
-    // El sampler (spectrumfeed.py; se detiene con spectrumfeed.py) vive en
-    // el singleton SpectrumFeed: varios espectros pueden estar activos a la
-    // vez y sólo se para cuando se va el último cliente.
-    property bool holdingFeed: false
-
-    function syncFeed() {
-        if (root.active && !root.holdingFeed) {
-            root.holdingFeed = true;
-            SpectrumFeed.acquire();
-        } else if (!root.active && root.holdingFeed) {
-            root.holdingFeed = false;
-            SpectrumFeed.release();
-        }
-    }
-
-    onActiveChanged: {
-        root.syncFeed();
-        if (!root.active)
-            root.levels = [];
-    }
-
-    Component.onCompleted: root.syncFeed()
-
-    Component.onDestruction: {
-        if (root.holdingFeed) {
-            root.holdingFeed = false;
-            SpectrumFeed.release();
-        }
-    }
-
-    // Los bytes que publica el sampler.
-    FileView {
-        id: waves
-        preload: false
-        blockAllReads: true
-        blockWrites: true
-        Component.onCompleted: data()
-        path: Quickshell.env("HOME") + "/.cache/caparazon/waves.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-
-        JsonAdapter {
-            id: wavesAdapter
-            property list<int> spec: []
-        }
-    }
-
-    // Temporizador a 30 fps.
-    Timer {
-        running: root.active
-        interval: 33
-        repeat: true
-        onTriggered: {
-            root.levels = SpectrumMath.nextLevels(
-                wavesAdapter.spec, root.levels, root.playing,
-                root.barCount, SpectrumMath.ATTACK, SpectrumMath.RELEASE)
-        }
-    }
-
-    // Altura máxima de las barras.
+    // Altura máxima de las barras en píxeles.
     readonly property real maxBarHeight: height * maxHeightRatio
+
+    // Línea base, a 22 px del borde inferior.
     readonly property real baseY: height - 22
 
-    // Estado de actividad.
-    readonly property bool hasActivity: {
-        for (let i = 0; i < root.levels.length; ++i) {
-            if (root.levels[i] > 0.01) return true;
-        }
-        return false;
+    // Margen lateral.
+    readonly property real sidePad: 26
+
+    // Niveles suavizados (0..1) y estado de cada barra.
+    property var levels: []
+    property var barStates: []
+
+    // Grave suavizado para el resplandor inferior.
+    property real bass: 0
+
+    // Último instante de actualización (segundos).
+    property real lastTick: 0
+
+    // Detecta cuándo parar de repintar (pausa sin sonido: CPU a cero).
+    property bool needsRepaint: false
+
+    // Timer de actualización de datos (30 fps).
+    Timer {
+        running: root.active && root.playing
+        interval: 33
+        repeat: true
+        onTriggered: root.update()
     }
 
-    // Estado de cada barra para picos y partículas.
-    property var barStates: []
-    function initBarStates() {
-        if (root.barStates.length !== root.barCount) {
+    // Timer de repintado del canvas (30 fps).
+    Timer {
+        running: root.needsRepaint
+        interval: 33
+        repeat: true
+        onTriggered: lightningCanvas.requestPaint()
+    }
+
+    function update() {
+        const now = Date.now() / 1000;
+        const dt = root.lastTick > 0
+            ? Math.min(0.1, Math.max(0.008, now - root.lastTick))
+            : 0.033;
+        root.lastTick = now;
+
+        const levels = root.levels;
+        const barCount = root.barCount;
+
+        // Rellena valores si no hay datos.
+        while (levels.length < barCount) levels.push(0);
+        while (levels.length > barCount) levels.pop();
+
+        // Grave: promedio de las 8 primeras barras, suavizado (dt*8).
+        let bassSum = 0;
+        for (let i = 0; i < Math.min(8, barCount); ++i) {
+            bassSum += levels[i] || 0;
+        }
+        const bassAvg = barCount > 0 ? bassSum / Math.min(8, barCount) : 0;
+        root.bass += (bassAvg - root.bass) * Math.min(1, dt * 8);
+
+        // Si no hay actividad y no está jugando, todo cae a cero y se para el repintado.
+        let anyActivity = false;
+        const barCountUse = barCount > 0 ? barCount : levels.length;
+
+        if (root.barStates.length !== barCountUse) {
             root.barStates = [];
-            for (let i = 0; i < root.barCount; ++i) {
-                root.barStates.push({
-                    h: 0, pk: 0, hold: 0, last: -9,
-                    particles: []
-                });
+            for (let i = 0; i < barCountUse; ++i) {
+                root.barStates.push({ h: 0, pk: 0, hold: 0, last: -9, particles: [] });
             }
         }
-    }
 
-    // Contador de partículas vivas.
-    function countLiveParticles() {
-        let count = 0;
-        for (let i = 0; i < root.barStates.length; ++i) {
-            count += root.barStates[i].particles.length;
+        let countLiveParticles = 0;
+        for (let i = 0; i < barCountUse; ++i) {
+            const state = root.barStates[i];
+            const tg = root.playing ? (levels[i] || 0) : 0;
+            const h = state.h;
+
+            // Suavizado: ataque rápido, caída lenta.
+            if (tg > h) {
+                state.h += (tg - h) * Math.min(1, dt * 18);
+            } else {
+                state.h = Math.max(tg, h - dt * 1.5);
+            }
+
+            if (state.h > 0.02) anyActivity = true;
+
+            // Picos.
+            if (state.h > state.pk + 0.012 && state.h > 0.15) {
+                state.pk = state.h;
+                state.hold = 0.42;
+                if (now - state.last > 0.35 && countLiveParticles < 140) {
+                    const x = root.sidePad + (i + 0.5) * (width - 2 * root.sidePad) / barCountUse;
+                    const y = root.baseY - state.h * root.maxBarHeight;
+                    state.particles.push({
+                        x: x, y: y, age: 0,
+                        life: 1.1 + Math.random() * 0.7,
+                        dx: (Math.random() - 0.5) * 12
+                    });
+                    state.last = now;
+                }
+            } else if (state.hold > 0) {
+                state.hold -= dt;
+            } else {
+                state.pk = Math.max(0, state.pk - dt * 0.28);
+            }
+
+            // Actualizar partículas.
+            countLiveParticles += state.particles.length;
+            for (let j = state.particles.length - 1; j >= 0; --j) {
+                state.particles[j].age += dt;
+                state.particles[j].y -= 26 * dt;
+                state.particles[j].x += state.particles[j].dx * dt;
+                if (state.particles[j].age > state.particles[j].life) {
+                    state.particles.splice(j, 1);
+                }
+            }
         }
-        return count;
+
+        root.levels = levels;
+
+        // Si hay algo que pintar, activar el repintado del canvas.
+        const needsPaint = root.active && (root.playing || anyActivity || countLiveParticles > 0);
+        root.needsRepaint = needsPaint;
     }
 
     // Hash reproducible para ruido.
@@ -139,81 +172,39 @@ Item {
         return s - Math.floor(s);
     }
 
-    // Temporizador de actualización (30 fps).
-    Timer {
-        id: updateTimer
-        running: root.active && root.playing && root.hasActivity
-        interval: 33
-        repeat: true
-        onTriggered: {
-            root.initBarStates();
-            const dt = 1.0 / 30.0;
-            const slice = Math.floor(Date.now() / 1000 * 16);
-
-            for (let i = 0; i < root.barCount; ++i) {
-                const state = root.barStates[i];
-                const tg = root.levels[i] || 0;
-                const h = state.h;
-
-                // Suavizado de altura: ataque rápido, caída lenta.
-                if (tg > h) {
-                    state.h += (tg - h) * Math.min(1, dt * 18);
-                } else {
-                    state.h = Math.max(tg, h - dt * 1.5);
-                }
-
-                // Detección de picos.
-                if (state.h > state.pk + 0.012 && state.h > 0.15) {
-                    state.pk = state.h;
-                    state.hold = 0.42;
-                    if (Date.now() - state.last > 350 &&
-                        root.countLiveParticles() < 140) {
-                        const x = (26 + (i + 0.5) * (width - 52) / root.barCount);
-                        const y = root.baseY - state.h * maxBarHeight;
-                        state.particles.push({
-                            x: x, y: y, age: 0,
-                            life: 1.1 + Math.random() * 0.7,
-                            dx: (Math.random() - 0.5) * 12
-                        });
-                        state.last = Date.now();
-                    }
-                } else if (state.hold > 0) {
-                    state.hold -= dt;
-                } else {
-                    state.pk = Math.max(0, state.pk - dt * 0.28);
-                }
-            }
-
-            // Actualizar partículas.
-            for (let i = root.barStates.length - 1; i >= 0; --i) {
-                const state = root.barStates[i];
-                for (let j = state.particles.length - 1; j >= 0; --j) {
-                    state.particles[j].age += dt;
-                    state.particles[j].y -= 26 * dt;
-                    state.particles[j].x += state.particles[j].dx * dt;
-                    if (state.particles[j].age > state.particles[j].life) {
-                        state.particles.splice(j, 1);
-                    }
-                }
-            }
+    // Convertir hex a "r, g, b".
+    function rgbToDec(hex) {
+        if (typeof hex !== "string" || hex.length !== 7 || hex.charAt(0) !== "#") {
+            return "0, 0, 0";
         }
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        return `${r}, ${g}, ${b}`;
     }
 
-    // Color del bajo (promedio de las 8 primeras bandas, suavizado).
-    readonly property real bassSmooth: {
-        let sum = 0;
-        for (let i = 0; i < Math.min(8, levels.length); ++i) {
-            sum += levels[i] || 0;
+    // Derivar color más oscuro (L ≈ 0.30) a partir del color base.
+    function deriveLow(hex) {
+        if (typeof hex !== "string" || hex.length !== 7 || hex.charAt(0) !== "#") {
+            return Theme.m3Surface;
         }
-        return sum / 8;
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        const factor = 0.45;
+        const nr = Math.round(r * factor);
+        const ng = Math.round(g * factor);
+        const nb = Math.round(b * factor);
+        return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
     }
 
     // Canvas para dibujar los rayos.
     Canvas {
         id: lightningCanvas
         anchors.fill: parent
-        visible: root.active && root.playing && root.hasActivity
-        renderStrategy: Canvas.FramebufferObject
+        visible: root.active && root.playing
+        renderStrategy: Canvas.Threaded
+        renderTarget: Canvas.FramebufferObject
 
         onPaint: {
             const ctx = getContext("2d");
@@ -221,35 +212,37 @@ Item {
             const h = height;
             const baseY = root.baseY;
             const maxH = root.maxBarHeight;
-            const slice = Math.floor(Date.now() / 1000 * 16);
+            const pad = root.sidePad;
+            const barCountUse = root.barCount > 0 ? root.barCount : 48;
             const inten = root.intensity;
+            const now = Date.now() / 1000;
+            const slice = Math.floor(now * 16);
 
-            // Color bajo derivado del acento.
-            const baseColor = root.colorLow || Theme.m3Primary;
-            const c0 = deriveLow(baseColor);
+            const c0 = root.colorLow || Theme.m3Primary;
             const c1 = root.colorMid || Theme.m3Primary;
             const c2 = root.colorHigh || Theme.m3Primary;
+            const baseLow = root.deriveLow(c0);
 
-            // Resplandor inferior.
+            // ── Resplandor inferior ──
             const grad = ctx.createLinearGradient(0, h - 150, 0, h);
-            grad.addColorStop(0, `rgba(${hexToRgb(c0)}, 0)`);
-            grad.addColorStop(1, `rgba(${hexToRgb(c1)}, ${0.28 + root.bassSmooth * 0.5})`);
+            grad.addColorStop(0, `rgba(${root.rgbToDec(baseLow)}, 0)`);
+            grad.addColorStop(1, `rgba(${root.rgbToDec(c1)}, ${0.28 + root.bass * 0.5})`);
             ctx.fillStyle = grad;
             ctx.fillRect(0, h - 150, w, 150);
 
-            const radial = ctx.createRadialGradient(w/2, h + 10, 10, w/2, h + 10, w * 0.55);
-            radial.addColorStop(0, `rgba(${hexToRgb(c1)}, ${0.35 + root.bassSmooth * 0.45})`);
-            radial.addColorStop(1, `rgba(${hexToRgb(c0)}, 0)`);
+            const radial = ctx.createRadialGradient(w / 2, h + 10, 10, w / 2, h + 10, w * 0.55);
+            radial.addColorStop(0, `rgba(${root.rgbToDec(c1)}, ${0.35 + root.bass * 0.45})`);
+            radial.addColorStop(1, `rgba(${root.rgbToDec(baseLow)}, 0)`);
             ctx.fillStyle = radial;
             ctx.fillRect(0, h - 200, w, 200);
 
-            // Línea base.
+            // ── Línea base ──
             const lineGrad = ctx.createLinearGradient(0, 0, w, 0);
-            lineGrad.addColorStop(0, `rgba(${hexToRgb(c1)}, 0)`);
-            lineGrad.addColorStop(0.2, `rgba(${hexToRgb(c1)}, 0.9)`);
-            lineGrad.addColorStop(0.5, `rgba(${hexToRgb(c2)}, 1)`);
-            lineGrad.addColorStop(0.8, `rgba(${hexToRgb(c1)}, 0.9)`);
-            lineGrad.addColorStop(1, `rgba(${hexToRgb(c1)}, 0)`);
+            lineGrad.addColorStop(0, `rgba(${root.rgbToDec(c1)}, 0)`);
+            lineGrad.addColorStop(0.2, `rgba(${root.rgbToDec(c1)}, 0.9)`);
+            lineGrad.addColorStop(0.5, `rgba(${root.rgbToDec(c2)}, 1)`);
+            lineGrad.addColorStop(0.8, `rgba(${root.rgbToDec(c1)}, 0.9)`);
+            lineGrad.addColorStop(1, `rgba(${root.rgbToDec(c1)}, 0)`);
 
             ctx.shadowColor = c1;
             ctx.shadowBlur = 16;
@@ -261,21 +254,31 @@ Item {
             ctx.stroke();
             ctx.shadowBlur = 0;
 
-            // Rayos.
+            // ── Rayos ──
             ctx.globalCompositeOperation = 'lighter';
             ctx.lineJoin = 'round';
             ctx.lineCap = 'round';
 
             const rayGrad = ctx.createLinearGradient(0, baseY, 0, baseY - maxH);
-            rayGrad.addColorStop(0, c0);
+            rayGrad.addColorStop(0, baseLow);
             rayGrad.addColorStop(0.55, c1);
             rayGrad.addColorStop(1, c2);
+
+            function drawPath(pts) {
+                ctx.beginPath();
+                ctx.moveTo(pts[0][0], pts[0][1]);
+                for (let q = 1; q < pts.length; ++q) {
+                    ctx.lineTo(pts[q][0], pts[q][1]);
+                }
+            }
+
+            const ampBase = barCountUse > 60 ? 3.5 : 5.5;
 
             for (let i = 0; i < root.barStates.length; ++i) {
                 const state = root.barStates[i];
                 if (state.h < 0.02) continue;
 
-                const x = (26 + (i + 0.5) * (w - 52) / root.barCount);
+                const x = pad + (i + 0.5) * (w - 2 * pad) / barCountUse;
                 const tgHeight = state.h;
                 const pkHeight = state.pk;
                 const top = baseY - tgHeight * maxH;
@@ -284,32 +287,26 @@ Item {
                 const pts = [];
                 for (let k = 0; k <= segs; ++k) {
                     const f = k / segs;
-                    const amp = 5.5 * inten * Math.sin(Math.PI * f) * (0.4 + 0.6 * tgHeight);
+                    const amp = ampBase * inten * Math.sin(Math.PI * f) * (0.4 + 0.6 * tgHeight);
                     const dx = (root.hashNoise(i * 31 + k * 7 + slice * 13) - 0.5) * 2 * amp;
                     pts.push([x + dx, baseY - (baseY - top) * f]);
                 }
 
-                const s = Math.max(0, Math.min(1, (tgHeight / (pkHeight + 0.001) - 0.9) / 0.1));
-
-                // Dibujar rayo.
-                function drawPath(pts) {
-                    ctx.beginPath();
-                    ctx.moveTo(pts[0][0], pts[0][1]);
-                    for (let q = 1; q < pts.length; ++q) {
-                        ctx.lineTo(pts[q][0], pts[q][1]);
-                    }
-                }
+                const s = pkHeight > 0.05
+                    ? Math.max(0, Math.min(1, (tgHeight / (pkHeight + 0.001) - 0.9) / 0.1))
+                    : 0;
 
                 // Halo.
                 ctx.shadowColor = c1;
                 ctx.shadowBlur = 12;
                 ctx.strokeStyle = rayGrad;
                 ctx.globalAlpha = 0.85;
-                ctx.lineWidth = 2.8;
+                ctx.lineWidth = barCountUse > 60 ? 2 : 2.8;
                 drawPath(pts);
                 ctx.stroke();
 
                 // Núcleo.
+                ctx.shadowBlur = 0;
                 ctx.globalAlpha = 0.95;
                 ctx.strokeStyle = c2;
                 ctx.lineWidth = 1;
@@ -328,7 +325,7 @@ Item {
                             ctx.moveTo(bx, by);
                             ctx.lineTo(bx + side * 8, by - 4);
                             ctx.lineTo(bx + side * 14, by - 11);
-                            ctx.strokeStyle = `rgba(${hexToRgb(c1)}, 0.7)`;
+                            ctx.strokeStyle = `rgba(${root.rgbToDec(c1)}, 0.7)`;
                             ctx.lineWidth = 0.9;
                             ctx.stroke();
                         }
@@ -340,27 +337,28 @@ Item {
                     const ringX = pts[segs][0];
                     const ringY = top;
                     const ringR = 2 + 3.2 * s;
+                    const a = 0.35 + 0.65 * s;
                     ctx.beginPath();
                     ctx.arc(ringX, ringY, ringR, 0, 2 * Math.PI);
-                    ctx.fillStyle = `rgba(${hexToRgb(c1)}, ${0.35 * s})`;
+                    ctx.fillStyle = `rgba(${root.rgbToDec(c1)}, ${0.35 * s})`;
                     ctx.fill();
-                    ctx.strokeStyle = `rgba(${hexToRgb(c2)}, ${0.35 + 0.65 * s})`;
+                    ctx.strokeStyle = `rgba(${root.rgbToDec(c2)}, ${a})`;
                     ctx.lineWidth = 1.4;
                     ctx.stroke();
                 }
 
                 // Marca del pico que cae.
                 if (pkHeight > tgHeight + 0.04) {
-                    const x = (26 + (i + 0.5) * (w - 52) / root.barCount);
+                    const x = pad + (i + 0.5) * (w - 2 * pad) / barCountUse;
                     const y = baseY - pkHeight * maxH;
                     ctx.beginPath();
                     ctx.arc(x, y, 1.8, 0, 2 * Math.PI);
-                    ctx.fillStyle = `rgba(${hexToRgb(c2)}, 0.85)`;
+                    ctx.fillStyle = `rgba(${root.rgbToDec(c2)}, 0.85)`;
                     ctx.fill();
                 }
             }
 
-            // Partículas.
+            // ── Partículas ──
             for (let i = 0; i < root.barStates.length; ++i) {
                 for (let j = 0; j < root.barStates[i].particles.length; ++j) {
                     const p = root.barStates[i].particles[j];
@@ -370,35 +368,15 @@ Item {
                     const ringR = 1.2 + 3 * a;
                     ctx.beginPath();
                     ctx.arc(ringX, ringY, ringR, 0, 2 * Math.PI);
-                    ctx.fillStyle = `rgba(${hexToRgb(c1)}, ${0.35 * a})`;
+                    ctx.fillStyle = `rgba(${root.rgbToDec(c1)}, ${0.35 * a})`;
                     ctx.fill();
-                    ctx.strokeStyle = `rgba(${hexToRgb(c2)}, ${a})`;
+                    ctx.strokeStyle = `rgba(${root.rgbToDec(c2)}, ${a})`;
                     ctx.lineWidth = 1.4;
                     ctx.stroke();
                 }
             }
 
             ctx.globalCompositeOperation = 'source-over';
-        }
-
-        function hexToRgb(hex) {
-            const r = parseInt(hex.slice(1, 3), 16);
-            const g = parseInt(hex.slice(3, 5), 16);
-            const b = parseInt(hex.slice(5, 7), 16);
-            return `${r}, ${g}, ${b}`;
-        }
-
-        function deriveLow(hex) {
-            // Derivar color más oscuro (L ≈ 0.30) a partir del color base.
-            const r = parseInt(hex.slice(1, 3), 16);
-            const g = parseInt(hex.slice(3, 5), 16);
-            const b = parseInt(hex.slice(5, 7), 16);
-            // Factor para bajar luminosidad aproximadamente a 0.30
-            const factor = 0.45;
-            const nr = Math.round(r * factor);
-            const ng = Math.round(g * factor);
-            const nb = Math.round(b * factor);
-            return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
         }
     }
 }
