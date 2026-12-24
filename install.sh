@@ -47,13 +47,15 @@ ACCENT_THEME_PALETTES=(
     "$HOME/.cache/caparazon/colors-ghost.json"
     "$HOME/.cache/caparazon/colors-mamba-negra.json"
 )
+OS_RELEASE="${CAPARAZON_OS_RELEASE:-/etc/os-release}"
 # Dependencias que hacen falta en cualquier compositor.
 REQUIRED_THEME_DEPENDENCIES=(matugen python3 inotifywait flock git)
 # kreadconfig6 viene de KDE Frameworks: solo se exige en sesiones Plasma.
 KDE_ONLY_THEME_DEPENDENCIES=(kreadconfig6)
 THEME_APT_PACKAGES="matugen python3 inotify-tools util-linux libkf6config-bin git"
+THEME_PACMAN_PACKAGES="matugen python inotify-tools util-linux kconfig git"
 CALENDAR_APT_PACKAGES="python3 python3-dateutil"
-NIRI_RUNTIME_APT_PACKAGES="playerctl"
+CALENDAR_PACMAN_PACKAGES="python python-dateutil"
 WAYWALLEN_LAYER_SHELL_RELEASES="https://github.com/waywallen/waywallen-display/releases/latest"
 MENU_SHORTCUT_ID="net.local.quickshell-2"
 MENU_SHORTCUT_KEY="Meta"
@@ -123,10 +125,36 @@ confirm() {
     esac
 }
 
+is_arch_family() {
+    # Subshell: os-release define variables sueltas (NAME, VERSION...).
+    [ -r "$OS_RELEASE" ] && (
+        ID=""; ID_LIKE=""
+        # shellcheck disable=SC1090
+        . "$OS_RELEASE"
+        case " $ID $ID_LIKE " in
+            *" arch "*) exit 0 ;;
+            *) exit 1 ;;
+        esac
+    )
+}
+
+# Orden para instalar paquetes en esta distro. $1: nombres en Debian;
+# $2: nombres en Arch (si se omite, son los mismos).
+install_hint() {
+    if is_arch_family; then
+        # -Syu y no -S: con la base de datos vieja pacman pide versiones que
+        # ya no estan en el servidor (404), y -Sy a secas deja el sistema a
+        # medio actualizar.
+        printf 'En Arch/CachyOS: sudo pacman -Syu --needed %s\n' "${2:-$1}"
+    else
+        printf 'En PikaOS: sudo apt install %s\n' "$1"
+    fi
+}
+
 require_quickshell() {
     if ! command -v quickshell >/dev/null 2>&1; then
         echo "AVISO: quickshell no esta en el PATH." >&2
-        echo "       En PikaOS: sudo apt install quickshell" >&2
+        echo "       $(install_hint quickshell)" >&2
         echo "       Continuando con la instalacion de archivos." >&2
     fi
 }
@@ -139,7 +167,7 @@ require_theme_dependencies() {
     done
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "ERROR: faltan dependencias del tema: ${missing[*]}" >&2
-        echo "       En PikaOS: sudo apt install $THEME_APT_PACKAGES" >&2
+        echo "       $(install_hint "$THEME_APT_PACKAGES" "$THEME_PACMAN_PACKAGES")" >&2
         exit 1
     fi
 }
@@ -152,7 +180,7 @@ require_kde_theme_dependencies() {
     done
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "ERROR: faltan dependencias de KDE para el tema: ${missing[*]}" >&2
-        echo "       En PikaOS: sudo apt install $THEME_APT_PACKAGES" >&2
+        echo "       $(install_hint "$THEME_APT_PACKAGES" "$THEME_PACMAN_PACKAGES")" >&2
         exit 1
     fi
 }
@@ -160,7 +188,7 @@ require_kde_theme_dependencies() {
 require_calendar_dependencies() {
     if ! python3 -c "import dateutil" >/dev/null 2>&1; then
         echo "ERROR: falta python3-dateutil para el calendario de Google." >&2
-        echo "       En PikaOS: sudo apt install $CALENDAR_APT_PACKAGES" >&2
+        echo "       $(install_hint "$CALENDAR_APT_PACKAGES" "$CALENDAR_PACMAN_PACKAGES")" >&2
         exit 1
     fi
 }
@@ -170,7 +198,7 @@ require_calendar_dependencies() {
 require_niri_runtime_dependencies() {
     if ! command -v playerctl >/dev/null 2>&1; then
         echo "AVISO: las teclas multimedia de niri necesitan playerctl."
-        echo "       En PikaOS: sudo apt install $NIRI_RUNTIME_APT_PACKAGES"
+        echo "       $(install_hint playerctl)"
     fi
     if ! command -v waywallen-layer-shell >/dev/null 2>&1; then
         echo "AVISO: el fondo de pantalla de Waywallen en niri necesita waywallen-layer-shell."
@@ -619,6 +647,16 @@ validate_palette() {
     done
 }
 
+# Mira las carpetas de iconos, no el gestor de paquetes: vale en toda distro.
+icon_theme_present() {
+    local base
+    for base in "$DATA_HOME/icons" "$HOME/.icons" \
+        /usr/local/share/icons /usr/share/icons; do
+        [ -f "$base/$1/index.theme" ] && return 0
+    done
+    return 1
+}
+
 install_theme() {
     install_app_theme_assets
     if ! is_kde_session; then
@@ -626,19 +664,16 @@ install_theme() {
         echo "       La shell usara su paleta Material por defecto (matugen no hace falta)."
         if ! command -v powerprofilesctl >/dev/null 2>&1; then
             echo "AVISO: el selector de perfil energético necesita power-profiles-daemon."
-            echo "       En PikaOS: sudo apt install power-profiles-daemon"
+            echo "       $(install_hint power-profiles-daemon)"
         fi
-        if ! dpkg-query -W -f='${db:Status-Abbrev}' papirus-icon-theme 2>/dev/null \
-            | grep -q '^ii'; then
+        if ! icon_theme_present Papirus; then
             echo "AVISO: en niri la shell necesita el tema de iconos Papirus."
-            echo "       En PikaOS: sudo apt install papirus-icon-theme"
+            echo "       $(install_hint papirus-icon-theme)"
         fi
         require_niri_runtime_dependencies
         return 0
     fi
     echo "Conectando el tema accent-theme"
-    require_theme_dependencies
-    require_kde_theme_dependencies
     fetch_theme_engine
     install_theme_engine
     register_caparazon_theme
@@ -719,6 +754,11 @@ case "$COMMAND" in
     instalar)
         require_quickshell
         require_calendar_dependencies
+        # Antes de escribir nada: si falta algo no queda media instalacion.
+        if is_kde_session; then
+            require_theme_dependencies
+            require_kde_theme_dependencies
+        fi
         EXISTING_SHELL_DIR="$(existing_shell_dir || true)"
         if [ -n "$EXISTING_SHELL_DIR" ] && [ "$EXISTING_SHELL_DIR" != "$SHELL_DIR" ]; then
             echo "Reutilizando la shell de $EXISTING_SHELL_DIR"

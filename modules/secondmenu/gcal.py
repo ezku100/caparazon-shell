@@ -411,7 +411,7 @@ def _rule_occurrences(
         from dateutil.rrule import rrulestr
     except ModuleNotFoundError as error:
         raise CalendarError(
-            "falta python3-dateutil; instálalo con: sudo apt install python3-dateutil"
+            "falta dateutil: instala python3-dateutil (Debian) o python-dateutil (Arch)"
         ) from error
     recurrence = rrulestr(rule, dtstart=start)
     after = datetime.combine(
