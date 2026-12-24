@@ -203,8 +203,9 @@ Item {
 
 
     // Energía suavizada de los graves: sube la amplitud de la ola.
+    // Exponente suave para que responda rápido al bajo y gane presencia.
     readonly property real mareaPulse: Math.min(1,
-        Math.pow(Math.max(0, root.mareaBass), 0.62) * 1.25)
+        Math.pow(Math.max(0, root.mareaBass), 0.55) * 1.5)
 
     // Un tick de Marea: calcula la energía de graves (extremo grave del
     // espectro) y agudos (extremo agudo), las suaviza y avanza la fase.
@@ -235,22 +236,23 @@ Item {
             }
         }
         const bassTarget = bassCount > 0
-            ? Math.min(1, (bassSum / bassCount) * 2.4) : 0;
+            ? Math.min(1, (bassSum / bassCount) * 3.4) : 0;
         const trebleTarget = trebleCount > 0
-            ? Math.min(1, (trebleSum / trebleCount) * 3.2) : 0;
+            ? Math.min(1, (trebleSum / trebleCount) * 4.0) : 0;
         root.mareaBass += (bassTarget - root.mareaBass)
-            * (bassTarget > root.mareaBass ? 0.30 : 0.06);
+            * (bassTarget > root.mareaBass ? 0.38 : 0.06);
         root.mareaTreble += (trebleTarget - root.mareaTreble)
-            * (trebleTarget > root.mareaTreble ? 0.26 : 0.05);
+            * (trebleTarget > root.mareaTreble ? 0.32 : 0.05);
 
         // En silencio (agudos a cero) la deriva sigue siendo lenta pero
         // perceptible; los agudos aceleran el avance.
-        const speed = 0.85 + root.mareaTreble * 1.85;
+        const speed = 1.0 + root.mareaTreble * 2.4;
         root.mareaPhase += dt * speed;
     }
 
     // Altura de la onda en t (0..1 a lo ancho, con 4 px de margen a cada
-    // lado). Tres frecuencias distintas evitan que el patrón se repita.
+    // lado). Cuatro frecuencias distintas evitan que el patrón se repita
+    // y dan a la ola más ondulaciones visibles.
     function mareaY(t, phase) {
         const h = root.height;
         const lineW = Math.max(1, root.mareaEdgeWidth);
@@ -260,12 +262,13 @@ Item {
         const topY = minH;
         const bottomY = Math.max(topY, maxH - lineW * 0.5);
         const midY = (topY + bottomY) * 0.5;
-        const amp = (bottomY - topY) * 0.5 * (0.5 + 0.5 * root.mareaPulse);
+        const amp = (bottomY - topY) * 0.5 * (0.42 + 0.58 * root.mareaPulse);
         const wave =
-            0.46 * Math.sin(2 * Math.PI * 5 * t + phase)
-            + 0.32 * Math.sin(2 * Math.PI * 8 * t - phase * 1.37 + 0.9)
-            + 0.22 * Math.sin(2 * Math.PI * 12 * t + phase * 0.71 + 1.7);
-        const norm = Math.max(-1, Math.min(1, wave * 1.22));
+            0.36 * Math.sin(2 * Math.PI * 4 * t + phase)
+            + 0.28 * Math.sin(2 * Math.PI * 7 * t - phase * 1.31 + 0.9)
+            + 0.21 * Math.sin(2 * Math.PI * 13 * t + phase * 0.73 + 1.7)
+            + 0.15 * Math.sin(2 * Math.PI * 19 * t - phase * 1.9 + 3.4);
+        const norm = Math.max(-1, Math.min(1, wave * 1.3));
         return Math.max(topY, Math.min(bottomY, midY + norm * amp));
     }
 
@@ -361,8 +364,11 @@ Item {
         return pts;
     }
 
-    // Una sola figura: relleno opaco debajo y la línea (con su brillo) por
-    // encima, en trazos nativos continuos con CurveRenderer.
+    // Una sola figura: relleno con degradado del color de fondo del estilo
+    // al color de énfasis. El fondo base llega hasta la mitad de la altura
+    // de la barra y el degradado arranca ahí hacia el color de énfasis.
+    // Sin trazo, para que el antialiasing de la curva no deje píxeles
+    // blancos.
     Shape {
         id: mareaShape
         anchors.fill: parent
@@ -372,37 +378,22 @@ Item {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            fillColor: root.mareaColor
+            fillGradient: LinearGradient {
+                x1: 0; y1: 0
+                x2: 0; y2: root.height
+                GradientStop { position: 0; color: root.mareaColor }
+                GradientStop {
+                    position: root.height > 0
+                        ? Math.min(1, (Theme.barHeight * 0.5) / root.height)
+                        : 1
+                    color: root.mareaColor
+                }
+                GradientStop { position: 1; color: root.mareaEdgeColor }
+            }
             strokeColor: "transparent"
 
             PathPolyline {
                 path: root.mareaFillPath
-            }
-        }
-
-        ShapePath {
-            fillColor: "transparent"
-            strokeColor: Qt.rgba(root.mareaEdgeColor.r,
-                root.mareaEdgeColor.g, root.mareaEdgeColor.b,
-                root.mareaEdgeColor.a * root.mareaGlowOpacity)
-            strokeWidth: root.mareaGlowWidth
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-
-            PathPolyline {
-                path: root.mareaStrokePath
-            }
-        }
-
-        ShapePath {
-            fillColor: "transparent"
-            strokeColor: root.mareaEdgeColor
-            strokeWidth: root.mareaEdgeWidth
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-
-            PathPolyline {
-                path: root.mareaStrokePath
             }
         }
     }

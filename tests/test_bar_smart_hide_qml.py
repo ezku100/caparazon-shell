@@ -40,7 +40,8 @@ def test_the_shell_passes_the_mode_to_every_bar() -> None:
     """La barra de cada monitor sigue el modo elegido en Configs."""
     contents = SHELL.read_text(encoding="utf-8")
 
-    assert "anchored: ShellLayout.barAnchored" in contents
+    # La barra usa la variante efectiva: en Modo Marea siempre va anclada.
+    assert "anchored: ShellLayout.effectiveBarAnchored" in contents
 
 
 def test_the_bar_uses_the_shared_smart_hide_calculation() -> None:
@@ -96,7 +97,7 @@ def test_the_configs_panel_offers_the_bar_mode() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
     assert "readonly property var barModeRows" in contents
-    assert 'ShellLayout.barAnchored ? "anchored" : "dynamic"' in contents
+    assert 'ShellLayout.effectiveBarAnchored ? "anchored" : "dynamic"' in contents
     assert (
         'ShellLayout.setBarAnchored(key === "anchored")' in contents
     )

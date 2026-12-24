@@ -45,6 +45,10 @@ Rectangle {
 
                 required property var modelData
 
+                // Una opción puede venir inhabilitada (disabled: true): se
+                // ve apagada y no responde al clic. El índice del modelo
+                // respeta el estado del Modo Marea.
+                readonly property bool optionDisabled: modelData.disabled === true
                 readonly property bool current: modelData.key === root.value
 
                 // Las flechas reparten el ancho disponible en partes iguales.
@@ -52,6 +56,7 @@ Rectangle {
                     / root.options.length
                 height: 30
                 radius: 10
+                opacity: positionButton.optionDisabled ? 0.35 : 1
                 color: positionButton.current ? Theme.m3Primary : Theme.chip
 
                 Behavior on color {
@@ -69,7 +74,9 @@ Rectangle {
 
                 MouseArea {
                     anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
+                    enabled: !positionButton.optionDisabled
+                    cursorShape: positionButton.optionDisabled
+                        ? Qt.ArrowCursor : Qt.PointingHandCursor
                     onClicked: root.picked(positionButton.modelData.key)
                 }
             }

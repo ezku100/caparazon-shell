@@ -51,8 +51,8 @@ def test_only_the_known_edges_are_accepted() -> None:
 def test_the_shell_hands_the_positions_to_both_windows() -> None:
     contents = SHELL.read_text(encoding="utf-8")
 
-    assert "position: ShellLayout.barPosition" in contents
-    assert "position: ShellLayout.dockPosition" in contents
+    assert "position: ShellLayout.effectiveBarPosition" in contents
+    assert "position: ShellLayout.effectiveDockPosition" in contents
 
 
 def test_the_bar_mirrors_shape_shadow_and_entry() -> None:

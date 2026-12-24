@@ -1,11 +1,13 @@
 """Contrato del Modo Marea: interruptor, posiciones guardadas y persistencia.
 
-El Modo Marea vive en ShellLayout: al activarlo la barra pasa arriba y el dock
-abajo sin tocar sus preferencias de posición, y guarda posiciones y el ancho
-previo de la barra en display.json para restaurarlos al desactivarlo o tras
-reiniciar la shell. El ancho del dock no se guarda ni se fuerza: el dock lo
-deriva siempre de su contenido. El interruptor sustituye a la tile "Captura"
-en Configs rápidas sin borrar la lógica de captura.
+El Modo Marea vive en ShellLayout: al activarlo la barra pasa arriba y queda
+anclada (nunca dinámica); el dock conserva su borde salvo que estuviera
+arriba (reservado para la barra) y no puede elegirse arriba mientras el
+modo está activo. Guarda posiciones y el ancho previo de la barra en
+display.json para restaurarlos al desactivarlo o tras reiniciar la shell.
+El ancho del dock no se guarda ni se fuerza: el dock lo deriva siempre de
+su contenido. El interruptor sustituye a la tile "Captura" en Configs
+rápidas sin borrar la lógica de captura.
 """
 
 from __future__ import annotations
@@ -52,14 +54,38 @@ def test_the_layout_persists_the_marea_state_and_snapshots() -> None:
     assert "liveDockWidth" not in layout
 
 
-def test_the_marea_mode_forces_top_and_bottom_positions() -> None:
+def test_the_marea_mode_pins_the_bar_top_and_keeps_the_dock_movable() -> None:
     layout = contents(LAYOUT)
     shell = contents(SHELL)
 
+    # La barra va siempre arriba en Modo Marea.
     assert 'root.mareaActive ? "top" : root.barPosition' in layout
-    assert 'root.mareaActive ? "bottom" : root.dockPosition' in layout
+    # El dock puede ir donde el usuario quiera salvo arriba (el borde es de
+    # la barra); si estuviera arriba, se queda abajo hasta salir del modo.
+    assert 'root.mareaActive && root.dockPosition === "top"' in layout
+    assert '? "bottom"' in layout
+    assert ": root.dockPosition" in layout
+    # Y nadie puede fijarlo arriba por otra vía mientras el modo está activo.
+    assert 'if (root.mareaActive && value === "top")' in layout
     assert "position: ShellLayout.effectiveBarPosition" in shell
     assert "position: ShellLayout.effectiveDockPosition" in shell
+
+
+def test_the_marea_mode_forces_the_bar_anchored() -> None:
+    layout = contents(LAYOUT)
+    shell = contents(SHELL)
+    panel = contents(REPOSITORY_ROOT / "modules" / "secondmenu" / "ShellConfigPanel.qml")
+
+    # Una barra dinámica se escondería y el visualizador quedaría huérfano:
+    # en Modo Marea la barra va siempre anclada; la preferencia del usuario
+    # se conserva y vuelve al salir del modo.
+    assert "readonly property bool effectiveBarAnchored" in layout
+    assert "root.mareaActive ? true : root.barAnchored" in layout
+    assert "anchored: ShellLayout.effectiveBarAnchored" in shell
+    # La opción Dinámica queda deshabilitada mientras el modo está activo.
+    assert "disabled: ShellLayout.mareaActive" in panel
+    assert "disabled === true" in contents(
+        REPOSITORY_ROOT / "modules" / "secondmenu" / "SegmentedChoice.qml")
 
 
 def test_the_marea_transition_retracts_bar_and_dock_before_switching() -> None:
@@ -144,8 +170,10 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "secondLayer" not in visualizer
     assert "Canvas" not in spectrum
 
-    # Una sola figura Shape: relleno opaco con solape lateral y bajo la
-    # línea, brillo ancho tenue y línea continua de 2 px con trazo nativo.
+    # Una sola figura Shape: relleno con degradado vertical (el color de
+    # fondo del estilo hasta la mitad de la altura de la barra y de ahí al
+    # color de énfasis), sin trazo para que el antialiasing de la curva no
+    # deje píxeles blancos al moverse la ola.
     assert "property bool mareaStyle: false" in spectrum
     assert "property real mareaMinHeight: Theme.barHeight" in spectrum
     assert "property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)" in spectrum
@@ -156,48 +184,52 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "property real mareaGlowOpacity: 0.12" in spectrum
     assert "id: mareaShape" in spectrum
     assert spectrum.count("preferredRendererType: Shape.CurveRenderer") == 1
-    assert "fillColor: root.mareaColor" in spectrum
+    # El relleno es un LinearGradient vertical: fondo del estilo hasta la
+    # mitad de la barra y después hacia el color de énfasis.
+    assert "fillGradient: LinearGradient" in spectrum
+    assert "GradientStop { position: 0; color: root.mareaColor }" in spectrum
+    assert "(Theme.barHeight * 0.5) / root.height" in spectrum
+    assert "color: root.mareaEdgeColor" in spectrum
     assert 'strokeColor: "transparent"' in spectrum
     assert "mareaEdgeEndColor" not in spectrum
     assert "mareaEdgeEndColor" not in visualizer
 
-    # La línea y su brillo son trazos nativos continuos: un solo
-    # PathPolyline cada uno. Partirlos en tramos para un degradado dejaba
-    # juntas visibles y se desgarraba al moverse.
+    # Una sola ShapePath sólo con el relleno; sin trazo ni brillo. Partir
+    # el trazo en tramos dejaba juntas visibles al moverse; el trazo plano
+    # dejaba píxeles blancos por antialiasing.
     marea_block = spectrum[spectrum.index("id: mareaShape"):]
     marea_block = marea_block[:marea_block.index("// ── Modo onda")]
-    assert marea_block.count("ShapePath {") == 3
-    assert marea_block.count("PathPolyline") == 3
-    assert "strokeColor: root.mareaEdgeColor" in marea_block
-    assert "strokeWidth: root.mareaEdgeWidth" in marea_block
-    assert "strokeWidth: root.mareaGlowWidth" in marea_block
-    assert marea_block.count("capStyle: ShapePath.RoundCap") == 2
-    assert marea_block.count("joinStyle: ShapePath.RoundJoin") == 2
-    assert "fillGradient" not in marea_block
+    assert marea_block.count("ShapePath {") == 1
+    assert marea_block.count("PathPolyline") == 1
+    assert "strokeColor: root.mareaEdgeColor" not in marea_block
+    assert "strokeWidth" not in marea_block
+    assert "capStyle" not in marea_block
+    assert "joinStyle" not in marea_block
+    assert "mareaGlowOpacity" not in marea_block
     for chunked in ("mareaChunks", "mareaSegment", "mareaEdgeMix", "mareaBand"):
         assert chunked not in spectrum
     assert "readonly property var mareaPoints" in spectrum
     assert "readonly property list<point> mareaStrokePath" in spectrum
 
-    # 64 puntos de control con tres frecuencias para que no se repita. La
-    # curva se suaviza con Catmull-Rom (3 tramos por segmento) para que no
-    # se vean esquinas de polilínea; la x se redondea a píxel entero y la y
-    # queda fraccionaria para que la ola se mueva fluida a 30 fps.
+    # 64 puntos de control con cuatro frecuencias para que no se repita y
+    # se vean más ondas. La curva se suaviza con Catmull-Rom (3 tramos por
+    # segmento) para que no se vean esquinas de polilínea; la x se redondea
+    # a píxel entero y la y queda fraccionaria para que la ola se mueva
+    # fluida a 30 fps.
     assert "function mareaControlPoints()" in spectrum
     assert "for (let i = 0; i < 64; ++i)" in spectrum
-    assert "Math.PI * 5 * t + phase" in spectrum
-    assert "Math.PI * 8 * t - phase * 1.37 + 0.9" in spectrum
-    assert "Math.PI * 12 * t + phase * 0.71 + 1.7" in spectrum
+    assert "Math.PI * 4 * t + phase" in spectrum
+    assert "Math.PI * 7 * t - phase * 1.31 + 0.9" in spectrum
+    assert "Math.PI * 13 * t + phase * 0.73 + 1.7" in spectrum
+    assert "Math.PI * 19 * t - phase * 1.9 + 3.4" in spectrum
     assert "Math.round(-4 + (w + 8) * t)" in spectrum
     assert "function mareaCurve(pts)" in spectrum
     assert "const steps = 3;" in spectrum
     assert "path.push(Qt.point(-4, -1));" in spectrum
 
-    # El relleno se traslapa 4 px a cada lado y pasa por debajo de la línea
-    # y de su brillo: el trazo se apoya en el relleno opaco y su
-    # antialiasing no se mezcla con el fondo claro (eso dejaba píxeles
-    # blanquecinos entre el borde y el fondo). Sin blur, MultiEffect ni
-    # sombras.
+    # El relleno se traslapa a los lados y unos píxeles por debajo de la
+    # curva para que el borde curvo no deje rendijas. Sin trazo, blur,
+    # MultiEffect ni sombras: el antialiasing quedaba en la propia curva.
     assert "const underlap = Math.max(lineW, root.mareaGlowWidth) * 0.5 + 1;" in spectrum
     assert "curve[i].y + underlap" in spectrum
     assert "path.push(Qt.point(-4, -1));" in spectrum
@@ -211,7 +243,7 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "function tickMarea()" in spectrum
     assert "root.mareaBass +=" in spectrum
     assert "root.mareaTreble +=" in spectrum
-    assert "const speed = 0.85 + root.mareaTreble * 1.85;" in spectrum
+    assert "const speed = 1.0 + root.mareaTreble * 2.4;" in spectrum
     assert "visible: root.mareaStyle" in spectrum
     assert "&& !root.mareaStyle && root.hasActivity" in spectrum
 

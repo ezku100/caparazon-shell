@@ -229,7 +229,9 @@ Flickable {
         {
             key: "top",
             label: "Arriba",
-            note: "Espejado: se oculta hacia arriba y el borde caliente es el superior."
+            note: "Espejado: se oculta hacia arriba y el borde caliente es el superior.",
+            // En Modo Marea el borde superior es de la barra.
+            disabled: ShellLayout.mareaActive
         },
         {
             key: "bottom",
@@ -265,7 +267,9 @@ Flickable {
         {
             key: "dynamic",
             label: "Dinámica",
-            note: "Se oculta y sale al acercar el ratón al borde."
+            note: "Se oculta y sale al acercar el ratón al borde.",
+            // En Modo Marea la barra va siempre anclada arriba.
+            disabled: ShellLayout.mareaActive
         },
         {
             key: "anchored",
@@ -1022,7 +1026,7 @@ Flickable {
                             options: root.configuring === "bar"
                                 ? root.barModeRows : root.dockModeRows
                             value: root.configuring === "bar"
-                                ? (ShellLayout.barAnchored ? "anchored" : "dynamic")
+                                ? (ShellLayout.effectiveBarAnchored ? "anchored" : "dynamic")
                                 : (root.dockAnchored ? "anchored" : "dynamic")
                             onPicked: (key) => {
                                 if (root.configuring === "bar")
@@ -1044,13 +1048,28 @@ Flickable {
                             options: root.configuring === "bar"
                                 ? root.barPositionRows : root.dockPositionRows
                             value: root.configuring === "bar"
-                                ? ShellLayout.barPosition : ShellLayout.dockPosition
+                                ? ShellLayout.barPosition : ShellLayout.effectiveDockPosition
                             onPicked: (key) => {
                                 if (root.configuring === "bar")
                                     ShellLayout.setBarPosition(key);
                                 else
                                     ShellLayout.setDockPosition(key);
                             }
+                        }
+
+                        // Aviso de las restricciones del Modo Marea mientras
+                        // está activo: la barra va anclada arriba y el
+                        // dock no puede ir arriba.
+                        Text {
+                            visible: ShellLayout.mareaActive
+                            text: root.configuring === "bar"
+                                ? "En Modo Marea la barra va anclada arriba: la opción Dinámica está desactivada hasta desactivar el modo."
+                                : "En Modo Marea el dock no puede ir arriba: ese borde es de la barra."
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
                         }
 
                         RowLayout {
