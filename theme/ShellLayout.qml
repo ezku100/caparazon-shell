@@ -115,6 +115,9 @@ Item {
         onTriggered: root.applyMareaSwitch()
     }
     property bool loaded: false
+    // Ya se sabe con qué disposición empezar: la guardada o, si no se puede
+    // leer, la de fábrica. La barra no crea su ventana hasta entonces.
+    property bool ready: false
     property bool syncing: false
 
     // Conector principal según KDE; vacío hasta la primera consulta.
@@ -386,6 +389,14 @@ Item {
             root.pendingMareaActive = root.mareaActive;
             root.syncing = false;
             root.loaded = true;
+            root.ready = true;
+        }
+
+        function onLoadFailed(error) {
+            // La primera vez el archivo no existe: lo crea ensureFile y se
+            // vuelve a leer. Si tampoco así, se sigue sin él.
+            if (!ensureFile.running)
+                root.ready = true;
         }
     }
 }

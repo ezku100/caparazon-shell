@@ -168,7 +168,10 @@ PanelWindow {
     // Acabado SÓLIDO tipo Material 3 (sin blur ni borde): superficie opaca.
     // El alto incluye el aire inferior de la sombra; exclusiveZone reserva
     // sólo la franja de la barra para el resto de ventanas.
-    visible: bar.shown
+    // Espera a la disposición guardada: Quickshell 0.3.2 pierde los valores que
+    // vuelven a cero mientras se crea la ventana, y una barra dinámica se
+    // quedaba con la franja y los márgenes de fábrica.
+    visible: bar.shown && ShellLayout.ready
     // Horizontal: 40 px de alto más el aire de la sombra. Vertical: 40 px de
     // ancho (mismo grosor) y todo el alto del monitor.
     implicitWidth: bar.vertical
