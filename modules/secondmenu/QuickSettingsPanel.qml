@@ -523,6 +523,8 @@ Item {
         const next = root.powerChoices[
             (index + 1) % root.powerChoices.length
         ];
+        // Una consulta en marcha traería el perfil anterior.
+        profileQuery.running = false;
         root.powerProfile = next;
         Quickshell.execDetached(["caparazon-wm", "power-profile", "--set", next]);
         profileRefresh.restart();
@@ -868,11 +870,11 @@ Item {
 
     Timer {
         id: profileRefresh
-        interval: 250
+        interval: 2000
         repeat: true
         onTriggered: {
-            // El CLI tarda más que el intervalo: si se reinicia en marcha, el
-            // proceso muere a medias y la salida llega truncada.
+            // Si se reinicia en marcha, el proceso muere a medias y la salida
+            // llega truncada.
             if (!profileQuery.running)
                 profileQuery.running = true;
         }

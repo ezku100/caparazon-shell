@@ -993,6 +993,11 @@ class PpdPowerProfile:
             return (None, ())
         listing = run([tool, "list"])
         choices = _ppd_choices(listing.stdout)
+        # `list` ya marca el activo con '*': se evita otra llamada.
+        for line in listing.stdout.splitlines():
+            match = _PPD_PROFILE_LINE.match(line)
+            if match is not None and line.lstrip().startswith("*"):
+                return (match.group("name"), choices)
         active = run([tool, "get"])
         profile = active.stdout.strip() if active.returncode == 0 else ""
         return (profile or None, choices)
@@ -1056,8 +1061,10 @@ DEFAULT_POWER_PROFILE_ORDER: Final[tuple[PowerProfileBackend, ...]] = (
 )
 
 
-def power_profile_provider(compositor: str) -> PowerProfileProvider | None:
-    """Primer motor disponible que además sabe listar sus perfiles.
+def _power_profile_reading(
+    compositor: str,
+) -> tuple[PowerProfileProvider, str | None, tuple[str, ...]] | None:
+    """Primer motor disponible que además sabe listar sus perfiles, y su lectura.
 
     Tener el binario no basta: al iniciar la sesión de Plasma la shell
     arranca antes de que PowerDevil registre org.kde.Solid.PowerManagement,
@@ -1074,22 +1081,28 @@ def power_profile_provider(compositor: str) -> PowerProfileProvider | None:
         provider = providers[backend]
         if not provider.available():
             continue
-        _, choices = provider.read()
+        profile, choices = provider.read()
         if choices:
-            return provider
+            return (provider, profile, choices)
     return None
+
+
+def power_profile_provider(compositor: str) -> PowerProfileProvider | None:
+    """El motor que responde ahora mismo; ver `_power_profile_reading`."""
+    reading = _power_profile_reading(compositor)
+    return reading[0] if reading is not None else None
 
 
 def power_profile_state() -> PowerProfileState:
     """Estado del perfil energético para el JSON del subcomando."""
-    provider = power_profile_provider(detect_compositor())
-    if provider is None:
+    reading = _power_profile_reading(detect_compositor())
+    if reading is None:
         return PowerProfileState(
             profile=None,
             choices=(),
             backend=PowerProfileBackend.NONE,
         )
-    profile, choices = provider.read()
+    provider, profile, choices = reading
     return PowerProfileState(
         profile=profile,
         choices=choices,

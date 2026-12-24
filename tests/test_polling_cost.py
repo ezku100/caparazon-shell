@@ -100,3 +100,62 @@ def test_the_clock_asks_the_cli_during_a_recording(tmp_path: Path) -> None:
 
     assert record_status(tmp_path, tools) == {"recording": True}
     assert python_cli.exists()
+
+
+def test_reading_the_profile_calls_powerprofilesctl_once(tmp_path: Path) -> None:
+    """`powerprofilesctl` es Python: cada llamada cuesta 0,12 s de CPU."""
+    tools = tmp_path / "bin"
+    calls = tmp_path / "calls"
+    stub(
+        tools,
+        "powerprofilesctl",
+        f'echo "$1" >> "{calls}"\n'
+        "[ \"$1\" = list ] && printf '%s\\n' '  power-saver:' '* balanced:'\n"
+        "[ \"$1\" = get ] && echo balanced\nexit 0",
+    )
+    result = subprocess.run(  # noqa: S603
+        ["python3", str(ROOT / "integration/bin/caparazon-wm.py"), "power-profile"],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=True,
+        env=os.environ
+        | {"PATH": f"{tools}:{os.environ['PATH']}", "NIRI_SOCKET": "/tmp/niri.sock"},
+    )
+
+    assert json.loads(result.stdout) == {
+        "profile": "balanced",
+        "choices": ["power-saver", "balanced"],
+        "backend": "ppd",
+    }
+    assert calls.read_text(encoding="utf-8").split() == ["list"]
+
+
+def test_the_open_panel_polls_the_profile_calmly() -> None:
+    contents = (ROOT / "modules/secondmenu/QuickSettingsPanel.qml").read_text("utf-8")
+    match = re.search(r"id: profileRefresh\s+interval: (\d+)", contents)
+
+    assert match is not None
+    assert int(match.group(1)) >= 2000
+
+
+def test_a_running_query_does_not_undo_the_click() -> None:
+    """Traía el perfil anterior y el botón retrocedía hasta la siguiente."""
+    contents = (ROOT / "modules/secondmenu/QuickSettingsPanel.qml").read_text("utf-8")
+    body = contents[contents.index("function cyclePowerProfile() {") :]
+    body = body[: body.index("\n    }\n")]
+
+    assert body.index("profileQuery.running = false") < body.index(
+        "root.powerProfile = next"
+    )
+
+
+def test_the_bar_chip_reads_the_profile_once_it_is_set() -> None:
+    """Leer es más rápido que cambiar: a los 250 ms volvía el perfil viejo."""
+    contents = (ROOT / "modules/bar/PowerProfile.qml").read_text("utf-8")
+    body = contents[contents.index("function applyProfile(next) {") :]
+    body = body[: body.index("\n    }\n")]
+    setter = contents[contents.index("id: setter") :]
+
+    assert "refresh.restart()" not in body
+    assert "setter.running = true" in body
+    assert "refresh.restart()" in setter[: setter.index("\n    }\n")]
