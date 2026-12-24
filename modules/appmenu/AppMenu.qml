@@ -1053,6 +1053,47 @@ PanelWindow {
         Qt.callLater(function() { searchInput.forceActiveFocus(); });
     }
 
+    // Categoría bajo el puntero. Se cuenta el movimiento desde que se abre el
+    // menú: la tarjeta crece al aparecer y puede quedar debajo del puntero sin
+    // que nadie haya señalado nada.
+    property string railHovered: ""
+    property var railStart: null
+    property bool railMoved: false
+    readonly property string railTarget: AppMenuLogic.railTarget(root.railHovered, {
+        enabled: ShellLayout.appMenuHover && root.active,
+        moved: root.railMoved,
+        mode: root.mode,
+        current: root.category,
+        text: searchInput.text,
+        menuOpen: root.tileMenuEntry !== null
+    })
+    onRailTargetChanged: {
+        if (root.railTarget !== "")
+            railTimer.restart();
+        else
+            railTimer.stop();
+    }
+
+    function noteRailPointer(position) {
+        if (root.railMoved)
+            return;
+        if (root.railStart === null)
+            root.railStart = Qt.point(position.x, position.y);
+        else if (Math.abs(position.x - root.railStart.x)
+                + Math.abs(position.y - root.railStart.y) >= 4)
+            root.railMoved = true;
+    }
+
+    // Espera corta: ir en diagonal hacia las apps cruza otras categorías.
+    Timer {
+        id: railTimer
+        interval: 120
+        onTriggered: {
+            if (root.railTarget !== "")
+                root.selectCategory(root.railTarget);
+        }
+    }
+
     // Cursor único de la cuadrícula de apps. El teclado y el ratón ya no
     // llevan cada uno su propia posición: el estado (InputMode.js) recuerda
     // cuál de los dos lo manda, así que el último dispositivo usado toma el
@@ -1434,6 +1475,8 @@ PanelWindow {
             root.usageStamp += 1;
             root.resetSelection();
             root.selector = InputMode.transition(root.selector, { type: "open" });
+            root.railStart = null;
+            root.railMoved = false;
             emojiGrid.currentIndex = 0;
             root.appRevision += 1;
             Qt.callLater(function() {
@@ -1695,6 +1738,10 @@ PanelWindow {
             radius: 18
             color: Theme.chip
 
+            HoverHandler {
+                onPointChanged: root.noteRailPointer(point.scenePosition)
+            }
+
             Column {
                 id: categoryColumn
                 anchors {
@@ -1712,6 +1759,12 @@ PanelWindow {
                         selected: root.mode === "apps"
                             && root.category === modelData.key
                         onActivated: root.selectCategory(modelData.key)
+                        onHoveredChanged: {
+                            if (hovered)
+                                root.railHovered = modelData.key;
+                            else if (root.railHovered === modelData.key)
+                                root.railHovered = "";
+                        }
                     }
                 }
             }

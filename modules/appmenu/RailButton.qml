@@ -15,6 +15,9 @@ Item {
     property bool tint: true
     // Si no está vacío, pinta un glifo de texto en vez del icono (kanji 猫).
     property string glyph: ""
+    // El puntero está encima; el menú de aplicaciones lo usa para enseñar la
+    // categoría sin esperar al clic.
+    readonly property bool hovered: hover.hovered
 
     signal activated()
 

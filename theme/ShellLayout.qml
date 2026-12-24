@@ -34,6 +34,8 @@ Item {
     property bool dockLauncher: false
     // Hora discreta en el filo mientras la barra dinámica está oculta.
     property bool barClockNotch: false
+    // Categorías del menú de aplicaciones al pasar el ratón, sin clic.
+    property bool appMenuHover: false
 
     // ── Modo Marea ───────────────────────────────────────────────────────
     // Barra arriba a todo el ancho, anclada (nunca dinámica) y el
@@ -218,6 +220,10 @@ Item {
         root.barClockNotch = value === true;
     }
 
+    function setAppMenuHover(value) {
+        root.appMenuHover = value === true;
+    }
+
     function setDockLauncher(value) {
         root.dockLauncher = value === true;
     }
@@ -286,6 +292,7 @@ Item {
     onDockOriginalIconsChanged: if (!root.syncing) root.save()
     onDockLauncherChanged: if (!root.syncing) root.save()
     onBarClockNotchChanged: if (!root.syncing) root.save()
+    onAppMenuHoverChanged: if (!root.syncing) root.save()
     onDockPositionChanged: if (!root.syncing) root.save()
     onBarWidthChanged: if (!root.syncing) root.save()
     onMareaActiveChanged: if (!root.syncing) root.save()
@@ -313,6 +320,7 @@ Item {
                 + ",\"dockOriginalIcons\":" + (root.dockOriginalIcons ? "true" : "false")
                 + ",\"dockLauncher\":" + (root.dockLauncher ? "true" : "false")
                 + ",\"barClockNotch\":" + (root.barClockNotch ? "true" : "false")
+                + ",\"appMenuHover\":" + (root.appMenuHover ? "true" : "false")
                 + "}",
             root.configPath
         ];
@@ -385,6 +393,7 @@ Item {
             property bool dockOriginalIcons: false
             property bool dockLauncher: false
             property bool barClockNotch: false
+            property bool appMenuHover: false
         }
     }
 
@@ -410,6 +419,7 @@ Item {
             root.dockOriginalIcons = adapter.dockOriginalIcons === true;
             root.dockLauncher = adapter.dockLauncher === true;
             root.barClockNotch = adapter.barClockNotch === true;
+            root.appMenuHover = adapter.appMenuHover === true;
             root.barWidth = (typeof adapter.barWidth === "number"
                 && adapter.barWidth >= 0.4 && adapter.barWidth <= 1.0)
                 ? adapter.barWidth : 0.88;
