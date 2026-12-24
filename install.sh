@@ -222,6 +222,8 @@ install_shell() {
     # ("start of the service was attempted too often").
     mkdir -p "$SHELL_DIR/scripts"
     install -m755 "$REPO/scripts/caparazon-shell" "$SHELL_DIR/scripts/caparazon-shell"
+    # shell.qml lo ejecuta por ruta relativa para los sonidos de eventos.
+    install -m755 "$REPO/scripts/playsound.sh" "$SHELL_DIR/scripts/playsound.sh"
 }
 
 install_bridge() {
