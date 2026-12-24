@@ -511,7 +511,7 @@ ShellRoot {
         delegate: Bar {
             shown: ShellLayout.barShownFor(modelData)
             position: ShellLayout.effectiveBarPosition
-            anchored: ShellLayout.barAnchored
+            anchored: ShellLayout.effectiveBarAnchored
             workspacesService: workspacesSvc
             powerMenuState: shellRoot.powerMenuState
             appMenuState: shellRoot.appMenuState

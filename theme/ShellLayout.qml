@@ -27,10 +27,12 @@ Item {
     property bool barAnchored: true
 
     // ── Modo Marea ───────────────────────────────────────────────────────
-    // Barra arriba a todo el ancho, dock abajo y el visualizador Marea como
-    // fondo de la barra. Guarda las posiciones y anchos previos para
-    // restaurarlos al desactivarlo; todo se persiste en display.json para
-    // que sobreviva a un reinicio de la shell.
+    // Barra arriba a todo el ancho, anclada (nunca dinámica) y el
+    // visualizador Marea como fondo de la barra. El dock sigue siendo del
+    // usuario: puede ir a cualquier borde menos al de la barra (arriba).
+    // Guarda las posiciones y anchos previos para restaurarlos al
+    // desactivarlo; todo se persiste en display.json para que sobreviva a
+    // un reinicio de la shell.
     property bool mareaActive: false
     property string savedBarPosition: "top"
     property string savedDockPosition: "bottom"
@@ -46,8 +48,18 @@ Item {
     // Posiciones y ancho efectivos que consumen Bar.qml y Dock.qml.
     readonly property string effectiveBarPosition:
         root.mareaActive ? "top" : root.barPosition
+    // En Modo Marea el dock conserva su borde, salvo que estuviera arriba
+    // (la barra vive ahí): en ese caso se queda abajo. El borde superior
+    // no se puede elegir mientras dura el modo.
     readonly property string effectiveDockPosition:
-        root.mareaActive ? "bottom" : root.dockPosition
+        root.mareaActive && root.dockPosition === "top"
+            ? "bottom"
+            : root.dockPosition
+    // El Modo Marea exige la barra anclada: una barra dinámica se
+    // escondería y el visualizador quedaría huérfano. La preferencia del
+    // usuario no se toca; al salir del modo se restaura.
+    readonly property bool effectiveBarAnchored:
+        root.mareaActive ? true : root.barAnchored
     // En Modo Marea la barra ocupa todo el ancho del monitor; al salir
     // vuelve a su fracción guardada.
     readonly property real effectiveBarWidth:
@@ -207,6 +219,10 @@ Item {
     function setDockPosition(value) {
         if (value !== "top" && value !== "bottom"
                 && value !== "left" && value !== "right")
+            return;
+        // En Modo Marea el borde superior es de la barra: el dock no
+        // puede pedirlo hasta salir del modo.
+        if (root.mareaActive && value === "top")
             return;
         if (root.dockPosition === value)
             return;

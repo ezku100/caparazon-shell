@@ -28,6 +28,10 @@ Row {
 
             required property var modelData
 
+            // Una opción puede venir inhabilitada (disabled: true): se ve
+            // apagada y no responde al clic. El índice del modelo respeta
+            // aria-disabled como el resto de los controles.
+            readonly property bool optionDisabled: segment.modelData.disabled === true
             readonly property bool current: modelData.key === control.value
             readonly property real slot:
                 (control.width - (control.options.length - 1) * control.spacing)
@@ -36,6 +40,7 @@ Row {
             width: slot
             height: control.height
             radius: control.compact ? 9 : 12
+            opacity: segment.optionDisabled ? 0.35 : 1
             // Superficie interior chipHover, como las filas de las tarjetas
             // de niri: sobre una tarjeta chip, un segmento chip sería
             // invisible y la palabra quedaría flotando sin fondo.
@@ -61,7 +66,9 @@ Row {
 
             MouseArea {
                 anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
+                enabled: !segment.optionDisabled
+                cursorShape: segment.optionDisabled
+                    ? Qt.ArrowCursor : Qt.PointingHandCursor
                 onClicked: control.picked(segment.modelData.key)
             }
         }
