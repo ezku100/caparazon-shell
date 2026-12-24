@@ -1,9 +1,10 @@
 """Contrato del visualizador de audio estilo rayo.
 
 LightningSpectrum dibuja barras como rayos con halo, ramificaciones y
-partículas, siguiendo la maqueta de JavaScript con <canvas>.
+partículas, siguiendo la maqueta de JavaScript con <canvas> del apéndice A.
 
-Usa la misma fuente de datos que Spectrum (waves.json vía spectrumfeed.py).
+Según la especificación, el componente NO conoce la fuente de audio:
+solo recibe `values` (lista 0..1), `active` y `playing` desde el exterior.
 """
 
 from __future__ import annotations
@@ -14,8 +15,6 @@ import pytest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 LIGHTNING_SPECTRUM = REPOSITORY_ROOT / "modules" / "music" / "LightningSpectrum.qml"
-SPECTRUM = REPOSITORY_ROOT / "modules" / "music" / "Spectrum.qml"
-SPECTRUM_MATH = REPOSITORY_ROOT / "modules" / "music" / "SpectrumMath.js"
 
 
 def contents(path: Path) -> str:
@@ -37,58 +36,69 @@ def test_lightning_spectrum_imports_required_modules() -> None:
     assert 'import "SpectrumMath.js" as SpectrumMath' in spectrum
 
 
-def test_lightning_spectrum_has_required_properties() -> None:
+def test_lightning_spectrum_has_spec_properties() -> None:
     spectrum = contents(LIGHTNING_SPECTRUM)
 
-    # Propiedades principales
-    assert "property bool active: false" in spectrum
-    assert "property bool playing: false" in spectrum
+    # Propiedades de la sección 3 de la especificación
+    assert "property var values: []" in spectrum
+    assert "property bool active: true" in spectrum
+    assert "property bool playing: true" in spectrum
     assert "property int barCount: 48" in spectrum
     assert "property real intensity: 0.7" in spectrum
+    assert "property color colorLow: Theme.m3Primary" in spectrum
+    assert "property color colorMid: Theme.m3Primary" in spectrum
+    assert "property color colorHigh: Theme.m3Primary" in spectrum
     assert "property real maxHeightRatio: 0.72" in spectrum
-    assert "property list<real> levels: []" in spectrum
-    assert "implicitHeight: 64" in spectrum
 
 
-def test_lightning_spectrum_shares_spectrum_feed() -> None:
+def test_lightning_spectrum_has_spec_constants() -> None:
     spectrum = contents(LIGHTNING_SPECTRUM)
 
-    # Compatibilidad con Spectrum.qml
-    assert "SpectrumFeed.acquire()" in spectrum
-    assert "SpectrumFeed.release()" in spectrum
-    assert "property bool holdingFeed: false" in spectrum
-    assert "syncFeed()" in spectrum
+    # Constantes de la sección 4 del apéndice A
+    assert "readonly property real sidePad: 26" in spectrum
+    assert "readonly property real baseY: height - 22" in spectrum
+    assert "readonly property real maxBarHeight: height * maxHeightRatio" in spectrum
 
 
-def test_lightning_spectrum_reads_waves_json() -> None:
+def test_lightning_spectrum_has_spec_algorithm() -> None:
     spectrum = contents(LIGHTNING_SPECTRUM)
 
-    assert "FileView {" in spectrum
-    assert 'path: Quickshell.env("HOME") + "/.cache/caparazon/waves.json"' in spectrum
-    assert "wavesAdapter" in spectrum
-    assert "property list<int> spec: []" in spectrum
-    assert "JsonAdapter {" in spectrum
+    # Algoritmo de suavizado (4.1)
+    assert "dt * 18" in spectrum  # ataque rápido
+    assert "h - dt * 1.5" in spectrum  # caída lenta
 
-
-def test_lightning_spectrum_uses_spectrum_math_nextlevels() -> None:
-    spectrum = contents(LIGHTNING_SPECTRUM)
-
-    assert "SpectrumMath.nextLevels(" in spectrum
-    assert "SpectrumMath.ATTACK" in spectrum
-    assert "SpectrumMath.RELEASE" in spectrum
-
-
-def test_lightning_spectrum_has_bar_states_for_peaks() -> None:
-    spectrum = contents(LIGHTNING_SPECTRUM)
-
-    assert "property var barStates: []" in spectrum
-    assert "initBarStates()" in spectrum
-    assert "countLiveParticles()" in spectrum
-    assert "hashNoise(" in spectrum
-    assert "state.h" in spectrum
+    # Picos (4.2)
     assert "state.pk" in spectrum
     assert "state.hold" in spectrum
-    assert "state.particles" in spectrum
+    assert "hold = 0.42" in spectrum
+    assert "0.35" in spectrum  # 0.35 s entre circulitos
+    assert "140" in spectrum  # máximo 140 partículas
+
+    # Rayo (4.3)
+    assert "hashNoise(" in spectrum
+    assert "slice" in spectrum
+    assert "Math.sin(Math.PI * f)" in spectrum
+    assert "0.4 + 0.6" in spectrum
+    assert "globalCompositeOperation = 'lighter'" in spectrum
+
+    # Ramificaciones (4.4)
+    assert "0.94 - 0.07 * inten" in spectrum
+
+    # Circulito (4.5)
+    assert "Math.min(1, (tgHeight / (pkHeight" in spectrum
+    assert "2 + 3.2 * s" in spectrum
+
+    # Marca del pico (4.6)
+    assert "pkHeight > tgHeight + 0.04" in spectrum
+
+    # Partículas (4.7)
+    assert "life: 1.1 + Math.random() * 0.7" in spectrum
+    assert "y -= 26 * dt" in spectrum
+
+    # Resplandor (4.8)
+    assert "bass" in spectrum
+    assert "0.28 + root.bass * 0.5" in spectrum
+    assert "0.35 + root.bass * 0.45" in spectrum
 
 
 def test_lightning_spectrum_has_canvas() -> None:
@@ -96,67 +106,37 @@ def test_lightning_spectrum_has_canvas() -> None:
 
     assert "Canvas {" in spectrum
     assert "lightningCanvas" in spectrum
-    assert "renderStrategy: Canvas.FramebufferObject" in spectrum
+    assert "renderStrategy: Canvas.Threaded" in spectrum
+    assert "renderTarget: Canvas.FramebufferObject" in spectrum
     assert 'getContext("2d")' in spectrum
-    assert "hexToRgb(" in spectrum
 
 
-def test_lightning_spectrum_draws_rayos() -> None:
+def test_lightning_spectrum_has_color_functions() -> None:
     spectrum = contents(LIGHTNING_SPECTRUM)
 
-    # Elementos visuales de los rayos
-    assert "rayGrad" in spectrum
-    assert "shadowBlur" in spectrum
-    assert "globalCompositeOperation" in spectrum
-    assert "'lighter'" in spectrum  # Canvas globalCompositeOperation value
-    assert "drawPath(" in spectrum
+    assert "rgbToDec(" in spectrum
+    assert "deriveLow(" in spectrum
 
 
-def test_lightning_spectrum_has_particulas() -> None:
+def test_lightning_spectrum_does_not_read_waves_json() -> None:
+    """El componente no debe conocer la fuente de audio (sección 5)."""
     spectrum = contents(LIGHTNING_SPECTRUM)
 
-    assert "state.particles.push" in spectrum
-    assert "particles[j].age" in spectrum
-    assert "particles[j].y" in spectrum
-    assert "particles[j].x" in spectrum
-    assert "particles[j].dx" in spectrum
+    assert "FileView" not in spectrum
+    assert "waves.json" not in spectrum
+    assert "SpectrumFeed" not in spectrum
 
 
-def test_lightning_spectrum_has_circulitos_en_picos() -> None:
+def test_lightning_spectrum_receives_values_from_outside() -> None:
+    """Recibe `values` desde el exterior, no lee el sampler directamente."""
     spectrum = contents(LIGHTNING_SPECTRUM)
 
-    assert "ctx.arc(" in spectrum
-    assert "ctx.fillStyle" in spectrum
-    assert "ctx.strokeStyle" in spectrum
-    assert "Math.max(0, Math.min(1," in spectrum  # Normalización de intensidad
+    assert "property var values: []" in spectrum
 
 
-def test_lightning_spectrum_uses_bass_smooth() -> None:
+def test_lightning_spectrum_stops_repaint_on_pause() -> None:
+    """Con playing: false y sin actividad, CPU a cero (sección 5)."""
     spectrum = contents(LIGHTNING_SPECTRUM)
 
-    assert "bassSmooth" in spectrum
-    assert "levels[i] || 0" in spectrum
-    assert "Math.min(8, levels.length)" in spectrum
-
-
-def test_lightning_spectrum_matches_compatible_api_with_spectrum() -> None:
-    """LightningSpectrum debe ser intercambiable con Spectrum en API básica."""
-    lightning = contents(LIGHTNING_SPECTRUM)
-    original = contents(SPECTRUM)
-
-    # Ambos deben tener estas propiedades básicas
-    for prop in ["active", "playing", "levels", "hasActivity"]:
-        assert f"property bool {prop}" in lightning or f"property list<real> {prop}" in lightning or "readonly property bool {prop}" in lightning or "readonly property list<real> {prop}" in lightning
-
-    # Ambas deben usar SpectrumMath
-    assert "SpectrumMath" in lightning
-    assert "SpectrumMath" in original
-
-
-def test_lightning_spectrum_bar_count_is_valid() -> None:
-    """El número de barras debe ser 48 (entre 32 y 72)."""
-    spectrum = contents(LIGHTNING_SPECTRUM)
-
-    assert "property int barCount: 48" in spectrum
-    # barCount debe estar en rango válido para rayos
-    assert "barCount: 48" in spectrum
+    assert "needsRepaint" in spectrum
+    assert "requestPaint" in spectrum
