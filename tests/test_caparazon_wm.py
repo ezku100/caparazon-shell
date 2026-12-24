@@ -159,6 +159,32 @@ esac
 exit 1
 """
 
+# ddcutil 3.x escribe `DRM_connector` y aquí el principal no va primero.
+FAKE_DDCUTIL_3 = """#!/bin/sh
+case "$1" in
+  detect)
+    cat <<'EOF'
+Display 1
+   I2C bus:  /dev/i2c-4
+   DRM_connector:           card1-HDMI-A-1
+   EDID synopsis:
+      Model:                Mi Monitor
+
+Display 2
+   I2C bus:  /dev/i2c-5
+   DRM_connector:           card1-DP-1
+   EDID synopsis:
+      Model:                Mi Monitor
+EOF
+    exit 0 ;;
+  --bus)
+    [ "$2" = 5 ] && value=70 || value=30
+    echo "VCP code 0x10 (Brightness): current value = $value, max value = 100"
+    exit 0 ;;
+esac
+exit 1
+"""
+
 FAKE_XDG_USER_DIR = """#!/bin/sh
 case "$1" in
   PICTURES) printf '%s\\n' "$FAKE_PICTURES" ;;
@@ -1521,6 +1547,19 @@ def test_brightness_reads_the_first_valid_ddc_display() -> None:
     assert doc["display"] == "card1-HDMI-A-1"
     assert doc["backend"] == "ddcutil"
     assert doc["error"] is None
+
+
+def test_brightness_uses_the_primary_monitor_with_ddcutil_3() -> None:
+    result = _run_cli(
+        ["brightness"],
+        fake_bin={"ddcutil": FAKE_DDCUTIL_3, "kscreen-doctor": FAKE_KSCREEN},
+        env_extra={"CAPARAZON_COMPOSITOR": "kwin"},
+    )
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["display"] == "card1-DP-1"
+    assert doc["percent"] == 70
 
 
 def test_brightness_is_unavailable_without_ddcutil(tmp_path: Path) -> None:
