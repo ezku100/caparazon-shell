@@ -13,6 +13,14 @@ Item {
 
     property string appId: ""
     property bool compact: false
+    // Ancho que pide el módulo en cada modo, sin mirar cuál está puesto: así
+    // la barra puede decidir el modo a partir de estas medidas.
+    readonly property int wideNameWidth: 170
+    readonly property int compactNameWidth: 110
+    readonly property real wideWidth: root.appId === "" ? 0
+        : 26 + row.spacing + Math.min(root.wideNameWidth, nameText.implicitWidth)
+    readonly property real compactWidth: root.appId === "" ? 0
+        : 26 + row.spacing + Math.min(root.compactNameWidth, nameText.implicitWidth)
     // Vertical: sólo el icono; el nombre no cabe en 40 px.
     property bool vertical: false
 
@@ -102,9 +110,11 @@ Item {
         }
 
         Text {
+            id: nameText
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.vertical && root.appName !== ""
-            width: Math.min(root.compact ? 110 : 170, implicitWidth)
+            width: Math.min(root.compact ? root.compactNameWidth : root.wideNameWidth,
+                implicitWidth)
             text: root.appName
             color: Theme.text
             font.family: Theme.fontUI

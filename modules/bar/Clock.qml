@@ -74,6 +74,17 @@ Item {
             : (root.captureMode ? capturePill.implicitHeight : column.implicitHeight))
         : Theme.barHeight
 
+    // Ancho con y sin fecha, sin depender de `compact`: la barra los compara
+    // con el hueco que hay para decidir cuál usar. Un aviso o el modo captura
+    // ocupan lo suyo en los dos casos.
+    readonly property bool clockFace: !root.showingToast && !root.captureMode
+    readonly property real compactWidth: root.clockFace
+        ? timeText.implicitWidth + (root.recording ? 7 + row.spacing : 0)
+        : root.implicitWidth
+    readonly property real wideWidth: root.clockFace
+        ? root.compactWidth + 2 * row.spacing + 1 + dateText.implicitWidth
+        : root.implicitWidth
+
     readonly property var clockLocale: Qt.locale("es_MX")
 
     // Qt sólo interpreta "h" como hora de 12 h cuando va junto a "AP"; a
@@ -270,6 +281,7 @@ Item {
         }
 
         Text {
+            id: timeText
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.text
             font.family: Theme.fontUI
@@ -287,6 +299,7 @@ Item {
         }
 
         Text {
+            id: dateText
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.compact
             color: Theme.textDim

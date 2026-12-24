@@ -9,6 +9,7 @@ import "../../components"
 import "../appmenu"
 import "../secondmenu"
 import "../music"
+import "BarFit.js" as BarFit
 import "BarSmartHide.js" as BarSmartHide
 
 // Caparazón — barra superior.
@@ -43,10 +44,11 @@ PanelWindow {
 
     readonly property var activeTrayMenu: trayMenuState ? trayMenuState.active : null
 
-    // En pantallas angostas (por ejemplo el monitor vertical de 1080 px) los
-    // seis anillos no caben entre el reloj y la bandeja sin tapar el reloj.
-    // Se ocultan ahí; la bandeja conserva su sitio y el resto sigue igual.
-    readonly property bool compactBar: bar.screen ? bar.screen.width < 1400 : false
+    // Sin sitio para todo, el reloj pierde la fecha y el nombre de la ventana
+    // se acorta. Lo decide BarFit.js midiendo los grupos, no el ancho de la
+    // pantalla: depende también de la escala y de los iconos de la bandeja.
+    readonly property bool compactBar: horizontalContent.item
+        ? horizontalContent.item.fit.compact : false
 
     function closeTrayMenu() {
         if (!activeTrayMenu)
@@ -510,8 +512,35 @@ PanelWindow {
             active: !bar.vertical
             sourceComponent: Component {
                 Item {
+                    id: horizontalRoot
                     anchors.fill: parent
                     property alias tray: tray
+
+                    // Un chip oculto no ocupa sitio ni separación en la fila.
+                    function chipWidth(chip) {
+                        return chip.visible ? chip.width + centerCluster.spacing : 0;
+                    }
+
+                    readonly property real chipsWidth: chipWidth(updateChip)
+                        + chipWidth(notificationChip) + chipWidth(mediaChip)
+                    readonly property real leftFixed: bar.edgeMargin + launcher.width
+                        + workspaces.anchors.leftMargin + workspaces.width
+                        + activeWindow.anchors.leftMargin
+
+                    // Medidas naturales: ninguna cambia con el resultado, así
+                    // que el reparto no se realimenta.
+                    readonly property var fit: BarFit.layoutFor({
+                        width: horizontalRoot.width,
+                        gap: rightCluster.spacing,
+                        leftWide: leftFixed + activeWindow.wideWidth,
+                        leftCompact: leftFixed + activeWindow.compactWidth,
+                        centerWide: chipsWidth + centerClock.wideWidth,
+                        centerCompact: chipsWidth + centerClock.compactWidth,
+                        right: bar.edgeMargin + rightCluster.width,
+                        rings: resourceMonitor.implicitWidth
+                            + resourceMonitor.anchors.rightMargin
+                    })
+
                     // Centro visible de la franja: los grupos se anclan a un
                     // hermano dentro de este componente (los anchors no
                     // cruzan a los hermanos del Loader).
@@ -551,6 +580,7 @@ PanelWindow {
                         }
 
                         ActiveWindow {
+                            id: activeWindow
                             visible: !bar.vertical && appId !== ""
                             vertical: bar.vertical
                             anchors {
@@ -569,39 +599,50 @@ PanelWindow {
                             visible: !bar.vertical
                             anchors {
                                 horizontalCenter: parent.horizontalCenter
+                                horizontalCenterOffset: horizontalRoot.fit.offset
                                 verticalCenter: barCenterV.verticalCenter
                             }
                             spacing: 8
 
+                            Behavior on anchors.horizontalCenterOffset {
+                                NumberAnimation {
+                                    duration: Theme.durFast
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+
                             UpdateChip {
+                                id: updateChip
                                 onActivated: bar.openSecondMenu("configs")
                             }
                             Clock {
+                                id: centerClock
                                 compact: bar.compactBar
                                 tipAbove: bar.atBottom
                                 barAtLeft: bar.atLeft
                                 onActivated: bar.openSecondMenu()
                             }
                             NotificationChip {
+                                id: notificationChip
                                 server: bar.notificationServer
                                 suppressed: bar.quickState
                                     ? bar.quickState.doNotDisturb : false
                             }
-                            MediaChip {}
+                            MediaChip {
+                                id: mediaChip
+                            }
                         }
 
                         // ── Derecha: recursos + bandeja + red + volumen ───────────
                         // El monitor se ancla por separado para que al cambiar su
                         // contenido no mueva la bandeja.
-                        // En pantallas angostas (barra compacta) los anillos no caben
-                        // junto al reloj, así que aparecen sólo cuando la bandeja está
-                        // plegada: ocupan el hueco que ésta deja libre. Se ven los que
-                        // estén activos en el panel del monitor del sistema.
+                        // Si no caben junto al reloj se ocultan: plegar la bandeja les
+                        // devuelve el hueco. Se ven los que estén activos en el panel
+                        // del monitor del sistema.
                         ResourceMonitor {
                             id: resourceMonitor
 
-                            readonly property bool ringsShown:
-                                !bar.compactBar || tray.collapsed
+                            readonly property bool ringsShown: horizontalRoot.fit.rings
 
                             visible: !bar.vertical && opacity > 0
                             opacity: ringsShown ? 1 : 0
@@ -743,8 +784,29 @@ PanelWindow {
                             anchors {
                                 horizontalCenter: barCenter.horizontalCenter
                                 verticalCenter: parent.verticalCenter
+                                // Sube si la bandeja o los anillos llegan
+                                // hasta el reloj. Cuenta con el alto final de
+                                // la bandeja: con el de la animación, el reloj
+                                // saltaba y volvía al plegarla.
+                                verticalCenterOffset: BarFit.centerOffset(
+                                    parent.height, verticalCenter.spacing,
+                                    verticalTop.y + verticalTop.height,
+                                    verticalCenter.height,
+                                    parent.height - verticalStatusIcons.y
+                                        + trayV.anchors.bottomMargin
+                                        + trayV.settledHeight
+                                        + (resourceMonitorV.ringsShown
+                                            ? resourceMonitorV.anchors.bottomMargin
+                                                + resourceMonitorV.height : 0))
                             }
                             spacing: 8
+
+                            Behavior on anchors.verticalCenterOffset {
+                                NumberAnimation {
+                                    duration: trayV.foldDuration
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
 
                             UpdateChip {
                                 Layout.fillWidth: false
