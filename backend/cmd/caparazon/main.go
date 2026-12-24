@@ -47,14 +47,34 @@ Información y diagnóstico
 
 Instalación y sistema
   install [args...]          Ejecuta install.sh del repositorio con tus args
-  uninstall [--yes|-y]       Desinstala Caparazón Shell (alias: goodbye)
-  goodbye [--yes|-y]         Alias de uninstall; no borra tu configuración
+  uninstall [--yes|-y] [--purge]
+                             Desinstala Caparazón Shell (alias: goodbye, remove)
+  goodbye [--yes|-y] [--purge]
+                             Alias de uninstall; --purge borra tu configuración
   update                     Actualiza el repo y reinstala la shell
   restart | reload           Reinicia caparazon-shell.service
   start | stop | quit        Arranca o detiene el servicio (quit = stop)
   logs [--lines N] [--follow]
                              Muestra el registro del servicio
   repair                     Ejecuta scripts/caparazon-repair
+
+Sesión y escritorio
+  lock                       Bloquea la sesión
+  suspend                    Suspende el equipo
+  screen [on|off]            Enciende o apaga las pantallas (DPMS)
+  brightness [0-100 | +/-delta | -s | -r | -l]
+                             Consulta, guarda, restaura o cambia el brillo
+  screenshot [full|window|region]
+                             Hace una captura de pantalla
+  record start|stop|pause|resume|status|settings|set <clave> <valor>
+                             Controla la grabación de pantalla
+  nightlight [soft|medium|strong|off|status]
+                             Controla la luz nocturna
+  power-profile [status|<perfil>]
+                             Consulta o cambia el perfil de energía
+  colorpicker                Abre el selector de color de KDE
+  run <comando>              Abre menús, panel, captura o bloqueo
+  toggle <menú|panel|power>  Alterna un menú de la shell
 
 Menús, IPC y compositor
   menu [toggle|open|close]   Controla el menú central (por defecto toggle)
@@ -74,9 +94,10 @@ Apariencia y contenido
   style auto on|off          Activa o desactiva el estilo automático
   wallpaper [status]         Muestra la configuración de fondos
   wallpaper list [--json]    Lista los fondos disponibles
-  wallpaper set <archivo> [--scheme <esquema>]
+  wallpaper <archivo> [--scheme <esquema>]
       [--transition fade|zoom|slide] [--transition-ms N]
       [--ken-burns on|off] [--no-colors] [--no-enable] [--no-restart]
+  wallpaper set <archivo> [opciones]
   wallpaper extract <archivo>
 
 Variables de entorno
@@ -139,7 +160,7 @@ func dispatch(args []string) error {
 		return cmdDoctor(rest)
 	case "install":
 		return cmdInstall(rest)
-	case "uninstall", "goodbye":
+	case "uninstall", "goodbye", "remove":
 		return cmdUninstall(rest)
 	case "update":
 		return cmdUpdate(rest)
@@ -147,6 +168,28 @@ func dispatch(args []string) error {
 		return cmdLogs(rest)
 	case "repair":
 		return cmdRepair(rest)
+	case "lock":
+		return cmdLock(rest)
+	case "suspend":
+		return cmdSuspend(rest)
+	case "screen":
+		return cmdScreen(rest)
+	case "brightness":
+		return cmdBrightness(rest)
+	case "screenshot":
+		return cmdScreenshot(rest)
+	case "record":
+		return cmdRecord(rest)
+	case "nightlight":
+		return cmdNightlight(rest)
+	case "power-profile":
+		return cmdPowerProfile(rest)
+	case "colorpicker":
+		return cmdColorPicker(rest)
+	case "run":
+		return cmdRun(rest)
+	case "toggle":
+		return cmdToggle(rest)
 	case "menu":
 		return cmdMenu(rest)
 	case "panel":

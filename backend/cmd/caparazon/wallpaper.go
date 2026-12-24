@@ -240,7 +240,10 @@ func cmdWallpaper(args []string) error {
 	case "extract":
 		return cmdWallpaperExtract(args[1:])
 	default:
-		return fail(fmt.Sprintf("Subcomando desconocido para wallpaper: %q. Usa status, list, set o extract.", args[0]), 2)
+		if strings.HasPrefix(args[0], "-") {
+			return fail(fmt.Sprintf("Subcomando desconocido para wallpaper: %q. Usa status, list, set o extract.", args[0]), 2)
+		}
+		return cmdWallpaperSet(args)
 	}
 }
 
@@ -352,8 +355,37 @@ func cmdWallpaperSet(args []string) error {
 	for index < len(args) {
 		arg := args[index]
 		if arg == "-h" || arg == "--help" {
-			fmt.Println("Uso: caparazon wallpaper set <archivo> [--scheme <esquema>] [--transition fade|zoom|slide] [--transition-ms N] [--ken-burns on|off] [--no-colors] [--no-enable] [--no-restart]")
+			fmt.Println("Uso: caparazon wallpaper <archivo> [--scheme <esquema>] [--transition fade|zoom|slide] [--transition-ms N] [--ken-burns on|off] [--no-colors] [--no-enable] [--no-restart]")
 			return nil
+		}
+		// Acepta también las opciones cortas de siempre (-scheme, -transition...).
+		if !strings.HasPrefix(arg, "--") {
+			switch arg {
+			case "-scheme":
+				arg = "--scheme"
+			case "-transition":
+				arg = "--transition"
+			case "-transition-ms":
+				arg = "--transition-ms"
+			case "-ken-burns":
+				arg = "--ken-burns"
+			case "-no-colors":
+				arg = "--no-colors"
+			case "-no-enable":
+				arg = "--no-enable"
+			case "-no-restart":
+				arg = "--no-restart"
+			default:
+				if strings.HasPrefix(arg, "-scheme=") {
+					arg = "--scheme=" + strings.TrimPrefix(arg, "-scheme=")
+				} else if strings.HasPrefix(arg, "-transition=") {
+					arg = "--transition=" + strings.TrimPrefix(arg, "-transition=")
+				} else if strings.HasPrefix(arg, "-transition-ms=") {
+					arg = "--transition-ms=" + strings.TrimPrefix(arg, "-transition-ms=")
+				} else if strings.HasPrefix(arg, "-ken-burns=") {
+					arg = "--ken-burns=" + strings.TrimPrefix(arg, "-ken-burns=")
+				}
+			}
 		}
 		if arg == "--no-colors" {
 			noColors = true

@@ -979,3 +979,192 @@ def test_installer_static_contract_for_caparazon_cli() -> None:
             check=False,
         )
         assert result.returncode == 0, result.stderr
+
+
+def test_session_desktop_commands_and_direct_wallpaper(tmp_path: Path) -> None:
+    fake_bin = tmp_path / "fake-bin"
+    fake_bin.mkdir()
+    log = tmp_path / "commands.log"
+    ipc_log = tmp_path / "ipc.log"
+    brightness_file = tmp_path / "brightness.json"
+    brightness_file.write_text(
+        '{"available":true,"percent":50,"display":"eDP-1","backend":"ddcutil","error":null}\n',
+        encoding="utf-8",
+    )
+    write_exec(
+        fake_bin / "loginctl",
+        "#!/bin/sh\necho \"loginctl $*\" >> \"$CMD_LOG\"\n",
+    )
+    write_exec(
+        fake_bin / "systemctl",
+        "#!/bin/sh\necho \"systemctl $*\" >> \"$CMD_LOG\"\n",
+    )
+    write_exec(
+        fake_bin / "kscreen-doctor",
+        "#!/bin/sh\necho \"kscreen-doctor $*\" >> \"$CMD_LOG\"\n",
+    )
+    write_exec(
+        fake_bin / "niri",
+        "#!/bin/sh\necho \"niri $*\" >> \"$CMD_LOG\"\n",
+    )
+    write_exec(
+        fake_bin / "kcolorchooser",
+        "#!/bin/sh\necho \"kcolorchooser $*\" >> \"$CMD_LOG\"\n",
+    )
+    write_exec(
+        fake_bin / "caparazon-shell-ipc",
+        "#!/bin/sh\necho \"$*\" >> \"$IPC_LOG\"\n",
+    )
+    write_exec(
+        fake_bin / "caparazon-wm",
+        f"""#!/bin/sh
+echo "caparazon-wm $*" >> "$CMD_LOG"
+case "$1" in
+  detect) echo "${{WM_DETECT:-kwin}}" ;;
+  brightness)
+    if [ "$2" = "--set" ]; then
+      printf '{{"available":true,"percent":%s,"display":"eDP-1","backend":"ddcutil","error":null}}\\n' "$3" > "{brightness_file}"
+    fi
+    /bin/cat "{brightness_file}"
+    ;;
+esac
+exit 0
+""",
+    )
+    env, config, _cache, home = make_env(
+        tmp_path,
+        path=str(fake_bin),
+        extra={
+            "CMD_LOG": str(log),
+            "IPC_LOG": str(ipc_log),
+            "CAPARAZON_NO_SYSTEMCTL": "",
+            "WM_DETECT": "kwin",
+        },
+    )
+    env["CAPARAZON_REPO"] = str(REPOSITORY_ROOT)
+
+    assert run_cli(env, "lock").returncode == 0
+    assert run_cli(env, "suspend").returncode == 0
+    assert run_cli(env, "screen", "off").returncode == 0
+    assert run_cli(env, "screen", "on").returncode == 0
+    assert run_cli(env, "screen", "quizas").returncode == 2
+    niri_env = dict(env, WM_DETECT="niri")
+    assert run_cli(niri_env, "screen", "off").returncode == 0
+    assert run_cli(niri_env, "screen", "on").returncode == 0
+
+    shown = run_cli(env, "brightness")
+    assert shown.returncode == 0, shown.stderr
+    assert "50%" in shown.stdout
+    assert run_cli(env, "brightness", "30").returncode == 0
+    assert run_cli(env, "brightness", "+15").returncode == 0
+    assert run_cli(env, "brightness", "-5").returncode == 0
+    assert run_cli(env, "brightness", "-s").returncode == 0
+    saved = json.loads((config / "brightness.json").read_text(encoding="utf-8"))
+    assert saved["percent"] == 40
+    assert run_cli(env, "brightness", "10").returncode == 0
+    assert run_cli(env, "brightness", "-r").returncode == 0
+    assert json.loads(brightness_file.read_text(encoding="utf-8"))["percent"] == 40
+    assert run_cli(env, "brightness", "150").returncode == 2
+
+    assert run_cli(env, "screenshot", "region").returncode == 0
+    assert run_cli(env, "screenshot", "todo").returncode == 2
+    assert run_cli(env, "record", "status").returncode == 0
+    assert run_cli(env, "nightlight", "off").returncode == 0
+    assert run_cli(env, "power-profile", "balanced").returncode == 0
+    assert run_cli(env, "colorpicker").returncode == 0
+
+    assert run_cli(env, "menu").returncode == 0
+    ipc_log.write_text("", encoding="utf-8")
+    assert run_cli(env, "run", "calendar").returncode == 0
+    assert run_cli(env, "toggle", "menu").returncode == 0
+    assert run_cli(env, "run", "no-existe").returncode == 2
+    assert ipc_log.read_text(encoding="utf-8").splitlines() == [
+        "menu2 open calendario",
+        "menu toggle",
+    ]
+
+    lines = log.read_text(encoding="utf-8").splitlines()
+    assert "loginctl lock-session" in lines
+    assert "systemctl suspend" in lines
+    assert "kscreen-doctor --dpms off" in lines
+    assert "kscreen-doctor --dpms on" in lines
+    assert "niri msg action power-off-monitors" in lines
+    assert "niri msg action power-on-monitors" in lines
+    assert "caparazon-wm brightness --set 30" in lines
+    assert "caparazon-wm brightness --set 40" in lines
+    assert "caparazon-wm brightness --set 10" in lines
+    assert "caparazon-wm screenshot region" in lines
+    assert "caparazon-wm record status" in lines
+    assert "caparazon-wm nightlight --off" in lines
+    assert "caparazon-wm power-profile --set balanced" in lines
+    assert "kcolorchooser --print" in lines
+
+    # `wallpaper <archivo>` acepta la forma directa y opciones cortas.
+    pictures = home / "Pictures"
+    pictures.mkdir()
+    image = pictures / "fondo.png"
+    image.write_bytes(b"\x89PNG\r\n\x1a\nfalso")
+    direct = run_cli(
+        env,
+        "wallpaper",
+        str(image),
+        "-scheme",
+        "scheme-expressive",
+        "-no-colors",
+        "-no-restart",
+    )
+    assert direct.returncode == 0, direct.stderr
+    data = json.loads((config / "wallpaper.json").read_text(encoding="utf-8"))
+    assert data["current"] == str(image.resolve())
+    assert data["scheme"] == "scheme-expressive"
+    assert data["colorsFromWallpaper"] is False
+
+
+def test_uninstall_works_without_repo_and_can_purge_config(tmp_path: Path) -> None:
+    env, config, cache, home = make_env(tmp_path)
+    config_home = Path(env["XDG_CONFIG_HOME"])
+    data_home = Path(env["XDG_DATA_HOME"])
+    shell = config_home / "quickshell" / "caparazon"
+    (shell / "scripts").mkdir(parents=True)
+    (shell / "shell.qml").write_text("// shell\n", encoding="utf-8")
+    config.mkdir(parents=True, exist_ok=True)
+    (config / "style.json").write_text('{"style":"oled"}\n', encoding="utf-8")
+    (config / "update.conf").write_text("{}\n", encoding="utf-8")
+    unit = config_home / "systemd" / "user" / "caparazon-shell.service"
+    unit.parent.mkdir(parents=True)
+    unit.write_text("[Service]\n", encoding="utf-8")
+    dropin = config_home / "systemd" / "user" / "caparazon-shell.service.d"
+    dropin.mkdir(parents=True)
+    (dropin / "scale.conf").write_text("[Service]\n", encoding="utf-8")
+    (config_home / "autostart").mkdir(parents=True)
+    (config_home / "autostart" / "caparazon.desktop").write_text("Exec=x\n", encoding="utf-8")
+    bin_dir = home / ".local" / "bin"
+    bin_dir.mkdir(parents=True)
+    for name in ("caparazon-wm", "caparazon", "caparazon-shell-ipc"):
+        write_exec(bin_dir / name, "#!/bin/sh\nexit 0\n")
+    (data_home / "applications").mkdir(parents=True)
+    (data_home / "applications" / "net.local.caparazon-menu.desktop").write_text("x\n", encoding="utf-8")
+    (data_home / "kglobalaccel").mkdir(parents=True)
+    (data_home / "kglobalaccel" / "net.local.caparazon-menu.desktop").write_text("x\n", encoding="utf-8")
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "waves.json").write_text("[]\n", encoding="utf-8")
+
+    result = run_cli(env, "uninstall", "--yes")
+    assert result.returncode == 0, result.stderr
+    assert not shell.exists()
+    assert not unit.exists()
+    assert not dropin.exists()
+    assert not (config_home / "autostart" / "caparazon.desktop").exists()
+    assert not (bin_dir / "caparazon-wm").exists()
+    assert not (data_home / "applications" / "net.local.caparazon-menu.desktop").exists()
+    assert not (data_home / "kglobalaccel" / "net.local.caparazon-menu.desktop").exists()
+    # La configuración del usuario se conserva sin --purge.
+    assert (config / "style.json").is_file()
+    assert (cache / "waves.json").is_file()
+
+    write_exec(bin_dir / "caparazon", "#!/bin/sh\nexit 0\n")
+    purged = run_cli(env, "remove", "--yes", "--purge")
+    assert purged.returncode == 0, purged.stderr
+    assert not bin_dir.exists() or not (bin_dir / "caparazon").exists()
+    assert not config.exists()
+    assert not cache.exists()
