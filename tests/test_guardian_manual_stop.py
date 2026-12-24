@@ -29,8 +29,9 @@ def restarts_when(tmp_path: Path, state: str) -> bool:
         "pgrep": "exit 1",
         "caparazon-shell-path": f'echo "{tmp_path}"',
         # 40 vueltas instantáneas equivalen a 80 s reales; después se corta.
+        # `kill 0` sólo alcanza al grupo de la prueba, nunca a la sesión.
         "sleep": f'echo x >> "{tmp_path}/n"\n'
-        f'[ "$(wc -l < "{tmp_path}/n")" -lt 40 ] || kill "$PPID"',
+        f'[ "$(wc -l < "{tmp_path}/n")" -lt 40 ] || kill 0',
     }
     for name, body in stubs.items():
         path = tools / name
@@ -44,6 +45,7 @@ def restarts_when(tmp_path: Path, state: str) -> bool:
         capture_output=True,
         timeout=20,
         check=False,
+        start_new_session=True,
     )
     return "--user restart" in log.read_text(encoding="utf-8")
 

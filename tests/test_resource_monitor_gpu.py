@@ -27,12 +27,14 @@ def gpu_samples(
     calls.touch()
     ticks = tmp_path / "ticks"
     # Un sleep que no espera y que para el monitor al cabo de `seconds` vueltas.
+    # `kill 0` sólo alcanza al grupo de la prueba. Con "$PPID", si el monitor ya
+    # había muerto, la señal cerraba la sesión: systemd --user adopta huérfanos.
     for name, content in (
         ("nvidia-smi", f'echo "$*" >> "{calls}"\n{body}'),
         (
             "sleep",
             f'echo >> "{ticks}"\n'
-            f'[ "$(wc -l < "{ticks}")" -lt {seconds} ] || kill "$PPID"',
+            f'[ "$(wc -l < "{ticks}")" -lt {seconds} ] || kill 0',
         ),
     ):
         stub = tools / name
@@ -43,7 +45,11 @@ def gpu_samples(
         "CAPARAZON_SYSFS": str(sysfs),
     }
     with subprocess.Popen(  # noqa: S603
-        [bash, str(SCRIPT)], stdout=subprocess.PIPE, text=True, env=environ
+        [bash, str(SCRIPT)],
+        stdout=subprocess.PIPE,
+        text=True,
+        env=environ,
+        start_new_session=True,
     ) as process:
         assert process.stdout is not None
         samples = [process.stdout.readline().split()[2] for _ in range(seconds)]
