@@ -543,6 +543,7 @@ ShellRoot {
             windowAppIds: activeWindowService.windowAppIds
             trayMenuState: shellRoot.trayMenuState
             secondMenuState: shellRoot.secondMenuState
+            appMenuState: shellRoot.appMenuState
         }
     }
 }

@@ -468,7 +468,9 @@ Flickable {
     // Las alturas se derivan del espacio visible del submenú. Así el tablero
     // completo entra en la tarjeta y no necesita un scroll vertical propio.
     readonly property real appearanceHeight: Math.max(188, root.height * 0.42)
-    readonly property real layoutHeight: Math.max(190,
+    // Con poco alto lógico (1080p a 150 %) manda el mínimo de esta tarjeta, la
+    // que más filas tiene, y entonces el panel sí se desplaza.
+    readonly property real layoutHeight: Math.max(290,
         root.height - root.appearanceHeight - root.dashboardGap)
     readonly property real scaleHeight: Math.max(138, root.height * 0.33)
     // Música cede un poco de alto y Shell pide más: acoge el interruptor de
@@ -517,8 +519,8 @@ Flickable {
             id: dashboard
 
             width: root.width
-            height: root.height
-            implicitHeight: root.height
+            height: Math.max(root.height,
+                root.appearanceHeight + root.dashboardGap + root.layoutHeight)
 
             // La escala se declara primero en el código para conservar el
             // orden de lectura del panel: primero los ajustes que cambian la
@@ -963,7 +965,8 @@ Flickable {
                         }
 
                         Text {
-                            text: "Posición"
+                            text: "Posición" + (ShellLayout.mareaActive && root.configuring === "dock"
+                                ? " (arriba va la barra)" : "")
                             color: Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 11
@@ -984,13 +987,11 @@ Flickable {
                         }
 
                         // Aviso de las restricciones del Modo Marea mientras
-                        // está activo: la barra va anclada arriba y el
-                        // dock no puede ir arriba.
+                        // está activo: la barra va anclada arriba. Para el
+                        // dock lo dice la etiqueta de «Posición».
                         Text {
-                            visible: ShellLayout.mareaActive
-                            text: root.configuring === "bar"
-                                ? "En Modo Marea la barra va anclada arriba: la opción Dinámica está desactivada hasta desactivar el modo."
-                                : "En Modo Marea el dock no puede ir arriba: ese borde es de la barra."
+                            visible: ShellLayout.mareaActive && root.configuring === "bar"
+                            text: "En Modo Marea la barra va anclada arriba: la opción Dinámica está desactivada hasta desactivar el modo."
                             color: Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 10
@@ -1058,6 +1059,15 @@ Flickable {
                                 else
                                     ShellLayout.setDockOriginalIcons(!ShellLayout.dockOriginalIcons);
                             }
+                        }
+
+                        CompactToggle {
+                            visible: root.configuring === "dock"
+                            Layout.fillWidth: true
+                            label: "Botón de aplicaciones"
+                            description: "Abre el menú de aplicaciones desde el dock"
+                            value: ShellLayout.dockLauncher
+                            onToggled: ShellLayout.setDockLauncher(!ShellLayout.dockLauncher)
                         }
                     }
                 }

@@ -29,6 +29,8 @@ Item {
     property bool barFull: false
     // Dock con los iconos del tema de KDE en sus colores, sin el tinte.
     property bool dockOriginalIcons: false
+    // Botón del menú de aplicaciones al principio del dock.
+    property bool dockLauncher: false
 
     // ── Modo Marea ───────────────────────────────────────────────────────
     // Barra arriba a todo el ancho, anclada (nunca dinámica) y el
@@ -195,6 +197,10 @@ Item {
         root.dockOriginalIcons = value === true;
     }
 
+    function setDockLauncher(value) {
+        root.dockLauncher = value === true;
+    }
+
     function setBarOnPrimary(value) {
         if (root.barOnPrimary === value)
             return;
@@ -257,6 +263,7 @@ Item {
     onBarAnchoredChanged: if (!root.syncing) root.save()
     onBarFullChanged: if (!root.syncing) root.save()
     onDockOriginalIconsChanged: if (!root.syncing) root.save()
+    onDockLauncherChanged: if (!root.syncing) root.save()
     onDockPositionChanged: if (!root.syncing) root.save()
     onBarWidthChanged: if (!root.syncing) root.save()
     onMareaActiveChanged: if (!root.syncing) root.save()
@@ -282,6 +289,7 @@ Item {
                 + ",\"savedBarWidth\":" + root.savedBarWidth
                 + ",\"barFull\":" + (root.barFull ? "true" : "false")
                 + ",\"dockOriginalIcons\":" + (root.dockOriginalIcons ? "true" : "false")
+                + ",\"dockLauncher\":" + (root.dockLauncher ? "true" : "false")
                 + "}",
             root.configPath
         ];
@@ -352,6 +360,7 @@ Item {
             property real savedBarWidth: 0.88
             property bool barFull: false
             property bool dockOriginalIcons: false
+            property bool dockLauncher: false
         }
     }
 
@@ -375,6 +384,7 @@ Item {
             root.barAnchored = adapter.barAnchored !== false;
             root.barFull = adapter.barFull === true;
             root.dockOriginalIcons = adapter.dockOriginalIcons === true;
+            root.dockLauncher = adapter.dockLauncher === true;
             root.barWidth = (typeof adapter.barWidth === "number"
                 && adapter.barWidth >= 0.4 && adapter.barWidth <= 1.0)
                 ? adapter.barWidth : 0.88;
