@@ -4,7 +4,10 @@
 // Direcciones: deslizar arriba abre apps, abajo Configs rápidas y a los lados
 // cambia de escritorio. Un desplazamiento corto no cuenta como gesto.
 
-var SWIPE_THRESHOLD = 48;
+var SWIPE_THRESHOLD = 36;
+// En diagonales gana el eje horizontal para que un deslizamiento lateral con
+// algo de desvío vertical no se confunda con abrir apps/Configs.
+var HORIZONTAL_BIAS = 0.65;
 
 function direction(startX, startY, x, y, threshold) {
     const limit = Number(threshold) > 0 ? Number(threshold) : SWIPE_THRESHOLD;
@@ -16,7 +19,7 @@ function direction(startX, startY, x, y, threshold) {
     const ay = Math.abs(dy);
     if (Math.max(ax, ay) < limit)
         return "";
-    if (ax > ay)
+    if (ax >= ay * HORIZONTAL_BIAS)
         return dx < 0 ? "left" : "right";
     return dy < 0 ? "up" : "down";
 }
@@ -46,6 +49,7 @@ function isDismissSwipe(dir) {
 if (typeof module !== "undefined" && module && module.exports)
     module.exports = {
         SWIPE_THRESHOLD: SWIPE_THRESHOLD,
+        HORIZONTAL_BIAS: HORIZONTAL_BIAS,
         direction: direction,
         actionForSwipe: actionForSwipe,
         workspaceStep: workspaceStep,

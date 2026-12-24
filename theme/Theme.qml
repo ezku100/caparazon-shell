@@ -240,7 +240,7 @@ QtObject {
     readonly property int touchRevealHold: 6000
     // Distancia mínima de un gesto táctil para abrir apps/Configs o cambiar
     // de escritorio en la barra y el dock.
-    readonly property int touchSwipeThreshold: 48
+    readonly property int touchSwipeThreshold: 36
 
     // ── Tipografía ───────────────────────────────────────────────────────
     // El perfil caparazon conserva el aspecto de siempre. Su serif por defecto

@@ -53,11 +53,12 @@ def test_touch_gestures_map_directions_to_actions() -> None:
     script = f"""
 const G = require({json.dumps(str(TOUCH_JS))});
 const out = {{
-  short: G.direction(0, 0, 10, 5, 48),
-  right: G.direction(0, 0, 80, 10, 48),
-  left: G.direction(0, 0, -60, 0, 48),
-  down: G.direction(0, 0, 10, 80, 48),
-  up: G.direction(0, 0, 0, -60, 48),
+  short: G.direction(0, 0, 10, 5, 36),
+  right: G.direction(0, 0, 80, 10, 36),
+  sideWithDrift: G.direction(0, 0, 45, 55, 36),
+  left: G.direction(0, 0, -60, 0, 36),
+  down: G.direction(0, 0, 10, 80, 36),
+  up: G.direction(0, 0, 0, -60, 36),
   apps: G.actionForSwipe("up"),
   quick: G.actionForSwipe("down"),
   next: G.actionForSwipe("left"),
@@ -77,6 +78,7 @@ process.stdout.write(JSON.stringify(out));
     assert json.loads(result.stdout) == {
         "short": "",
         "right": "right",
+        "sideWithDrift": "right",
         "left": "left",
         "down": "down",
         "up": "up",
@@ -94,7 +96,7 @@ process.stdout.write(JSON.stringify(out));
 
 def test_bar_and_dock_react_to_touch_swipes() -> None:
     theme = THEME.read_text(encoding="utf-8")
-    assert "property int touchSwipeThreshold: 48" in theme
+    assert "property int touchSwipeThreshold: 36" in theme
 
     for path in (BAR, DOCK):
         contents = path.read_text(encoding="utf-8")
