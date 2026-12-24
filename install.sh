@@ -63,6 +63,8 @@ MENU_SHORTCUT_SECTION="[services][${MENU_SHORTCUT_ID}.desktop]"
 MENU_SHORTCUT_PATTERN="^\[services\]\[${MENU_SHORTCUT_ID//./\\.}\.desktop\]$"
 # Atajo que tenia el lanzador de Plasma antes de cederle Meta a Caparazon.
 PLASMA_LAUNCHER_BACKUP="$CONFIG_HOME/caparazon/plasma-launcher-shortcut"
+# Lo escribe caparazon-plasma-panels: si existe, ya se decidio que hacer.
+PLASMA_PANELS_STATE="$CONFIG_HOME/caparazon/plasma-panels/estado"
 
 usage() {
     cat <<EOF
@@ -74,7 +76,8 @@ Uso: $(basename "$0") [-y|--yes] [instalar|desinstalar]
   desinstalar  Quita lo que instalo este script.
 
 Opciones:
-  -y, --yes    No preguntar nada: acepta copiar el dotfile de niri.
+  -y, --yes    No preguntar nada: acepta copiar el dotfile de niri y
+               ocultar las barras de Plasma.
                (tambien se puede con CAPARAZON_ASSUME_YES=1)
 
 Notas:
@@ -237,10 +240,37 @@ install_bridge() {
     install -m755 "$REPO/integration/bin/caparazon-wm.py" "$BIN_DIR/caparazon-wm"
     install -m755 "$REPO/integration/bin/caparazon-shell-ipc.sh" "$BIN_DIR/caparazon-shell-ipc"
     install -m755 "$REPO/integration/bin/caparazon-shell-path.sh" "$BIN_DIR/caparazon-shell-path"
+    install -m755 "$REPO/integration/bin/caparazon-plasma-panels.py" "$BIN_DIR/caparazon-plasma-panels"
     install -m755 "$REPO/integration/bin/niri-solo-maximize" "$BIN_DIR/"
     install -m644 \
         "$REPO/integration/kwin/ezkudesktops/contents/code/main.js" \
         "$KWIN_DIR/main.js"
+}
+
+# Con las barras de Plasma a la vista hay dos por borde, y plasmashell se
+# queda con las notificaciones. Se pregunta una sola vez: una actualizacion no
+# vuelve a ocultar lo que el usuario decidio mostrar.
+hide_plasma_panels() {
+    if ! is_kde_session || [ -e "$PLASMA_PANELS_STATE" ]; then
+        return 0
+    fi
+    if ! command -v quickshell >/dev/null 2>&1; then
+        echo "       Sin quickshell no se ocultan las barras de Plasma."
+        return 0
+    fi
+    # Sin terminal (el boton Actualizar) nadie puede contestar: no se tocan.
+    if [ "${ASSUME_YES:-0}" != "1" ] && [ ! -t 0 ]; then
+        echo "       Para ocultar las barras de Plasma:"
+        echo "       $BIN_DIR/caparazon-plasma-panels ocultar"
+        return 0
+    fi
+    if ! confirm "Ocultar las barras de Plasma? (se guardan y vuelven al desinstalar)"; then
+        mkdir -p "$(dirname "$PLASMA_PANELS_STATE")"
+        printf 'visibles\n' > "$PLASMA_PANELS_STATE"
+        echo "       Para ocultarlas mas tarde: $BIN_DIR/caparazon-plasma-panels ocultar"
+        return 0
+    fi
+    "$BIN_DIR/caparazon-plasma-panels" ocultar || true
 }
 
 install_app_theme_assets() {
@@ -503,6 +533,7 @@ install_shortcut() {
     if is_kde_session; then
         bind_shortcut_key
         refresh_service_cache
+        activate_menu_shortcut
     else
         echo "       En niri los atajos los aporta el bloque binds de ~/.config/niri/config.kdl"
     fi
@@ -518,11 +549,32 @@ refresh_service_cache() {
     done
 }
 
-refresh_shortcut_hint() {
-    if pgrep -x kwin_wayland >/dev/null 2>&1; then
-        echo "       El atajo global se activa al reiniciar el compositor"
-        echo "       (o al cerrar y abrir la sesion)."
+kglobalaccel() {
+    local method="$1"
+    shift
+    gdbus call --session \
+        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method "org.kde.KGlobalAccel.$method" "$@" 2>/dev/null
+}
+
+# KWin solo lee kglobalshortcutsrc al arrancar. Registrar el .desktop por
+# D-Bus, como hace Preferencias del sistema, activa Meta al instante. Va
+# despues de refresh_service_cache: kglobalaccel busca ahi el .desktop.
+activate_menu_shortcut() {
+    local id="$MENU_SHORTCUT_ID.desktop"
+    if command -v gdbus >/dev/null 2>&1; then
+        kglobalaccel doRegister "['$id','','Caparazon Menu','']" >/dev/null || true
+        kglobalaccel unRegister "['$id','','Caparazon Menu','']" >/dev/null || true
+        kglobalaccel setForeignShortcutKeys \
+            "['$id','_launch','Caparazon Menu','Caparazon Menu']" \
+            "[([16777250,0,0,0],)]" >/dev/null || true
+        if kglobalaccel actionList "([16777250,0,0,0],)" | grep -qF "$id"; then
+            echo "       $MENU_SHORTCUT_KEY ya abre el menu, sin reiniciar la sesion."
+            return 0
+        fi
     fi
+    echo "       El atajo global se activa al reiniciar el compositor"
+    echo "       (o al cerrar y abrir la sesion)."
 }
 
 bind_shortcut_key() {
@@ -533,14 +585,16 @@ bind_shortcut_key() {
     local file="$CONFIG_HOME/kglobalshortcutsrc"
     mkdir -p "$CONFIG_HOME"
     touch "$file"
+    local had_menu=0
     if grep -qF "$MENU_SHORTCUT_SECTION" "$file"; then
+        had_menu=1
         sed -i "/$MENU_SHORTCUT_PATTERN/,/^\[/ s|^_launch=.*|_launch=$MENU_SHORTCUT_KEY|" \
             "$file"
     else
         printf '\n%s\n_launch=%s\n' "$MENU_SHORTCUT_SECTION" "$MENU_SHORTCUT_KEY" \
             >> "$file"
     fi
-    free_meta_for_caparazon "$file"
+    free_meta_for_caparazon "$file" "$had_menu"
 }
 
 # KGlobalAccel no dispara ninguna de las dos acciones cuando dos comparten el
@@ -548,11 +602,20 @@ bind_shortcut_key() {
 # queda solo con Alt+F1 y Meta pasa a ser exclusivo del menú de Caparazón.
 free_meta_for_caparazon() {
     local file="$1"
+    local had_menu="$2"
     local line current
     line="$(grep -m1 '^activate application launcher=' "$file" 2>/dev/null || true)"
     current="${line#*=}"
     current="${current%%,*}"
     if [ -n "$current" ] && ! printf '%s' "$current" | grep -q "Meta"; then
+        if [ ! -e "$PLASMA_LAUNCHER_BACKUP" ]; then
+            # Una version anterior ya le habia quitado Meta sin guardar copia.
+            if [ "$had_menu" = "1" ] && [ "$current" = "Alt+F1" ]; then
+                current='Meta\tAlt+F1'
+            fi
+            mkdir -p "$(dirname "$PLASMA_LAUNCHER_BACKUP")"
+            printf '%s\n' "$current" > "$PLASMA_LAUNCHER_BACKUP"
+        fi
         return 0
     fi
     # Se guarda para devolverlo al desinstalar. Sin linea manda el valor de
@@ -562,13 +625,15 @@ free_meta_for_caparazon() {
     if [ -n "$line" ]; then
         sed -i 's|^\(activate application launcher=\)[^,]*|\1Alt+F1|' "$file"
     fi
-    # Aplicarlo en caliente evita reiniciar KWin o cerrar la sesión.
+    # Aplicarlo en caliente evita reiniciar KWin o cerrar la sesión. Antes se
+    # guardan los codigos de tecla actuales, para devolver los mismos.
     if command -v gdbus >/dev/null 2>&1; then
-        gdbus call --session \
-            --dest org.kde.kglobalaccel --object-path /kglobalaccel \
-            --method org.kde.KGlobalAccel.setShortcutKeys \
+        kglobalaccel shortcutKeys \
             "['plasmashell','activate application launcher','','']" \
-            "[([150994992,0,0,0],)]" 4 >/dev/null 2>&1 || true
+            | sed -n 's/^(\(\[.*\]\),)$/\1/p' > "$PLASMA_LAUNCHER_BACKUP.keys" || true
+        kglobalaccel setShortcutKeys \
+            "['plasmashell','activate application launcher','','']" \
+            "[([150994992,0,0,0],)]" 4 >/dev/null || true
     fi
 }
 
@@ -579,6 +644,11 @@ remove_shortcut() {
         return 0
     fi
     sed -i "/$MENU_SHORTCUT_PATTERN/,/^\[/ s|^_launch=.*|_launch=none|" "$file"
+    if command -v gdbus >/dev/null 2>&1; then
+        kglobalaccel setForeignShortcutKeys \
+            "['$MENU_SHORTCUT_ID.desktop','_launch','Caparazon Menu','Caparazon Menu']" \
+            "@a(ai) []" >/dev/null || true
+    fi
     restore_plasma_launcher "$file"
 }
 
@@ -588,19 +658,22 @@ restore_plasma_launcher() {
     local previous escaped keys=""
     [ -f "$PLASMA_LAUNCHER_BACKUP" ] || return 0
     previous="$(cat "$PLASMA_LAUNCHER_BACKUP")"
-    rm -f "$PLASMA_LAUNCHER_BACKUP"
+    keys="$(cat "$PLASMA_LAUNCHER_BACKUP.keys" 2>/dev/null || true)"
+    rm -f "$PLASMA_LAUNCHER_BACKUP" "$PLASMA_LAUNCHER_BACKUP.keys"
     # El archivo separa los atajos con \t literal: sed no debe interpretarlo.
     escaped="$(printf '%s' "$previous" | sed 's/[\\&|]/\\&/g')"
     sed -i "s|^\(activate application launcher=\)[^,]*|\1$escaped|" "$file"
-    # En caliente, con los codigos de Qt de las dos teclas de fabrica.
-    case "$previous" in *Meta*) keys="([16777250,0,0,0],)" ;; esac
-    case "$previous" in *Alt+F1*) keys="${keys:+$keys,}([150994992,0,0,0],)" ;; esac
+    # En caliente. Sin codigos guardados solo se conocen los de fabrica.
+    if [ -z "$keys" ]; then
+        case "$previous" in
+            'Meta') keys="[([16777250,0,0,0],)]" ;;
+            'Meta\tAlt+F1') keys="[([16777250,0,0,0],),([150994992,0,0,0],)]" ;;
+        esac
+    fi
     if [ -n "$keys" ] && command -v gdbus >/dev/null 2>&1; then
-        gdbus call --session \
-            --dest org.kde.kglobalaccel --object-path /kglobalaccel \
-            --method org.kde.KGlobalAccel.setShortcutKeys \
+        kglobalaccel setShortcutKeys \
             "['plasmashell','activate application launcher','','']" \
-            "[$keys]" 4 >/dev/null 2>&1 || true
+            "$keys" 4 >/dev/null || true
     fi
 }
 
@@ -746,7 +819,13 @@ uninstall_theme() {
 
 uninstall() {
     echo "Quitando Caparazon"
+    systemctl --user stop 'app-caparazon\x2dguardian@autostart.service' \
+        >/dev/null 2>&1 || true
     systemctl --user disable --now caparazon-shell.service >/dev/null 2>&1 || true
+    # Con la shell ya parada: Plasma pide las notificaciones solo al arrancar.
+    if [ -x "$BIN_DIR/caparazon-plasma-panels" ]; then
+        "$BIN_DIR/caparazon-plasma-panels" mostrar || true
+    fi
     rm -f "$CONFIG_HOME/systemd/user/caparazon-shell.service"
     rm -rf "$SHELL_DIR"
     rm -f "$AUTOSTART_DIR/caparazon.desktop"
@@ -760,6 +839,14 @@ uninstall() {
     rm -f "$BIN_DIR/caparazon-wm"
     rm -f "$BIN_DIR/caparazon-shell-ipc"
     rm -f "$BIN_DIR/caparazon-shell-path"
+    # Si las barras no pudieron volver, se dejan la copia y la orden.
+    if ! grep -qx ocultas "$PLASMA_PANELS_STATE" 2>/dev/null; then
+        rm -f "$BIN_DIR/caparazon-plasma-panels"
+        rm -f "$PLASMA_PANELS_STATE"
+    else
+        echo "AVISO: las barras de Plasma siguen guardadas. En una sesion de Plasma:"
+        echo "       $BIN_DIR/caparazon-plasma-panels mostrar"
+    fi
     rm -f "$BIN_DIR/niri-solo-maximize"
     rm -f "$UPDATE_CONF"
     rm -rf "$HOME/.local/share/kwin/scripts/ezkudesktops"
@@ -813,14 +900,16 @@ case "$COMMAND" in
             install_autostart
             ACTIVE_SHELL_DIR="$SHELL_DIR"
         fi
-        install_shell_service "$ACTIVE_SHELL_DIR"
         install_scale
-        install_shortcut "$ACTIVE_SHELL_DIR"
-        refresh_shortcut_hint
         install_bridge
         install_niri_config
         install_niri_icon_theme
         install_updater "$ACTIVE_SHELL_DIR"
+        hide_plasma_panels
+        # La shell arranca con sus ayudantes puestos (caparazon-wm dice cual es
+        # el monitor principal) y con las notificaciones ya libres.
+        install_shell_service "$ACTIVE_SHELL_DIR"
+        install_shortcut "$ACTIVE_SHELL_DIR"
         install_theme
         echo
         echo "Listo. Para probarla ahora mismo:"
