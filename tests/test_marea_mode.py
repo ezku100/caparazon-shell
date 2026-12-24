@@ -134,8 +134,10 @@ def test_the_marea_bar_spans_full_width_without_background() -> None:
     assert "ShellLayout.effectiveBarWidth" in bar
     assert "readonly property bool marea: ShellLayout.mareaActive" in bar
     # La ventana ocupa siempre todo el monitor; el ancho del labio se aplica
-    # en la superficie y Marea usa el ancho completo.
-    assert "left: 0" in bar and "right: 0" in bar
+    # en la superficie y Marea usa el ancho completo. Los márgenes laterales
+    # sólo se usan para apilar el dock cuando la barra es dinámica.
+    assert 'left: bar.position === "left" ? bar.fusionEdgeMargin : 0' in bar
+    assert 'right: bar.position === "right" ? bar.fusionEdgeMargin : 0' in bar
     assert "bar.marea ? 0 : bar.sideMargin" in bar
     assert "bar.marea ? parent.width" in bar
     # Fondo y sombra se funden a transparente solo con el modo activo.

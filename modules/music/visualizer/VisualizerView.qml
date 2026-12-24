@@ -19,6 +19,17 @@ Item {
     property bool active: true
     // Latido de preview en silencio (por si se usa desde un futuro editor).
     property bool demo: false
+    // Tras este tiempo sin señal, incluso la onda de reposo se desvanece.
+    readonly property int silenceTimeout: 4000
+    property bool silenceHidden: false
+    property real silenceFade: root.silenceHidden && !root.demo ? 0 : 1
+
+    Behavior on silenceFade {
+        NumberAnimation {
+            duration: Theme.dur * 2
+            easing.type: Easing.OutQuart
+        }
+    }
 
     readonly property string style: root.cfg ? root.cfg.styleId : "bars"
     readonly property bool aura: root.style === "aura"
@@ -37,6 +48,23 @@ Item {
         active: root.active && root.visible
         wantWaveform: root.active && root.visible && root.style === "line"
     }
+
+    readonly property bool soundActive: root.demo || feed.sourceSounding
+        || (root.style === "line" && feed.waveSounding)
+
+    Timer {
+        id: silenceTimer
+        interval: root.silenceTimeout
+        repeat: false
+        running: root.active && root.visible && !root.soundActive
+            && !root.demo && !root.silenceHidden
+        onTriggered: root.silenceHidden = true
+    }
+
+    onSoundActiveChanged: if (root.soundActive || root.demo)
+        root.silenceHidden = false
+    onDemoChanged: if (root.demo)
+        root.silenceHidden = false
 
     VisualizerAuraMotion {
         id: auraMotion
@@ -141,7 +169,7 @@ Item {
         levels: motion.levels
         peaks: motion.peaks
         energy: motion.energy
-        fade: motion.fade
+        fade: motion.fade * root.silenceFade
         ramp: root.ramp
 
         style: root.style
@@ -171,8 +199,9 @@ Item {
         anchors.fill: parent
         visible: root.active && root.visible && root.lightning
         active: root.active && root.visible && root.lightning
-        playing: root.lightning && (feed.sourceSounding
+        playing: root.lightning && !root.silenceHidden && (feed.sourceSounding
             || (root.cfg ? root.cfg.idleWave : true))
+        opacity: root.silenceFade
         values: feed.levels
         colorLow: root.cfg && root.cfg.hasCustomColor
             ? root.cfg.customColor : Theme.m3Primary
@@ -187,6 +216,7 @@ Item {
         anchors.fill: parent
         visible: root.active && root.visible && root.aura
         active: root.active && root.visible && auraMotion.fade > 0.002
+            && root.silenceFade > 0.002
 
         bands: auraMotion.bands
         peaks: auraMotion.peaks
@@ -228,5 +258,6 @@ Item {
         secondaryColor: root.toColor(root.auraTriad[1])
         tertiaryColor: root.toColor(root.auraTriad[2])
         opacity: (root.cfg ? root.cfg.auraOpacity : 1.0) * auraMotion.fade
+            * root.silenceFade
     }
 }

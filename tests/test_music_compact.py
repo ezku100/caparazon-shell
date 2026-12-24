@@ -315,9 +315,12 @@ def test_the_compact_spectrum_disappears_on_pause() -> None:
         "readonly property int totalBars", 1
     )[0]
 
-    assert "opacity: root.playing ? 1 : 0" in side
+    assert "opacity: root.playing && !root.silenceHidden ? 1 : 0" in side
     assert "Behavior on opacity" in side
     assert "duration: 260" in side
+    spectrum_timer = spectrum.split("interval: root.silenceTimeout", 1)[1]
+    assert "!root.hasActivity" in spectrum_timer
+    assert "root.silenceHidden = true" in spectrum_timer
 
 
 def test_the_panel_has_the_compact_button() -> None:

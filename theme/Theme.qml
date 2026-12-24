@@ -85,6 +85,20 @@ QtObject {
     readonly property color m3Error:                   theme.m3Colors.error
     readonly property color m3ErrorContainer:          theme.m3Colors.errorContainer
     readonly property color m3OnErrorContainer:        theme.m3Colors.fgErrorContainer
+    readonly property color m3OverBackground:          theme.m3Colors.overBackground
+    readonly property color m3Shadow:                  theme.m3Colors.shadow
+    readonly property color m3Red:                     theme.m3Colors.red
+    readonly property color m3LightRed:                theme.m3Colors.lightRed
+    readonly property color m3Green:                   theme.m3Colors.green
+    readonly property color m3LightGreen:              theme.m3Colors.lightGreen
+    readonly property color m3Blue:                    theme.m3Colors.blue
+    readonly property color m3LightBlue:               theme.m3Colors.lightBlue
+    readonly property color m3Yellow:                  theme.m3Colors.yellow
+    readonly property color m3LightYellow:             theme.m3Colors.lightYellow
+    readonly property color m3Cyan:                    theme.m3Colors.cyan
+    readonly property color m3LightCyan:               theme.m3Colors.lightCyan
+    readonly property color m3Magenta:                 theme.m3Colors.magenta
+    readonly property color m3LightMagenta:            theme.m3Colors.lightMagenta
 
     // Alias que usan los widgets
     readonly property color surface:  m3SurfaceContainer   // relleno de la barra

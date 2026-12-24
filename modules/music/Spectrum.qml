@@ -77,6 +77,9 @@ Item {
     // revienta Quickshell 0.3.2 al recargar.
     property list<real> levels: []
 
+    readonly property int silenceTimeout: 4000
+    property bool silenceHidden: false
+
     implicitHeight: 64
 
     // El sampler (caparazon-spectrumfeed) vive en
@@ -144,6 +147,19 @@ Item {
                 root.tickMarea()
         }
     }
+
+    Timer {
+        interval: root.silenceTimeout
+        repeat: false
+        running: root.active && root.symmetric && root.playing
+            && !root.hasActivity && !root.silenceHidden
+        onTriggered: root.silenceHidden = true
+    }
+
+    onHasActivityChanged: if (root.hasActivity)
+        root.silenceHidden = false
+    onPlayingChanged: if (!root.playing)
+        root.silenceHidden = false
 
     // Niveles que se pintan como barras: con detailBars se interpolan los
     // niveles a lo ancho de la pantalla; en el panel bastan los originales.
@@ -531,9 +547,8 @@ Item {
         id: sideBars
         anchors.fill: parent
         visible: root.symmetric
-        // En pausa el visualizador desaparece del todo en vez de quedarse
-        // como una fila de puntos: se funde y deja sólo la carátula.
-        opacity: root.playing ? 1 : 0
+        // En pausa o tras un rato sin sonido se funde y deja sólo la carátula.
+        opacity: root.playing && !root.silenceHidden ? 1 : 0
 
         Behavior on opacity {
             NumberAnimation { duration: 260; easing.type: Easing.OutQuart }

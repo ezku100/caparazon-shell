@@ -11,6 +11,7 @@ import "../icons"
 import "DockEntries.js" as DockEntries
 import "DockSmartHide.js" as DockSmartHide
 import "DockFit.js" as DockFit
+import "../../theme/BarDockFusion.js" as BarDockFusion
 
 PanelWindow {
     id: dock
@@ -463,6 +464,58 @@ PanelWindow {
     readonly property string smartState:
         DockSmartHide.smartStateFor(dock.dockPinned, dock.pointerOnDock, dock.windowNear)
 
+    readonly property bool fusedWithBar:
+        BarDockFusion.sameEdge(ShellLayout.effectiveBarPosition, dock.position,
+            Theme.dockVariant, ShellLayout.mareaActive)
+        && ShellLayout.barAndDockFused(dock.screen)
+    readonly property int fusionBarInset: BarDockFusion.barEdgeInset(
+        Theme.barShape, Theme.barStyle.frame, Theme.barStyle.frameThickness,
+        ShellLayout.mareaActive)
+    readonly property bool fusionVisual:
+        dock.fusedWithBar && dock.smartState !== "hidden"
+        && ShellLayout.barRevealedFor(dock.screen)
+    readonly property var fusionGeometry: BarDockFusion.geometry({
+        screenWidth: dock.monitorWidth,
+        screenHeight: dock.monitorHeight,
+        position: dock.position,
+        barHeight: Theme.barHeight,
+        dockHeight: Theme.dockHeight,
+        barWidthFrac: ShellLayout.effectiveBarWidth,
+        barInset: dock.fusionBarInset,
+        dockWidth: dock.dockWidth,
+        dockCollapsedLength: dock.collapsedLength
+    })
+    readonly property int fusionEdgeMargin: BarDockFusion.dockMargin({
+        active: dock.fusedWithBar,
+        barAnchored: ShellLayout.effectiveBarAnchored,
+        barRevealed: ShellLayout.barRevealedFor(dock.screen),
+        barHeight: Theme.barHeight,
+        barInset: dock.fusionBarInset,
+        dockHeight: Theme.dockHeight
+    })
+    readonly property color fusionBarColor: {
+        const surface = Theme.surfaces && Theme.surfaces.bar
+            ? Theme.surfaces.bar : null;
+        const stops = surface && surface.stops ? surface.stops : null;
+        if (stops && stops.length > 0 && stops[0].color)
+            return stops[0].color;
+        return Theme.surface;
+    }
+
+    function syncFusionState() {
+        if (!dock.screen)
+            return;
+        ShellLayout.setDockState(dock.screen, dock.dockPinned,
+            dock.smartState !== "hidden", dock.dockWidth, dock.collapsedLength);
+    }
+    Component.onDestruction: ShellLayout.setDockState(dock.screen,
+        false, false, 0, 0)
+    onDockPinnedChanged: syncFusionState()
+    onDockWidthChanged: syncFusionState()
+    onCollapsedLengthChanged: syncFusionState()
+    onSmartStateChanged: syncFusionState()
+    onScreenChanged: syncFusionState()
+
     // Medidas que usa la librería de estados: la ventana completa (grosor fijo
     // con sombra y hueco) y la superficie visible real (sin shadowPad).
     readonly property var metrics: ({
@@ -536,10 +589,10 @@ PanelWindow {
     // sensible del dock oculto queda en el borde de la pantalla y la máscara
     // no se desplaza ni tapa la ventana contigua.
     margins {
-        top: 0
-        bottom: 0
-        left: 0
-        right: 0
+        top: dock.position === "top" ? dock.fusionEdgeMargin : 0
+        bottom: dock.position === "bottom" ? dock.fusionEdgeMargin : 0
+        left: dock.position === "left" ? dock.fusionEdgeMargin : 0
+        right: dock.position === "right" ? dock.fusionEdgeMargin : 0
     }
 
     implicitWidth: dock.dockWindowWidth
@@ -664,6 +717,7 @@ PanelWindow {
         widthReady = true;
         dockWidth = targetWidth;
         reveal = 1;
+        syncFusionState();
     }
 
     Behavior on reveal {
@@ -787,7 +841,8 @@ PanelWindow {
                 strokeColor: "transparent"
                 // Superficie del perfil (color base de la parada sólida);
                 // en caparazon coincide con Theme.surface.
-                fillColor: dock.dockBaseColor
+                fillColor: dock.fusionVisual
+                    ? dock.fusionBarColor : dock.dockBaseColor
 
                 // Borde del filo intacto: el cuerpo se abre hacia el borde.
                 // Solo los dos arcos del filo curvan hacia adentro.
@@ -859,12 +914,17 @@ PanelWindow {
         StyledSurface {
             id: dockSurface
             visible: false
-            variant: "dock"
+            variant: dock.fusionVisual ? "bar" : "dock"
             radius: dock.dockSurfaceRadius
-            showBorder: true
+            showBorder: !dock.fusionVisual
             borderWidth: dock.dockSurfaceBorderWidth
             lip: dock.dockLipSurface
             lipSide: dock.position
+            fused: dock.fusionVisual
+            fusedX: dock.fusionGeometry.dockOriginX
+            fusedY: dock.fusionGeometry.dockOriginY
+            fusedWidth: dock.fusionGeometry.unionWidth
+            fusedHeight: dock.fusionGeometry.unionHeight
             x: glass.x + dock.dockSurfaceInset - dock.dockSurfaceOverhangLeft
             y: glass.y + dock.dockSurfaceInsetY - dock.dockSurfaceOverhangTop
             width: Math.max(0, glass.width - 2 * dock.dockSurfaceInset

@@ -179,6 +179,92 @@ Item {
     readonly property var dockScreens:
         root.screensFor(root.dockOnPrimary, root.dockOnSecondary)
 
+    // Estado vivo de barra y dock por pantalla para fusionar su superficie.
+    property var barRevealByScreen: ({})
+    property var dockStateByScreen: ({})
+
+    function screenKey(screen) {
+        if (screen && typeof screen === "object" && screen.name !== undefined)
+            return String(screen.name);
+        return String(screen || "");
+    }
+
+    function setBarReveal(screen, revealed) {
+        const key = root.screenKey(screen);
+        const map = root.barRevealByScreen || ({});
+        const value = revealed === true;
+        if ((map[key] === true) === value)
+            return;
+        const next = {};
+        for (const k in map)
+            next[k] = map[k];
+        if (value)
+            next[key] = true;
+        else
+            delete next[key];
+        root.barRevealByScreen = next;
+    }
+
+    function barRevealedFor(screen) {
+        const map = root.barRevealByScreen || ({});
+        return map[root.screenKey(screen)] === true;
+    }
+
+    function setDockState(screen, anchored, active, width, collapsedLength) {
+        const key = root.screenKey(screen);
+        const map = root.dockStateByScreen || ({});
+        const prev = map[key] || ({});
+        const nextState = {
+            anchored: anchored === true,
+            active: active === true,
+            width: Number(width) || 0,
+            collapsedLength: Number(collapsedLength) || 0
+        };
+        if (prev.anchored === nextState.anchored
+                && prev.active === nextState.active
+                && prev.width === nextState.width
+                && prev.collapsedLength === nextState.collapsedLength)
+            return;
+        const next = {};
+        for (const k in map)
+            next[k] = map[k];
+        next[key] = nextState;
+        root.dockStateByScreen = next;
+    }
+
+    function dockStateFor(screen) {
+        const map = root.dockStateByScreen || ({});
+        return map[root.screenKey(screen)] || ({
+            anchored: false,
+            active: false,
+            width: 0,
+            collapsedLength: 0
+        });
+    }
+
+    function dockAnchoredFor(screen) {
+        return root.dockStateFor(screen).anchored === true;
+    }
+
+    function dockActiveFor(screen) {
+        return root.dockStateFor(screen).active === true;
+    }
+
+    function dockShownFor(screen) {
+        if (!screen)
+            return false;
+        const primary = root.primaryScreen;
+        const isPrimary = primary !== null && screen.name === primary.name;
+        return isPrimary ? root.dockOnPrimary : root.dockOnSecondary;
+    }
+
+    function barAndDockFused(screen) {
+        return !root.mareaActive
+            && root.effectiveBarPosition === root.effectiveDockPosition
+            && root.barShownFor(screen)
+            && root.dockShownFor(screen);
+    }
+
     function setBarAnchored(value) {
         if (root.barAnchored === value)
             return;

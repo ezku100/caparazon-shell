@@ -28,6 +28,12 @@ Item {
     // que no usan GlassPath (degradados/halftones). lipSide: top/bottom/left/right.
     property bool lip: false
     property string lipSide: "top"
+    // Receta continua compartida por barra y dock cuando comparten borde.
+    property bool fused: false
+    property real fusedX: 0
+    property real fusedY: 0
+    property real fusedWidth: 0
+    property real fusedHeight: 0
 
     default property alias content: contentItem.data
 
@@ -80,6 +86,11 @@ Item {
     onBorderColorChanged: canvas.requestPaint()
     onLipChanged: canvas.requestPaint()
     onLipSideChanged: canvas.requestPaint()
+    onFusedChanged: canvas.requestPaint()
+    onFusedXChanged: canvas.requestPaint()
+    onFusedYChanged: canvas.requestPaint()
+    onFusedWidthChanged: canvas.requestPaint()
+    onFusedHeightChanged: canvas.requestPaint()
     onWidthChanged: canvas.requestPaint()
     onHeightChanged: canvas.requestPaint()
 
@@ -234,6 +245,11 @@ Item {
         const kind = surface.kind || "solid";
         const stops = surface.stops || [];
         const opacity = surface.opacity === undefined ? 1 : surface.opacity;
+        const fusedOpaque = root.fused && opacity > 0.01 && opacity < 0.99;
+        const fullW = root.fused && root.fusedWidth > 0 ? root.fusedWidth : w;
+        const fullH = root.fused && root.fusedHeight > 0 ? root.fusedHeight : h;
+        const offX = root.fused ? root.fusedX : 0;
+        const offY = root.fused ? root.fusedY : 0;
 
         ctx.save();
         root.outlinePath(ctx, 0, 0, w, h, root.resolvedRadius, root.chamferSize);
@@ -243,7 +259,7 @@ Item {
         // mantiene legible el texto sobre ventanas y deja traslucir el fondo.
         // Los perfiles opacos (opacidad 1) o transparentes (0) no la llevan.
         if (!root.customColor && opacity > 0.01 && opacity < 0.99) {
-            ctx.globalAlpha = 0.55;
+            ctx.globalAlpha = fusedOpaque ? 1 : 0.55;
             ctx.fillStyle = root.stopColor(stops[0]);
             ctx.fillRect(0, 0, w, h);
         }
@@ -256,9 +272,9 @@ Item {
             const angle = (Number(surface.angle) || 0) * Math.PI / 180;
             const dx = Math.sin(angle);
             const dy = Math.cos(angle);
-            const half = 0.5 * (Math.abs(dx) * w + Math.abs(dy) * h);
-            const cx = w / 2;
-            const cy = h / 2;
+            const half = 0.5 * (Math.abs(dx) * fullW + Math.abs(dy) * fullH);
+            const cx = fullW / 2 - offX;
+            const cy = fullH / 2 - offY;
             const gradient = ctx.createLinearGradient(
                 cx - dx * half, cy - dy * half,
                 cx + dx * half, cy + dy * half);
@@ -271,7 +287,12 @@ Item {
             const cx = surface.centerX === undefined ? 0.5 : surface.centerX;
             const cy = surface.centerY === undefined ? 0.5 : surface.centerY;
             ctx.save();
-            ctx.scale(w, h);
+            if (root.fused) {
+                ctx.scale(fullW, fullH);
+                ctx.translate(-offX / fullW, -offY / fullH);
+            } else {
+                ctx.scale(w, h);
+            }
             const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, 1);
             for (let i = 0; i < stops.length; ++i) {
                 gradient.addColorStop(
@@ -297,13 +318,13 @@ Item {
             const angle = (Number(surface.angle) || 0) * Math.PI / 180;
             const cos = Math.cos(angle);
             const sin = Math.sin(angle);
-            const centerX = w / 2;
-            const centerY = h / 2;
+            const centerX = fullW / 2;
+            const centerY = fullH / 2;
             const corners = [
                 [-centerX, -centerY],
-                [w - centerX, -centerY],
-                [-centerX, h - centerY],
-                [w - centerX, h - centerY]
+                [fullW - centerX, -centerY],
+                [-centerX, fullH - centerY],
+                [fullW - centerX, fullH - centerY]
             ];
             let minGx = Infinity;
             let maxGx = -Infinity;
@@ -340,8 +361,8 @@ Item {
                     const gy = iy * cellSize;
                     const relX = cos * gx - sin * gy;
                     const relY = sin * gx + cos * gy;
-                    const px = centerX + relX;
-                    const py = centerY + relY;
+                    const px = centerX + relX - offX;
+                    const py = centerY + relY - offY;
                     const projection = relX * sin + relY * cos;
                     let dotRadius;
                     if (projection < activeStart) {

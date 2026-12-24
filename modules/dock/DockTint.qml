@@ -4,15 +4,16 @@ import "../../theme"
 /*
   Tinte de los iconos del dock por proyección a la paleta activa.
 
-  Adaptado del algoritmo de AmBXST (https://github.com/Axenide/Ambxst,
-  AGPL-3.0, compatible con la GPL-3.0 de Caparazón Shell):
-  modules/components/Tinted.qml y
+  Adaptado de AmBXST (https://github.com/Axenide/Ambxst, AGPL-3.0,
+  compatible con la GPL-3.0 de Caparazón Shell):
+  modules/components/TintedWallpaper.qml y
   modules/widgets/dashboard/wallpapers/palette.vert/.frag. La paleta se
   dibuja en una textura 1×N con un Item oculto y una Row de Rectangles, y el
-  fragment shader proyecta cada píxel del icono a la paleta con pesos
-  gaussianos conservando su alfa. Después mezcla el resultado con el icono
-  original según `intensity` para que el slider del dock module el tinte sin
-  volverlo una silueta plana.
+  fragment shader proyecta cada píxel del icono a la misma lista optimizada
+  de colores que AmBXST usa para teñir sus fondos de pantalla, conservando
+  el alfa. Después mezcla el resultado con el icono original según
+  `intensity` para que el slider del dock module el tinte sin volverlo una
+  silueta plana.
 */
 Item {
     id: root
@@ -28,11 +29,20 @@ Item {
     // identidad del icono y suaviza los degradados).
     property real sharpness: 20.0
 
-    // Paleta optimizada de ~25 colores derivada de los tokens reales de
-    // Theme, sin colores hexadecimales fijos. Incluye superficies, tintas,
-    // acentos y estados para que la proyección siga la paleta activa
-    // (material, Perla, Ghost, OLED, Mamba Negra, estilos con paleta propia).
-    property var palette: [Theme.m3Background, Theme.m3Surface, Theme.m3SurfaceDim, Theme.m3SurfaceBright, Theme.m3SurfaceContainerLowest, Theme.m3SurfaceContainerLow, Theme.m3SurfaceContainer, Theme.m3SurfaceContainerHigh, Theme.m3SurfaceContainerHighest, Theme.m3OnSurface, Theme.m3OnSurfaceVariant, Theme.m3Outline, Theme.m3OutlineVariant, Theme.m3Primary, Theme.m3OnPrimary, Theme.m3PrimaryContainer, Theme.m3Secondary, Theme.m3Tertiary, Theme.m3Error, Theme.m3ErrorContainer, Theme.m3OnErrorContainer, Theme.iconTint, Theme.iconTintMuted, Theme.iconTintHover, Theme.glowColor]
+    // Misma lista optimizada de Ambxst (`optimizedPalette` de
+    // TintedWallpaper.qml), resuelta desde los tokens de Theme para no fijar
+    // colores hexadecimales y seguir la paleta activa.
+    property var palette: [
+        Theme.m3Background, Theme.m3OverBackground, Theme.m3Shadow,
+        Theme.m3Surface, Theme.m3SurfaceBright, Theme.m3SurfaceDim,
+        Theme.m3SurfaceContainer, Theme.m3SurfaceContainerHigh,
+        Theme.m3SurfaceContainerHighest, Theme.m3SurfaceContainerLow,
+        Theme.m3SurfaceContainerLowest, Theme.m3Primary, Theme.m3Secondary,
+        Theme.m3Tertiary, Theme.m3Red, Theme.m3LightRed, Theme.m3Green,
+        Theme.m3LightGreen, Theme.m3Blue, Theme.m3LightBlue, Theme.m3Yellow,
+        Theme.m3LightYellow, Theme.m3Cyan, Theme.m3LightCyan,
+        Theme.m3Magenta, Theme.m3LightMagenta
+    ]
 
     readonly property int paletteSize: root.palette ? root.palette.length : 0
     readonly property real boundedIntensity: {

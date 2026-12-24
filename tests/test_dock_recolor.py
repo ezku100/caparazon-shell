@@ -449,33 +449,34 @@ def test_dock_tint_palette_uses_theme_tokens_without_hardcoded_colors() -> None:
     ))
     expected = {
         "m3Background",
+        "m3OverBackground",
+        "m3Shadow",
         "m3Surface",
-        "m3SurfaceDim",
         "m3SurfaceBright",
-        "m3SurfaceContainerLowest",
-        "m3SurfaceContainerLow",
+        "m3SurfaceDim",
         "m3SurfaceContainer",
         "m3SurfaceContainerHigh",
         "m3SurfaceContainerHighest",
-        "m3OnSurface",
-        "m3OnSurfaceVariant",
-        "m3Outline",
-        "m3OutlineVariant",
+        "m3SurfaceContainerLow",
+        "m3SurfaceContainerLowest",
         "m3Primary",
-        "m3OnPrimary",
-        "m3PrimaryContainer",
         "m3Secondary",
         "m3Tertiary",
-        "m3Error",
-        "m3ErrorContainer",
-        "m3OnErrorContainer",
-        "iconTint",
-        "iconTintMuted",
-        "iconTintHover",
-        "glowColor",
+        "m3Red",
+        "m3LightRed",
+        "m3Green",
+        "m3LightGreen",
+        "m3Blue",
+        "m3LightBlue",
+        "m3Yellow",
+        "m3LightYellow",
+        "m3Cyan",
+        "m3LightCyan",
+        "m3Magenta",
+        "m3LightMagenta",
     }
     assert expected <= tokens
-    assert len(expected) >= 20
+    assert len(expected) == 26
 
     palette = re.search(
         r"property var palette:\s*\[(.*?)\]\s*\n\s*readonly property int paletteSize",
@@ -487,8 +488,17 @@ def test_dock_tint_palette_uses_theme_tokens_without_hardcoded_colors() -> None:
         r"Theme\.([A-Za-z_][A-Za-z0-9_]*)",
         palette.group(1),
     )
-    assert set(palette_tokens) == expected
-    assert len(palette_tokens) == 25
+    assert palette_tokens == [
+        "m3Background", "m3OverBackground", "m3Shadow",
+        "m3Surface", "m3SurfaceBright", "m3SurfaceDim",
+        "m3SurfaceContainer", "m3SurfaceContainerHigh",
+        "m3SurfaceContainerHighest", "m3SurfaceContainerLow",
+        "m3SurfaceContainerLowest", "m3Primary", "m3Secondary",
+        "m3Tertiary", "m3Red", "m3LightRed", "m3Green",
+        "m3LightGreen", "m3Blue", "m3LightBlue", "m3Yellow",
+        "m3LightYellow", "m3Cyan", "m3LightCyan", "m3Magenta",
+        "m3LightMagenta",
+    ]
 
     # Sin colores hexadecimales fijos ni Qt.rgba con constantes.
     assert HEX_LITERAL.findall(contents) == []

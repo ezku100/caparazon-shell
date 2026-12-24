@@ -11,6 +11,7 @@ import "../secondmenu"
 import "../music"
 import "BarSmartHide.js" as BarSmartHide
 import "BarConfig.js" as BarConfig
+import "../../theme/BarDockFusion.js" as BarDockFusion
 
 // Caparazón — barra superior.
 // Panel layer-shell anclado arriba, forma "nacida del borde" y acabado
@@ -319,6 +320,43 @@ PanelWindow {
         bar.shown && (bar.anchored || bar.smartState === "revealed")
             && !ShellLayout.mareaSwitching
 
+    readonly property bool fusedWithDock:
+        BarDockFusion.sameEdge(ShellLayout.effectiveBarPosition,
+            ShellLayout.effectiveDockPosition, Theme.dockVariant, bar.marea)
+        && ShellLayout.barAndDockFused(bar.screen)
+    readonly property bool fusionVisual:
+        bar.fusedWithDock && bar.wantsReveal
+        && ShellLayout.dockActiveFor(bar.screen)
+    readonly property var fusionGeometry: BarDockFusion.geometry({
+        screenWidth: bar.screen ? bar.screen.width : 0,
+        screenHeight: bar.screen ? bar.screen.height : 0,
+        position: ShellLayout.effectiveBarPosition,
+        barHeight: Theme.barHeight,
+        dockHeight: Theme.dockHeight,
+        barWidthFrac: ShellLayout.effectiveBarWidth,
+        barInset: bar.shapeEdgeInset,
+        dockWidth: ShellLayout.dockStateFor(bar.screen).width,
+        dockCollapsedLength: ShellLayout.dockStateFor(bar.screen).collapsedLength
+    })
+    readonly property int fusionEdgeMargin: BarDockFusion.barMargin({
+        active: bar.fusedWithDock,
+        barAnchored: bar.anchored,
+        barRevealed: bar.wantsReveal,
+        dockAnchored: ShellLayout.dockAnchoredFor(bar.screen),
+        barHeight: Theme.barHeight,
+        barInset: bar.shapeEdgeInset,
+        dockHeight: Theme.dockHeight
+    })
+
+    function syncFusionReveal() {
+        if (bar.screen)
+            ShellLayout.setBarReveal(bar.screen, bar.wantsReveal);
+    }
+    Component.onCompleted: syncFusionReveal()
+    Component.onDestruction: ShellLayout.setBarReveal(bar.screen, false)
+    onWantsRevealChanged: syncFusionReveal()
+    onScreenChanged: syncFusionReveal()
+
     readonly property bool atBottom: bar.position === "bottom"
     readonly property bool atLeft: bar.position === "left"
     readonly property bool atRight: bar.position === "right"
@@ -339,13 +377,13 @@ PanelWindow {
     // La ventana ocupa siempre todo el monitor; el labio conserva su ancho
     // fraccional (sideMargin) y Contenida/Píldora usan su inset de forma.
     margins {
-        top: 0
-        bottom: 0
+        top: bar.position === "top" ? bar.fusionEdgeMargin : 0
+        bottom: bar.position === "bottom" ? bar.fusionEdgeMargin : 0
         // La ventana cubre siempre el monitor (o el grosor en vertical). Así
         // cambiar Forma en caliente no depende de redimensionar la superficie
         // layer-shell; el ancho del labio se aplica dentro del frame.
-        left: 0
-        right: 0
+        left: bar.position === "left" ? bar.fusionEdgeMargin : 0
+        right: bar.position === "right" ? bar.fusionEdgeMargin : 0
     }
 
     // Acabado SÓLIDO tipo Material 3 (sin blur ni borde): superficie opaca.
@@ -855,6 +893,7 @@ PanelWindow {
                 len: glass.pathLen
                 thick: glass.pathThick
                 strokeWidth: bar.classicBar && bar.barBorderVisible
+                    && !bar.fusionVisual
                     ? (bar.barSurfaceBorderWidth > 0
                         ? bar.barSurfaceBorderWidth : bar.barFrameBorderWidth)
                     : 0
@@ -874,7 +913,7 @@ PanelWindow {
             visible: false
             variant: "bar"
             radius: bar.barRadius
-            showBorder: bar.barBorderVisible
+            showBorder: bar.barBorderVisible && !bar.fusionVisual
             // Con labio, StyledSurface traza el borde siguiendo la silueta
             // cóncava; si el perfil pide marco sin borde propio se usa su
             // grosor, igual que hacía el trazo de GlassPath.
@@ -887,6 +926,11 @@ PanelWindow {
             borderColor: bar.lipSurface ? bar.barBorderColor : "transparent"
             lip: bar.lipSurface
             lipSide: bar.position
+            fused: bar.fusionVisual
+            fusedX: bar.fusionGeometry.barOriginX
+            fusedY: bar.fusionGeometry.barOriginY
+            fusedWidth: bar.fusionGeometry.unionWidth
+            fusedHeight: bar.fusionGeometry.unionHeight
             x: glass.x
             y: glass.y
             width: glass.width
@@ -897,7 +941,7 @@ PanelWindow {
         // superficie (Caelestiax, GNOME).
         Rectangle {
             id: barFrame
-            visible: bar.barFrameOverlay && !bar.marea
+            visible: bar.barFrameOverlay && !bar.marea && !bar.fusionVisual
             x: barSurface.x
             y: barSurface.y
             width: barSurface.width

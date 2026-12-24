@@ -70,6 +70,8 @@ var EXTRA_ROLES = [
     "primaryFixedDim", "secondaryContainer", "secondaryFixed",
     "secondaryFixedDim", "tertiaryContainer", "tertiaryFixed",
     "tertiaryFixedDim", "blueContainer", "greenContainer", "cyan",
+    "red", "lightRed", "green", "lightGreen", "blue", "lightBlue",
+    "yellow", "lightYellow", "lightCyan", "magenta", "lightMagenta",
     "overBackground", "overSurface", "overSurfaceVariant",
     "overPrimary", "overPrimaryContainer", "overSecondary",
     "overSecondaryContainer", "overTertiary", "overTertiaryContainer",
@@ -1500,6 +1502,73 @@ function mixHexColors(first, second, amount) {
     return "#" + byteHex(r) + byteHex(g) + byteHex(bl);
 }
 
+function hexChannels(value) {
+    var hex = normalizeColor(value, "#000000").slice(1);
+    return [
+        parseInt(hex.slice(0, 2), 16) / 255,
+        parseInt(hex.slice(2, 4), 16) / 255,
+        parseInt(hex.slice(4, 6), 16) / 255
+    ];
+}
+
+function hslToHex(hue, saturation, lightness) {
+    var h = ((hue % 1) + 1) % 1;
+    var s = clamp01(saturation);
+    var l = clamp01(lightness);
+    var r = l;
+    var g = l;
+    var b = l;
+    if (s > 0.0001) {
+        var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        var p = 2 * l - q;
+        function channel(t) {
+            var v = ((t % 1) + 1) % 1;
+            if (v * 6 < 1)
+                return p + (q - p) * v * 6;
+            if (v * 2 < 1)
+                return q;
+            if (v * 3 < 2)
+                return p + (q - p) * (2 / 3 - v) * 6;
+            return p;
+        }
+        r = channel(h + 1 / 3);
+        g = channel(h);
+        b = channel(h - 1 / 3);
+    }
+    return "#" + byteHex(Math.round(r * 255))
+        + byteHex(Math.round(g * 255))
+        + byteHex(Math.round(b * 255));
+}
+
+function hexToHsl(value) {
+    var channels = hexChannels(value);
+    var r = channels[0];
+    var g = channels[1];
+    var b = channels[2];
+    var max = Math.max(r, g, b);
+    var min = Math.min(r, g, b);
+    var l = (max + min) / 2;
+    var h = 0;
+    var s = 0;
+    if (max !== min) {
+        var d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r)
+            h = (g - b) / d + (g < b ? 6 : 0);
+        else if (max === g)
+            h = (b - r) / d + 2;
+        else
+            h = (r - g) / d + 4;
+        h /= 6;
+    }
+    return { h: h, s: s, l: l };
+}
+
+function lightenHex(value, amount) {
+    var hsl = hexToHsl(value);
+    return hslToHex(hsl.h, hsl.s, clamp01(hsl.l + amount));
+}
+
 // Contraste WCAG entre dos colores hex: se usa para que itemColor siempre sea
 // legible sobre las superficies de control, también cuando una receta real de
 // Ambxst mezcla paradas claras y oscuras o aplica opacidad.
@@ -1698,10 +1767,32 @@ function resolvePalette(profileOrId, palette) {
     fill("tertiaryFixedDim", mixHexColors("#ffffff", tertiary, 0.55));
     fill("blueContainer", mixHexColors(surfaceLowest, secondary, 0.32));
     fill("greenContainer", mixHexColors(surfaceLowest, secondary, 0.22));
-    fill("cyan", mixHexColors(tertiary, out.fgSurface || "#ffffff", 0.15));
     fill("white", "#ffffff");
     fill("overWhite", out.fgPrimary || "#ffffff");
     fill("overWhiteContainer", out.fgPrimary || out.fgSurface || "#ffffff");
+
+    // Paleta extendida de Ambxst: sus plantillas de matugen mezclan estos
+    // tonos con el color fuente y los usan para teñir fondos e iconos.
+    var surfaceLight = hexLuminance(out.surfaceContainer || out.surface
+        || out.background || "#000000") > 0.5;
+    var extended = [
+        ["red", 0.985, 1.0, 0.849, 0.979, 0.324, 0.424],
+        ["green", 0.380, 0.432, 0.710, 0.399, 0.404, 0.296],
+        ["blue", 0.664, 1.0, 0.876, 0.661, 0.253, 0.457],
+        ["yellow", 0.218, 0.439, 0.665, 0.217, 0.453, 0.273],
+        ["cyan", 0.526, 0.623, 0.698, 0.520, 1.0, 0.231],
+        ["magenta", 0.792, 0.714, 0.835, 0.786, 0.249, 0.418]
+    ];
+    for (var e = 0; e < extended.length; ++e) {
+        var entry = extended[e];
+        var accent = surfaceLight
+            ? hslToHex(entry[4], entry[5], entry[6])
+            : hslToHex(entry[1], entry[2], entry[3]);
+        var key = entry[0];
+        var lightKey = "light" + key.charAt(0).toUpperCase() + key.slice(1);
+        fill(key, accent);
+        fill(lightKey, lightenHex(out[key] || accent, 0.05));
+    }
 
     // Asegura que el resto de roles extra tengan un valor hex normalizado.
     for (var r = 0; r < EXTRA_ROLES.length; ++r) {

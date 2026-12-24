@@ -1424,6 +1424,26 @@ process.stdout.write(JSON.stringify({ r, aero, manga, retro, dynamic, dots }));
     assert out["dots"]["background"].lower() == "#131319"
     assert out["dots"]["surface"].lower() == "#28282e"
 
+    # Paleta extendida de Ambxst: los tonos de acento se derivan para todos
+    # los perfiles y cambian junto con la superficie clara u oscura.
+    for role in (
+        "red", "lightRed", "green", "lightGreen", "blue", "lightBlue",
+        "yellow", "lightYellow", "cyan", "lightCyan", "magenta",
+        "lightMagenta",
+    ):
+        assert re.match(r"^#[0-9a-f]{6}$", r[role]), f"{role}={r[role]}"
+        for name in ("aero", "manga", "retro", "dynamic", "dots"):
+            assert re.match(
+                r"^#[0-9a-f]{6}$", out[name][role]
+            ), f"{name}.{role}={out[name][role]}"
+    assert len({r[role] for role in (
+        "red", "green", "blue", "yellow", "cyan", "magenta"
+    )}) == 6
+    assert r["lightRed"] != r["red"]
+    assert out["dynamic"]["red"] == r["red"]
+    # Un perfil con acento propio lo conserva (Frutiger Aero define cyan).
+    assert out["aero"]["cyan"] == "#7fd8e8"
+
 
 def test_ambxst_halftone_profiles_keep_visible_contrast() -> None:
     node = shutil.which("node")
