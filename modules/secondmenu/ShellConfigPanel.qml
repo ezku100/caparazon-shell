@@ -1038,6 +1038,27 @@ Flickable {
                                 }
                             }
                         }
+
+                        // Aspecto del elemento elegido: barra de borde a
+                        // borde, o dock con los colores del tema de KDE.
+                        CompactToggle {
+                            // El Modo Marea ya usa todo el ancho.
+                            visible: root.configuring !== "bar" || !ShellLayout.mareaActive
+                            Layout.fillWidth: true
+                            label: root.configuring === "bar"
+                                ? "Barra completa" : "Iconos originales"
+                            description: root.configuring === "bar"
+                                ? "Barra de borde a borde, sin forma de muesca"
+                                : "Iconos del dock con los colores del tema de KDE"
+                            value: root.configuring === "bar"
+                                ? ShellLayout.barFull : ShellLayout.dockOriginalIcons
+                            onToggled: {
+                                if (root.configuring === "bar")
+                                    ShellLayout.setBarFull(!ShellLayout.barFull);
+                                else
+                                    ShellLayout.setDockOriginalIcons(!ShellLayout.dockOriginalIcons);
+                            }
+                        }
                     }
                 }
             }

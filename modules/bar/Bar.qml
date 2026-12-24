@@ -96,16 +96,22 @@ PanelWindow {
     // Barra FLOTANTE: no abarca todo el ancho. Márgenes laterales simétricos
     // => queda centrada y pegada al borde elegido (de ahí "nace"). El ancho
     // lo da ShellLayout.effectiveBarWidth (0.88 normal; 1.0 en Modo Marea).
-    readonly property int sideMargin: Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
+    readonly property int sideMargin: bar.full
+        ? Theme.shadowPad
+        : Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
     // Modo Marea: barra a todo el ancho y fondo transparente para que se vea
     // el visualizador que va detrás.
     readonly property bool marea: ShellLayout.mareaActive
+    // Barra completa (opción de Configs): de borde a borde y con las esquinas
+    // rectas, sin la forma de muesca. El Modo Marea ya ocupa todo el ancho.
+    readonly property bool full: ShellLayout.barFull && !bar.marea
 
     // Aire de los extremos en la barra horizontal: el labio del trazo deja
     // la pared visible radiusTop px dentro del frame y el aire de la sombra
     // suma shadowPad; sin descontarlos el lanzador y el botón de apagado
     // quedaban a 2 px del filo.
     readonly property int edgeMargin: Theme.shadowPad + Theme.radiusTop + Theme.padH
+        - (bar.full ? Theme.shadowPad + Theme.radiusTop : 0)
 
     // Borde al que se pega: "top" (por defecto), "bottom", "left" o "right".
     // Todo lo que mira al borde (forma, sombra, entrada) se espeja. En los
@@ -199,6 +205,7 @@ PanelWindow {
                 : Theme.barHeight + Theme.shadowPad,
             barThickness: Theme.barHeight,
             shadowPad: Theme.shadowPad,
+            sidePad: bar.full ? 0 : Theme.shadowPad,
             hotEdge: Theme.barHotEdge
         })
         x: rect.x
@@ -328,8 +335,8 @@ PanelWindow {
         // Silueta de la barra: se declara una vez y la usan la sombra y la
         // superficie, así que las dos dibujan exactamente la misma forma.
         component GlassPath: ShapePath {
-            readonly property int rt: Theme.radiusTop
-            readonly property int rb: Theme.radius
+            readonly property int rt: bar.full ? 0 : Theme.radiusTop
+            readonly property int rb: bar.full ? 0 : Theme.radius
             // Largo a lo largo del filo y grosor hacia dentro. Los da la
             // instancia: dentro del componente `parent` no resuelve al Shape.
             required property real len
@@ -478,10 +485,11 @@ PanelWindow {
             // dentro de la pantalla.
             x: bar.vertical
                 ? (bar.atLeft ? 0 : parent.width - width)
-                : (bar.marea ? 0 : Theme.shadowPad)
+                : (bar.marea || bar.full ? 0 : Theme.shadowPad)
             y: bar.vertical ? 0 : (bar.atBottom ? parent.height - height : 0)
             width: bar.vertical
                 ? Theme.barHeight
+                : bar.full ? parent.width
                 : (bar.marea ? parent.width : parent.width - 2 * Theme.shadowPad)
             height: bar.vertical ? parent.height : Theme.barHeight
             // El fondo de la barra desaparece en Modo Marea con fundido.

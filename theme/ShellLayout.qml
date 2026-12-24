@@ -25,6 +25,10 @@ Item {
     // Barra anclada (siempre visible y reservando franja) o dinámica
     // (oculta hasta que el ratón toca el borde), como el dock.
     property bool barAnchored: true
+    // Barra completa: de borde a borde y sin la forma de muesca.
+    property bool barFull: false
+    // Dock con los iconos del tema de KDE en sus colores, sin el tinte.
+    property bool dockOriginalIcons: false
 
     // ── Modo Marea ───────────────────────────────────────────────────────
     // Barra arriba a todo el ancho, anclada (nunca dinámica) y el
@@ -180,6 +184,14 @@ Item {
         root.barAnchored = value;
     }
 
+    function setBarFull(value) {
+        root.barFull = value === true;
+    }
+
+    function setDockOriginalIcons(value) {
+        root.dockOriginalIcons = value === true;
+    }
+
     function setBarOnPrimary(value) {
         if (root.barOnPrimary === value)
             return;
@@ -240,6 +252,8 @@ Item {
     onDockOnSecondaryChanged: if (!root.syncing) root.save()
     onBarPositionChanged: if (!root.syncing) root.save()
     onBarAnchoredChanged: if (!root.syncing) root.save()
+    onBarFullChanged: if (!root.syncing) root.save()
+    onDockOriginalIconsChanged: if (!root.syncing) root.save()
     onDockPositionChanged: if (!root.syncing) root.save()
     onBarWidthChanged: if (!root.syncing) root.save()
     onMareaActiveChanged: if (!root.syncing) root.save()
@@ -262,7 +276,10 @@ Item {
                 + ",\"mareaActive\":" + (root.mareaActive ? "true" : "false")
                 + ",\"savedBarPosition\":\"" + root.savedBarPosition + "\""
                 + ",\"savedDockPosition\":\"" + root.savedDockPosition + "\""
-                + ",\"savedBarWidth\":" + root.savedBarWidth + "}",
+                + ",\"savedBarWidth\":" + root.savedBarWidth
+                + ",\"barFull\":" + (root.barFull ? "true" : "false")
+                + ",\"dockOriginalIcons\":" + (root.dockOriginalIcons ? "true" : "false")
+                + "}",
             root.configPath
         ];
         writer.running = true;
@@ -330,6 +347,8 @@ Item {
             property string savedBarPosition: "top"
             property string savedDockPosition: "bottom"
             property real savedBarWidth: 0.88
+            property bool barFull: false
+            property bool dockOriginalIcons: false
         }
     }
 
@@ -351,6 +370,8 @@ Item {
             root.dockPosition = ["top", "left", "right"].indexOf(adapter.dockPosition) >= 0
                 ? adapter.dockPosition : "bottom";
             root.barAnchored = adapter.barAnchored !== false;
+            root.barFull = adapter.barFull === true;
+            root.dockOriginalIcons = adapter.dockOriginalIcons === true;
             root.barWidth = (typeof adapter.barWidth === "number"
                 && adapter.barWidth >= 0.4 && adapter.barWidth <= 1.0)
                 ? adapter.barWidth : 0.88;

@@ -39,7 +39,8 @@ function maskRect(state, metrics) {
     var e = edges(metrics);
     var hot = metrics.hotEdge;
     var thickness = metrics.barThickness;
-    var pad = metrics.shadowPad;
+    // Aire a los lados de la barra horizontal; la barra completa no lo tiene.
+    var side = metrics.sidePad === undefined ? metrics.shadowPad : metrics.sidePad;
 
     if (state === "hidden") {
         if (e.vertical) {
@@ -67,9 +68,9 @@ function maskRect(state, metrics) {
         };
     }
     return {
-        x: pad,
+        x: side,
         y: e.top ? 0 : metrics.surfaceHeight - thickness,
-        width: metrics.surfaceWidth - 2 * pad,
+        width: metrics.surfaceWidth - 2 * side,
         height: thickness,
     };
 }

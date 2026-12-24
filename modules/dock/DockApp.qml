@@ -67,7 +67,9 @@ function iconSourceFromCandidates() {
 
         layer.enabled: true
         layer.effect: MultiEffect {
-            colorization: 1.0
+            // Opción de Configs: los iconos tal como vienen en el tema de KDE.
+            // El punto sigue indicando qué apps están abiertas.
+            colorization: ShellLayout.dockOriginalIcons ? 0.0 : 1.0
             colorizationColor: root.iconColor
             shadowEnabled: hover.hovered || shadowOpacity > 0.01
             shadowColor: Theme.glowColor
