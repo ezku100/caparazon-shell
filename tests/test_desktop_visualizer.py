@@ -1,9 +1,10 @@
 """Contrato del visualizador de audio de fondo.
 
-El visualizador ocupa el cuarto inferior del monitor principal en una capa
-layer-shell por encima del wallpaper y por debajo de ventanas, barra y dock.
-Se elige en Configs -> Música entre quitar, barras, ondas o sólidas, y
-comparte el sampler con los demás espectros de la shell.
+El visualizador ocupa el cuarto inferior del monitor principal y, si está
+activado, también de los secundarios, en una capa layer-shell por encima del
+wallpaper y por debajo de ventanas, barra y dock. Se elige en la categoría
+Diseño del menú secundario entre quitar, barras, ondas o sólidas, y comparte
+el sampler con los demás espectros de la shell.
 """
 
 from __future__ import annotations
@@ -22,7 +23,9 @@ SPECTRUM_MATH = REPOSITORY_ROOT / "modules" / "music" / "SpectrumMath.js"
 FEED = REPOSITORY_ROOT / "theme" / "SpectrumFeed.qml"
 THEME_QMLDIR = REPOSITORY_ROOT / "theme" / "qmldir"
 SHELL = REPOSITORY_ROOT / "shell.qml"
+SECOND_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "SecondMenu.qml"
 PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "ShellConfigPanel.qml"
+DESIGN_PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "DesignPanel.qml"
 
 
 def contents(path: Path) -> str:
@@ -55,10 +58,27 @@ def test_the_visualizer_covers_the_bottom_quarter_of_the_screen() -> None:
     assert 'import "modules/music"' in shell
     assert "MusicSettings {" in shell
     assert "DesktopVisualizer {" in shell
-    assert "screen: ShellLayout.primaryScreen" in shell
     assert "musicSettingsStore.loaded" in shell
     assert "musicSettingsStore.desktopVisualizer" in shell
-    assert "ShellLayout.primaryScreen !== null" in shell
+    # Por defecto se crea una ventana por monitor; la opción de Diseño puede
+    # limitarla al principal.
+    assert "model: shellRoot.desktopVisualizerScreens" in shell
+    assert "musicSettingsStore.desktopVisualizerSecondary" in shell
+
+
+def test_the_visualizer_is_created_on_every_monitor() -> None:
+    shell = contents(SHELL)
+    visualizer = contents(VISUALIZER)
+
+    assert "delegate: DesktopVisualizer {" in shell
+    assert "readonly property var desktopVisualizerScreens" in shell
+    assert "return Quickshell.screens;" in shell
+    assert "return primary !== null ? [primary] : [];" in shell
+    # Como Bar y Dock: Variants inyecta modelData y el PanelWindow se ancla
+    # a esa pantalla.
+    assert "required property var modelData" in visualizer
+    assert "screen: modelData" in visualizer
+    assert "screen: ShellLayout.primaryScreen" not in shell
 
 
 def test_the_visualizer_lives_above_wallpaper_and_behind_panels() -> None:
@@ -140,20 +160,25 @@ def test_the_settings_persist_the_background_visualizer() -> None:
     assert "function setDesktopVisualizer(" in settings
     assert "function setDesktopVisualizerStyle(" in settings
     assert "function setDesktopVisualizerMode(" in settings
+    assert "function setDesktopVisualizerSecondary(" in settings
     assert "adapter.desktopVisualizer = root.desktopVisualizer" in settings
     assert "adapter.desktopVisualizerStyle = root.desktopVisualizerStyle" in settings
+    assert "adapter.desktopVisualizerSecondary = root.desktopVisualizerSecondary" in settings
+    assert "onDesktopVisualizerSecondaryChanged: save()" in settings
     adapter = settings.split("JsonAdapter {", 1)[1]
     assert "property bool desktopVisualizer: false" in adapter
     assert 'property string desktopVisualizerStyle: "bars"' in adapter
+    assert "property bool desktopVisualizerSecondary: true" in adapter
     assert "adapter.desktopVisualizer === true" in settings
     assert 'adapter.desktopVisualizerStyle === "waves"' in settings
     assert 'adapter.desktopVisualizerStyle === "solid"' in settings
     assert 'value !== "solid"' in settings
     assert 'desktopVisualizer\\":false' in settings
+    assert "desktopVisualizerSecondary\\\":true" in settings
 
 
-def test_configs_offer_all_background_visualizer_styles() -> None:
-    panel = contents(PANEL)
+def test_design_category_offers_all_background_visualizer_styles() -> None:
+    panel = contents(DESIGN_PANEL)
 
     for key in ('key: "off"', 'key: "bars"', 'key: "waves"', 'key: "solid"'):
         assert key in panel
@@ -164,12 +189,43 @@ def test_configs_offer_all_background_visualizer_styles() -> None:
         'label: "Núcleo"',
     ):
         assert label in panel
-    assert 'text: "Visualizadores"' in panel
-    assert '" · Fondo: "' not in panel
-    assert 'text: "Fondo"' not in panel
+    assert 'title: "Visualizador de fondo"' in panel
     assert "root.desktopVisualizerRows" in panel
     assert "root.currentDesktopVisualizerMode" in panel
-    assert "root.musicSettings.setDesktopVisualizerMode(key)" in panel
+    assert "root.musicSettings.setDesktopVisualizerMode(" in panel
+    assert "styleOption.modelData.key" in panel
+
+
+def test_design_category_has_secondary_monitor_switch() -> None:
+    panel = contents(DESIGN_PANEL)
+
+    assert 'title: "Pantallas"' in panel
+    assert "SettingSwitch {" in panel
+    assert 'label: "Monitores secundarios"' in panel
+    assert "root.showOnSecondary" in panel
+    assert "root.musicSettings.setDesktopVisualizerSecondary(" in panel
+    assert "!root.showOnSecondary" in panel
+    assert "root.screenCount" in panel
+
+
+def test_the_design_category_lives_in_the_submenu() -> None:
+    menu = contents(SECOND_MENU)
+
+    assert 'key: "diseno"' in menu
+    assert 'label: "Diseño"' in menu
+    assert 'root.category === "diseno"' in menu
+    assert "designComponent" in menu
+    assert "DesignPanel {" in menu
+    assert "musicSettings: root.musicSettings" in menu
+    # Las formas del visualizador de fondo ya no viven en Configs de
+    # Caparazón Shell; el compacto (vinilo/cassette) se queda allí.
+    configs = contents(PANEL)
+    assert "desktopVisualizerRows" not in configs
+    assert "setDesktopVisualizer" not in configs
+    assert "setVisualizer" in configs
+    design = contents(DESIGN_PANEL)
+    assert "setVisualizer" not in design
+    assert 'title: "Modo compacto"' not in design
 
 
 def test_the_sampler_is_shared_by_active_spectra() -> None:

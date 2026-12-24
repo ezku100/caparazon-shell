@@ -9,8 +9,10 @@ import "SpectrumMath.js" as SpectrumMath
   Visualizador de audio de fondo.
 
   Vive en la capa inferior de layer-shell (Bottom): por encima del wallpaper
-  y por debajo de ventanas, barra y dock. Ocupa la franja inferior del monitor
-  principal: un cuarto de su alto y todo el ancho. Las barras y la onda nacen
+  y por debajo de ventanas, barra y dock. Se crea una instancia en el monitor
+  principal y, si está activado, también en los secundarios; cada una ocupa
+  la franja inferior de su pantalla: un cuarto de su alto y todo el ancho.
+  Las barras y la onda nacen
   del borde inferior y se dibujan a todo el ancho mientras hay sonido; en
   pausa o silencio no se muestran. La forma se elige en Configs de Caparazón
   Shell > Música y se apaga desde el mismo selector.
@@ -18,7 +20,10 @@ import "SpectrumMath.js" as SpectrumMath
 PanelWindow {
     id: root
 
-    // El Loader de shell.qml sólo lo crea cuando está activado.
+    // La instancia la crea un Variants de shell.qml, una por monitor.
+    required property var modelData
+    screen: modelData
+    // El Variants de shell.qml sólo lo crea mientras está activado.
     property bool enabled: false
     // "bars", "waves" o "solid".
     property string visualizerStyle: "bars"

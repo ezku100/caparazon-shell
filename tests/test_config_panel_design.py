@@ -49,7 +49,25 @@ def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
     assert "ShellLayout.setDockOnSecondary" in contents
     assert "ThemeStyle.setStyle(row.modelData.key)" in contents
     assert "root.setScale(scaleChip.modelData.key)" in contents
+    # El visualizador compacto (vinilo/cassette) sigue en Configs; el de
+    # fondo se mudó a la categoría Diseño.
     assert "root.musicSettings.setVisualizer" in contents
+    assert "desktopVisualizer" not in contents
+    assert 'text: "Compacto"' not in contents
+    assert 'label: "Vinilo"' in contents
+    assert 'label: "Cassette"' in contents
+
+
+def test_the_design_category_moves_the_background_visualizer_settings() -> None:
+    design = (SECOND_MENU / "DesignPanel.qml").read_text(encoding="utf-8")
+    panel = PANEL.read_text(encoding="utf-8")
+    menu = (SECOND_MENU / "SecondMenu.qml").read_text(encoding="utf-8")
+
+    assert "root.musicSettings.setDesktopVisualizerMode" in design
+    assert "root.musicSettings.setDesktopVisualizerSecondary" in design
+    assert "setVisualizer" not in design
+    assert 'label: "Diseño"' in menu
+    assert "root.musicSettings.setVisualizer" in panel
 
 
 def test_the_dashboard_uses_theme_tokens_instead_of_the_proposal_palette() -> None:

@@ -105,12 +105,14 @@ Un segundo panel con pestañas (clic en el reloj o atajo) que incluye:
   de notificaciones.
 - **Música**: carátula, título, artista y controles del reproductor MPRIS
   activo; cambio de reproductor con la rueda; modo compacto con vinilo y
-  espectro de audio en vivo; visualizador de fondo (barras, ondas o barras
-  sólidas) en el cuarto inferior del monitor principal.
+  espectro de audio en vivo.
+- **Diseño**: visualizador de fondo del escritorio (barras, ondas o barras
+  sólidas), con opción para mostrarlo o no en los monitores secundarios.
 - **Monitor del sistema**: gráficas históricas de CPU/RAM/GPU/swap/red,
   temperatura y modelo de CPU.
 - **Configs de Caparazón Shell**: escala de la interfaz, estilos de color,
-  posiciones de barra y dock, opciones de música, actualizaciones y más.
+  posiciones de barra y dock, visualizador compacto (vinilo o cassette),
+  actualizaciones y más.
 - **Ajustes rápidos**: Wi-Fi, Bluetooth, dispositivos de audio, brillo de
   monitores externos, luz nocturna, capturas de pantalla, grabación de
   pantalla, perfil energético, tarjeta de perfil con clima y frase del día,
@@ -649,10 +651,13 @@ Caché de 15 minutos en `~/.cache/caparazon/calendar/`; sin red muestra lo
   (`xesam:url`).
 - La rueda cambia de reproductor; el modo compacto (botón ⛶) deja la carátula
   grande con el vinilo y el espectro de `cava`.
-- En **Configs → Música** se elige el visualizador de fondo (o se quita):
-  **barras**, **ondas** o **sólidas** nacen del borde inferior y ocupan un
-  cuarto del alto de la pantalla principal a todo el ancho, sobre el wallpaper
-  y detrás de barra, dock y ventanas. Las sólidas son barras finas, juntas y
+- En **Diseño** se elige el visualizador de fondo (o se quita): **barras**,
+  **ondas** o **sólidas** nacen del borde inferior y ocupan un cuarto del
+  alto de cada monitor (principal y secundarios) a todo el ancho, sobre el
+  wallpaper y detrás de barra, dock y ventanas. Un interruptor permite
+  limitarlo al monitor principal. El visualizador compacto (vinilo o
+  cassette) se elige en **Configs de Caparazón Shell → Música**. Las sólidas
+  son barras finas, juntas y
   opacas con el degradado del modo compacto; cada una usa su propia banda del
   espectro y se mueve por separado, crecen sólo hacia arriba y su base no
   muestra redondeo al nacer del borde. En pausa o silencio desaparecen por

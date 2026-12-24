@@ -29,25 +29,27 @@ ShellRoot {
         id: musicSettingsStore
     }
 
-    // Visualizador de audio de fondo: la ventana sólo existe mientras está
-    // activado en Configs > Música. Se coloca sobre el wallpaper y detrás de
-    // barra, dock y ventanas, y se funde cuando no hay reproducción.
-    Component {
-        id: desktopVisualizerComponent
-
-        DesktopVisualizer {
-            enabled: musicSettingsStore.desktopVisualizer
-            visualizerStyle: musicSettingsStore.desktopVisualizerStyle
-            screen: ShellLayout.primaryScreen
-        }
+    // Visualizador de audio de fondo: una ventana por monitor mientras está
+    // activado en Configs > Diseño. Por defecto se crea en todos los monitores
+    // (principal y secundarios); si el usuario apaga la opción de monitores
+    // secundarios, sólo vive en el principal. Cada una se coloca sobre el
+    // wallpaper de su pantalla y detrás de barra, dock y ventanas, y se funde
+    // cuando no hay reproducción.
+    readonly property var desktopVisualizerScreens: {
+        if (!musicSettingsStore.loaded || !musicSettingsStore.desktopVisualizer)
+            return [];
+        if (musicSettingsStore.desktopVisualizerSecondary)
+            return Quickshell.screens;
+        const primary = ShellLayout.primaryScreen;
+        return primary !== null ? [primary] : [];
     }
 
-    Loader {
-        id: desktopVisualizerLoader
-        active: musicSettingsStore.loaded
-            && musicSettingsStore.desktopVisualizer
-            && ShellLayout.primaryScreen !== null
-        sourceComponent: desktopVisualizerComponent
+    Variants {
+        model: shellRoot.desktopVisualizerScreens
+        delegate: DesktopVisualizer {
+            enabled: musicSettingsStore.desktopVisualizer
+            visualizerStyle: musicSettingsStore.desktopVisualizerStyle
+        }
     }
 
     // Arranca (si hace falta) el puente KWin que publica escritorios ocupados.

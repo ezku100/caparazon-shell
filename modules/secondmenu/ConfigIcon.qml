@@ -138,6 +138,47 @@ Canvas {
             ctx.arc(6.4, 5.6, 2, 0, Math.PI * 2);
             ctx.arc(11.6, 12.4, 2, 0, Math.PI * 2);
             ctx.fill();
+        } else if (root.kind === "bars") {
+            // Escamas: barras finas de distinta altura que nacen abajo.
+            const bars = [4.5, 9, 6.5, 11.5];
+            ctx.lineWidth = 2.2;
+            for (let i = 0; i < bars.length; ++i) {
+                const x = 4 + i * 3.3;
+                ctx.beginPath();
+                ctx.moveTo(x, 15.2);
+                ctx.lineTo(x, 15.2 - bars[i]);
+                ctx.stroke();
+            }
+        } else if (root.kind === "waves") {
+            // Mareas: una onda suave y continua.
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i <= 36; ++i) {
+                const x = 2.6 + (i / 36) * 12.8;
+                const y = 9.2 + Math.sin((i / 36) * Math.PI * 2.4) * 2.7;
+                if (i === 0)
+                    ctx.moveTo(x, y);
+                else
+                    ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        } else if (root.kind === "solid") {
+            // Núcleo: barras opacas redondeadas como el modo compacto.
+            const bars = [5, 10.5, 7.5, 12];
+            for (let i = 0; i < bars.length; ++i) {
+                const x = 3.2 + i * 3.1;
+                const h = bars[i];
+                ctx.fillRect(x, 15.4 - h, 1.9, h);
+            }
+        } else if (root.kind === "off") {
+            // Silencio: círculo tachado.
+            ctx.beginPath();
+            ctx.arc(9, 9, 6.2, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(4.9, 4.9);
+            ctx.lineTo(13.1, 13.1);
+            ctx.stroke();
         } else {
             ctx.strokeRect(2.5, 2.5, 13, 13);
         }

@@ -3,7 +3,6 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
-import "../music"
 
 /*
   Configs de Caparazón Shell — tablero de apariencia, disposición y escala.
@@ -52,50 +51,22 @@ Flickable {
     interactive: contentHeight > height
 
     // Preferencia compartida con MusicPanel y el visualizador de fondo (la
-    // instancia vive en shell.qml).
+    // instancia vive en shell.qml). Sólo se usa aquí para el visualizador
+    // del modo compacto; las formas del fondo viven en la categoría Diseño.
     property var musicSettings: null
 
     readonly property string currentVisualizer: musicSettings
         ? musicSettings.visualizer
         : "vinyl"
 
-    readonly property string currentDesktopVisualizerMode: musicSettings
-        ? musicSettings.desktopVisualizerMode
-        : "off"
-
     readonly property var visualizerRows: [
         {
             key: "vinyl",
-            label: "Vinilo",
-            note: "Disco girando con la carátula, como hasta ahora."
+            label: "Vinilo"
         },
         {
             key: "retro",
-            label: "Cassette",
-            note: "Cassette con carretes y cinta; se muestra en modo compacto."
-        }
-    ]
-
-    readonly property var desktopVisualizerRows: [
-        {
-            key: "off",
-            label: "Silencio",
-            note: "Apaga el visualizador."
-        },
-        {
-            key: "bars",
-            label: "Escamas",
-            note: "Escamas que crecen desde el borde inferior."
-        },
-        {
-            key: "waves",
-            label: "Mareas",
-            note: "Marea suave que rellena el borde inferior."
-        },
-        {
-            key: "solid",
-            label: "Núcleo",
-            note: "Barras redondeadas y opacas, como el modo compacto."
+            label: "Cassette"
         }
     ]
 
@@ -500,8 +471,8 @@ Flickable {
     readonly property real layoutHeight: Math.max(190,
         root.height - root.appearanceHeight - root.dashboardGap)
     readonly property real scaleHeight: Math.max(138, root.height * 0.33)
-    // Música cede un poco de alto y Shell pide más: acoge ahora el
-    // interruptor de sonidos de eventos.
+    // Música cede un poco de alto y Shell pide más: acoge el interruptor de
+    // sonidos de eventos.
     readonly property real musicHeight: Math.max(134, root.height * 0.32)
     readonly property real shellHeight: Math.max(148,
         root.height - root.scaleHeight - root.musicHeight - 2 * root.dashboardGap)
@@ -769,26 +740,14 @@ Flickable {
                     Layout.fillHeight: true
                     spacing: 6
 
-                    // Vinilo / Cassette: una sola línea compacta (icono
-                    // inline + texto), con la misma etiqueta a la izquierda
-                    // que la fila de visualizadores para que todo alinee.
+                    // Vinilo / Cassette: una sola fila con los dos botones,
+                    // sin etiqueta extra. El visualizador de fondo y el
+                    // estilo del Modo Marea viven en Diseño.
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumHeight: 26
                         spacing: 6
-
-                        Text {
-                            Layout.preferredWidth: 72
-                            Layout.fillHeight: true
-                            verticalAlignment: Text.AlignVCenter
-                            text: "Compacto"
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 9
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
 
                         Repeater {
                             model: root.visualizerRows
@@ -852,39 +811,6 @@ Flickable {
                                             root.musicSettings.setVisualizer(musicOption.modelData.key);
                                     }
                                 }
-                            }
-                        }
-                    }
-
-                    // Visualizadores a pantalla completa: silencio o un
-                    // estilo de visualizador.
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumHeight: 26
-                        spacing: 6
-
-                        Text {
-                            Layout.preferredWidth: 72
-                            Layout.fillHeight: true
-                            verticalAlignment: Text.AlignVCenter
-                            text: "Visualizadores"
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 9
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-
-                        SegmentedChoice {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            compact: true
-                            options: root.desktopVisualizerRows
-                            value: root.currentDesktopVisualizerMode
-                            onPicked: (key) => {
-                                if (root.musicSettings)
-                                    root.musicSettings.setDesktopVisualizerMode(key);
                             }
                         }
                     }
