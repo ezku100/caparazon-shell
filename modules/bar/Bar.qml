@@ -121,6 +121,19 @@ PanelWindow {
             powerMenuState.open(bar.screen);
     }
 
+    function openMusicMenu() {
+        closeTrayMenu();
+        if (!secondMenuState)
+            return;
+        if (secondMenuState.opened && secondMenuState.category === "musica") {
+            secondMenuState.close();
+            return;
+        }
+        if (secondMenuState.opened)
+            secondMenuState.close();
+        secondMenuState.open(bar.screen, "musica");
+    }
+
     function leftComponent(id) {
         if (id === "launcher")
             return launcherComponent;
@@ -979,7 +992,7 @@ PanelWindow {
                         // misma línea, entre los carriles izquierdo y derecho.
                         readonly property real inlineDockRoom:
                             BarDockFusion.inlineRoom(leftEnd + 12,
-                                rightStart - 12, centerModules.width, 8)
+                                rightStart - 12, centerModules.width, 12)
                         readonly property bool compactClock:
                             bar.compactBar || bar.tightHorizontal
                             || centerBandWidth < 340
@@ -1000,8 +1013,8 @@ PanelWindow {
 
                         function centerLaneX() {
                             if (bar.fusedWithDock) {
-                                return BarConfig.centerLaneX(
-                                    width, centerCluster.width, 0, 0, false);
+                                return BarDockFusion.inlineCenterX(
+                                    leftEnd, rightStart, centerCluster.width, 12);
                             }
                             const clockSlot = centerClockSlot();
                             return BarConfig.centerLaneX(
@@ -1285,7 +1298,7 @@ PanelWindow {
                         Row {
                             id: centerCluster
                             visible: !bar.vertical
-                            spacing: 8
+                            spacing: 12
                             x: Math.round(horizontalBar.centerLaneX())
                             anchors {
                                 verticalCenter: barCenterV.verticalCenter
@@ -1326,6 +1339,7 @@ PanelWindow {
                                         menuState: bar.trayMenuState
                                         barScreen: bar.screen
                                         maxLength: horizontalBar.inlineDockRoom
+                                        onMusicRequested: bar.openMusicMenu()
                                     }
                                 }
                             }
@@ -1682,6 +1696,7 @@ PanelWindow {
                                         barScreen: bar.screen
                                         maxLength: Math.round((bar.screen
                                             ? bar.screen.height : 1080) * 0.22)
+                                        onMusicRequested: bar.openMusicMenu()
                                     }
                                 }
                             }

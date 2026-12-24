@@ -20,6 +20,13 @@ function inlineRoom(leftEnd, rightStart, centerWidth, gap) {
     return Math.max(0, Math.floor(right - left - center - spacing));
 }
 
+function inlineCenterX(leftEnd, rightStart, clusterWidth, margin) {
+    const left = (Number(leftEnd) || 0) + Math.max(0, Number(margin) || 0);
+    const right = (Number(rightStart) || 0) - Math.max(0, Number(margin) || 0);
+    const width = Math.max(0, Number(clusterWidth) || 0);
+    return Math.round(left + Math.max(0, right - left - width) / 2);
+}
+
 function inlineDockWidth(naturalWidth, room) {
     const natural = Math.max(0, Number(naturalWidth) || 0);
     const available = Math.max(0, Number(room) || 0);
@@ -30,5 +37,6 @@ if (typeof module !== "undefined" && module && module.exports)
     module.exports = {
         sameEdge: sameEdge,
         inlineRoom: inlineRoom,
+        inlineCenterX: inlineCenterX,
         inlineDockWidth: inlineDockWidth
     };

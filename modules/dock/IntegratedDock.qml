@@ -24,9 +24,18 @@ Item {
     // Largo máximo disponible dentro de la línea de la barra.
     property real maxLength: 100000
 
-    readonly property int buttonBox: 28
-    readonly property int buttonSpacing: 4
+    signal musicRequested()
+
+    readonly property int buttonBox: 40
+    readonly property int buttonSpacing: 6
     readonly property real compactScale: root.buttonBox / 44
+    // La tarjeta del reproductor ocupa el mismo alto visible que la barra.
+    readonly property real musicScale: root.vertical
+        ? root.buttonBox / 44 : root.buttonBox / 42
+    readonly property real musicWidth: root.vertical
+        ? root.buttonBox : Math.round(256 * root.musicScale)
+    readonly property real musicHeight: root.vertical
+        ? Math.round(42 * root.musicScale) : root.buttonBox
     readonly property string openAppScript: decodeURIComponent(
         String(Qt.resolvedUrl("../secondmenu/openapp.sh")).replace(/^file:\/\//, ""))
 
@@ -105,10 +114,17 @@ Item {
     }
 
     readonly property var dockApps: root.pinnedApps.concat(root.runningApps)
-    readonly property real naturalLength: root.dockApps.length <= 0
-        ? 0
-        : root.dockApps.length * root.buttonBox
-            + (root.dockApps.length - 1) * root.buttonSpacing
+    readonly property bool hasMusic: musicWidget.hasPlayer
+    readonly property real naturalLength: {
+        const apps = root.dockApps.length;
+        const count = apps + (root.hasMusic ? 1 : 0);
+        if (count <= 0)
+            return 0;
+        const musicSize = root.vertical ? root.musicHeight : root.musicWidth;
+        return apps * root.buttonBox
+            + (root.hasMusic ? musicSize : 0)
+            + (count - 1) * root.buttonSpacing;
+    }
     readonly property real effectiveLength:
         BarDockFusion.inlineDockWidth(root.naturalLength, root.maxLength)
 
@@ -118,7 +134,8 @@ Item {
         return isFinite(value) ? Math.max(0.2, Math.min(1.0, value)) : 1.0;
     }
 
-    visible: root.dockApps.length > 0 && root.effectiveLength > 0
+    visible: (root.dockApps.length > 0 || root.hasMusic)
+        && root.effectiveLength > 0
     implicitWidth: root.vertical ? root.buttonBox : root.effectiveLength
     implicitHeight: root.vertical ? root.effectiveLength : root.buttonBox
     width: implicitWidth
@@ -155,6 +172,22 @@ Item {
             visible: !root.vertical
             spacing: root.buttonSpacing
             y: Math.round((flick.height - height) / 2)
+
+            Item {
+                visible: musicWidget.hasPlayer
+                width: visible ? root.musicWidth : 0
+                height: root.buttonBox
+
+                MusicWidget {
+                    id: musicWidget
+                    anchors.centerIn: parent
+                    scale: root.musicScale
+                    transformOrigin: Item.Center
+                    orientationActive: !root.vertical
+                    compact: false
+                    onActivated: root.musicRequested()
+                }
+            }
 
             Repeater {
                 model: root.dockApps
@@ -193,6 +226,22 @@ Item {
             visible: root.vertical
             spacing: root.buttonSpacing
             x: Math.round((flick.width - width) / 2)
+
+            Item {
+                visible: musicTile.hasPlayer
+                width: visible ? root.buttonBox : 0
+                height: visible ? root.musicHeight : 0
+
+                MusicWidget {
+                    id: musicTile
+                    anchors.centerIn: parent
+                    scale: root.musicScale
+                    transformOrigin: Item.Center
+                    orientationActive: root.vertical
+                    compact: true
+                    onActivated: root.musicRequested()
+                }
+            }
 
             Repeater {
                 model: root.dockApps

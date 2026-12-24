@@ -80,6 +80,8 @@ const out = {
   room: F.inlineRoom(120, 900, 160, 8),
   tight: F.inlineRoom(120, 300, 260, 8),
   invalid: F.inlineRoom(-10, 100, -5, -1),
+  center: F.inlineCenterX(120, 900, 300, 12),
+  centerTight: F.inlineCenterX(120, 300, 500, 12),
   widthNatural: F.inlineDockWidth(280, 400),
   widthClamped: F.inlineDockWidth(280, 180),
   widthZero: F.inlineDockWidth(280, 0)
@@ -89,6 +91,8 @@ process.stdout.write(JSON.stringify(out));
         "room": 612,
         "tight": 0,
         "invalid": 100,
+        "center": 360,
+        "centerTight": 132,
         "widthNatural": 280,
         "widthClamped": 180,
         "widthZero": 0,
@@ -125,6 +129,8 @@ def test_bar_hosts_integrated_dock_in_the_same_line() -> None:
     assert "vertical: true" in bar
     assert "if (bar.fusedWithDock)" in bar
     assert "BarDockFusion.inlineRoom(" in bar
+    assert "BarDockFusion.inlineCenterX(" in bar
+    assert "onMusicRequested: bar.openMusicMenu()" in bar
     # La superficie de la barra vuelve a ser la suya, sin fusiones apiladas.
     assert "fusionVisual" not in bar
     assert "fusionGeometry" not in bar
@@ -154,6 +160,10 @@ def test_integrated_dock_uses_real_dock_apps_and_single_line_layout() -> None:
     assert 'configHome + "/caparazon/dock.json"' in integrated
     assert "property var windowAppIds: []" in integrated
     assert "property string activeAppId: \"\"" in integrated
+    assert "readonly property int buttonBox: 40" in integrated
+    assert "MusicWidget {" in integrated
+    assert "hasMusic: musicWidget.hasPlayer" in integrated
+    assert "onActivated: root.musicRequested()" in integrated
     assert "DockApp {" in integrated
     assert "scale: root.compactScale" in integrated
     assert "dragEnabled: false" in integrated
