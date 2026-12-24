@@ -3,6 +3,9 @@
 # Una sola instancia global; entrega una línea por segundo.
 set -u
 
+sysfs="${CAPARAZON_SYSFS:-/sys}"
+nvidia_load=0
+nvidia_next=0
 prev_total=
 prev_idle=
 prev_rx=
@@ -60,14 +63,41 @@ while true; do
         swap=0
     fi
 
-    # GPU AMD (amdgpu). Si no hay dato, queda en 0.
-    gpu=0
-    for f in /sys/class/drm/card*/device/gpu_busy_percent; do
+    # GPU AMD (amdgpu) por sysfs. Si no hay dato, queda en 0.
+    gpu=
+    for f in "$sysfs"/class/drm/card*/device/gpu_busy_percent; do
         if [[ -r "$f" ]]; then
             gpu=$(<"$f")
             break
         fi
     done
+    # El driver de NVIDIA no publica la carga en sysfs: sólo nvidia-smi la da.
+    # Se consulta cada 3 s y únicamente a las gráficas despiertas, porque en un
+    # portátil híbrido nvidia-smi las encendería. Si es secundaria y está libre
+    # se esperan 15 s: el driver necesita unos 10 sin consultas para apagarla.
+    if [[ -z "$gpu" ]]; then
+        if (( tick >= nvidia_next )); then
+            nvidia_load=0
+            nvidia_next=$((tick + 3))
+            nvidia_wait=0
+            for d in "$sysfs"/bus/pci/drivers/nvidia/*:*; do
+                [[ -r "$d/power/runtime_status" ]] || continue
+                [[ "$(<"$d/power/runtime_status")" == active ]] || continue
+                load=$(timeout 2 nvidia-smi -i "${d##*/}" \
+                    --query-gpu=utilization.gpu \
+                    --format=csv,noheader,nounits 2>/dev/null | head -n 1)
+                [[ "$load" =~ ^[0-9]+$ ]] || load=0
+                (( load > nvidia_load )) && nvidia_load=$load
+                if [[ -r "$d/boot_vga" && "$(<"$d/boot_vga")" == 0 ]]; then
+                    nvidia_wait=1
+                fi
+            done
+            if (( nvidia_wait && nvidia_load == 0 )); then
+                nvidia_next=$((tick + 15))
+            fi
+        fi
+        gpu=$nvidia_load
+    fi
 
     # Red: interfaz por defecto en cache (evita llamar a ip/awk cada segundo).
     if [[ -z "${iface:-}" || ! -d "/sys/class/net/$iface" ]]; then
