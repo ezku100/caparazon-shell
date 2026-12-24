@@ -53,3 +53,17 @@ def test_the_installer_registers_and_removes_the_guardian() -> None:
     assert "integration/autostart/caparazon-guardian.desktop.in" in contents
     assert '"$BIN_DIR/caparazon-guardian.sh"' in contents
     assert '"$AUTOSTART_DIR/caparazon-guardian.desktop"' in contents
+
+
+def test_the_guardian_entry_is_not_hidden() -> None:
+    """Hidden=true equivale a borrar la entrada: el guardián nunca arrancaba."""
+    assert "Hidden=true" not in GUARDIAN_DESKTOP.read_text(encoding="utf-8")
+
+
+def test_reinstalling_does_not_stop_the_guardian() -> None:
+    """`app-caparazon*` también casa con app-caparazon\\x2dguardian@autostart."""
+    contents = INSTALL.read_text(encoding="utf-8")
+    body = contents[contents.index("stop_stale_app_units() {") :]
+    body = body[: body.index("\n}")]
+
+    assert "guardian" in body

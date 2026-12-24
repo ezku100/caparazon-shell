@@ -176,16 +176,12 @@ def test_the_installer_warns_when_niri_has_no_waywallen_layer_shell(
     assert "waywallen-layer-shell" in result.stdout
 
 
-def _package_installed(name: str) -> bool:
-    """Si el paquete está instalado, según dpkg."""
-    result = subprocess.run(  # noqa: S603
-        ["dpkg-query", "-W", "-f=${db:Status-Abbrev}", name],  # noqa: S607
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
+def _icon_theme_installed(name: str) -> bool:
+    """Si el tema de iconos está en el sistema, sea cual sea la distro."""
+    return any(
+        (Path(base) / name / "index.theme").is_file()
+        for base in ("/usr/local/share/icons", "/usr/share/icons")
     )
-    return result.returncode == 0 and result.stdout.startswith("ii")
 
 
 def icon_theme_state(environ: dict[str, str]) -> dict[str, object]:
@@ -369,10 +365,10 @@ def test_the_installer_mentions_papirus_only_when_it_is_missing(
     result = run_installer(environ, answers="y\n")
 
     assert result.returncode == 0, result.stderr
-    if _package_installed("papirus-icon-theme"):
-        assert "sudo apt install papirus-icon-theme" not in result.stdout
+    if _icon_theme_installed("Papirus"):
+        assert "papirus-icon-theme" not in result.stdout
     else:
-        assert "sudo apt install papirus-icon-theme" in result.stdout
+        assert "papirus-icon-theme" in result.stdout
 
 
 def test_installer_copies_app_theme_assets_on_niri(tmp_path: Path) -> None:

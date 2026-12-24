@@ -46,13 +46,24 @@ PanelWindow {
     // borde del menú o sube railWidth para hacerla más ancha.
     readonly property int railWidth: 60
     readonly property int railInset: 8
-    // Icono de la distro (PikaOS). Se usa el primer nombre que exista en el
-    // tema de iconos; si ninguno existe se queda el icono genérico.
-    readonly property string distroIcon: root.findIcon([
+    // Icono de la distro (PikaOS, CachyOS, Arch). Se usa el primer nombre que
+    // exista en el tema de iconos; si ninguno existe se queda el genérico.
+    // Los de Arch sólo se buscan allí: Papirus los trae en cualquier distro.
+    FileView {
+        id: osRelease
+        path: "/etc/os-release"
+        blockLoading: true
+        printErrors: false
+    }
+    readonly property bool archLike: /^(ID|ID_LIKE)=.*\b(arch|cachyos)\b/m
+        .test(osRelease.text())
+    readonly property string distroIcon: root.findIcon((root.archLike ? [
+        "cachyos", "distributor-logo-archlinux", "archlinux-logo"
+    ] : []).concat([
         "distributor-logo-pikaos", "distributor-logo-pika-os",
         "pikaos", "pika-os", "pikaos-logo",
         "distributor-logo", "start-here"
-    ])
+    ]))
     readonly property int contentWidth: root.cardWidth - root.railWidth - 40
     // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
     // segunda barra, pero sirve a todos: el menú de apps lo usa para abrir

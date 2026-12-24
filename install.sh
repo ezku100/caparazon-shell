@@ -47,18 +47,24 @@ ACCENT_THEME_PALETTES=(
     "$HOME/.cache/caparazon/colors-ghost.json"
     "$HOME/.cache/caparazon/colors-mamba-negra.json"
 )
+OS_RELEASE="${CAPARAZON_OS_RELEASE:-/etc/os-release}"
 # Dependencias que hacen falta en cualquier compositor.
 REQUIRED_THEME_DEPENDENCIES=(matugen python3 inotifywait flock git)
 # kreadconfig6 viene de KDE Frameworks: solo se exige en sesiones Plasma.
 KDE_ONLY_THEME_DEPENDENCIES=(kreadconfig6)
 THEME_APT_PACKAGES="matugen python3 inotify-tools util-linux libkf6config-bin git"
+THEME_PACMAN_PACKAGES="matugen python inotify-tools util-linux kconfig git"
 CALENDAR_APT_PACKAGES="python3 python3-dateutil"
-NIRI_RUNTIME_APT_PACKAGES="playerctl"
+CALENDAR_PACMAN_PACKAGES="python python-dateutil"
 WAYWALLEN_LAYER_SHELL_RELEASES="https://github.com/waywallen/waywallen-display/releases/latest"
 MENU_SHORTCUT_ID="net.local.quickshell-2"
 MENU_SHORTCUT_KEY="Meta"
 MENU_SHORTCUT_SECTION="[services][${MENU_SHORTCUT_ID}.desktop]"
 MENU_SHORTCUT_PATTERN="^\[services\]\[${MENU_SHORTCUT_ID//./\\.}\.desktop\]$"
+# Atajo que tenia el lanzador de Plasma antes de cederle Meta a Caparazon.
+PLASMA_LAUNCHER_BACKUP="$CONFIG_HOME/caparazon/plasma-launcher-shortcut"
+# Lo escribe caparazon-plasma-panels: si existe, ya se decidio que hacer.
+PLASMA_PANELS_STATE="$CONFIG_HOME/caparazon/plasma-panels/estado"
 
 usage() {
     cat <<EOF
@@ -70,7 +76,8 @@ Uso: $(basename "$0") [-y|--yes] [instalar|desinstalar]
   desinstalar  Quita lo que instalo este script.
 
 Opciones:
-  -y, --yes    No preguntar nada: acepta copiar el dotfile de niri.
+  -y, --yes    No preguntar nada: acepta copiar el dotfile de niri y
+               ocultar las barras de Plasma.
                (tambien se puede con CAPARAZON_ASSUME_YES=1)
 
 Notas:
@@ -123,10 +130,36 @@ confirm() {
     esac
 }
 
+is_arch_family() {
+    # Subshell: os-release define variables sueltas (NAME, VERSION...).
+    [ -r "$OS_RELEASE" ] && (
+        ID=""; ID_LIKE=""
+        # shellcheck disable=SC1090
+        . "$OS_RELEASE"
+        case " $ID $ID_LIKE " in
+            *" arch "*) exit 0 ;;
+            *) exit 1 ;;
+        esac
+    )
+}
+
+# Orden para instalar paquetes en esta distro. $1: nombres en Debian;
+# $2: nombres en Arch (si se omite, son los mismos).
+install_hint() {
+    if is_arch_family; then
+        # -Syu y no -S: con la base de datos vieja pacman pide versiones que
+        # ya no estan en el servidor (404), y -Sy a secas deja el sistema a
+        # medio actualizar.
+        printf 'En Arch/CachyOS: sudo pacman -Syu --needed %s\n' "${2:-$1}"
+    else
+        printf 'En PikaOS: sudo apt install %s\n' "$1"
+    fi
+}
+
 require_quickshell() {
     if ! command -v quickshell >/dev/null 2>&1; then
         echo "AVISO: quickshell no esta en el PATH." >&2
-        echo "       En PikaOS: sudo apt install quickshell" >&2
+        echo "       $(install_hint quickshell)" >&2
         echo "       Continuando con la instalacion de archivos." >&2
     fi
 }
@@ -139,7 +172,7 @@ require_theme_dependencies() {
     done
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "ERROR: faltan dependencias del tema: ${missing[*]}" >&2
-        echo "       En PikaOS: sudo apt install $THEME_APT_PACKAGES" >&2
+        echo "       $(install_hint "$THEME_APT_PACKAGES" "$THEME_PACMAN_PACKAGES")" >&2
         exit 1
     fi
 }
@@ -152,7 +185,7 @@ require_kde_theme_dependencies() {
     done
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "ERROR: faltan dependencias de KDE para el tema: ${missing[*]}" >&2
-        echo "       En PikaOS: sudo apt install $THEME_APT_PACKAGES" >&2
+        echo "       $(install_hint "$THEME_APT_PACKAGES" "$THEME_PACMAN_PACKAGES")" >&2
         exit 1
     fi
 }
@@ -160,7 +193,7 @@ require_kde_theme_dependencies() {
 require_calendar_dependencies() {
     if ! python3 -c "import dateutil" >/dev/null 2>&1; then
         echo "ERROR: falta python3-dateutil para el calendario de Google." >&2
-        echo "       En PikaOS: sudo apt install $CALENDAR_APT_PACKAGES" >&2
+        echo "       $(install_hint "$CALENDAR_APT_PACKAGES" "$CALENDAR_PACMAN_PACKAGES")" >&2
         exit 1
     fi
 }
@@ -170,7 +203,7 @@ require_calendar_dependencies() {
 require_niri_runtime_dependencies() {
     if ! command -v playerctl >/dev/null 2>&1; then
         echo "AVISO: las teclas multimedia de niri necesitan playerctl."
-        echo "       En PikaOS: sudo apt install $NIRI_RUNTIME_APT_PACKAGES"
+        echo "       $(install_hint playerctl)"
     fi
     if ! command -v waywallen-layer-shell >/dev/null 2>&1; then
         echo "AVISO: el fondo de pantalla de Waywallen en niri necesita waywallen-layer-shell."
@@ -194,6 +227,8 @@ install_shell() {
     # ("start of the service was attempted too often").
     mkdir -p "$SHELL_DIR/scripts"
     install -m755 "$REPO/scripts/caparazon-shell" "$SHELL_DIR/scripts/caparazon-shell"
+    # shell.qml lo ejecuta por ruta relativa para los sonidos de eventos.
+    install -m755 "$REPO/scripts/playsound.sh" "$SHELL_DIR/scripts/playsound.sh"
 }
 
 install_bridge() {
@@ -205,10 +240,37 @@ install_bridge() {
     install -m755 "$REPO/integration/bin/caparazon-wm.py" "$BIN_DIR/caparazon-wm"
     install -m755 "$REPO/integration/bin/caparazon-shell-ipc.sh" "$BIN_DIR/caparazon-shell-ipc"
     install -m755 "$REPO/integration/bin/caparazon-shell-path.sh" "$BIN_DIR/caparazon-shell-path"
+    install -m755 "$REPO/integration/bin/caparazon-plasma-panels.py" "$BIN_DIR/caparazon-plasma-panels"
     install -m755 "$REPO/integration/bin/niri-solo-maximize" "$BIN_DIR/"
     install -m644 \
         "$REPO/integration/kwin/ezkudesktops/contents/code/main.js" \
         "$KWIN_DIR/main.js"
+}
+
+# Con las barras de Plasma a la vista hay dos por borde, y plasmashell se
+# queda con las notificaciones. Se pregunta una sola vez: una actualizacion no
+# vuelve a ocultar lo que el usuario decidio mostrar.
+hide_plasma_panels() {
+    if ! is_kde_session || [ -e "$PLASMA_PANELS_STATE" ]; then
+        return 0
+    fi
+    if ! command -v quickshell >/dev/null 2>&1; then
+        echo "       Sin quickshell no se ocultan las barras de Plasma."
+        return 0
+    fi
+    # Sin terminal (el boton Actualizar) nadie puede contestar: no se tocan.
+    if [ "${ASSUME_YES:-0}" != "1" ] && [ ! -t 0 ]; then
+        echo "       Para ocultar las barras de Plasma:"
+        echo "       $BIN_DIR/caparazon-plasma-panels ocultar"
+        return 0
+    fi
+    if ! confirm "Ocultar las barras de Plasma? (se guardan y vuelven al desinstalar)"; then
+        mkdir -p "$(dirname "$PLASMA_PANELS_STATE")"
+        printf 'visibles\n' > "$PLASMA_PANELS_STATE"
+        echo "       Para ocultarlas mas tarde: $BIN_DIR/caparazon-plasma-panels ocultar"
+        return 0
+    fi
+    "$BIN_DIR/caparazon-plasma-panels" ocultar || true
 }
 
 install_app_theme_assets() {
@@ -393,8 +455,9 @@ stop_stale_app_units() {
         [ -n "$unit" ] || continue
         systemctl --user disable --now "$unit" >/dev/null 2>&1 || true
     done < <(
+        # El guardian tambien es app-caparazon...: ese debe seguir vivo.
         systemctl --user list-units --all --no-legend --plain 'app-caparazon*' \
-            2>/dev/null | cut -d' ' -f1
+            2>/dev/null | cut -d' ' -f1 | grep -v guardian || true
     )
 }
 
@@ -428,6 +491,9 @@ install_shell_service() {
     # Si el servicio fallo muchas veces, systemd lo bloquea ("start request
     # repeated too quickly"): hay que limpiar ese estado antes de arrancarlo.
     systemctl --user reset-failed caparazon-shell.service >/dev/null 2>&1 || true
+    # `enable` no borra el enlace de default.target que dejo una version
+    # anterior: sin esto la shell seguiria arrancando antes que Plasma.
+    systemctl --user disable caparazon-shell.service >/dev/null 2>&1 || true
     systemctl --user enable --now caparazon-shell.service \
         || echo "AVISO: no se pudo habilitar caparazon-shell.service" >&2
 }
@@ -467,6 +533,7 @@ install_shortcut() {
     if is_kde_session; then
         bind_shortcut_key
         refresh_service_cache
+        activate_menu_shortcut
     else
         echo "       En niri los atajos los aporta el bloque binds de ~/.config/niri/config.kdl"
     fi
@@ -482,11 +549,32 @@ refresh_service_cache() {
     done
 }
 
-refresh_shortcut_hint() {
-    if pgrep -x kwin_wayland >/dev/null 2>&1; then
-        echo "       El atajo global se activa al reiniciar el compositor"
-        echo "       (o al cerrar y abrir la sesion)."
+kglobalaccel() {
+    local method="$1"
+    shift
+    gdbus call --session \
+        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method "org.kde.KGlobalAccel.$method" "$@" 2>/dev/null
+}
+
+# KWin solo lee kglobalshortcutsrc al arrancar. Registrar el .desktop por
+# D-Bus, como hace Preferencias del sistema, activa Meta al instante. Va
+# despues de refresh_service_cache: kglobalaccel busca ahi el .desktop.
+activate_menu_shortcut() {
+    local id="$MENU_SHORTCUT_ID.desktop"
+    if command -v gdbus >/dev/null 2>&1; then
+        kglobalaccel doRegister "['$id','','Caparazon Menu','']" >/dev/null || true
+        kglobalaccel unRegister "['$id','','Caparazon Menu','']" >/dev/null || true
+        kglobalaccel setForeignShortcutKeys \
+            "['$id','_launch','Caparazon Menu','Caparazon Menu']" \
+            "[([16777250,0,0,0],)]" >/dev/null || true
+        if kglobalaccel actionList "([16777250,0,0,0],)" | grep -qF "$id"; then
+            echo "       $MENU_SHORTCUT_KEY ya abre el menu, sin reiniciar la sesion."
+            return 0
+        fi
     fi
+    echo "       El atajo global se activa al reiniciar el compositor"
+    echo "       (o al cerrar y abrir la sesion)."
 }
 
 bind_shortcut_key() {
@@ -497,14 +585,16 @@ bind_shortcut_key() {
     local file="$CONFIG_HOME/kglobalshortcutsrc"
     mkdir -p "$CONFIG_HOME"
     touch "$file"
+    local had_menu=0
     if grep -qF "$MENU_SHORTCUT_SECTION" "$file"; then
+        had_menu=1
         sed -i "/$MENU_SHORTCUT_PATTERN/,/^\[/ s|^_launch=.*|_launch=$MENU_SHORTCUT_KEY|" \
             "$file"
     else
         printf '\n%s\n_launch=%s\n' "$MENU_SHORTCUT_SECTION" "$MENU_SHORTCUT_KEY" \
             >> "$file"
     fi
-    free_meta_for_caparazon "$file"
+    free_meta_for_caparazon "$file" "$had_menu"
 }
 
 # KGlobalAccel no dispara ninguna de las dos acciones cuando dos comparten el
@@ -512,23 +602,38 @@ bind_shortcut_key() {
 # queda solo con Alt+F1 y Meta pasa a ser exclusivo del menú de Caparazón.
 free_meta_for_caparazon() {
     local file="$1"
+    local had_menu="$2"
     local line current
     line="$(grep -m1 '^activate application launcher=' "$file" 2>/dev/null || true)"
     current="${line#*=}"
     current="${current%%,*}"
     if [ -n "$current" ] && ! printf '%s' "$current" | grep -q "Meta"; then
+        if [ ! -e "$PLASMA_LAUNCHER_BACKUP" ]; then
+            # Una version anterior ya le habia quitado Meta sin guardar copia.
+            if [ "$had_menu" = "1" ] && [ "$current" = "Alt+F1" ]; then
+                current='Meta\tAlt+F1'
+            fi
+            mkdir -p "$(dirname "$PLASMA_LAUNCHER_BACKUP")"
+            printf '%s\n' "$current" > "$PLASMA_LAUNCHER_BACKUP"
+        fi
         return 0
     fi
+    # Se guarda para devolverlo al desinstalar. Sin linea manda el valor de
+    # fabrica de Plasma, Meta y Alt+F1.
+    mkdir -p "$(dirname "$PLASMA_LAUNCHER_BACKUP")"
+    printf '%s\n' "${current:-Meta\tAlt+F1}" > "$PLASMA_LAUNCHER_BACKUP"
     if [ -n "$line" ]; then
         sed -i 's|^\(activate application launcher=\)[^,]*|\1Alt+F1|' "$file"
     fi
-    # Aplicarlo en caliente evita reiniciar KWin o cerrar la sesión.
+    # Aplicarlo en caliente evita reiniciar KWin o cerrar la sesión. Antes se
+    # guardan los codigos de tecla actuales, para devolver los mismos.
     if command -v gdbus >/dev/null 2>&1; then
-        gdbus call --session \
-            --dest org.kde.kglobalaccel --object-path /kglobalaccel \
-            --method org.kde.KGlobalAccel.setShortcutKeys \
+        kglobalaccel shortcutKeys \
             "['plasmashell','activate application launcher','','']" \
-            "[([150994992,0,0,0],)]" 4 >/dev/null 2>&1 || true
+            | sed -n 's/^(\(\[.*\]\),)$/\1/p' > "$PLASMA_LAUNCHER_BACKUP.keys" || true
+        kglobalaccel setShortcutKeys \
+            "['plasmashell','activate application launcher','','']" \
+            "[([150994992,0,0,0],)]" 4 >/dev/null || true
     fi
 }
 
@@ -539,6 +644,37 @@ remove_shortcut() {
         return 0
     fi
     sed -i "/$MENU_SHORTCUT_PATTERN/,/^\[/ s|^_launch=.*|_launch=none|" "$file"
+    if command -v gdbus >/dev/null 2>&1; then
+        kglobalaccel setForeignShortcutKeys \
+            "['$MENU_SHORTCUT_ID.desktop','_launch','Caparazon Menu','Caparazon Menu']" \
+            "@a(ai) []" >/dev/null || true
+    fi
+    restore_plasma_launcher "$file"
+}
+
+# Devuelve a Plasma el atajo que free_meta_for_caparazon le quito.
+restore_plasma_launcher() {
+    local file="$1"
+    local previous escaped keys=""
+    [ -f "$PLASMA_LAUNCHER_BACKUP" ] || return 0
+    previous="$(cat "$PLASMA_LAUNCHER_BACKUP")"
+    keys="$(cat "$PLASMA_LAUNCHER_BACKUP.keys" 2>/dev/null || true)"
+    rm -f "$PLASMA_LAUNCHER_BACKUP" "$PLASMA_LAUNCHER_BACKUP.keys"
+    # El archivo separa los atajos con \t literal: sed no debe interpretarlo.
+    escaped="$(printf '%s' "$previous" | sed 's/[\\&|]/\\&/g')"
+    sed -i "s|^\(activate application launcher=\)[^,]*|\1$escaped|" "$file"
+    # En caliente. Sin codigos guardados solo se conocen los de fabrica.
+    if [ -z "$keys" ]; then
+        case "$previous" in
+            'Meta') keys="[([16777250,0,0,0],)]" ;;
+            'Meta\tAlt+F1') keys="[([16777250,0,0,0],),([150994992,0,0,0],)]" ;;
+        esac
+    fi
+    if [ -n "$keys" ] && command -v gdbus >/dev/null 2>&1; then
+        kglobalaccel setShortcutKeys \
+            "['plasmashell','activate application launcher','','']" \
+            "$keys" 4 >/dev/null || true
+    fi
 }
 
 fetch_theme_engine() {
@@ -619,6 +755,16 @@ validate_palette() {
     done
 }
 
+# Mira las carpetas de iconos, no el gestor de paquetes: vale en toda distro.
+icon_theme_present() {
+    local base
+    for base in "$DATA_HOME/icons" "$HOME/.icons" \
+        /usr/local/share/icons /usr/share/icons; do
+        [ -f "$base/$1/index.theme" ] && return 0
+    done
+    return 1
+}
+
 install_theme() {
     install_app_theme_assets
     if ! is_kde_session; then
@@ -626,19 +772,16 @@ install_theme() {
         echo "       La shell usara su paleta Material por defecto (matugen no hace falta)."
         if ! command -v powerprofilesctl >/dev/null 2>&1; then
             echo "AVISO: el selector de perfil energético necesita power-profiles-daemon."
-            echo "       En PikaOS: sudo apt install power-profiles-daemon"
+            echo "       $(install_hint power-profiles-daemon)"
         fi
-        if ! dpkg-query -W -f='${db:Status-Abbrev}' papirus-icon-theme 2>/dev/null \
-            | grep -q '^ii'; then
+        if ! icon_theme_present Papirus; then
             echo "AVISO: en niri la shell necesita el tema de iconos Papirus."
-            echo "       En PikaOS: sudo apt install papirus-icon-theme"
+            echo "       $(install_hint papirus-icon-theme)"
         fi
         require_niri_runtime_dependencies
         return 0
     fi
     echo "Conectando el tema accent-theme"
-    require_theme_dependencies
-    require_kde_theme_dependencies
     fetch_theme_engine
     install_theme_engine
     register_caparazon_theme
@@ -676,7 +819,13 @@ uninstall_theme() {
 
 uninstall() {
     echo "Quitando Caparazon"
+    systemctl --user stop 'app-caparazon\x2dguardian@autostart.service' \
+        >/dev/null 2>&1 || true
     systemctl --user disable --now caparazon-shell.service >/dev/null 2>&1 || true
+    # Con la shell ya parada: Plasma pide las notificaciones solo al arrancar.
+    if [ -x "$BIN_DIR/caparazon-plasma-panels" ]; then
+        "$BIN_DIR/caparazon-plasma-panels" mostrar || true
+    fi
     rm -f "$CONFIG_HOME/systemd/user/caparazon-shell.service"
     rm -rf "$SHELL_DIR"
     rm -f "$AUTOSTART_DIR/caparazon.desktop"
@@ -690,6 +839,14 @@ uninstall() {
     rm -f "$BIN_DIR/caparazon-wm"
     rm -f "$BIN_DIR/caparazon-shell-ipc"
     rm -f "$BIN_DIR/caparazon-shell-path"
+    # Si las barras no pudieron volver, se dejan la copia y la orden.
+    if ! grep -qx ocultas "$PLASMA_PANELS_STATE" 2>/dev/null; then
+        rm -f "$BIN_DIR/caparazon-plasma-panels"
+        rm -f "$PLASMA_PANELS_STATE"
+    else
+        echo "AVISO: las barras de Plasma siguen guardadas. En una sesion de Plasma:"
+        echo "       $BIN_DIR/caparazon-plasma-panels mostrar"
+    fi
     rm -f "$BIN_DIR/niri-solo-maximize"
     rm -f "$UPDATE_CONF"
     rm -rf "$HOME/.local/share/kwin/scripts/ezkudesktops"
@@ -719,6 +876,11 @@ case "$COMMAND" in
     instalar)
         require_quickshell
         require_calendar_dependencies
+        # Antes de escribir nada: si falta algo no queda media instalacion.
+        if is_kde_session; then
+            require_theme_dependencies
+            require_kde_theme_dependencies
+        fi
         EXISTING_SHELL_DIR="$(existing_shell_dir || true)"
         if [ -n "$EXISTING_SHELL_DIR" ] && [ "$EXISTING_SHELL_DIR" != "$SHELL_DIR" ]; then
             echo "Reutilizando la shell de $EXISTING_SHELL_DIR"
@@ -738,14 +900,16 @@ case "$COMMAND" in
             install_autostart
             ACTIVE_SHELL_DIR="$SHELL_DIR"
         fi
-        install_shell_service "$ACTIVE_SHELL_DIR"
         install_scale
-        install_shortcut "$ACTIVE_SHELL_DIR"
-        refresh_shortcut_hint
         install_bridge
         install_niri_config
         install_niri_icon_theme
         install_updater "$ACTIVE_SHELL_DIR"
+        hide_plasma_panels
+        # La shell arranca con sus ayudantes puestos (caparazon-wm dice cual es
+        # el monitor principal) y con las notificaciones ya libres.
+        install_shell_service "$ACTIVE_SHELL_DIR"
+        install_shortcut "$ACTIVE_SHELL_DIR"
         install_theme
         echo
         echo "Listo. Para probarla ahora mismo:"

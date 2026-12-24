@@ -222,7 +222,7 @@ Caparazón Shell tiene **dos implementaciones** dentro del mismo proyecto:
 | Caparazón Shell para KDE Plasma | KWin (Plasma 6, Wayland) | **Principal** |
 | Caparazón Shell for Niri | niri ≥ 26.04 | **Alpha** (en desarrollo) |
 
-Distribuciones de referencia (base APT):
+Distribuciones de referencia:
 
 | Distribución | Base | KDE Plasma | Niri |
 | --- | --- | --- | --- |
@@ -232,6 +232,8 @@ Distribuciones de referencia (base APT):
 | Otras Debian Sid con Plasma 6 | Debian Sid | Potencialmente compatible | Potencialmente compatible |
 | [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Probada | Probada |
 | Otras Ubuntu 26.10 con Plasma 6 | Ubuntu 26.10 | Potencialmente compatible | Potencialmente compatible |
+| [CachyOS](https://cachyos.org/) | Arch Linux | Probada (Plasma 6.8.4, Qt 6.12.1) | Potencialmente compatible |
+| Arch Linux y otras derivadas con Plasma 6 | Arch Linux | Potencialmente compatible | Potencialmente compatible |
 
 - **Probada**: la shell se instala y ejecuta en esa base tal como documenta
   este README.
@@ -455,7 +457,43 @@ Notas:
   `universe` no lo usa la shell.
 - `kde-spectacle` viene con Kubuntu; añádelo si tu instalación es mínima.
 
-### 7.5 Instalar Caparazón Shell
+### 7.5 Preparar la base: CachyOS y Arch Linux
+
+Probada sobre CachyOS con KDE Plasma 6.8.4 (Wayland) y NVIDIA. Todo está en los
+repositorios oficiales, `quickshell` y `matugen` incluidos, menos la grabadora de
+pantalla (Flathub):
+
+```bash
+# 1) Todo lo que necesita Caparazón Shell en KDE Plasma
+sudo pacman -Syu --needed \
+  quickshell matugen inotify-tools cava wl-clipboard \
+  qt6-tools libkscreen kconfig kservice glib2 dbus \
+  python python-dateutil python-gobject \
+  git curl xdg-utils xdg-user-dirs procps-ng util-linux \
+  ddcutil mpv flatpak power-profiles-daemon \
+  networkmanager bluez pipewire wireplumber \
+  noto-fonts noto-fonts-cjk noto-fonts-emoji
+
+# 2) Grabadora de pantalla (Flatpak)
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install -y flathub com.dec05eba.gpu_screen_recorder
+```
+
+Notas:
+
+- Usa `-Syu` y no `-Sy`: Arch no admite actualizaciones parciales.
+- Los módulos QML vienen dentro de `qt6-declarative`, que `quickshell` ya
+  arrastra; no hay paquetes `qml6-module-*`.
+- `power-profiles-daemon` sí va con Plasma en CachyOS y Arch: powerdevil lo usa
+  para el perfil energético, y CachyOS lo trae de serie. Los avisos de las
+  secciones 7.2 y 10 sobre no instalarlo no se aplican aquí.
+- Si Quickshell avisa de que se compiló con otra versión de Qt, el paquete va
+  por detrás de `qt6-base`. En las pruebas funcionó igual; si se cierra solo,
+  espera a que la distribución lo recompile o hazlo tú desde su PKGBUILD.
+- La carga de la GPU se lee de amdgpu o, en NVIDIA, de `nvidia-smi`
+  (`nvidia-utils`).
+
+### 7.6 Instalar Caparazón Shell
 
 Con los requisitos listos, la instalación es un solo comando:
 
@@ -467,8 +505,8 @@ cd caparazon-shell
 
 **Qué hace el instalador**:
 
-1. Comprueba `quickshell` y `python3-dateutil`; si faltan, indica el `apt`
-   exacto.
+1. Comprueba `quickshell` y `python3-dateutil`; si faltan, indica la
+   orden de `apt` o de `pacman` según la distribución.
 2. Copia la shell a `~/.config/quickshell/caparazon` (reutiliza la copia
    existente si el arranque ya apunta a ella).
 3. Instala el servicio de usuario `caparazon-shell.service`, que arranca con
@@ -477,21 +515,26 @@ cd caparazon-shell
 4. Instala en `~/.local/bin` (`caparazon-wm`, `caparazon-shell-ipc`,
    `caparazon-shell-path`, guardián, actualizador, demonio `ezku-desktops`) y
    el script de KWin `ezkudesktops`.
-5. Registra el atajo global **Meta** en `kglobalshortcutsrc` (mueve el
-   lanzador de Plasma a `Alt+F1`). En niri los atajos van en el bloque `binds`.
-6. Clona el motor [`accent-theme`](https://github.com/ezku100/accent-theme),
+5. En Plasma pregunta si quieres ocultar sus barras: se solapan con la de la
+   shell y, mientras existan, Plasma se queda con las notificaciones. Las
+   guarda en `~/.config/caparazon/plasma-panels/` y vuelven al desinstalar o con
+   `~/.local/bin/caparazon-plasma-panels mostrar`. Sin terminal, como al
+   actualizar desde la shell, no las toca.
+6. Registra el atajo global **Meta** y lo activa al momento (mueve el lanzador
+   de Plasma a `Alt+F1`). En niri los atajos van en el bloque `binds`.
+7. Clona el motor [`accent-theme`](https://github.com/ezku100/accent-theme),
    registra las plantillas de los cinco estilos, genera las paletas y valida
    que no falte ningún token. En niri se salta y la shell usa su paleta de
    reserva.
-7. Pregunta antes de copiar el dotfile de niri (solo si
+8. Pregunta antes de copiar el dotfile de niri (solo si
    `~/.config/niri/config.kdl` no existe). En Plasma responde `n`.
-8. Instala el actualizador automático (`~/.config/caparazon/update.conf`).
+9. Instala el actualizador automático (`~/.config/caparazon/update.conf`).
 
 Opciones:
 
 ```bash
-./install.sh                # instala (pregunta antes de copiar el dotfile de niri)
-./install.sh -y             # instala sin preguntar (acepta el dotfile de niri)
+./install.sh                # instala (pregunta por el dotfile de niri y las barras de Plasma)
+./install.sh -y             # instala sin preguntar (acepta las dos cosas)
 CAPARAZON_ASSUME_YES=1 ./install.sh   # equivalente, no interactivo
 ./install.sh desinstalar    # quita todo lo que instaló
 ./install.sh help           # ayuda
@@ -506,15 +549,13 @@ Para probarla al momento:
 quickshell -p ~/.config/quickshell/caparazon
 ```
 
-En el siguiente inicio de sesión arranca sola. Si instalaste con Plasma ya
-abierto, reinicia KWin (o la sesión) para que recoja el atajo global.
+En el siguiente inicio de sesión arranca sola.
 
-### 7.6 Atajo global manual en KDE
+### 7.7 Atajo global manual en KDE
 
 El instalador crea `~/.local/share/applications/net.local.quickshell-2.desktop`
-y escribe el atajo en `~/.config/kglobalshortcutsrc`, pero KWin lo aplica al
-reiniciar la sesión. Si la tecla **Meta** sigue abriendo el lanzador de Plasma
-o no abre el menú:
+y pide a KGlobalAccel que active el atajo al momento. Si aun así la tecla
+**Meta** sigue abriendo el lanzador de Plasma o no abre el menú:
 
 1. Abre **Configuración del sistema → Teclado → Atajos de teclado**, busca
    **Caparazon Menu** (sección **Servicios del sistema**) y asígnale **Meta**.
@@ -538,7 +579,7 @@ falta, con `X-KDE-GlobalAccel-CommandShortcut=true`):
 quickshell -p ~/.config/quickshell/caparazon ipc call menu toggle
 ```
 
-### 7.7 Solución de problemas
+### 7.8 Solución de problemas
 
 - **La shell no aparece tras reiniciar.** Ejecuta el script de reparación desde
   el clon; arregla permisos del lanzador, reescribe el servicio apuntando a la
@@ -695,7 +736,8 @@ Para desinstalar:
 
 Quita la copia instalada, el servicio de systemd, los binarios de
 `~/.local/bin`, el script de KWin, el atajo global y el registro del motor de
-tema. No toca tu configuración ni el dotfile de niri.
+tema. En Plasma devuelve sus barras y la tecla **Meta** a su lanzador. No toca tu
+configuración ni el dotfile de niri.
 
 ## 10. Caparazón Shell for Niri — Alpha
 

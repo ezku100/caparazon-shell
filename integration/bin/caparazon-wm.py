@@ -993,6 +993,11 @@ class PpdPowerProfile:
             return (None, ())
         listing = run([tool, "list"])
         choices = _ppd_choices(listing.stdout)
+        # `list` ya marca el activo con '*': se evita otra llamada.
+        for line in listing.stdout.splitlines():
+            match = _PPD_PROFILE_LINE.match(line)
+            if match is not None and line.lstrip().startswith("*"):
+                return (match.group("name"), choices)
         active = run([tool, "get"])
         profile = active.stdout.strip() if active.returncode == 0 else ""
         return (profile or None, choices)
@@ -1056,8 +1061,10 @@ DEFAULT_POWER_PROFILE_ORDER: Final[tuple[PowerProfileBackend, ...]] = (
 )
 
 
-def power_profile_provider(compositor: str) -> PowerProfileProvider | None:
-    """Primer motor disponible que además sabe listar sus perfiles.
+def _power_profile_reading(
+    compositor: str,
+) -> tuple[PowerProfileProvider, str | None, tuple[str, ...]] | None:
+    """Primer motor disponible que además sabe listar sus perfiles, y su lectura.
 
     Tener el binario no basta: al iniciar la sesión de Plasma la shell
     arranca antes de que PowerDevil registre org.kde.Solid.PowerManagement,
@@ -1074,22 +1081,28 @@ def power_profile_provider(compositor: str) -> PowerProfileProvider | None:
         provider = providers[backend]
         if not provider.available():
             continue
-        _, choices = provider.read()
+        profile, choices = provider.read()
         if choices:
-            return provider
+            return (provider, profile, choices)
     return None
+
+
+def power_profile_provider(compositor: str) -> PowerProfileProvider | None:
+    """El motor que responde ahora mismo; ver `_power_profile_reading`."""
+    reading = _power_profile_reading(compositor)
+    return reading[0] if reading is not None else None
 
 
 def power_profile_state() -> PowerProfileState:
     """Estado del perfil energético para el JSON del subcomando."""
-    provider = power_profile_provider(detect_compositor())
-    if provider is None:
+    reading = _power_profile_reading(detect_compositor())
+    if reading is None:
         return PowerProfileState(
             profile=None,
             choices=(),
             backend=PowerProfileBackend.NONE,
         )
-    profile, choices = provider.read()
+    provider, profile, choices = reading
     return PowerProfileState(
         profile=profile,
         choices=choices,
@@ -1128,7 +1141,7 @@ DDC_BRIGHTNESS_VCP: Final[str] = "10"
 _DDC_DISPLAY_HEADER = re.compile(r"^\s*Display\s+\d+\s*$")
 _DDC_INVALID_HEADER = re.compile(r"^\s*Invalid display\s*$")
 _DDC_BUS = re.compile(r"^\s*I2C bus:\s*(\S+)")
-_DDC_CONNECTOR = re.compile(r"^\s*DRM connector:\s*(\S+)")
+_DDC_CONNECTOR = re.compile(r"^\s*DRM[ _]connector:\s*(\S+)")
 _DDC_MODEL = re.compile(r"^\s*Model:\s*(.+?)\s*$")
 _DDC_BRIGHTNESS = re.compile(
     r"current value\s*=\s*(\d+)\s*,\s*max value\s*=\s*(\d+)"
@@ -1154,7 +1167,7 @@ class BrightnessDisplay:
 
 @dataclass(frozen=True, slots=True)
 class BrightnessState:
-    """Estado del brillo DDC/CI del primer monitor válido."""
+    """Estado del brillo DDC/CI del monitor principal o, si no, del primero."""
 
     available: bool
     value: int | None
@@ -1242,11 +1255,21 @@ def _ddc_displays(raw: str) -> list[BrightnessDisplay]:
     return displays
 
 
-def _first_ddc_display(tool: str) -> BrightnessDisplay | None:
+def _ddc_display(tool: str) -> BrightnessDisplay | None:
+    """El monitor principal; si no está entre los DDC/CI, el primero."""
     probe = run([tool, "detect"])
     if probe.returncode != 0:
         return None
     displays = _ddc_displays(probe.stdout)
+    if len(displays) > 1:
+        primary = (
+            primary_output_niri()
+            if detect_compositor() == "niri"
+            else primary_output_kwin()
+        )
+        for display in displays:
+            if re.sub(r"^card\d+-", "", display.connector) == primary:
+                return display
     return displays[0] if displays else None
 
 
@@ -1269,7 +1292,7 @@ def brightness_state() -> BrightnessState:
     tool = shutil.which("ddcutil")
     if tool is None:
         return _brightness_unavailable("ddcutil no está instalado")
-    display = _first_ddc_display(tool)
+    display = _ddc_display(tool)
     if display is None:
         return _brightness_unavailable("no hay un monitor DDC/CI válido")
     values = _ddc_read_brightness(tool, display)
@@ -1315,7 +1338,7 @@ def brightness_apply(percent_text: str) -> int:
     if tool is None:
         sys.stderr.write("brightness: ddcutil no está instalado\n")
         return 1
-    display = _first_ddc_display(tool)
+    display = _ddc_display(tool)
     if display is None:
         sys.stderr.write("brightness: no hay un monitor DDC/CI válido\n")
         return 1
