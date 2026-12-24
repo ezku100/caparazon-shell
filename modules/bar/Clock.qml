@@ -1117,7 +1117,7 @@ Item {
 
     Process {
         id: recordStatus
-        command: ["caparazon-wm", "record", "status"]
+        command: ["sh", "-c", "[ -e \"${XDG_CACHE_HOME:-$HOME/.cache}/caparazon/record.json\" ] && exec caparazon-wm record status; echo '{\"recording\": false}'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const raw = String(text || "").trim();
@@ -1135,6 +1135,7 @@ Item {
 
     // El estado de grabación se consulta siempre: así el punto rojo del
     // reloj aparece aunque la grabación se inicie desde Configs rápidas.
+    // Sin grabación no hay record.json y se evita arrancar Python cada 2 s.
     Timer {
         id: recordPoll
         interval: 2000

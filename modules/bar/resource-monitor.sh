@@ -153,11 +153,19 @@ while true; do
         prev_tx=$tx
     fi
 
-    # Perfil de energía; lo consulta caparazon-wm (Solid en Plasma,
-    # power-profiles-daemon en niri) cada 6 s para ahorrar CPU y D-Bus.
+    # Perfil de energía, cada 6 s. Se lee directo de power-profiles-daemon
+    # (3 ms); caparazon-wm arranca varios procesos de Python (0,7 s de CPU) y
+    # solo se usa si ese servicio no responde.
     if (( tick % 6 == 1 )); then
-        profile=$(caparazon-wm power-profile 2>/dev/null \
-            | sed -n 's/.*"profile": *"\([^"]*\)".*/\1/p')
+        profile=$(busctl --system --timeout=1 get-property \
+            net.hadess.PowerProfiles /net/hadess/PowerProfiles \
+            net.hadess.PowerProfiles ActiveProfile 2>/dev/null)
+        profile=${profile#s \"}
+        profile=${profile%\"}
+        if [[ -z "$profile" ]]; then
+            profile=$(caparazon-wm power-profile 2>/dev/null \
+                | sed -n 's/.*"profile": *"\([^"]*\)".*/\1/p')
+        fi
         case "$profile" in
             performance|balanced|power-saver) power_profile=$profile ;;
         esac
