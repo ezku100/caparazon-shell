@@ -782,6 +782,8 @@ install_theme() {
         return 0
     fi
     echo "Conectando el tema accent-theme"
+    require_theme_dependencies
+    require_kde_theme_dependencies
     fetch_theme_engine
     install_theme_engine
     register_caparazon_theme
@@ -876,12 +878,14 @@ case "$COMMAND" in
     instalar)
         require_quickshell
         require_calendar_dependencies
+        EXISTING_SHELL_DIR="$(existing_shell_dir || true)"
         # Antes de escribir nada: si falta algo no queda media instalacion.
-        if is_kde_session; then
+        # Con la shell ya puesta se comprueba al llegar al tema: una
+        # actualizacion tiene que copiar la version nueva de todos modos.
+        if [ -z "$EXISTING_SHELL_DIR" ] && is_kde_session; then
             require_theme_dependencies
             require_kde_theme_dependencies
         fi
-        EXISTING_SHELL_DIR="$(existing_shell_dir || true)"
         if [ -n "$EXISTING_SHELL_DIR" ] && [ "$EXISTING_SHELL_DIR" != "$SHELL_DIR" ]; then
             echo "Reutilizando la shell de $EXISTING_SHELL_DIR"
             echo "No se crea una copia en $SHELL_DIR"

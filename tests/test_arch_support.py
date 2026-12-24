@@ -43,7 +43,7 @@ def install(
     if shutil.which("bash") is None:
         pytest.skip("bash no disponible")
     home = tmp_path / "home"
-    home.mkdir()
+    home.mkdir(exist_ok=True)
     release = tmp_path / "os-release"
     release.write_text(os_release, encoding="utf-8")
     environ = {
@@ -102,6 +102,35 @@ def test_missing_theme_tools_stop_the_install_before_writing_anything(
 
     assert result.returncode == 1
     assert list((tmp_path / "home").iterdir()) == []
+
+
+def test_missing_theme_tools_do_not_block_the_update_of_the_shell(
+    tmp_path: Path,
+) -> None:
+    """El actualizador ya hizo el pull: sin copiar, la shell quedaba vieja y
+    Configs decía que estaba al día."""
+    config = tmp_path / "home" / ".config"
+    shell = config / "quickshell" / "caparazon"
+    unit = config / "systemd" / "user" / "caparazon-shell.service"
+    shell.mkdir(parents=True)
+    unit.parent.mkdir(parents=True)
+    (shell / "shell.qml").write_text("// version anterior\n", encoding="utf-8")
+    unit.write_text(
+        f"[Service]\nExecStart={shell}/scripts/caparazon-shell\n", encoding="utf-8"
+    )
+
+    result = install(
+        tmp_path,
+        os_release=ARCH,
+        desktop="KDE",
+        missing=("matugen", "systemctl", "gdbus"),
+    )
+
+    assert (shell / "shell.qml").read_bytes() == (
+        REPOSITORY_ROOT / "shell.qml"
+    ).read_bytes()
+    assert result.returncode == 1
+    assert "faltan dependencias del tema: matugen" in result.stderr
 
 
 @pytest.mark.parametrize(
