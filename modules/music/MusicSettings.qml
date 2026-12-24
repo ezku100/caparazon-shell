@@ -28,7 +28,7 @@ Item {
     // (principal y secundarios). Se apaga o se enciende desde Configs > Diseño.
     property bool desktopVisualizer: false
 
-    // Forma del visualizador de fondo: "bars", "waves" o "solid".
+    // Forma del visualizador de fondo: "bars", "waves", "solid" o "lightning".
     property string desktopVisualizerStyle: "bars"
 
     // Mostrar el visualizador también en los monitores secundarios; si se
@@ -85,9 +85,9 @@ Item {
         root.desktopVisualizerSecondary = value;
     }
 
-    // Cambia la forma del visualizador de fondo: "bars", "waves" o "solid".
+    // Cambia la forma del visualizador de fondo: "bars", "waves", "solid" o "lightning".
     function setDesktopVisualizerStyle(value) {
-        if (value !== "bars" && value !== "waves" && value !== "solid")
+        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "lightning")
             return;
         if (root.desktopVisualizerStyle === value)
             return;
@@ -95,13 +95,13 @@ Item {
         root.desktopVisualizerStyle = value;
     }
 
-    // Selector de Configs: "off", "bars", "waves" o "solid".
+    // Selector de Configs: "off", "bars", "waves", "solid" o "lightning".
     function setDesktopVisualizerMode(value) {
         if (value === "off") {
             root.setDesktopVisualizer(false);
             return;
         }
-        if (value !== "bars" && value !== "waves" && value !== "solid")
+        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "lightning")
             return;
         root.desktopVisualizerStyle = value;
         root.setDesktopVisualizer(true);

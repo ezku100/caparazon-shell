@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import QtQuick
 import "../../theme"
 import "SpectrumMath.js" as SpectrumMath
+import "LightningSpectrum.qml" as LightningSpectrum
 
 /*
   Visualizador de audio de fondo.
@@ -110,6 +111,18 @@ PanelWindow {
             barRadius: 2
             opacity: root.visualizerStyle === "waves" ? 0.86
                 : root.visualizerStyle === "solid" ? 1.0 : 0.58
+        }
+
+        LightningSpectrum {
+            id: lightning
+
+            anchors.fill: parent
+            visible: root.visualizerStyle === "lightning"
+            active: root.enabled && root.playing
+            playing: root.playing
+            barCount: 48
+            intensity: 0.7
+            maxHeightRatio: 0.72
         }
     }
 }
