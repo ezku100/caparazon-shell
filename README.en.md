@@ -468,7 +468,7 @@ curl -fsSL https://raw.githubusercontent.com/ezku100/caparazon-shell/main/instal
 On immutable systems (SteamOS and Bazzite) it does not modify the system
 root: it installs the runtime in user space. Pass `-y` for a non-interactive
 install: `curl -fsSL .../install-curl.sh | bash -s -- -y`. To use another
-repository or branch, set `CAPARAZON_REPO_URL` and `CAPARAZON_TARBALL_URL`.
+repository or branch, set `CAPARAZON_REPO_URL`, `CAPARAZON_BRANCH` and `CAPARAZON_TARBALL_URL`.
 
 #### Installation from the clone
 
