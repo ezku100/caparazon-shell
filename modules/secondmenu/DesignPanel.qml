@@ -64,6 +64,12 @@ Flickable {
             label: "Núcleo",
             icon: "solid",
             note: "Barras redondeadas y opacas, como el modo compacto."
+        },
+        {
+            key: "lightning",
+            label: "Rayos",
+            icon: "audio",
+            note: "Barras tipo rayo con halo y partículas."
         }
     ]
 
