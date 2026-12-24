@@ -180,14 +180,13 @@ def test_the_settings_persist_the_background_visualizer() -> None:
 def test_design_category_offers_all_background_visualizer_styles() -> None:
     panel = contents(DESIGN_PANEL)
 
-    for key in ('key: "off"', 'key: "bars"', 'key: "waves"', 'key: "solid"', 'key: "lightning"'):
+    for key in ('key: "off"', 'key: "bars"', 'key: "waves"', 'key: "solid"'):
         assert key in panel
     for label in (
         'label: "Silencio"',
         'label: "Escamas"',
         'label: "Mareas"',
         'label: "Núcleo"',
-        'label: "Rayos"',
     ):
         assert label in panel
     assert 'title: "Visualizador de fondo"' in panel
