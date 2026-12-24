@@ -37,6 +37,7 @@ Item {
     property bool touchPressed: false
     property bool longPressHandled: false
     // Arrastre para reordenar las apps ancladas del dock.
+    property bool dragEnabled: true
     property bool dragCandidate: false
     property bool dragging: false
     property real dragDeltaX: 0
@@ -382,7 +383,8 @@ Item {
             root.dragging = false;
             root.dragDeltaX = 0;
             root.dragDeltaY = 0;
-            root.dragCandidate = mouse.button === Qt.LeftButton && root.app && root.app.pinned === true;
+            root.dragCandidate = root.dragEnabled
+                && mouse.button === Qt.LeftButton && root.app && root.app.pinned === true;
             const point = scenePoint(mouse);
             root.dragPressX = point.x;
             root.dragPressY = point.y;

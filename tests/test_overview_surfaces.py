@@ -24,6 +24,7 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 DOCK = REPOSITORY_ROOT / "modules" / "dock" / "Dock.qml"
+INTEGRATED_DOCK = REPOSITORY_ROOT / "modules" / "dock" / "IntegratedDock.qml"
 SECOND_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "SecondMenu.qml"
 APP_MENU = REPOSITORY_ROOT / "modules" / "appmenu" / "AppMenu.qml"
 CORNERS = REPOSITORY_ROOT / "modules" / "corners" / "ScreenCorners.qml"
@@ -165,8 +166,9 @@ def test_every_panel_window_in_repository_has_a_scope() -> None:
     """Un PanelWindow sin namespace usa "quickshell" -> Normal en KWin."""
     files = panel_window_files()
     expected = {
-        BAR, DOCK, SECOND_MENU, APP_MENU, CORNERS, POWER_MENU,
-        VISUALIZER, WALLPAPER_LAYER, SHELL, TRAY_MENU, BAR_POPUP, CLOCK,
+        BAR, DOCK, INTEGRATED_DOCK, SECOND_MENU, APP_MENU, CORNERS,
+        POWER_MENU, VISUALIZER, WALLPAPER_LAYER, SHELL, TRAY_MENU,
+        BAR_POPUP, CLOCK,
     }
     assert set(files) == expected, (
         "hay PanelWindow nuevos o eliminados; actualiza el contrato de scopes: "
@@ -190,6 +192,7 @@ def test_shell_chrome_uses_kwin_recognized_scopes() -> None:
     expected = {
         BAR: ["dock"],
         DOCK: ["dock", "utility"],
+        INTEGRATED_DOCK: ["utility"],
         SECOND_MENU: ["utility"],
         APP_MENU: ["utility"],
         CORNERS: ["utility"],
@@ -289,7 +292,8 @@ def test_bar_and_dock_keep_their_layers_and_exclusion_contract() -> None:
     assert "exclusiveZone: bar.shown" in bar
     assert "mask: Region { item: hitArea }" in bar
     assert "WlrLayershell.namespace: \"dock\"" in dock
-    assert "exclusiveZone: DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)" in dock
+    assert "exclusiveZone: dock.integratedIntoBar ? 0" in dock
+    assert "DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)" in dock
     assert "mask: Region { item: hitArea }" in dock
     assert "WlrLayershell.layer: WlrLayer.Overlay" in corners
     assert "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None" in corners

@@ -48,68 +48,7 @@ PanelWindow {
 
     // Arranque de fábrica. El estado real vive en ~/.config/caparazon/dock.json
     // y esta lista sólo se usa cuando ese archivo todavía no existe.
-    readonly property var defaultPinnedApps: [
-        {
-            key: "zen",
-            name: "Zen Browser",
-            entryId: "app.zen_browser.zen.desktop",
-            icon: "app.zen_browser.zen",
-            matches: ["app.zen_browser.zen", "zen"],
-            command: ["flatpak", "run", "app.zen_browser.zen"],
-            newCommand: ["flatpak", "run", "app.zen_browser.zen", "--blank-window"],
-            pinned: true
-        },
-        {
-            key: "steam",
-            name: "Steam",
-            entryId: "steam.desktop",
-            icon: "steam",
-            matches: ["steam"],
-            command: ["steam"],
-            newCommand: ["steam"],
-            pinned: true
-        },
-        {
-            key: "gaming-mode",
-            name: "Modo Gaming",
-            entryId: "steamos-gaming-mode.desktop",
-            icon: "gaming-return",
-            matches: ["steamos-gaming-mode", "gaming-mode", "gaming-return"],
-            command: ["steamosctl", "switch-to-game-mode"],
-            newCommand: ["steamosctl", "switch-to-game-mode"],
-            pinned: true
-        },
-        {
-            key: "dolphin",
-            name: "Dolphin",
-            entryId: "org.kde.dolphin.desktop",
-            icon: "org.kde.dolphin",
-            matches: ["org.kde.dolphin", "dolphin"],
-            command: ["dolphin"],
-            newCommand: ["dolphin"],
-            pinned: true
-        },
-        {
-            key: "limusic",
-            name: "limusic",
-            entryId: "limusic.desktop",
-            icon: "limusic-app",
-            matches: ["limusic", "limusic-app"],
-            command: ["limusic-app"],
-            newCommand: ["limusic-app"],
-            pinned: true
-        },
-        {
-            key: "waydroid",
-            name: "Waydroid",
-            entryId: "Waydroid.desktop",
-            icon: "waydroid",
-            matches: ["waydroid"],
-            command: ["waydroid", "first-launch"],
-            newCommand: ["waydroid", "first-launch"],
-            pinned: true
-        }
-    ]
+    readonly property var defaultPinnedApps: DockEntries.defaultPinnedApps()
 
     readonly property string configHome: {
         const xdg = Quickshell.env("XDG_CONFIG_HOME");
@@ -464,57 +403,16 @@ PanelWindow {
     readonly property string smartState:
         DockSmartHide.smartStateFor(dock.dockPinned, dock.pointerOnDock, dock.windowNear)
 
-    readonly property bool fusedWithBar:
+    // Cuando barra y dock comparten borde, el dock se dibuja dentro de la
+    // barra (misma línea) y esta ventana independiente no se mapea.
+    readonly property bool integratedIntoBar:
         BarDockFusion.sameEdge(ShellLayout.effectiveBarPosition, dock.position,
             Theme.dockVariant, ShellLayout.mareaActive)
         && ShellLayout.barAndDockFused(dock.screen)
-    readonly property int fusionBarInset: BarDockFusion.barEdgeInset(
-        Theme.barShape, Theme.barStyle.frame, Theme.barStyle.frameThickness,
-        ShellLayout.mareaActive)
-    readonly property bool fusionVisual:
-        dock.fusedWithBar && dock.smartState !== "hidden"
-        && ShellLayout.barRevealedFor(dock.screen)
-    readonly property var fusionGeometry: BarDockFusion.geometry({
-        screenWidth: dock.monitorWidth,
-        screenHeight: dock.monitorHeight,
-        position: dock.position,
-        barHeight: Theme.barHeight,
-        dockHeight: Theme.dockHeight,
-        barWidthFrac: ShellLayout.effectiveBarWidth,
-        barInset: dock.fusionBarInset,
-        dockWidth: dock.dockWidth,
-        dockCollapsedLength: dock.collapsedLength
-    })
-    readonly property int fusionEdgeMargin: BarDockFusion.dockMargin({
-        active: dock.fusedWithBar,
-        barAnchored: ShellLayout.effectiveBarAnchored,
-        barRevealed: ShellLayout.barRevealedFor(dock.screen),
-        barHeight: Theme.barHeight,
-        barInset: dock.fusionBarInset,
-        dockHeight: Theme.dockHeight
-    })
-    readonly property color fusionBarColor: {
-        const surface = Theme.surfaces && Theme.surfaces.bar
-            ? Theme.surfaces.bar : null;
-        const stops = surface && surface.stops ? surface.stops : null;
-        if (stops && stops.length > 0 && stops[0].color)
-            return stops[0].color;
-        return Theme.surface;
+    onIntegratedIntoBarChanged: {
+        if (dock.integratedIntoBar && appMenu.opened)
+            appMenu.close();
     }
-
-    function syncFusionState() {
-        if (!dock.screen)
-            return;
-        ShellLayout.setDockState(dock.screen, dock.dockPinned,
-            dock.smartState !== "hidden", dock.dockWidth, dock.collapsedLength);
-    }
-    Component.onDestruction: ShellLayout.setDockState(dock.screen,
-        false, false, 0, 0)
-    onDockPinnedChanged: syncFusionState()
-    onDockWidthChanged: syncFusionState()
-    onCollapsedLengthChanged: syncFusionState()
-    onSmartStateChanged: syncFusionState()
-    onScreenChanged: syncFusionState()
 
     // Medidas que usa la librería de estados: la ventana completa (grosor fijo
     // con sombra y hueco) y la superficie visible real (sin shadowPad).
@@ -588,19 +486,13 @@ PanelWindow {
     // flotante lo aplica el frame por dentro (floatingLift). Así la franja
     // sensible del dock oculto queda en el borde de la pantalla y la máscara
     // no se desplaza ni tapa la ventana contigua.
-    margins {
-        top: dock.position === "top" ? dock.fusionEdgeMargin : 0
-        bottom: dock.position === "bottom" ? dock.fusionEdgeMargin : 0
-        left: dock.position === "left" ? dock.fusionEdgeMargin : 0
-        right: dock.position === "right" ? dock.fusionEdgeMargin : 0
-    }
-
     implicitWidth: dock.dockWindowWidth
     implicitHeight: dock.dockWindowHeight
     // Igual que la barra: espera a display.json para no reservar una franja
     // con el estado por defecto si el dock guardado está oculto/anclado.
-    visible: ShellLayout.loaded
-    exclusiveZone: DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
+    visible: ShellLayout.loaded && !dock.integratedIntoBar
+    exclusiveZone: dock.integratedIntoBar ? 0
+        : DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
     color: "transparent"
     // Scope reconocido por KWin (scopeToType): como panel Dock evita que
     // Overview lo trate como ventana Normal y arrastre su miniatura a la
@@ -717,7 +609,6 @@ PanelWindow {
         widthReady = true;
         dockWidth = targetWidth;
         reveal = 1;
-        syncFusionState();
     }
 
     Behavior on reveal {
@@ -841,8 +732,7 @@ PanelWindow {
                 strokeColor: "transparent"
                 // Superficie del perfil (color base de la parada sólida);
                 // en caparazon coincide con Theme.surface.
-                fillColor: dock.fusionVisual
-                    ? dock.fusionBarColor : dock.dockBaseColor
+                fillColor: dock.dockBaseColor
 
                 // Borde del filo intacto: el cuerpo se abre hacia el borde.
                 // Solo los dos arcos del filo curvan hacia adentro.
@@ -914,17 +804,12 @@ PanelWindow {
         StyledSurface {
             id: dockSurface
             visible: false
-            variant: dock.fusionVisual ? "bar" : "dock"
+            variant: "dock"
             radius: dock.dockSurfaceRadius
-            showBorder: !dock.fusionVisual
+            showBorder: true
             borderWidth: dock.dockSurfaceBorderWidth
             lip: dock.dockLipSurface
             lipSide: dock.position
-            fused: dock.fusionVisual
-            fusedX: dock.fusionGeometry.dockOriginX
-            fusedY: dock.fusionGeometry.dockOriginY
-            fusedWidth: dock.fusionGeometry.unionWidth
-            fusedHeight: dock.fusionGeometry.unionHeight
             x: glass.x + dock.dockSurfaceInset - dock.dockSurfaceOverhangLeft
             y: glass.y + dock.dockSurfaceInsetY - dock.dockSurfaceOverhangTop
             width: Math.max(0, glass.width - 2 * dock.dockSurfaceInset

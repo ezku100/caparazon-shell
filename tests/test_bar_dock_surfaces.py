@@ -111,7 +111,7 @@ def test_dock_uses_themed_surfaces_and_keeps_the_classic_glass() -> None:
 
     assert 'import "../../components"' in dock
     assert "StyledSurface {" in dock
-    assert 'variant: dock.fusionVisual ? "bar" : "dock"' in dock
+    assert 'variant: "dock"' in dock
     # Contrato del cristal clásico: un solo ShapePath con px/py y sin rotación.
     assert dock.count("ShapePath {") == 1
     assert "function px(x, y)" in dock
@@ -141,7 +141,7 @@ def test_dock_selects_variant_shape_inset_and_content_geometry() -> None:
     assert "if (Theme.roundness === 0)" in dock
     assert "return Math.min(Theme.dockHeight / 2, Theme.radius + 4)" in dock
     assert "radius: dock.dockSurfaceRadius" in dock
-    assert "showBorder: !dock.fusionVisual" in dock
+    assert "showBorder: true" in dock
     assert "dock.classicDock ? glass : dockSurface" in dock
     assert "dock.floatingLift" in dock
     assert "dock.dockSurfaceInsetY" in dock

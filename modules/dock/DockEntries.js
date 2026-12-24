@@ -116,3 +116,69 @@ function iconCandidates(entry, appId) {
 
     return result;
 }
+
+// Apps ancladas de fábrica cuando dock.json aún no existe.
+function defaultPinnedApps() {
+    return [
+            {
+                key: "zen",
+                name: "Zen Browser",
+                entryId: "app.zen_browser.zen.desktop",
+                icon: "app.zen_browser.zen",
+                matches: ["app.zen_browser.zen", "zen"],
+                command: ["flatpak", "run", "app.zen_browser.zen"],
+                newCommand: ["flatpak", "run", "app.zen_browser.zen", "--blank-window"],
+                pinned: true
+            },
+            {
+                key: "steam",
+                name: "Steam",
+                entryId: "steam.desktop",
+                icon: "steam",
+                matches: ["steam"],
+                command: ["steam"],
+                newCommand: ["steam"],
+                pinned: true
+            },
+            {
+                key: "gaming-mode",
+                name: "Modo Gaming",
+                entryId: "steamos-gaming-mode.desktop",
+                icon: "gaming-return",
+                matches: ["steamos-gaming-mode", "gaming-mode", "gaming-return"],
+                command: ["steamosctl", "switch-to-game-mode"],
+                newCommand: ["steamosctl", "switch-to-game-mode"],
+                pinned: true
+            },
+            {
+                key: "dolphin",
+                name: "Dolphin",
+                entryId: "org.kde.dolphin.desktop",
+                icon: "org.kde.dolphin",
+                matches: ["org.kde.dolphin", "dolphin"],
+                command: ["dolphin"],
+                newCommand: ["dolphin"],
+                pinned: true
+            },
+            {
+                key: "limusic",
+                name: "limusic",
+                entryId: "limusic.desktop",
+                icon: "limusic-app",
+                matches: ["limusic", "limusic-app"],
+                command: ["limusic-app"],
+                newCommand: ["limusic-app"],
+                pinned: true
+            },
+            {
+                key: "waydroid",
+                name: "Waydroid",
+                entryId: "Waydroid.desktop",
+                icon: "waydroid",
+                matches: ["waydroid"],
+                command: ["waydroid", "first-launch"],
+                newCommand: ["waydroid", "first-launch"],
+                pinned: true
+            }
+    ];
+}

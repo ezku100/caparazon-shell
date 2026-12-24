@@ -74,7 +74,7 @@ def test_steamos_gaming_mode_desktop_shortcut_matches_pin() -> None:
 
 
 def test_dock_fallback_default_also_keeps_the_gaming_pin() -> None:
-    contents = (REPOSITORY_ROOT / "modules" / "dock" / "Dock.qml").read_text(
+    contents = (REPOSITORY_ROOT / "modules" / "dock" / "DockEntries.js").read_text(
         encoding="utf-8"
     )
     assert 'key: "gaming-mode"' in contents

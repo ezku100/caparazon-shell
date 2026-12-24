@@ -9,6 +9,7 @@ import "../../components"
 import "../appmenu"
 import "../secondmenu"
 import "../music"
+import "../dock"
 import "BarSmartHide.js" as BarSmartHide
 import "BarConfig.js" as BarConfig
 import "../../theme/BarDockFusion.js" as BarDockFusion
@@ -320,42 +321,12 @@ PanelWindow {
         bar.shown && (bar.anchored || bar.smartState === "revealed")
             && !ShellLayout.mareaSwitching
 
+    // Barra unificada: el dock se muestra dentro de la misma línea que la
+    // barra cuando ambos comparten borde; nunca se apila ni se superpone.
     readonly property bool fusedWithDock:
         BarDockFusion.sameEdge(ShellLayout.effectiveBarPosition,
             ShellLayout.effectiveDockPosition, Theme.dockVariant, bar.marea)
         && ShellLayout.barAndDockFused(bar.screen)
-    readonly property bool fusionVisual:
-        bar.fusedWithDock && bar.wantsReveal
-        && ShellLayout.dockActiveFor(bar.screen)
-    readonly property var fusionGeometry: BarDockFusion.geometry({
-        screenWidth: bar.screen ? bar.screen.width : 0,
-        screenHeight: bar.screen ? bar.screen.height : 0,
-        position: ShellLayout.effectiveBarPosition,
-        barHeight: Theme.barHeight,
-        dockHeight: Theme.dockHeight,
-        barWidthFrac: ShellLayout.effectiveBarWidth,
-        barInset: bar.shapeEdgeInset,
-        dockWidth: ShellLayout.dockStateFor(bar.screen).width,
-        dockCollapsedLength: ShellLayout.dockStateFor(bar.screen).collapsedLength
-    })
-    readonly property int fusionEdgeMargin: BarDockFusion.barMargin({
-        active: bar.fusedWithDock,
-        barAnchored: bar.anchored,
-        barRevealed: bar.wantsReveal,
-        dockAnchored: ShellLayout.dockAnchoredFor(bar.screen),
-        barHeight: Theme.barHeight,
-        barInset: bar.shapeEdgeInset,
-        dockHeight: Theme.dockHeight
-    })
-
-    function syncFusionReveal() {
-        if (bar.screen)
-            ShellLayout.setBarReveal(bar.screen, bar.wantsReveal);
-    }
-    Component.onCompleted: syncFusionReveal()
-    Component.onDestruction: ShellLayout.setBarReveal(bar.screen, false)
-    onWantsRevealChanged: syncFusionReveal()
-    onScreenChanged: syncFusionReveal()
 
     readonly property bool atBottom: bar.position === "bottom"
     readonly property bool atLeft: bar.position === "left"
@@ -377,13 +348,13 @@ PanelWindow {
     // La ventana ocupa siempre todo el monitor; el labio conserva su ancho
     // fraccional (sideMargin) y Contenida/Píldora usan su inset de forma.
     margins {
-        top: bar.position === "top" ? bar.fusionEdgeMargin : 0
-        bottom: bar.position === "bottom" ? bar.fusionEdgeMargin : 0
+        top: 0
+        bottom: 0
         // La ventana cubre siempre el monitor (o el grosor en vertical). Así
         // cambiar Forma en caliente no depende de redimensionar la superficie
         // layer-shell; el ancho del labio se aplica dentro del frame.
-        left: bar.position === "left" ? bar.fusionEdgeMargin : 0
-        right: bar.position === "right" ? bar.fusionEdgeMargin : 0
+        left: 0
+        right: 0
     }
 
     // Acabado SÓLIDO tipo Material 3 (sin blur ni borde): superficie opaca.
@@ -893,7 +864,6 @@ PanelWindow {
                 len: glass.pathLen
                 thick: glass.pathThick
                 strokeWidth: bar.classicBar && bar.barBorderVisible
-                    && !bar.fusionVisual
                     ? (bar.barSurfaceBorderWidth > 0
                         ? bar.barSurfaceBorderWidth : bar.barFrameBorderWidth)
                     : 0
@@ -913,7 +883,7 @@ PanelWindow {
             visible: false
             variant: "bar"
             radius: bar.barRadius
-            showBorder: bar.barBorderVisible && !bar.fusionVisual
+            showBorder: bar.barBorderVisible
             // Con labio, StyledSurface traza el borde siguiendo la silueta
             // cóncava; si el perfil pide marco sin borde propio se usa su
             // grosor, igual que hacía el trazo de GlassPath.
@@ -926,11 +896,6 @@ PanelWindow {
             borderColor: bar.lipSurface ? bar.barBorderColor : "transparent"
             lip: bar.lipSurface
             lipSide: bar.position
-            fused: bar.fusionVisual
-            fusedX: bar.fusionGeometry.barOriginX
-            fusedY: bar.fusionGeometry.barOriginY
-            fusedWidth: bar.fusionGeometry.unionWidth
-            fusedHeight: bar.fusionGeometry.unionHeight
             x: glass.x
             y: glass.y
             width: glass.width
@@ -941,7 +906,7 @@ PanelWindow {
         // superficie (Caelestiax, GNOME).
         Rectangle {
             id: barFrame
-            visible: bar.barFrameOverlay && !bar.marea && !bar.fusionVisual
+            visible: bar.barFrameOverlay && !bar.marea
             x: barSurface.x
             y: barSurface.y
             width: barSurface.width
@@ -1010,6 +975,11 @@ PanelWindow {
                             rightCluster.x
                         readonly property real centerBandWidth:
                             Math.max(0, rightStart - leftEnd - 24)
+                        // Hueco real que queda para el dock integrado en la
+                        // misma línea, entre los carriles izquierdo y derecho.
+                        readonly property real inlineDockRoom:
+                            BarDockFusion.inlineRoom(leftEnd + 12,
+                                rightStart - 12, centerModules.width, 8)
                         readonly property bool compactClock:
                             bar.compactBar || bar.tightHorizontal
                             || centerBandWidth < 340
@@ -1029,6 +999,10 @@ PanelWindow {
                         }
 
                         function centerLaneX() {
+                            if (bar.fusedWithDock) {
+                                return BarConfig.centerLaneX(
+                                    width, centerCluster.width, 0, 0, false);
+                            }
                             const clockSlot = centerClockSlot();
                             return BarConfig.centerLaneX(
                                 width,
@@ -1317,16 +1291,42 @@ PanelWindow {
                                 verticalCenter: barCenterV.verticalCenter
                             }
 
-                            Repeater {
-                                model: horizontalBar.centerModel
-                                delegate: BarModuleSlot {
-                                    required property string modelData
-                                    host: horizontalBar
-                                    lane: "center"
-                                    moduleId: modelData
-                                    source: horizontalBar.moduleComponent(modelData)
-                                    editing: BarLayout.editMode
-                                    opacity: editing ? 0.55 : 1
+                            Row {
+                                id: centerModules
+                                visible: horizontalBar.centerModel.length > 0
+                                spacing: 8
+
+                                Repeater {
+                                    model: horizontalBar.centerModel
+                                    delegate: BarModuleSlot {
+                                        required property string modelData
+                                        host: horizontalBar
+                                        lane: "center"
+                                        moduleId: modelData
+                                        source: horizontalBar.moduleComponent(modelData)
+                                        editing: BarLayout.editMode
+                                        opacity: editing ? 0.55 : 1
+                                    }
+                                }
+                            }
+
+                            // Dock integrado en la misma línea de la barra.
+                            Loader {
+                                id: centerDock
+                                active: bar.fusedWithDock
+                                visible: active
+                                width: item ? item.implicitWidth : 0
+                                height: item ? item.implicitHeight : 0
+                                sourceComponent: Component {
+                                    IntegratedDock {
+                                        vertical: false
+                                        placement: bar.position
+                                        windowAppIds: bar.windowAppIds
+                                        activeAppId: bar.activeWindowAppId
+                                        menuState: bar.trayMenuState
+                                        barScreen: bar.screen
+                                        maxLength: horizontalBar.inlineDockRoom
+                                    }
                                 }
                             }
                         }
@@ -1662,6 +1662,28 @@ PanelWindow {
                                 Layout.alignment: Qt.AlignHCenter
                                 vertical: true
                                 allowed: BarLayout.isVisible("media")
+                            }
+
+                            Loader {
+                                id: verticalDock
+                                active: bar.fusedWithDock
+                                visible: active
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: item ? item.implicitWidth : 0
+                                Layout.preferredHeight: item ? item.implicitHeight : 0
+                                sourceComponent: Component {
+                                    IntegratedDock {
+                                        vertical: true
+                                        placement: bar.position
+                                        windowAppIds: bar.windowAppIds
+                                        activeAppId: bar.activeWindowAppId
+                                        menuState: bar.trayMenuState
+                                        barScreen: bar.screen
+                                        maxLength: Math.round((bar.screen
+                                            ? bar.screen.height : 1080) * 0.22)
+                                    }
+                                }
                             }
                         }
 

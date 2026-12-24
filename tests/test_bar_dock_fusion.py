@@ -1,4 +1,9 @@
-"""Barra y dock comparten superficie cuando viven en el mismo borde."""
+"""Barra unificada: el dock se dibuja en la misma línea que la barra.
+
+Cuando barra y dock comparten borde, el panel independiente del dock se
+oculta y sus apps se integran en la fila/columna de la barra. Nunca se apilan
+ni se superponen dos superficies.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +19,7 @@ FUSION_JS = REPOSITORY_ROOT / "theme" / "BarDockFusion.js"
 SHELL_LAYOUT = REPOSITORY_ROOT / "theme" / "ShellLayout.qml"
 BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 DOCK = REPOSITORY_ROOT / "modules" / "dock" / "Dock.qml"
-STYLED = REPOSITORY_ROOT / "components" / "StyledSurface.qml"
+INTEGRATED = REPOSITORY_ROOT / "modules" / "dock" / "IntegratedDock.qml"
 
 
 def text(path: Path) -> str:
@@ -44,13 +49,14 @@ def run_js(source: str):
     return json.loads(result.stdout)
 
 
-def test_same_edge_rejects_other_edge_floating_dock_and_marea() -> None:
+def test_same_edge_unifies_default_and_integrated_but_not_floating_marea() -> None:
     assert run_js("""
 const out = {
   top: F.sameEdge('top', 'top', 'default', false),
   bottom: F.sameEdge('bottom', 'bottom', 'default', false),
   left: F.sameEdge('left', 'left', 'default', false),
   right: F.sameEdge('right', 'right', 'default', false),
+  integrated: F.sameEdge('top', 'top', 'integrated', false),
   other: F.sameEdge('top', 'bottom', 'default', false),
   floating: F.sameEdge('top', 'top', 'floating', false),
   marea: F.sameEdge('top', 'top', 'default', true)
@@ -61,162 +67,99 @@ process.stdout.write(JSON.stringify(out));
         "bottom": True,
         "left": True,
         "right": True,
+        "integrated": True,
         "other": False,
         "floating": False,
         "marea": False,
     }
 
 
-def test_geometry_joins_the_dock_to_the_inner_edge_of_the_bar() -> None:
-    base = {
-        "screenWidth": 1920,
-        "screenHeight": 1080,
-        "barHeight": 40,
-        "dockHeight": 52,
-        "barWidthFrac": 0.88,
-        "barInset": 0,
-        "dockWidth": 500,
-        "dockCollapsedLength": 500,
-    }
-    script = f"""
-const base = {json.dumps(base)};
-const out = {{}};
-for (const position of ['top', 'bottom', 'left', 'right'])
-  out[position] = F.geometry(Object.assign({{}}, base, {{ position }}));
-process.stdout.write(JSON.stringify(out));
-"""
-    result = run_js(script)
-    top = result["top"]
-    assert top["barX"] == 115
-    assert top["barWidth"] == 1690
-    assert top["barY"] == 0
-    assert top["dockX"] == 710
-    assert top["dockY"] == 40
-    assert top["dockWidth"] == 500
-    assert top["dockHeight"] == 52
-    assert top["unionY"] == 0
-    assert top["unionHeight"] == 92
-    assert top["barOriginY"] == 0
-    assert top["dockOriginY"] == 40
-    assert top["unionX"] == top["barX"]
-    assert top["unionWidth"] == top["barWidth"]
-
-    bottom = result["bottom"]
-    assert bottom["barY"] == 1040
-    assert bottom["dockY"] == 988
-    assert bottom["barOriginY"] == 52
-    assert bottom["dockOriginY"] == 0
-
-    left = result["left"]
-    assert left["barX"] == 0
-    assert left["dockX"] == 40
-    assert left["barWidth"] == 40
-    assert left["dockWidth"] == 52
-    assert left["unionWidth"] == 92
-    assert left["unionHeight"] == 1080
-
-    right = result["right"]
-    assert right["barX"] == 1880
-    assert right["dockX"] == 1828
-    assert right["unionX"] == 1828
-    assert right["unionWidth"] == 92
-    assert right["barOriginX"] == 52
-    assert right["dockOriginX"] == 0
-
-
-def test_margins_keep_the_bar_outer_when_both_are_dynamic() -> None:
-    info = {
-        "barHeight": 40,
-        "barInset": 0,
-        "dockHeight": 52,
-    }
-    assert run_js(f"""
-const info = {json.dumps(info)};
-const out = {{
-  exposed: F.dockMargin(Object.assign({{}}, info, {{
-    active: true, barAnchored: false, barRevealed: true }})),
-  hidden: F.dockMargin(Object.assign({{}}, info, {{
-    active: true, barAnchored: false, barRevealed: false }})),
-  anchoredBar: F.dockMargin(Object.assign({{}}, info, {{
-    active: true, barAnchored: true, barRevealed: true }})),
-  anchoredDockRevealed: F.barMargin(Object.assign({{}}, info, {{
-    active: true, barAnchored: false, barRevealed: true, dockAnchored: true }})),
-  anchoredDockHidden: F.barMargin(Object.assign({{}}, info, {{
-    active: true, barAnchored: false, barRevealed: false, dockAnchored: true }})),
-  dynamicDock: F.barMargin(Object.assign({{}}, info, {{
-    active: true, barAnchored: false, barRevealed: true, dockAnchored: false }})),
-  anchoredBarMargin: F.barMargin(Object.assign({{}}, info, {{
-    active: true, barAnchored: true, barRevealed: true, dockAnchored: true }})),
-  inactive: F.dockMargin(Object.assign({{}}, info, {{
-    active: false, barAnchored: false, barRevealed: true }}))
-}};
+def test_inline_room_leaves_space_for_center_modules_and_edges() -> None:
+    assert run_js("""
+const out = {
+  room: F.inlineRoom(120, 900, 160, 8),
+  tight: F.inlineRoom(120, 300, 260, 8),
+  invalid: F.inlineRoom(-10, 100, -5, -1),
+  widthNatural: F.inlineDockWidth(280, 400),
+  widthClamped: F.inlineDockWidth(280, 180),
+  widthZero: F.inlineDockWidth(280, 0)
+};
 process.stdout.write(JSON.stringify(out));
 """) == {
-        "exposed": 40,
-        "hidden": 0,
-        "anchoredBar": 0,
-        "anchoredDockRevealed": -92,
-        "anchoredDockHidden": -52,
-        "dynamicDock": 0,
-        "anchoredBarMargin": 0,
-        "inactive": 0,
+        "room": 612,
+        "tight": 0,
+        "invalid": 100,
+        "widthNatural": 280,
+        "widthClamped": 180,
+        "widthZero": 0,
     }
 
 
-def test_shell_layout_tracks_live_state_for_the_fusion() -> None:
+def test_shell_layout_fuses_only_when_both_are_shown_on_the_same_edge() -> None:
     layout = text(SHELL_LAYOUT)
-    assert "property var barRevealByScreen: ({})" in layout
-    assert "property var dockStateByScreen: ({})" in layout
-    assert "function setBarReveal(screen, revealed)" in layout
-    assert "function setDockState(screen, anchored, active, width, collapsedLength)" in layout
-    assert "function barRevealedFor(screen)" in layout
-    assert "function dockAnchoredFor(screen)" in layout
-    assert "function dockActiveFor(screen)" in layout
     assert "function dockShownFor(screen)" in layout
     assert "function barAndDockFused(screen)" in layout
     assert "root.effectiveBarPosition === root.effectiveDockPosition" in layout
+    assert "root.barShownFor(screen)" in layout
+    assert "root.dockShownFor(screen)" in layout
+    assert "!root.mareaActive" in layout
+    # Ya no existe el estado de superficies superpuestas de la versión anterior.
+    assert "barRevealByScreen" not in layout
+    assert "dockStateByScreen" not in layout
+    assert "setDockState" not in layout
+    assert "setBarReveal" not in layout
 
 
-def test_bar_and_dock_wire_fusion_state_margins_and_surface() -> None:
+def test_bar_hosts_integrated_dock_in_the_same_line() -> None:
     bar = text(BAR)
-    dock = text(DOCK)
+    assert 'import "../dock"' in bar
     assert 'import "../../theme/BarDockFusion.js" as BarDockFusion' in bar
-    assert 'import "../../theme/BarDockFusion.js" as BarDockFusion' in dock
+    assert "BarDockFusion.sameEdge(" in bar
+    assert "ShellLayout.barAndDockFused(bar.screen)" in bar
     assert "readonly property bool fusedWithDock:" in bar
-    assert "readonly property bool fusionVisual:" in bar
-    assert "BarDockFusion.geometry({" in bar
-    assert "BarDockFusion.barMargin({" in bar
-    assert "ShellLayout.setBarReveal(bar.screen, bar.wantsReveal)" in bar
-    assert "top: bar.position === \"top\" ? bar.fusionEdgeMargin : 0" in bar
-    assert "fused: bar.fusionVisual" in bar
-    assert "fusedX: bar.fusionGeometry.barOriginX" in bar
-    assert "fusedWidth: bar.fusionGeometry.unionWidth" in bar
-
-    assert "readonly property bool fusedWithBar:" in dock
-    assert "readonly property bool fusionVisual:" in dock
-    assert "BarDockFusion.geometry({" in dock
-    assert "BarDockFusion.dockMargin({" in dock
-    assert "ShellLayout.setDockState(dock.screen, dock.dockPinned," in dock
-    assert "top: dock.position === \"top\" ? dock.fusionEdgeMargin : 0" in dock
-    assert "variant: dock.fusionVisual ? \"bar\" : \"dock\"" in dock
-    assert "showBorder: !dock.fusionVisual" in dock
-    assert "fused: dock.fusionVisual" in dock
-    assert "fusedX: dock.fusionGeometry.dockOriginX" in dock
-    assert "fillColor: dock.fusionVisual" in dock
+    # El dock integrado vive dentro del carril central (horizontal) y de la
+    # columna central (vertical), como una sola línea.
+    assert "IntegratedDock {" in bar
+    assert "active: bar.fusedWithDock" in bar
+    assert "maxLength: horizontalBar.inlineDockRoom" in bar
+    assert "vertical: true" in bar
+    assert "if (bar.fusedWithDock)" in bar
+    assert "BarDockFusion.inlineRoom(" in bar
+    # La superficie de la barra vuelve a ser la suya, sin fusiones apiladas.
+    assert "fusionVisual" not in bar
+    assert "fusionGeometry" not in bar
+    assert "fusionEdgeMargin" not in bar
+    assert "fused: bar.fusionVisual" not in bar
 
 
-def test_styled_surface_draws_one_continuous_opaque_surface_when_fused() -> None:
-    surface = text(STYLED)
-    assert "property bool fused: false" in surface
-    assert "property real fusedX: 0" in surface
-    assert "property real fusedY: 0" in surface
-    assert "property real fusedWidth: 0" in surface
-    assert "property real fusedHeight: 0" in surface
-    assert "const fusedOpaque = root.fused && opacity > 0.01 && opacity < 0.99;" in surface
-    assert "ctx.globalAlpha = fusedOpaque ? 1 : 0.55;" in surface
-    assert "const fullW = root.fused && root.fusedWidth > 0 ? root.fusedWidth : w;" in surface
-    assert "const fullH = root.fused && root.fusedHeight > 0 ? root.fusedHeight : h;" in surface
-    assert "ctx.translate(-offX / fullW, -offY / fullH);" in surface
-    assert "const centerX = fullW / 2;" in surface
-    assert "const px = centerX + relX - offX;" in surface
-    assert "onFusedChanged: canvas.requestPaint()" in surface
+def test_dock_window_hides_the_independent_panel_when_it_is_integrated() -> None:
+    dock = text(DOCK)
+    assert 'import "../../theme/BarDockFusion.js" as BarDockFusion' in dock
+    assert "BarDockFusion.sameEdge(" in dock
+    assert "ShellLayout.barAndDockFused(dock.screen)" in dock
+    assert "readonly property bool integratedIntoBar:" in dock
+    assert "visible: ShellLayout.loaded && !dock.integratedIntoBar" in dock
+    assert "exclusiveZone: dock.integratedIntoBar ? 0" in dock
+    assert 'variant: "dock"' in dock
+    assert "showBorder: true" in dock
+    assert "fillColor: dock.dockBaseColor" in dock
+    assert "fusionVisual" not in dock
+    assert "fusionGeometry" not in dock
+    assert "fusionEdgeMargin" not in dock
+
+
+def test_integrated_dock_uses_real_dock_apps_and_single_line_layout() -> None:
+    integrated = text(INTEGRATED)
+    assert "DockEntries.defaultPinnedApps()" in integrated
+    assert 'configHome + "/caparazon/dock.json"' in integrated
+    assert "property var windowAppIds: []" in integrated
+    assert "property string activeAppId: \"\"" in integrated
+    assert "DockApp {" in integrated
+    assert "scale: root.compactScale" in integrated
+    assert "dragEnabled: false" in integrated
+    assert "Flickable {" in integrated
+    assert "contentWidth: root.vertical" in integrated
+    assert "DockMenu {" in integrated
+    assert "menuClickCatcher" in integrated
+    assert '"caparazon-wm", "window-action"' in integrated
+    assert "QtQuick.Controls" not in integrated
