@@ -61,6 +61,8 @@ MENU_SHORTCUT_ID="net.local.quickshell-2"
 MENU_SHORTCUT_KEY="Meta"
 MENU_SHORTCUT_SECTION="[services][${MENU_SHORTCUT_ID}.desktop]"
 MENU_SHORTCUT_PATTERN="^\[services\]\[${MENU_SHORTCUT_ID//./\\.}\.desktop\]$"
+# Atajo que tenia el lanzador de Plasma antes de cederle Meta a Caparazon.
+PLASMA_LAUNCHER_BACKUP="$CONFIG_HOME/caparazon/plasma-launcher-shortcut"
 
 usage() {
     cat <<EOF
@@ -552,6 +554,10 @@ free_meta_for_caparazon() {
     if [ -n "$current" ] && ! printf '%s' "$current" | grep -q "Meta"; then
         return 0
     fi
+    # Se guarda para devolverlo al desinstalar. Sin linea manda el valor de
+    # fabrica de Plasma, Meta y Alt+F1.
+    mkdir -p "$(dirname "$PLASMA_LAUNCHER_BACKUP")"
+    printf '%s\n' "${current:-Meta\tAlt+F1}" > "$PLASMA_LAUNCHER_BACKUP"
     if [ -n "$line" ]; then
         sed -i 's|^\(activate application launcher=\)[^,]*|\1Alt+F1|' "$file"
     fi
@@ -572,6 +578,29 @@ remove_shortcut() {
         return 0
     fi
     sed -i "/$MENU_SHORTCUT_PATTERN/,/^\[/ s|^_launch=.*|_launch=none|" "$file"
+    restore_plasma_launcher "$file"
+}
+
+# Devuelve a Plasma el atajo que free_meta_for_caparazon le quito.
+restore_plasma_launcher() {
+    local file="$1"
+    local previous escaped keys=""
+    [ -f "$PLASMA_LAUNCHER_BACKUP" ] || return 0
+    previous="$(cat "$PLASMA_LAUNCHER_BACKUP")"
+    rm -f "$PLASMA_LAUNCHER_BACKUP"
+    # El archivo separa los atajos con \t literal: sed no debe interpretarlo.
+    escaped="$(printf '%s' "$previous" | sed 's/[\\&|]/\\&/g')"
+    sed -i "s|^\(activate application launcher=\)[^,]*|\1$escaped|" "$file"
+    # En caliente, con los codigos de Qt de las dos teclas de fabrica.
+    case "$previous" in *Meta*) keys="([16777250,0,0,0],)" ;; esac
+    case "$previous" in *Alt+F1*) keys="${keys:+$keys,}([150994992,0,0,0],)" ;; esac
+    if [ -n "$keys" ] && command -v gdbus >/dev/null 2>&1; then
+        gdbus call --session \
+            --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.setShortcutKeys \
+            "['plasmashell','activate application launcher','','']" \
+            "[$keys]" 4 >/dev/null 2>&1 || true
+    fi
 }
 
 fetch_theme_engine() {
