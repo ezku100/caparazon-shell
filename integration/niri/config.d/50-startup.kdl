@@ -8,6 +8,9 @@
 // KDE/Qt vean bien los .desktop.
 spawn-at-startup "bash" "-c" "systemctl --user import-environment XDG_MENU_PREFIX && kbuildsycoca6"
 
+// Arranca el target de sesión (y con él caparazon-shell.service).
+spawn-at-startup "systemctl" "--user" "start" "graphical-session.target"
+
 // La shell de Caparazón arranca por su autostart de plasma
 // (~/.config/autostart/caparazon.desktop), no desde aquí.
 

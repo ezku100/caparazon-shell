@@ -25,7 +25,7 @@ def test_the_unit_template_is_a_user_service() -> None:
     assert "Type=exec" in contents
     assert "ExecStart=@SHELL_LAUNCHER@" in contents
     assert "Restart=on-failure" in contents
-    assert "WantedBy=default.target" in contents
+    assert "WantedBy=default.target" not in contents
     assert "WantedBy=graphical-session.target" in contents
     assert "StartLimitBurst=5" in contents
 

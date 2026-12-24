@@ -64,7 +64,7 @@ wait_for_wayland() {
         fi
         # Releer del gestor de usuario si startplasma aún no lo sincronizó.
         if command -v systemctl >/dev/null 2>&1; then
-            for var in WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP KDE_SESSION_VERSION; do
+            for var in WAYLAND_DISPLAY DISPLAY XAUTHORITY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP KDE_SESSION_VERSION; do
                 eval "current=\${$var:-}"
                 [ -n "$current" ] && continue
                 value="$(systemctl --user show-environment 2>/dev/null | sed -n "s/^$var=//p" | head -n 1)"
@@ -81,6 +81,17 @@ if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -z "${DISPLAY:-}" ]; then
         printf 'caparazon-shell: no se encontro el socket de Wayland en %s (WAYLAND_DISPLAY=%s) tras %ss; no se lanza quickshell.\n' \
             "$wayland_runtime" "${WAYLAND_DISPLAY:-<vacio>}" "$wayland_timeout" >&2
         exit 1
+    fi
+fi
+
+# Xwayland en Plasma puede usar un fichero de autoridad de sesión que el
+# servicio no hereda; las apps X11 (Steam, etc.) lo necesitan para abrir.
+if [ -z "${XAUTHORITY:-}" ] && command -v systemctl >/dev/null 2>&1; then
+    xauth_value="$(systemctl --user show-environment 2>/dev/null \
+        | sed -n 's/^XAUTHORITY=//p' | head -n 1)"
+    if [ -n "$xauth_value" ]; then
+        XAUTHORITY="$xauth_value"
+        export XAUTHORITY
     fi
 fi
 

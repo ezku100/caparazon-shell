@@ -90,3 +90,7 @@ def test_the_niri_startup_launches_the_solo_maximize_helper() -> None:
 
     assert "niri-solo-maximize" in startup.read_text(encoding="utf-8")
     assert 'include "config.d/50-startup.kdl"' in CONFIG.read_text(encoding="utf-8")
+
+def test_the_niri_startup_starts_graphical_session_target() -> None:
+    startup = REPOSITORY_ROOT / "integration" / "niri" / "config.d" / "50-startup.kdl"
+    assert 'graphical-session.target' in startup.read_text(encoding="utf-8")

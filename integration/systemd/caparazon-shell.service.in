@@ -17,5 +17,4 @@ Slice=session.slice
 
 [Install]
 Alias=caparazon-shell.service
-WantedBy=default.target
 WantedBy=graphical-session.target

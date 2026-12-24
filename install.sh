@@ -637,6 +637,9 @@ install_shell_service() {
     if systemctl --user is-active --quiet caparazon-shell.service 2>/dev/null; then
         was_active=1
     fi
+    # Limpia enlaces viejos de default.target antes de recrear los de
+    # graphical-session.target.
+    systemctl --user disable caparazon-shell.service >/dev/null 2>&1 || true
     systemctl --user enable --now caparazon-shell.service \
         || warn "no se pudo habilitar caparazon-shell.service"
     # El escáner QML de Quickshell cachea la lista de tipos por carpeta; tras
