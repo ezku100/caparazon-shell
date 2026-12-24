@@ -425,8 +425,9 @@ stop_stale_app_units() {
         [ -n "$unit" ] || continue
         systemctl --user disable --now "$unit" >/dev/null 2>&1 || true
     done < <(
+        # El guardian tambien es app-caparazon...: ese debe seguir vivo.
         systemctl --user list-units --all --no-legend --plain 'app-caparazon*' \
-            2>/dev/null | cut -d' ' -f1
+            2>/dev/null | cut -d' ' -f1 | grep -v guardian || true
     )
 }
 
