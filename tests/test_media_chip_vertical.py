@@ -21,10 +21,14 @@ def test_the_vertical_pill_is_a_centered_circle() -> None:
     assert "anchors.horizontalCenter: parent.horizontalCenter" in contents
 
 
-def test_the_chip_enters_with_the_same_gesture_as_the_notice() -> None:
+def test_the_chip_enters_with_fade_only_like_the_notice() -> None:
     contents = MEDIA.read_text(encoding="utf-8")
 
     assert "property real presence: active ? 1 : 0" in contents
-    assert "scale: 0.84 + 0.16 * presence" in contents
+    assert "opacity: presence" in contents
+    assert "easing.type: Easing.OutQuart" in contents
+    assert "easing.overshoot" not in contents
+    assert "scale:" not in contents
+    assert "transform: Translate" not in contents
     assert "property real slot: root.vertical && root.active ? 26 : 0" in contents
     assert "Layout.preferredHeight: root.vertical ? root.slot : root.height" in contents

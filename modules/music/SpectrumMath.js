@@ -2,7 +2,7 @@
 
 // Lógica del espectro de audio del modo compacto de Música.
 //
-// El espectro viene de cava: el sampler (modules/music/spectrumfeed.py,
+// El espectro viene de cava: el sampler (caparazon-spectrumfeed,
 // adaptado del wavefeed.py del plugin de Noctalia) publica 128 bytes por
 // frame en waves.json. Aquí se traducen a niveles 0..1, se suavizan para que
 // no parpadeen y se interpolan los colores del tema a lo ancho.

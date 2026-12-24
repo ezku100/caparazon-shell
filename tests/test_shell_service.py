@@ -26,6 +26,8 @@ def test_the_unit_template_is_a_user_service() -> None:
     assert "ExecStart=@SHELL_LAUNCHER@" in contents
     assert "Restart=on-failure" in contents
     assert "WantedBy=default.target" in contents
+    assert "WantedBy=graphical-session.target" in contents
+    assert "StartLimitBurst=5" in contents
 
 
 def test_the_unit_carries_the_qt_platform_theme() -> None:

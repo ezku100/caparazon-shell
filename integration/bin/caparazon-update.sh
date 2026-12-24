@@ -43,12 +43,17 @@ if [ -x "$repo/install.sh" ]; then
     fi
 fi
 
-if systemctl --user restart app-caparazon@autostart.service 2>/dev/null; then
+if systemctl --user restart caparazon-shell.service 2>/dev/null; then
     echo "shell reiniciada por systemd"
     exit 0
 fi
 
-if [ -n "$shell" ]; then
+if [ -n "$shell" ] && [ -x "$shell/scripts/caparazon-shell" ]; then
+    pkill -f "quickshell -p $shell" 2>/dev/null
+    sleep 0.5
+    setsid sh "$shell/scripts/caparazon-shell" >/dev/null 2>&1 &
+    echo "shell relanzada a mano (vía lanzador)"
+elif [ -n "$shell" ]; then
     pkill -f "quickshell -p $shell" 2>/dev/null
     sleep 0.5
     setsid quickshell -p "$shell" -d >/dev/null 2>&1 &

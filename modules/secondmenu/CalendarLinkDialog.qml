@@ -2,10 +2,11 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "../../theme"
+import "../../components"
 
 // Diálogo para vincular, renombrar, recolorear y quitar calendarios de Google.
 // Vive dentro de la categoría Calendario (no es una ventana aparte) y habla con
-// gcal.py, que es el único dueño de la URL secreta.
+// caparazon-gcal, que es el único dueño de la URL secreta.
 Item {
     id: root
 
@@ -17,14 +18,15 @@ Item {
     signal closed()
     signal changed()
 
-    readonly property string scriptPath: String(Qt.resolvedUrl("gcal.py"))
-        .replace(/^file:\/\//, "")
+    // Paleta de identidad de Google: son datos de color de calendario que
+    // viajan a caparazon-gcal (no chrome de la shell); el resto del diálogo usa
+    // los tokens de Theme.
     readonly property var palette: [
         "#4285F4", "#EA4335", "#FBBC05", "#34A853",
         "#A142F4", "#24C1E0", "#FF6D01", "#E91E63"
     ]
 
-    property string pendingColor: "#4285F4"
+    property string pendingColor: root.palette[0]
     property string pendingId: ""
     property string pendingMessage: ""
 
@@ -49,7 +51,7 @@ Item {
         root.busy = true;
         root.statusText = "";
         root.pendingMessage = message;
-        runner.command = ["python3", root.scriptPath].concat(args);
+        runner.command = ["caparazon-gcal"].concat(args);
         runner.running = true;
     }
 
@@ -87,8 +89,15 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#66000000"
-        visible: root.opened
+        // Velo del modal: el color de sombra del perfil activo con la misma
+        // opacidad que el scrim anterior, sin negro fijo.
+        color: Qt.alpha(Theme.shadowColor, 0.66)
+        opacity: root.opened ? 1 : 0
+        visible: root.opened || opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
+        }
 
         MouseArea {
             anchors.fill: parent
@@ -96,16 +105,20 @@ Item {
         }
     }
 
-    Rectangle {
+    StyledSurface {
         id: card
         anchors.centerIn: parent
         width: 380
         height: Math.min(520, Math.max(320, contentColumn.implicitHeight + 32))
         radius: 20
-        color: Theme.m3SurfaceContainerHigh
-        border.width: 1
-        border.color: Theme.m3OutlineVariant
-        visible: root.opened
+        variant: "popup"
+        showBorder: true
+        opacity: root.opened ? 1 : 0
+        visible: root.opened || opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
+        }
 
         // Absorbe los clics dentro de la tarjeta: sin esto caen al overlay y la
         // cierran al pulsar cualquier espacio vacío.
@@ -135,11 +148,14 @@ Item {
                     font.weight: Font.DemiBold
                 }
 
-                Item {
+                StyledSurface {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     width: 20
                     height: 20
+                    radius: 10
+                    variant: closeHover.hovered ? "focus" : "chip"
+                    showBorder: false
 
                     Text {
                         anchors.centerIn: parent
@@ -149,8 +165,14 @@ Item {
                         font.pixelSize: 12
                     }
 
+                    HoverHandler {
+                        id: closeHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
                     MouseArea {
                         anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: root.close()
                     }
                 }
@@ -320,39 +342,87 @@ Item {
             Row {
                 spacing: 8
 
-                Text {
-                    text: "Pegar"
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 10
+                StyledSurface {
+                    radius: 8
+                    variant: pasteHover.hovered ? "focus" : "chip"
+                    showBorder: false
+                    width: pasteLabel.implicitWidth + 16
+                    height: 26
+
+                    Text {
+                        id: pasteLabel
+                        anchors.centerIn: parent
+                        text: "Pegar"
+                        color: Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                    }
+
+                    HoverHandler {
+                        id: pasteHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
 
                     MouseArea {
                         anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: paste.running = true
                     }
                 }
 
-                Text {
-                    text: "Guardar"
-                    color: Theme.m3Primary
-                    font.family: Theme.fontUI
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
+                StyledSurface {
+                    radius: 8
+                    variant: saveHover.hovered ? "primaryFocus" : "primary"
+                    showBorder: false
+                    width: saveLabel.implicitWidth + 18
+                    height: 26
+
+                    Text {
+                        id: saveLabel
+                        anchors.centerIn: parent
+                        text: "Guardar"
+                        color: Theme.surfaceItemColor("primary")
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+
+                    HoverHandler {
+                        id: saveHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
 
                     MouseArea {
                         anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: root.saveNew()
                     }
                 }
 
-                Text {
-                    text: "Abrir ajustes de Google"
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 10
+                StyledSurface {
+                    radius: 8
+                    variant: settingsHover.hovered ? "focus" : "chip"
+                    showBorder: false
+                    width: settingsLabel.implicitWidth + 16
+                    height: 26
+
+                    Text {
+                        id: settingsLabel
+                        anchors.centerIn: parent
+                        text: "Abrir ajustes de Google"
+                        color: Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                    }
+
+                    HoverHandler {
+                        id: settingsHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
 
                     MouseArea {
                         anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: openSettings.running = true
                     }
                 }

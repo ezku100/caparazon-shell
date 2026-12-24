@@ -12,6 +12,47 @@ var SYMBOLIC_SUFFIX = "-symbolic";
 
 var ICON_EXTENSIONS = [".png", ".svg", ".xpm", ".jpg", ".jpeg", ".webp"];
 
+// Subcarpetas estándar del tema donde puede vivir un icono. Además de las
+// apps (apps/), muchos iconos de acciones y lugares están en actions/,
+// status/, places/ o mimetypes/ (p. ej. hicolor/scalable/actions/gaming-return.svg).
+var ICON_SUBDIRS = ["apps", "actions", "status", "places", "mimetypes"];
+
+function iconSubdirs() {
+    return ICON_SUBDIRS.slice();
+}
+
+// Tramos de ids invertidos que identifican una plataforma o un fabricante,
+// no la aplicación. "com.github.th_ch.youtube_music" no debe probar "github"
+// (el icono de la app de escritorio de GitHub), sino su nombre final.
+var GENERIC_SEGMENTS = {
+    "bitbucket": true,
+    "codeberg": true,
+    "freedesktop": true,
+    "github": true,
+    "gitlab": true,
+    "gnome": true,
+    "kde": true,
+    "xfce": true,
+    "flatpak": true,
+    "flathub": true
+};
+
+// Nombres de icono que no coinciden con el Icon= de su .desktop en los temas
+// instalados. Se prueban después del nombre exacto, nunca en su lugar.
+var NAME_ALIASES = {
+    "gaming-return": ["steamdeck-gaming-return"],
+    "gaming-mode": ["steamdeck-gaming-return"],
+    "steamos-gaming-mode": ["steamdeck-gaming-return"],
+    "com.github.th_ch.youtube_music": [
+        "youtube-music",
+        "youtube-music-desktop-app"
+    ],
+    "com.github.th-ch.youtube-music": [
+        "youtube-music",
+        "youtube-music-desktop-app"
+    ]
+};
+
 // Quickshell.iconPath(name, fallback) devuelve image://icon/name?fallback=…;
 // si esa URL se reentra como nombre, la query ensucia la búsqueda.
 function stripQuery(name) {
@@ -71,6 +112,25 @@ function candidates(name) {
         result.push(value);
     }
 
+    // Los temas de iconos usan guiones donde algunos appIds usan guiones
+    // bajos: th_ch.youtube_music -> youtube-music.
+    function pushSeparatorVariant(value) {
+        if (value.indexOf("_") === -1)
+            return;
+        push(value.replace(/_/g, "-"));
+    }
+
+    function pushAliases(value) {
+        var key = String(value || "").toLowerCase();
+        var aliases = NAME_ALIASES[value] || NAME_ALIASES[key];
+        if (!aliases)
+            return;
+        for (var index = 0; index < aliases.length; ++index) {
+            push(aliases[index]);
+            push(aliases[index].toLowerCase());
+        }
+    }
+
     push(raw);
 
     // Un icono simbólico también puede existir sin el sufijo.
@@ -78,6 +138,11 @@ function candidates(name) {
         ? raw.slice(0, raw.length - SYMBOLIC_SUFFIX.length)
         : raw;
     push(stem);
+    // Los alias conocidos van antes de las variantes simbólicas para que un
+    // Icon= huérfano no recorra temas y tamaños dos veces antes de caer en
+    // el nombre real del icono en el tema.
+    pushAliases(raw);
+    pushAliases(stem);
     push(stem + SYMBOLIC_SUFFIX);
     push(stem.toLowerCase());
     push(stem.toLowerCase() + SYMBOLIC_SUFFIX);
@@ -85,15 +150,29 @@ function candidates(name) {
     // Los appId de KDE y Electron usan dominio invertido:
     // com.obsproject.Studio -> obsproject.Studio -> Studio.
     var parts = raw.split(".");
+    var hosted = parts.length >= 3
+        && GENERIC_SEGMENTS[String(parts[1]).toLowerCase()] === true
+        && (parts[0] === "com" || parts[0] === "org"
+            || parts[0] === "io" || parts[0] === "net");
     for (var drop = 1; drop < parts.length; ++drop) {
         var rest = parts.slice(drop).join(".");
-        push(rest);
-        push(rest.toLowerCase());
+        var head = rest.split(".")[0];
+        var restIsGeneric = GENERIC_SEGMENTS[head.toLowerCase()] === true;
+        if (!restIsGeneric) {
+            push(rest);
+            push(rest.toLowerCase());
+            pushSeparatorVariant(rest);
+            pushAliases(rest);
+        }
         if (rest.indexOf(".") === -1)
             continue;
-        var head = rest.split(".")[0];
+        // En ids alojados (com.github.usuario.app) el tramo siguiente al
+        // dominio es la plataforma o el usuario, nunca el icono de la app.
+        if (restIsGeneric || (hosted && drop === 2))
+            continue;
         push(head);
         push(head.toLowerCase());
+        pushSeparatorVariant(head);
     }
 
     return result;

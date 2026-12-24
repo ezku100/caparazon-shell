@@ -116,7 +116,12 @@ Item {
     // Conector principal según KDE; vacío hasta la primera consulta.
     property string primaryName: ""
 
-    readonly property string configDir: Quickshell.env("HOME") + "/.config/caparazon"
+    readonly property string configDir: {
+        const xdg = Quickshell.env("XDG_CONFIG_HOME");
+        const base = (xdg && xdg.length > 0)
+            ? xdg : Quickshell.env("HOME") + "/.config";
+        return base + "/caparazon";
+    }
     readonly property string configPath: root.configDir + "/display.json"
 
     readonly property var screens: Quickshell.screens

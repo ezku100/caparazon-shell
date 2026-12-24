@@ -1,8 +1,10 @@
 import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Historial de notificaciones del menú secundario, de la más nueva a la más
@@ -35,7 +37,43 @@ Item {
     readonly property bool doNotDisturb: root.quickState
         ? root.quickState.doNotDisturb : false
 
+    // Acciones de la notificación activa (la única que sigue viva en
+    // NotificationServer, que es la que puede invocarlas por D-Bus). Las
+    // acciones guardadas de avisos ya cerrados se conservan en el modelo y
+    // en notifications.json, pero NotificationAction.invoke() necesita el
+    // objeto vivo; por eso los botones salen sólo para la activa.
+    readonly property string liveEntryId: root.quickState
+        ? String(root.quickState.liveEntryId || "") : ""
+    readonly property var liveActions: root.quickState
+        && root.quickState.liveActions ? root.quickState.liveActions : []
+    readonly property bool liveEntryVisible: {
+        if (root.liveEntryId.length === 0 || !root.model)
+            return false;
+        for (let i = 0; i < root.model.count; ++i) {
+            const entry = root.model.get(i);
+            if (entry && String(entry.entryId || "") === root.liveEntryId)
+                return true;
+        }
+        return false;
+    }
+    readonly property bool hasLiveActions: root.liveEntryVisible
+        && root.liveActions.length > 0
+
     property bool expanded: false
+
+    function invokeLiveAction(identifier) {
+        if (!root.quickState
+                || typeof root.quickState.invokeLiveAction !== "function")
+            return;
+        root.quickState.invokeLiveAction(identifier);
+    }
+
+    function clearHistoryFile() {
+        clearHistoryProc.command = [
+            "caparazon-state", "clear-history"
+        ];
+        clearHistoryProc.running = true;
+    }
 
     function relativeStamp(stamp) {
         const diff = Math.max(0, Date.now() - Number(stamp || 0));
@@ -56,10 +94,15 @@ Item {
         root.quickState.doNotDisturb = !root.quickState.doNotDisturb;
     }
 
-    Rectangle {
+    Process {
+        id: clearHistoryProc
+    }
+
+    StyledSurface {
         anchors.fill: parent
         radius: 16
-        color: Theme.chip
+        variant: "card"
+        showBorder: false
     }
 
     Item {
@@ -90,15 +133,22 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
 
-                Rectangle {
+                StyledSurface {
                     id: volumeButton
                     visible: root.showVolumeControl
                     width: 22
                     height: 22
                     radius: 11
-                    color: root.volumeOpen
-                        ? Theme.m3Primary
-                        : (volumeHover.hovered ? Theme.chipHover : "transparent")
+                    variant: root.volumeOpen ? "primary" : "focus"
+                    showBorder: false
+                    opacity: root.volumeOpen || volumeHover.hovered ? 1 : 0
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: Theme.durFast
+                            easing.type: Easing.OutQuart
+                        }
+                    }
 
                     IconImage {
                         anchors.centerIn: parent
@@ -112,7 +162,8 @@ Item {
                         layer.effect: MultiEffect {
                             colorization: 1.0
                             colorizationColor: root.volumeOpen
-                                ? Theme.m3OnPrimary : Theme.textDim
+                                ? Theme.surfaceItemColor("primary")
+                                : Theme.iconTintMuted
                         }
                     }
 
@@ -128,13 +179,14 @@ Item {
                     }
                 }
 
-                Rectangle {
+                StyledSurface {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.count > 0
                     width: 22
                     height: 22
                     radius: 11
-                    color: Theme.chipHover
+                    variant: "chip"
+                    showBorder: false
 
                     Text {
                         anchors.centerIn: parent
@@ -160,14 +212,14 @@ Item {
             Behavior on height {
                 NumberAnimation {
                     duration: 180
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.OutQuart
                 }
             }
 
             Behavior on opacity {
                 NumberAnimation {
                     duration: 140
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.OutQuart
                 }
             }
 
@@ -198,23 +250,15 @@ Item {
                 anchors.fill: parent
                 spacing: 8
 
-                Rectangle {
+                StyledSurface {
                     id: dndButton
                     width: (parent.width - parent.spacing) / 2
                     height: parent.height
                     radius: 12
-                    color: root.doNotDisturb
-                        ? Theme.m3Primary
-                        : (dndHover.hovered
-                            ? Theme.chipHover
-                            : Qt.alpha(Theme.chipHover, 0.72))
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Theme.durFast
-                            easing.type: Easing.OutCubic
-                        }
-                    }
+                    variant: root.doNotDisturb
+                        ? "primary"
+                        : (dndHover.hovered ? "focus" : "chip")
+                    showBorder: false
 
                     Row {
                         anchors.centerIn: parent
@@ -230,14 +274,17 @@ Item {
                             layer.effect: MultiEffect {
                                 colorization: 1.0
                                 colorizationColor: root.doNotDisturb
-                                    ? Theme.m3OnPrimary : Theme.text
+                                    ? Theme.surfaceItemColor("primary")
+                                    : Theme.iconTint
                             }
                         }
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "No molestar"
-                            color: root.doNotDisturb ? Theme.m3OnPrimary : Theme.text
+                            color: root.doNotDisturb
+                                ? Theme.surfaceItemColor("primary")
+                                : Theme.text
                             font.family: Theme.fontUI
                             font.pixelSize: 10
                             font.weight: Font.DemiBold
@@ -256,14 +303,13 @@ Item {
                     }
                 }
 
-                Rectangle {
+                StyledSurface {
                     id: clearButton
                     width: (parent.width - parent.spacing) / 2
                     height: parent.height
                     radius: 12
-                    color: clearHover.hovered
-                        ? Theme.chipHover
-                        : Qt.alpha(Theme.chipHover, 0.72)
+                    variant: clearHover.hovered ? "focus" : "chip"
+                    showBorder: false
 
                     Row {
                         anchors.centerIn: parent
@@ -278,7 +324,8 @@ Item {
                             layer.enabled: true
                             layer.effect: MultiEffect {
                                 colorization: 1.0
-                                colorizationColor: Theme.text
+                                colorizationColor: clearHover.hovered
+                                    ? Theme.iconTintHover : Theme.iconTint
                             }
                         }
 
@@ -304,24 +351,85 @@ Item {
                             if (root.model)
                                 root.model.clear();
                             root.expanded = false;
+                            root.clearHistoryFile();
                         }
                     }
                 }
             }
         }
 
-        Rectangle {
-            id: expandRow
+        Item {
+            id: liveActionRow
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: actionRow.top
             anchors.bottomMargin: 8
+            visible: root.hasLiveActions
+            height: root.hasLiveActions ? 28 : 0
+
+            Row {
+                anchors.fill: parent
+                spacing: 6
+
+                Repeater {
+                    model: root.liveActions
+
+                    delegate: StyledSurface {
+                        id: liveActionButton
+                        required property var modelData
+                        readonly property string actionId: String(
+                            modelData.identifier || modelData.text || "")
+                        readonly property string actionLabel: String(
+                            modelData.text || modelData.identifier || "Acción")
+                        width: (liveActionRow.width
+                                - (root.liveActions.length - 1) * 6)
+                            / Math.max(1, root.liveActions.length)
+                        height: 28
+                        radius: 12
+                        variant: liveActionHover.hovered ? "focus" : "chip"
+                        showBorder: false
+
+                        Text {
+                            anchors.centerIn: parent
+                            width: parent.width - 12
+                            horizontalAlignment: Text.AlignHCenter
+                            text: liveActionButton.actionLabel
+                            color: Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                        }
+
+                        HoverHandler {
+                            id: liveActionHover
+                            cursorShape: Qt.PointingHandCursor
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton
+                            onClicked: root.invokeLiveAction(
+                                liveActionButton.actionId)
+                        }
+                    }
+                }
+            }
+        }
+
+        StyledSurface {
+            id: expandRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: liveActionRow.visible
+                ? liveActionRow.top : actionRow.top
+            anchors.bottomMargin: 8
             visible: root.hasMore
             height: root.hasMore ? 28 : 0
             radius: 12
-            color: expandHover.hovered
-                ? Theme.chipHover
-                : Qt.alpha(Theme.chipHover, 0.72)
+            variant: expandHover.hovered ? "focus" : "chip"
+            showBorder: false
 
             Text {
                 anchors.centerIn: parent
@@ -352,7 +460,9 @@ Item {
             anchors.right: parent.right
             anchors.top: volumeRow.bottom
             anchors.topMargin: 8
-            anchors.bottom: root.hasMore ? expandRow.top : actionRow.top
+            anchors.bottom: root.hasMore
+                ? expandRow.top
+                : (liveActionRow.visible ? liveActionRow.top : actionRow.top)
             anchors.bottomMargin: 8
 
             ListView {
@@ -376,22 +486,29 @@ Item {
                     readonly property string desktopEntryId:
                         (typeof desktopEntry === "undefined" || !desktopEntry)
                             ? "" : String(desktopEntry)
+                    readonly property string imageName:
+                        (typeof image === "undefined" || !image)
+                            ? "" : String(image)
+                    readonly property bool critical:
+                        typeof urgency !== "undefined"
+                        && String(urgency) === "critical"
+                    readonly property string iconSource: {
+                        const fromApp = IconResolver.resolved(appIcon);
+                        if (fromApp.length > 0)
+                            return fromApp;
+                        return IconResolver.resolved(imageName);
+                    }
 
                     width: list.width
                     height: 60
 
-                    Rectangle {
+                    StyledSurface {
                         anchors.fill: parent
                         radius: 12
-                        color: entryHover.hovered && entryItem.desktopEntryId.length > 0
-                            ? Theme.chipHover : Qt.alpha(Theme.chipHover, 0.72)
-
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Theme.durFast
-                                easing.type: Easing.OutCubic
-                            }
-                        }
+                        variant: entryHover.hovered
+                                && entryItem.desktopEntryId.length > 0
+                            ? "focus" : "chip"
+                        showBorder: false
                     }
 
                     Rectangle {
@@ -409,7 +526,7 @@ Item {
                             anchors.centerIn: parent
                             width: 20
                             height: 20
-                            source: IconResolver.resolved(appIcon)
+                            source: entryItem.iconSource
                             sourceSize.width: 40
                             sourceSize.height: 40
                             fillMode: Image.PreserveAspectFit
@@ -469,7 +586,7 @@ Item {
                             text: summary.length > 0
                                 ? summary
                                 : (body.length > 0 ? body : "Notificación")
-                            color: Theme.text
+                            color: entryItem.critical ? Theme.m3Error : Theme.text
                             font.family: Theme.fontUI
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
@@ -515,11 +632,10 @@ Item {
                     source: IconResolver.firstOf([
                         "notifications", "preferences-desktop-notification"
                     ])
-                    opacity: 0.45
                     layer.enabled: true
                     layer.effect: MultiEffect {
                         colorization: 1.0
-                        colorizationColor: Theme.textDim
+                        colorizationColor: Theme.iconTintMuted
                     }
                 }
 

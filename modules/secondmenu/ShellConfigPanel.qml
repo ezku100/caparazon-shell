@@ -3,43 +3,15 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
+import "../../components"
+import "../music"
+import "../music/visualizer"
+import "../music/visualizer/lib/color.js" as VizColor
+import "../music/visualizer/lib/viz.js" as Viz
 
 /*
-  Configs de Caparazón Shell — tablero de apariencia, disposición y escala.
-
-  La propuesta exterior era una ventana independiente con su propia barra
-  lateral. En Caparazón ya existe un rail global para las categorías del
-  menú secundario, así que aquí se adapta la parte útil: un tablero de
-  tarjetas, una vista previa de la barra y el dock, controles compactos y
-  previews reales de las paletas.
-
-  Se conservan todas las funciones del panel anterior:
-
-  - las cinco paletas se generan con accent-theme y el acento de KDE;
-    Material usa los roles oscuros tal cual, OLED parte de ellos y sube la
-    saturación, Perla usa los roles claros, Ghost parte de Perla con
-    superficies blancas puras pero con los acentos de OLED, y Mamba Negra
-    parte de OLED sin el boost de saturación. El panel sólo cambia ThemeStyle; MatugenPalette lee la
-    paleta elegida y el resto de la interfaz se repinta sola.
-
-  - el modo del dock (dinámico o anclado) vive en la clave "dockPinned" de
-    dock.json, el mismo archivo que lee el dock; se parchea con python3 para
-    no reescribir la lista de apps ancladas que también vive ahí.
-
-  - el modo día/noche delega en ThemeStyle: activo, el estilo lo elige la
-    hora (mañana Perla, tarde Material, noche OLED); manual, se queda el
-    elegido a mano. Tocar un estilo mientras está activo lo devuelve a
-    manual.
-
-  - la escala sigue usando los mismos pasos discretos. El deslizador nuevo
-    cae siempre en uno de ellos y, al elegir, reinicia la shell.
-
-  - la actualización se revisa sola cada hora, pero la tarjeta "Shell"
-    permite comprobarla al momento; cuando hay commits pendientes aparece
-    el botón para aplicarla.
-
-  Si una paleta no está instalada, su tarjeta queda desactivada con un aviso
-  y la paleta activa vuelve a Material para no quedarse sin colores.
+  Configs de Caparazón Shell: apariencia (forma, estilo y paleta), barra y
+  dock, batería, escala, música, actualizaciones y sonidos de eventos.
 */
 Flickable {
     id: root
@@ -51,9 +23,14 @@ Flickable {
     interactive: contentHeight > height
 
     // Preferencia compartida con MusicPanel y el visualizador de fondo (la
-    // instancia vive en shell.qml). Sólo se usa aquí para el visualizador
-    // del modo compacto; las formas del fondo viven en la categoría Diseño.
+    // instancia vive en shell.qml).
     property var musicSettings: null
+    // La tarjeta Barra y dock es una entrada al panel único "Barra y dock".
+    signal openBarDockRequested()
+
+    // Mensaje de error al guardar la escala (el reinicio sólo ocurre si el
+    // CLI confirma la escritura).
+    property string scaleError: ""
 
     readonly property string currentVisualizer: musicSettings
         ? musicSettings.visualizer
@@ -62,194 +39,106 @@ Flickable {
     readonly property var visualizerRows: [
         {
             key: "vinyl",
-            label: "Vinilo"
+            label: "Vinilo",
+            note: "Disco girando con la carátula, como hasta ahora."
         },
         {
             key: "retro",
-            label: "Cassette"
+            label: "Cassette",
+            note: "Cassette con carretes y cinta; se muestra en modo compacto."
         }
     ]
 
-    readonly property var styleRows: [
-        {
-            key: "material",
-            label: "Material",
-            note: "Material 3, sigue al acento de KDE."
-        },
-        {
-            key: "oled",
-            label: "OLED",
-            note: "Negro puro con acentos más vivos."
-        },
-        {
-            key: "perla",
-            label: "Perla",
-            note: "Blanco perla con acentos en tono claro."
-        },
-        {
-            key: "ghost",
-            label: "Ghost",
-            note: "Base blanca pura con los acentos vivos de OLED."
-        },
-        {
-            key: "mamba-negra",
-            label: "Mamba Negra",
-            note: "Negro OLED con el acento saturado de Perla."
-        }
+    // Los 16 estilos del port del visualizador de Ryoku; las claves y las
+    // descripciones salen de lib/viz.js para que UI y motor no se separen.
+    readonly property var desktopVisualizerRows: Viz.styles
+
+    readonly property var vizShapeOptions: root.vizOptionRows(
+        Viz.shapeValues, ["Redondeadas", "Planas"])
+    readonly property var vizGrowOptions: root.vizOptionRows(
+        Viz.growValues, ["Arriba", "Abajo", "Centro", "Izquierda", "Derecha"])
+    readonly property var vizFpsOptions: root.vizOptionRows(
+        ["30", "45", "60"], ["30", "45", "60"])
+    readonly property var vizAuraShapeOptions: root.vizOptionRows(
+        Viz.auraShapes, ["Flujo", "Cinta", "Células", "Filamento"])
+    readonly property var vizAuraMaterialOptions: root.vizOptionRows(
+        Viz.auraMaterials, ["Seda", "Aurora", "Contorno", "Líquido"])
+    readonly property var vizAuraEffectOptions: root.vizOptionRows(
+        Viz.auraEffects, ["Limpio", "Destello", "Eco", "Prisma", "Fulgor",
+                          "Cáustica", "Resplandor"])
+    readonly property var vizAuraColorModeOptions: root.vizOptionRows(
+        Viz.auraColorModes, ["Flujo", "Espectro", "Pulso", "Fijo"])
+    readonly property var vizAuraJoinOptions: root.vizOptionRows(
+        Viz.auraJoins, ["Auto", "Separadas"])
+    readonly property var vizAuraFlowOptions: root.vizOptionRows(
+        Viz.auraFlows, ["Horario", "Antihorario"])
+    readonly property var vizAuraProfileOptions: root.vizOptionRows(
+        Viz.auraProfiles, ["Plano", "Graves", "Cálido", "Voz", "Agudos",
+                           "Sonrisa"])
+
+    // Filas del bloque Campo (aura): todas las perillas del shader, con los
+    // mismos rangos que VisualizerOptions de Ryoku (auraDepth en px reales).
+    readonly property var vizAuraEnumRows: [
+        { key: "auraShape", label: "Movimiento", options: root.vizAuraShapeOptions },
+        { key: "auraMaterial", label: "Material", options: root.vizAuraMaterialOptions },
+        { key: "auraEffect", label: "Efecto", options: root.vizAuraEffectOptions },
+        { key: "auraColorMode", label: "Modo de color", options: root.vizAuraColorModeOptions },
+        { key: "auraJoin", label: "Esquinas", options: root.vizAuraJoinOptions },
+        { key: "auraFlow", label: "Flujo", options: root.vizAuraFlowOptions },
+        { key: "auraProfile", label: "Perfil", options: root.vizAuraProfileOptions }
     ]
 
-    readonly property var availablePalettes: {
-        const list = [];
-        if (materialFile.loaded)
-            list.push("material");
-        if (oledFile.loaded)
-            list.push("oled");
-        if (perlaFile.loaded)
-            list.push("perla");
-        if (ghostFile.loaded)
-            list.push("ghost");
-        if (mambaNegraFile.loaded)
-            list.push("mamba-negra");
-        return list;
-    }
-
-    // Un FileView sin archivo nunca emite loaded: sin el rastro de fallos,
-    // una paleta ausente y una que aún carga serían indistinguibles.
-    property bool materialFailed: false
-    property bool oledFailed: false
-    property bool perlaFailed: false
-    property bool ghostFailed: false
-    property bool mambaNegraFailed: false
-
-    readonly property bool palettesSettled:
-        (materialFile.loaded || root.materialFailed)
-            && (oledFile.loaded || root.oledFailed)
-            && (perlaFile.loaded || root.perlaFailed)
-            && (ghostFile.loaded || root.ghostFailed)
-            && (mambaNegraFile.loaded || root.mambaNegraFailed)
-
-    // La tarjeta de cada estilo enseña las muestras de su propia paleta. Se
-    // resuelve con una función para que el Repeater no se reconstruya cada
-    // vez que cambia el acento.
-    function previewFor(key) {
-        if (key === "oled")
-            return oledAdapter;
-        if (key === "perla")
-            return perlaAdapter;
-        if (key === "ghost")
-            return ghostAdapter;
-        if (key === "mamba-negra")
-            return mambaNegraAdapter;
-        return materialAdapter;
-    }
-
-    // El regreso a Material sólo puede decidirse cuando las cinco paletas
-    // están resueltas: durante la carga una paleta ausente se ve igual que
-    // una pendiente y pisaría el estilo guardado al abrir el panel.
-    function reconcileActiveStyle() {
-        if (ThemeStyle.autoStyle)
-            return;
-        if (!root.palettesSettled)
-            return;
-        if (root.availablePalettes.length === 0)
-            return;
-        if (root.availablePalettes.indexOf(ThemeStyle.style) === -1)
-            ThemeStyle.setStyle("material");
-    }
-
-    onAvailablePalettesChanged: root.reconcileActiveStyle()
-    onPalettesSettledChanged: root.reconcileActiveStyle()
-
-    readonly property var modeRows: [
-        {
-            key: "auto",
-            label: "Automático",
-            note: "06–12 Perla · 12–19 Material · 19–06 OLED."
-        },
-        {
-            key: "manual",
-            label: "Manual",
-            note: "Eliges el estilo de arriba y se queda."
-        }
+    readonly property var vizAuraSliderRows: [
+        { key: "auraDepth", label: "Alcance", from: 24, to: 600, step: 1, scale: 1, suffix: " px" },
+        { key: "auraThickness", label: "Ancho del cuerpo", from: 5, to: 60, step: 1, scale: 100, suffix: " %" },
+        { key: "auraSpan", label: "Tramo", from: 20, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraTaper", label: "Desvanecido", from: 0, to: 50, step: 1, scale: 100, suffix: " %" },
+        { key: "auraCornerRadius", label: "Radio de esquina", from: 0, to: 64, step: 1, scale: 1, suffix: " px" },
+        { key: "auraCornerBlend", label: "Mezcla de esquina", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraEffectStrength", label: "Fuerza del efecto", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraColorSpeed", label: "Deriva de color", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraOpacity", label: "Opacidad del campo", from: 20, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraBodyOpacity", label: "Opacidad del cuerpo", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraCrestStrength", label: "Cresta", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraGlow", label: "Brillo", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraGlowSpread", label: "Difusión del brillo", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraAudioRange", label: "Rango de audio", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraDetail", label: "Detalle", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraBassDrive", label: "Impulso de graves", from: 0, to: 150, step: 1, scale: 100, suffix: " %" },
+        { key: "auraTrebleDrive", label: "Impulso de agudos", from: 0, to: 150, step: 1, scale: 100, suffix: " %" },
+        { key: "auraTransient", label: "Golpe transitorio", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraBeatGlow", label: "Brillo de golpe", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraCompression", label: "Compresión", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraSensitivity", label: "Sensibilidad", from: 0, to: 200, step: 1, scale: 100, suffix: " %" },
+        { key: "auraMotionSpeed", label: "Velocidad de movimiento", from: 0, to: 300, step: 1, scale: 100, suffix: " %" },
+        { key: "auraIdleMotion", label: "Deriva en reposo", from: 0, to: 100, step: 1, scale: 100, suffix: " %" },
+        { key: "auraAttack", label: "Ataque", from: 20, to: 300, step: 1, scale: 100, suffix: " %" },
+        { key: "auraRelease", label: "Caída", from: 20, to: 300, step: 1, scale: 100, suffix: " %" },
+        { key: "auraAccent", label: "Acento del perfil", from: 0, to: 100, step: 1, scale: 100, suffix: " %" }
     ]
 
-    readonly property var barPositionRows: [
-        {
-            key: "top",
-            label: "Arriba",
-            note: "Nace del borde superior; la curva cóncava queda arriba."
-        },
-        {
-            key: "bottom",
-            label: "Abajo",
-            note: "Espejada: nace del borde inferior, con la sombra hacia arriba."
-        },
-        {
-            key: "left",
-            label: "Izquierda",
-            note: "Vertical: todo el alto del monitor y el mismo grosor que la horizontal."
-        },
-        {
-            key: "right",
-            label: "Derecha",
-            note: "Vertical espejada: nace del borde derecho."
-        }
+    readonly property var vizAuraEdgeRows: [
+        { key: "top", label: "Arriba" },
+        { key: "right", label: "Derecha" },
+        { key: "bottom", label: "Abajo" },
+        { key: "left", label: "Izquierda" }
     ]
 
-    readonly property var dockPositionRows: [
-        {
-            key: "top",
-            label: "Arriba",
-            note: "Espejado: se oculta hacia arriba y el borde caliente es el superior.",
-            // En Modo Marea el borde superior es de la barra.
-            disabled: ShellLayout.mareaActive
-        },
-        {
-            key: "bottom",
-            label: "Abajo",
-            note: "Se oculta y sube al acercar el ratón al borde inferior."
-        },
-        {
-            key: "left",
-            label: "Izquierda",
-            note: "Columna vertical: se oculta hacia la izquierda."
-        },
-        {
-            key: "right",
-            label: "Derecha",
-            note: "Columna vertical: se oculta hacia la derecha."
-        }
-    ]
-
-    readonly property var dockModeRows: [
-        {
-            key: "dynamic",
-            label: "Dinámico",
-            note: "Se oculta y sube al acercar el ratón al borde."
-        },
-        {
-            key: "anchored",
-            label: "Anclado",
-            note: "Siempre visible y reserva su franja en pantalla."
-        }
-    ]
-
-    readonly property var barModeRows: [
-        {
-            key: "dynamic",
-            label: "Dinámica",
-            note: "Se oculta y sale al acercar el ratón al borde.",
-            // En Modo Marea la barra va siempre anclada arriba.
-            disabled: ShellLayout.mareaActive
-        },
-        {
-            key: "anchored",
-            label: "Anclada",
-            note: "Siempre visible y reserva su franja en pantalla."
-        }
-    ]
-
-    readonly property bool dockAnchored: dockConfig.dockPinned === true
+    // Estado derivado del estilo activo: filas que no aplican se ocultan,
+    // igual que en VisualizerOptions de Ryoku.
+    readonly property var viz: root.musicSettings
+    readonly property string vizStyle: root.viz ? root.viz.desktopVisualizerStyle : "bars"
+    readonly property bool vizAura: Viz.isAura(root.vizStyle)
+    readonly property bool vizShapeSet: Viz.shapeApplies(root.vizStyle)
+    readonly property bool vizGrowSet: Viz.growApplies(root.vizStyle)
+    readonly property bool vizPolarSet: Viz.polarApplies(root.vizStyle)
+    readonly property bool vizBloomSet: Viz.bloomApplies(root.vizStyle)
+    readonly property bool vizSegSet: Viz.segmentsApply(root.vizStyle)
+    readonly property bool vizReflSet: root.viz
+        ? Viz.reflectionApplies(root.vizStyle, root.viz.vizGrow) : false
+    readonly property var vizThemePrimary: ({
+        r: Theme.m3Primary.r, g: Theme.m3Primary.g, b: Theme.m3Primary.b, a: 1
+    })
 
     readonly property var scaleRows: [
         {
@@ -298,49 +187,17 @@ Flickable {
         return "1";
     }
 
+    // Chips táctiles de los umbrales de batería. BatterySettings valida
+    // igualmente los rangos al recibir el clic; los chips imposibles
+    // (crítica >= baja o baja <= crítica) se pintan apagados.
+    readonly property var batteryWarningChoices: [15, 20, 25, 30]
+    readonly property var batteryCriticalChoices: [5, 10, 15]
+
     // La escala es una variable de entorno del servicio, no un ajuste de QML:
     // el drop-in de systemd lee este fichero al arrancar. Se escribe atómico
     // para no dejar texto a medias si la shell se reinicia en ese momento.
     // El drop-in se reescribe aquí también porque quien actualice con un
     // simple git pull no habrá pasado por install.sh.
-    readonly property string scalePatch: [
-        "import os, sys",
-        "path = sys.argv[1]",
-        "wanted = sys.argv[2]",
-        "dropin = sys.argv[3]",
-        "os.makedirs(os.path.dirname(path), exist_ok=True)",
-        "tmp = path + '.tmp'",
-        "with open(tmp, 'w', encoding='utf-8') as handle:",
-        "    handle.write('QT_SCALE_FACTOR=' + wanted + '\\n')",
-        "os.replace(tmp, path)",
-        "os.makedirs(os.path.dirname(dropin), exist_ok=True)",
-        "with open(dropin, 'w', encoding='utf-8') as handle:",
-        "    handle.write('[Service]\\nEnvironmentFile=-%h/.config/caparazon/scale.env\\n')"
-    ].join("\n")
-
-    // Parche mínimo de dock.json: python3 toca sólo "dockPinned" y conserva
-    // la lista de apps ancladas que administra el dock. Escritura atómica
-    // (a .tmp y renombrando) para que el watcher del dock nunca lea a medias.
-    readonly property string dockModePatch: [
-        "import json, os, sys",
-        "path = sys.argv[1]",
-        "wanted = sys.argv[2] == '1'",
-        "os.makedirs(os.path.dirname(path), exist_ok=True)",
-        "data = {}",
-        "try:",
-        "    with open(path, encoding='utf-8') as handle:",
-        "        loaded = json.load(handle)",
-        "    if isinstance(loaded, dict):",
-        "        data = loaded",
-        "except (OSError, ValueError):",
-        "    data = {}",
-        "data['dockPinned'] = wanted",
-        "tmp = path + '.tmp'",
-        "with open(tmp, 'w', encoding='utf-8') as handle:",
-        "    json.dump(data, handle)",
-        "os.replace(tmp, path)"
-    ].join("\n")
-
     function noteFor(rows, key) {
         for (let i = 0; i < rows.length; i++) {
             if (rows[i].key === key)
@@ -357,52 +214,95 @@ Flickable {
         return "";
     }
 
-    function setDockAnchored(anchored) {
-        if (root.dockAnchored === anchored)
+    function vizOptionRows(keys, labels) {
+        const out = [];
+        for (let i = 0; i < keys.length; i++)
+            out.push({ key: String(keys[i]), label: labels[i] || String(keys[i]) });
+        return out;
+    }
+
+    // Valor numérico actual de una perilla del bloque Campo.
+    function vizValueOf(key) {
+        if (!root.musicSettings)
+            return 0;
+        switch (key) {
+        case "auraDepth": return root.musicSettings.vizAuraDepth;
+        case "auraThickness": return root.musicSettings.vizAuraThickness;
+        case "auraSpan": return root.musicSettings.vizAuraSpan;
+        case "auraTaper": return root.musicSettings.vizAuraTaper;
+        case "auraCornerRadius": return root.musicSettings.vizAuraCornerRadius;
+        case "auraCornerBlend": return root.musicSettings.vizAuraCornerBlend;
+        case "auraEffectStrength": return root.musicSettings.vizAuraEffectStrength;
+        case "auraColorSpeed": return root.musicSettings.vizAuraColorSpeed;
+        case "auraOpacity": return root.musicSettings.vizAuraOpacity;
+        case "auraBodyOpacity": return root.musicSettings.vizAuraBodyOpacity;
+        case "auraCrestStrength": return root.musicSettings.vizAuraCrestStrength;
+        case "auraGlow": return root.musicSettings.vizAuraGlow;
+        case "auraGlowSpread": return root.musicSettings.vizAuraGlowSpread;
+        case "auraAudioRange": return root.musicSettings.vizAuraAudioRange;
+        case "auraDetail": return root.musicSettings.vizAuraDetail;
+        case "auraBassDrive": return root.musicSettings.vizAuraBassDrive;
+        case "auraTrebleDrive": return root.musicSettings.vizAuraTrebleDrive;
+        case "auraTransient": return root.musicSettings.vizAuraTransient;
+        case "auraBeatGlow": return root.musicSettings.vizAuraBeatGlow;
+        case "auraCompression": return root.musicSettings.vizAuraCompression;
+        case "auraSensitivity": return root.musicSettings.vizAuraSensitivity;
+        case "auraMotionSpeed": return root.musicSettings.vizAuraMotionSpeed;
+        case "auraIdleMotion": return root.musicSettings.vizAuraIdleMotion;
+        case "auraAttack": return root.musicSettings.vizAuraAttack;
+        case "auraRelease": return root.musicSettings.vizAuraRelease;
+        case "auraAccent": return root.musicSettings.vizAuraAccent;
+        }
+        return 0;
+    }
+
+    // Valor de texto actual de un desplegable del bloque Campo.
+    function vizStringOf(key) {
+        if (!root.musicSettings)
+            return "";
+        switch (key) {
+        case "auraShape": return root.musicSettings.vizAuraShape;
+        case "auraMaterial": return root.musicSettings.vizAuraMaterial;
+        case "auraEffect": return root.musicSettings.vizAuraEffect;
+        case "auraColorMode": return root.musicSettings.vizAuraColorMode;
+        case "auraJoin": return root.musicSettings.vizAuraJoin;
+        case "auraFlow": return root.musicSettings.vizAuraFlow;
+        case "auraProfile": return root.musicSettings.vizAuraProfile;
+        }
+        return "";
+    }
+
+    // Al activar el degradado ambos extremos tienen que existir: fija el
+    // color base y su gemelo más claro si faltaban, sin hex fijos en QML.
+    function ensureVizStops() {
+        if (!root.musicSettings)
             return;
-        dockModeWriter.command = [
-            "python3", "-c", root.dockModePatch,
-            ThemeStyle.configDir + "/dock.json",
-            anchored ? "1" : "0"
-        ];
-        dockModeWriter.running = true;
+        if (!root.musicSettings.vizHasColor) {
+            root.musicSettings.setVizColor(
+                VizColor.hexOf(root.vizThemePrimary));
+        }
+        if (!root.musicSettings.vizHasColor2) {
+            root.musicSettings.setVizColor2(
+                VizColor.hexOf(VizColor.lighter(root.vizThemePrimary, 1.5)));
+        }
     }
 
     function setScale(key) {
         if (root.scaleValue === key)
             return;
+        root.scaleError = "";
         scaleWriter.command = [
-            "python3", "-c", root.scalePatch,
+            "caparazon-state", "scale",
             ThemeStyle.configDir + "/scale.env",
-            key,
             ThemeStyle.configDir + "/../systemd/user/"
-                + "caparazon-shell.service.d/scale.conf"
+                + "caparazon-shell.service.d/scale.conf",
+            key
         ];
         scaleWriter.running = true;
     }
 
-    // El interruptor de sonidos vive en sound.json: se parchea con python3
-    // igual que dock.json, por si el archivo gana claves más adelante.
-    readonly property string soundPrefsPatch: [
-        "import json, os, sys",
-        "path = sys.argv[1]",
-        "wanted = sys.argv[2] == '1'",
-        "os.makedirs(os.path.dirname(path), exist_ok=True)",
-        "data = {}",
-        "try:",
-        "    with open(path, encoding='utf-8') as handle:",
-        "        loaded = json.load(handle)",
-        "    if isinstance(loaded, dict):",
-        "        data = loaded",
-        "except (OSError, ValueError):",
-        "    data = {}",
-        "data['enabled'] = wanted",
-        "tmp = path + '.tmp'",
-        "with open(tmp, 'w', encoding='utf-8') as handle:",
-        "    json.dump(data, handle)",
-        "os.replace(tmp, path)"
-    ].join("\n")
-
+    // El interruptor de sonidos vive en sound.json: se actualiza con
+    // caparazon-state conservando el resto de claves del archivo.
     readonly property bool soundsEnabled: soundPrefsPanel.enabled
 
     // El tema de sonido lo aplica Plasma en kdeglobals ([Sounds] Theme);
@@ -413,9 +313,9 @@ Flickable {
         if (root.soundsEnabled === enabled)
             return;
         soundPrefsWriter.command = [
-            "python3", "-c", root.soundPrefsPatch,
+            "caparazon-state", "set",
             ThemeStyle.configDir + "/sound.json",
-            enabled ? "1" : "0"
+            "enabled", enabled ? "true" : "false"
         ];
         soundPrefsWriter.running = true;
     }
@@ -465,44 +365,15 @@ Flickable {
         root.width - root.columnGap - root.rightColumnWidth)
     readonly property real rightColumnX: root.leftColumnWidth + root.columnGap
 
-    // Las alturas se derivan del espacio visible del submenú. Así el tablero
-    // completo entra en la tarjeta y no necesita un scroll vertical propio.
-    readonly property real appearanceHeight: Math.max(188, root.height * 0.42)
-    readonly property real layoutHeight: Math.max(190,
-        root.height - root.appearanceHeight - root.dashboardGap)
-    readonly property real scaleHeight: Math.max(138, root.height * 0.33)
-    // Música cede un poco de alto y Shell pide más: acoge el interruptor de
-    // sonidos de eventos.
-    readonly property real musicHeight: Math.max(134, root.height * 0.32)
-    readonly property real shellHeight: Math.max(148,
-        root.height - root.scaleHeight - root.musicHeight - 2 * root.dashboardGap)
-
-    // Qué elemento se está configurando en la tarjeta Barra y dock: "bar" o
-    // "dock". El selector del encabezado alterna entre ambos.
-    property string configuring: "bar"
-
-    // Selector Auto / Manual que va en el encabezado de la tarjeta Apariencia.
+    // Interruptor de avisos de batería en el encabezado de su tarjeta.
     Component {
-        id: modeSegmented
+        id: batteryToggle
 
-        SegmentedChoice {
-            options: root.modeRows
-            value: ThemeStyle.autoStyle ? "auto" : "manual"
-            onPicked: (key) => ThemeStyle.setAutoStyle(key === "auto")
-        }
-    }
-
-    // Selector Barra / Dock que va en el encabezado de la tarjeta homónima.
-    Component {
-        id: targetSegmented
-
-        SegmentedChoice {
-            options: [
-                { key: "bar", label: "Barra" },
-                { key: "dock", label: "Dock" }
-            ]
-            value: root.configuring
-            onPicked: (key) => root.configuring = key
+        CompactToggle {
+            height: 44
+            label: "Avisos"
+            value: BatterySettings.enabled
+            onToggled: BatterySettings.setEnabled(!BatterySettings.enabled)
         }
     }
 
@@ -510,214 +381,375 @@ Flickable {
         id: body
 
         width: root.width
-        height: root.height
+        height: implicitHeight
         spacing: 0
 
+        // Apariencia unificada: estilo visual, paleta y perfiles (escenas)
+        // comparten una sola tarjeta con tres pestañas claras.
         Item {
-            id: dashboard
+            id: appearanceSection
 
             width: root.width
-            height: root.height
-            implicitHeight: root.height
+            height: appearanceCard.height + root.dashboardGap
+            implicitHeight: height
 
-            // La escala se declara primero en el código para conservar el
-            // orden de lectura del panel: primero los ajustes que cambian la
-            // medida y después la apariencia.
-            ConfigCard {
-                id: scaleCard
-
-                x: root.rightColumnX
-                y: 0
-                width: root.rightColumnWidth
-                height: root.scaleHeight
-                title: "Escala"
-                subtitle: root.labelFor(root.scaleRows, root.scaleValue)
-                iconKind: "scale"
-
-                // Botones discretos en lugar de deslizador: la shell sólo
-                // admite pasos conocidos. La cuadrícula reparte el ancho de
-                // la tarjeta, así los chips nunca se salen de ella.
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 4
-                    columnSpacing: 6
-                    rowSpacing: 6
-
-                    Repeater {
-                        model: root.scaleRows
-
-                        delegate: Rectangle {
-                            id: scaleChip
-
-                            required property var modelData
-
-                            readonly property bool current:
-                                root.scaleValue === scaleChip.modelData.key
-
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 28
-                            radius: 12
-                            color: scaleChip.current
-                                ? Theme.m3Primary
-                                : Theme.chipHover
-
-                            Behavior on color {
-                                ColorAnimation { duration: Theme.durFast }
-                            }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: scaleChip.modelData.label
-                                color: scaleChip.current
-                                    ? Theme.m3OnPrimary
-                                    : Theme.text
-                                font.family: Theme.fontUI
-                                font.pixelSize: 11
-                                font.weight: scaleChip.current
-                                    ? Font.DemiBold
-                                    : Font.Normal
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.setScale(scaleChip.modelData.key)
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "Se aplica al reiniciar la shell."
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideRight
-                }
-            }
-
-            ConfigCard {
+            AppearancePanel {
                 id: appearanceCard
 
                 x: 0
                 y: 0
+                width: root.width
+                height: implicitHeight
+            }
+        }
+
+        // Tablero: izquierda con Barra y dock, Música y Batería; derecha con
+        // Escala y Shell. Cada tarjeta mide su contenido y el Flickable único
+        // del panel hace el resto sin recortar nada.
+        Item {
+            id: dashboard
+
+            width: root.width
+            height: Math.max(leftColumn.implicitHeight,
+                rightColumn.implicitHeight) + root.dashboardGap
+            implicitHeight: height
+
+            Column {
+                id: leftColumn
+
                 width: root.leftColumnWidth
-                height: root.appearanceHeight
-                title: "Apariencia"
-                subtitle: root.labelFor(root.styleRows, ThemeStyle.style)
-                    + " · " + (ThemeStyle.autoStyle ? "Automático" : "Manual")
-                iconKind: "palette"
-                headerAction: modeSegmented
+                spacing: root.dashboardGap
 
-                GridLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    columns: 5
-                    columnSpacing: 6
+                ConfigCard {
+                    id: layoutCard
+                    width: parent.width
+                    height: implicitHeight
+                    title: "Barra y dock"
+                    subtitle: "Módulos, posición, ancho y apps del dock"
+                    iconKind: "layout"
 
-                    Repeater {
-                        model: root.styleRows
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
 
-                        delegate: Rectangle {
-                            id: row
-
-                            required property var modelData
-
-                            readonly property bool current:
-                                ThemeStyle.style === row.modelData.key
-                            readonly property bool available:
-                                root.availablePalettes.indexOf(row.modelData.key) !== -1
-
+                        Text {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: 14
-                            color: Theme.chip
-                            border.width: row.current ? 2 : 1
-                            border.color: row.current
-                                ? Theme.m3Primary
-                                : Theme.m3OutlineVariant
-                            opacity: row.available ? 1 : 0.5
+                            text: "Todas las opciones de la barra y del dock están reunidas en un único panel: modo, posición, monitores, ancho, módulos, tamaño del dock y apps ancladas."
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                            elide: Text.ElideRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
 
-                            Behavior on color {
-                                ColorAnimation { duration: Theme.durFast }
+                        StyledSurface {
+                            id: openBarDockButton
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 38
+                            radius: 12
+                            variant: openBarDockHover.hovered
+                                ? "primaryFocus" : "primary"
+                            showBorder: false
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "Abrir Barra y dock"
+                                color: Theme.surfaceItemColor("primary")
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
                             }
 
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                spacing: 7
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    radius: 10
-                                    border.width: 1
-                                    border.color: Theme.m3OutlineVariant
-                                    gradient: Gradient {
-                                        orientation: Gradient.Horizontal
-                                        GradientStop {
-                                            position: 0.0
-                                            color: root.previewFor(row.modelData.key)
-                                                .surfaceContainer
-                                        }
-                                        GradientStop {
-                                            position: 1.0
-                                            color: root.previewFor(row.modelData.key)
-                                                .surfaceContainerHigh
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        anchors {
-                                            top: parent.top
-                                            left: parent.left
-                                            margins: 7
-                                        }
-                                        width: parent.width * 0.6
-                                        height: 7
-                                        radius: 3.5
-                                        color: root.previewFor(row.modelData.key)
-                                            .surfaceContainerHigh
-                                    }
-
-                                    Rectangle {
-                                        anchors {
-                                            bottom: parent.bottom
-                                            left: parent.left
-                                            margins: 7
-                                        }
-                                        width: parent.width * 0.34
-                                        height: 8
-                                        radius: 4
-                                        color: root.previewFor(row.modelData.key)
-                                            .primary
-                                    }
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: row.modelData.label
-                                    color: Theme.text
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 10
-                                    font.weight: row.current ? Font.DemiBold : Font.Normal
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    wrapMode: Text.WordWrap
-                                    elide: Text.ElideRight
-                                }
+                            HoverHandler {
+                                id: openBarDockHover
+                                cursorShape: Qt.PointingHandCursor
                             }
 
                             MouseArea {
                                 anchors.fill: parent
-                                enabled: row.available
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    ThemeStyle.setAutoStyle(false);
-                                    ThemeStyle.setStyle(row.modelData.key);
+                                onClicked: root.openBarDockRequested()
+                            }
+                        }
+                    }
+                }
+
+                ConfigCard {
+                    id: musicCard
+                    width: parent.width
+                    // La tarjeta crece con su contenido: el único
+                    // Flickable del panel hace el resto sin
+                    // recortar ningún ajuste.
+                    height: implicitHeight
+                    title: "Música"
+                    subtitle: "Vinilo o cassette en modo compacto"
+                    iconKind: "music"
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        // Vinilo / Cassette: una sola línea compacta (icono
+                        // inline + texto), con la misma etiqueta a la izquierda.
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 30
+                            spacing: 6
+
+                            Text {
+                                Layout.preferredWidth: 72
+                                Layout.fillHeight: true
+                                verticalAlignment: Text.AlignVCenter
+                                text: "Compacto"
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 9
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            Repeater {
+                                model: root.visualizerRows
+
+                                delegate: StyledSurface {
+                                    id: musicOption
+
+                                    required property var modelData
+
+                                    readonly property bool current:
+                                        root.currentVisualizer === musicOption.modelData.key
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 28
+                                    radius: 13
+                                    variant: musicOption.current
+                                        ? "primary" : "chip"
+                                    showBorder: false
+
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: 5
+
+                                        ConfigIcon {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 13
+                                            height: 13
+                                            kind: musicOption.modelData.key === "retro"
+                                                ? "cassette"
+                                                : "vinyl"
+                                            color: musicOption.current
+                                                ? Theme.surfaceItemColor("primary")
+                                                : Theme.iconTint
+                                        }
+
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: musicOption.modelData.label
+                                            color: musicOption.current
+                                                ? Theme.surfaceItemColor("primary")
+                                                : Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 10
+                                            font.weight: musicOption.current
+                                                ? Font.DemiBold
+                                                : Font.Normal
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (root.musicSettings)
+                                                root.musicSettings.setVisualizer(musicOption.modelData.key);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.noteFor(root.visualizerRows, root.currentVisualizer)
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            wrapMode: Text.WordWrap
+                            elide: Text.ElideRight
+                            maximumLineCount: 2
+                        }
+                    }
+                }
+
+                ConfigCard {
+                    id: batteryCard
+                    width: parent.width
+                    height: implicitHeight
+                    title: "Batería"
+                    subtitle: BatterySettings.enabled
+                        ? "Baja " + BatterySettings.warningThreshold
+                            + " % · Crítica "
+                            + BatterySettings.criticalThreshold + " %"
+                        : "Avisos desactivados"
+                    glyph: "電"
+                    headerAction: batteryToggle
+                    headerActionWidth: 96
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 12
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: 4
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Batería baja · "
+                                    + BatterySettings.warningThreshold + " %"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                Repeater {
+                                    model: root.batteryWarningChoices
+
+                                    delegate: StyledSurface {
+                                        id: warningChip
+
+                                        required property int modelData
+
+                                        readonly property bool current:
+                                            BatterySettings.warningThreshold
+                                                === warningChip.modelData
+                                        readonly property bool available:
+                                            warningChip.modelData
+                                                > BatterySettings.criticalThreshold
+
+                                        Layout.fillWidth: true
+                                        Layout.minimumHeight: 36
+                                        Layout.preferredHeight: 36
+                                        height: 36
+                                        radius: 12
+                                        variant: warningChip.current
+                                            ? "primary" : "chip"
+                                        showBorder: false
+                                        opacity: warningChip.available ? 1 : 0.45
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            width: parent.width - 4
+                                            horizontalAlignment: Text.AlignHCenter
+                                            text: warningChip.modelData + " %"
+                                            color: warningChip.current
+                                                ? Theme.surfaceItemColor("primary")
+                                                : Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 11
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: warningChip.available
+                                            cursorShape: warningChip.available
+                                                ? Qt.PointingHandCursor
+                                                : Qt.ArrowCursor
+                                            onClicked: {
+                                                BatterySettings.setWarningThreshold(
+                                                    warningChip.modelData);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: 4
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Batería crítica · "
+                                    + BatterySettings.criticalThreshold + " %"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                Repeater {
+                                    model: root.batteryCriticalChoices
+
+                                    delegate: StyledSurface {
+                                        id: criticalChip
+
+                                        required property int modelData
+
+                                        readonly property bool current:
+                                            BatterySettings.criticalThreshold
+                                                === criticalChip.modelData
+                                        readonly property bool available:
+                                            criticalChip.modelData
+                                                < BatterySettings.warningThreshold
+
+                                        Layout.fillWidth: true
+                                        Layout.minimumHeight: 36
+                                        Layout.preferredHeight: 36
+                                        height: 36
+                                        radius: 12
+                                        variant: criticalChip.current
+                                            ? "primary" : "chip"
+                                        showBorder: false
+                                        opacity: criticalChip.available ? 1 : 0.45
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            width: parent.width - 4
+                                            horizontalAlignment: Text.AlignHCenter
+                                            text: criticalChip.modelData + " %"
+                                            color: criticalChip.current
+                                                ? Theme.surfaceItemColor("primary")
+                                                : Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 11
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: criticalChip.available
+                                            cursorShape: criticalChip.available
+                                                ? Qt.PointingHandCursor
+                                                : Qt.ArrowCursor
+                                            onClicked: {
+                                                BatterySettings.setCriticalThreshold(
+                                                    criticalChip.modelData);
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -725,82 +757,975 @@ Flickable {
                 }
             }
 
-            ConfigCard {
-                id: musicCard
+            Column {
+                id: rightColumn
 
                 x: root.rightColumnX
-                y: root.scaleHeight + root.dashboardGap
                 width: root.rightColumnWidth
-                height: root.musicHeight
-                title: "Música"
-                iconKind: "music"
+                spacing: root.dashboardGap
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 6
+                ConfigCard {
+                    id: scaleCard
+                    width: parent.width
+                    height: implicitHeight
+                    title: "Escala"
+                    subtitle: root.labelFor(root.scaleRows, root.scaleValue)
+                    iconKind: "scale"
 
-                    // Vinilo / Cassette: una sola fila con los dos botones,
-                    // sin etiqueta extra. El visualizador de fondo y el
-                    // estilo del Modo Marea viven en Diseño.
-                    RowLayout {
+                    // Botones discretos en lugar de deslizador: la shell sólo
+                    // admite pasos conocidos. La cuadrícula reparte el ancho de
+                    // la tarjeta, así los chips nunca se salen de ella.
+                    GridLayout {
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumHeight: 26
-                        spacing: 6
+                        columns: 4
+                        columnSpacing: 6
+                        rowSpacing: 6
 
                         Repeater {
-                            model: root.visualizerRows
+                            model: root.scaleRows
 
-                            delegate: Rectangle {
-                                id: musicOption
+                            delegate: StyledSurface {
+                                id: scaleChip
 
                                 required property var modelData
 
                                 readonly property bool current:
-                                    root.currentVisualizer === musicOption.modelData.key
+                                    root.scaleValue === scaleChip.modelData.key
 
                                 Layout.fillWidth: true
-                                Layout.fillHeight: true
+                                Layout.preferredHeight: 28
+                                radius: 12
+                                variant: scaleChip.current
+                                    ? "primary" : "chip"
+                                showBorder: false
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: scaleChip.modelData.label
+                                    color: scaleChip.current
+                                        ? Theme.surfaceItemColor("primary")
+                                        : Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 11
+                                    font.weight: scaleChip.current
+                                        ? Font.DemiBold
+                                        : Font.Normal
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.setScale(scaleChip.modelData.key)
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.scaleError.length > 0
+                            ? root.scaleError
+                            : "Se aplica al reiniciar la shell."
+                        color: root.scaleError.length > 0
+                            ? Theme.m3Error
+                            : Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                    }
+                }
+
+                ConfigCard {
+                    id: shellCard
+                    width: parent.width
+                    height: implicitHeight
+                    title: "Shell"
+                    subtitle: "Actualización de la shell"
+                    glyph: "猫"
+
+                    readonly property bool upToDate:
+                        UpdateStatus.loaded && UpdateStatus.repo !== ""
+                        && UpdateStatus.state === "uptodate"
+                    readonly property bool hasProblem:
+                        UpdateStatus.dirty || UpdateStatus.state === "error"
+                    readonly property bool canCheck: UpdateStatus.loaded
+                        && UpdateStatus.repo !== ""
+                        && !UpdateStatus.dirty
+                        && UpdateStatus.state !== "updating"
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            // Indicador de estado: al día, problema o revisando.
+                            Rectangle {
+                                Layout.preferredWidth: 26
+                                Layout.preferredHeight: 26
+                                width: 26
+                                height: 26
                                 radius: 13
-                                // chipHover como los extras de niri configs: la
-                                // tarjeta ya es chip, un chip igual no se ve.
-                                color: musicOption.current
+                                color: shellCard.upToDate
                                     ? Theme.m3Primary
-                                    : Theme.chipHover
+                                    : shellCard.hasProblem
+                                        ? Theme.m3ErrorContainer
+                                        : Theme.chipHover
 
                                 Behavior on color {
                                     ColorAnimation { duration: Theme.durFast }
                                 }
 
-                                Row {
+                                Text {
                                     anchors.centerIn: parent
-                                    spacing: 5
+                                    text: shellCard.upToDate
+                                        ? "✓"
+                                        : shellCard.hasProblem
+                                            ? "!"
+                                            : "…"
+                                    color: shellCard.upToDate
+                                        ? Theme.m3OnPrimary
+                                        : shellCard.hasProblem
+                                            ? Theme.m3OnErrorContainer
+                                            : Theme.textDim
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 13
+                                    font.weight: Font.DemiBold
+                                }
+                            }
 
-                                    ConfigIcon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 13
-                                        height: 13
-                                        kind: musicOption.modelData.key === "retro"
-                                            ? "cassette"
-                                            : "vinyl"
-                                        color: musicOption.current
-                                            ? Theme.m3OnPrimary
-                                            : Theme.text
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.updateStatusText()
+                                color: UpdateStatus.state === "error"
+                                    ? Theme.m3Error
+                                    : Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                                elide: Text.ElideRight
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        // A ancho completo: en la columna estrecha el texto
+                        // largo («Actualizar ahora») no deja sitio al estado.
+                        StyledSurface {
+                            id: updateButton
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 32
+                            height: 32
+                            radius: 11
+                            variant: UpdateStatus.pending && !UpdateStatus.dirty
+                                ? "primary" : "chip"
+                            showBorder: false
+                            opacity: shellCard.canCheck ? 1 : 0.6
+
+                            Text {
+                                id: updateLabel
+
+                                anchors.centerIn: parent
+                                width: Math.max(0, parent.width - 16)
+                                horizontalAlignment: Text.AlignHCenter
+                                text: UpdateStatus.pending && !UpdateStatus.dirty
+                                    ? "Actualizar ahora"
+                                    : UpdateStatus.state === "updating"
+                                        ? "Actualizando…"
+                                        : UpdateStatus.state === "checking"
+                                            ? "Buscando…"
+                                            : "Buscar"
+                                color: UpdateStatus.pending && !UpdateStatus.dirty
+                                    ? Theme.surfaceItemColor("primary")
+                                    : Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: shellCard.canCheck
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (UpdateStatus.pending && !UpdateStatus.dirty)
+                                        UpdateStatus.startUpdate();
+                                    else
+                                        UpdateStatus.refresh();
+                                }
+                            }
+                        }
+
+                        // Sonidos de la shell: el interruptor vive junto a la
+                        // tarjeta de actualización; la nota enseña el tema activo.
+                        SettingSwitch {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Sonidos de eventos"
+                            note: "Tema: " + root.soundTheme
+                            value: root.soundsEnabled
+                            onToggled: root.setSoundsEnabled(!root.soundsEnabled)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Visualizador de audio de fondo: tarjeta propia a ancho completo
+        // para que todos los estilos y perillas quepan y se lean sin recortes.
+        ConfigCard {
+            id: visualizerCard
+
+            width: parent.width
+            height: implicitHeight
+            title: "Visualizador de audio"
+            subtitle: "16 estilos, colocación por pantalla, color, forma y campo aura"
+            iconKind: "multimedia"
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                // Visualizador de fondo: interruptor maestro y los
+                // 16 estilos y ajustes del port de Ryoku.
+                Text {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 2
+                    text: "Estilo y ajustes"
+                    color: Theme.text
+                    font.family: Theme.fontUI
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+
+                SettingSwitch {
+                    Layout.fillWidth: true
+                    compact: true
+                    label: "Visualizador de fondo"
+                    note: root.musicSettings && root.musicSettings.desktopVisualizer
+                        ? "Activo · " + Viz.labelOf(root.vizStyle)
+                        : "Apagado"
+                    value: root.musicSettings
+                        ? root.musicSettings.desktopVisualizer : false
+                    onToggled: {
+                        if (root.musicSettings) {
+                            root.musicSettings.setDesktopVisualizer(
+                                !root.musicSettings.desktopVisualizer);
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    id: vizControls
+
+                    Layout.fillWidth: true
+                    spacing: 4
+                    visible: root.musicSettings
+                        && root.musicSettings.desktopVisualizer
+
+                    // ── Estilo ───────────────────────────
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 2
+                        text: "Estilo"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+
+                    GridLayout {
+                        id: vizStyleGrid
+                        Layout.fillWidth: true
+                        columns: 4
+                        columnSpacing: 4
+                        rowSpacing: 4
+
+                        Repeater {
+                            model: root.desktopVisualizerRows
+
+                            delegate: StyledSurface {
+                                id: vizStyleChip
+
+                                required property var modelData
+
+                                readonly property bool current:
+                                    root.viz
+                                    && root.viz.desktopVisualizerStyle
+                                        === vizStyleChip.modelData.key
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 26
+                                radius: 9
+                                variant: vizStyleChip.current
+                                    ? "primary" : "internalbg"
+                                showBorder: false
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    width: parent.width - 4
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: vizStyleChip.modelData.label
+                                    color: vizStyleChip.current
+                                        ? Theme.surfaceItemColor("primary")
+                                        : Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.musicSettings) {
+                                            root.musicSettings.setDesktopVisualizerStyle(
+                                                vizStyleChip.modelData.key);
+                                        }
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: Viz.noteOf(root.vizStyle)
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.vizStyle === "frame"
+                        text: "El marco ocupa todo el borde de la pantalla; la caja y la colocación no aplican."
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
+
+                    // ── Colocación ───────────────────────
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+                        spacing: 4
+                        visible: !root.vizAura && root.vizStyle !== "frame"
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Colocación"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "La caja se normaliza en cada pantalla: se acomoda al tamaño y resolución de cada monitor."
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 9
+                            wrapMode: Text.WordWrap
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Ancho"
+                            labelWidth: 70
+                            from: 4
+                            to: 100
+                            step: 1
+                            suffix: " %"
+                            value: root.viz ? root.viz.vizW * 100 : 100
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.sizeVizBox(v / 100, root.musicSettings.vizH);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.sizeVizBox(v / 100, root.musicSettings.vizH);
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Alto"
+                            labelWidth: 70
+                            from: 3
+                            to: 100
+                            step: 1
+                            suffix: " %"
+                            value: root.viz ? root.viz.vizH * 100 : 42
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.sizeVizBox(root.musicSettings.vizW, v / 100);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.sizeVizBox(root.musicSettings.vizW, v / 100);
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Centro X"
+                            labelWidth: 70
+                            from: 0
+                            to: 100
+                            step: 1
+                            suffix: " %"
+                            value: root.viz ? (root.viz.vizX + root.viz.vizW / 2) * 100 : 50
+                            onMoved: (v) => {
+                                if (root.musicSettings) {
+                                    root.musicSettings.moveVizBox(
+                                        v / 100 - root.musicSettings.vizW / 2,
+                                        root.musicSettings.vizY);
+                                }
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings) {
+                                    root.musicSettings.moveVizBox(
+                                        v / 100 - root.musicSettings.vizW / 2,
+                                        root.musicSettings.vizY);
+                                }
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Centro Y"
+                            labelWidth: 70
+                            from: 0
+                            to: 100
+                            step: 1
+                            suffix: " %"
+                            value: root.viz ? (root.viz.vizY + root.viz.vizH / 2) * 100 : 79
+                            onMoved: (v) => {
+                                if (root.musicSettings) {
+                                    root.musicSettings.moveVizBox(
+                                        root.musicSettings.vizX,
+                                        v / 100 - root.musicSettings.vizH / 2);
+                                }
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings) {
+                                    root.musicSettings.moveVizBox(
+                                        root.musicSettings.vizX,
+                                        v / 100 - root.musicSettings.vizH / 2);
+                                }
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Giro"
+                            labelWidth: 70
+                            from: -180
+                            to: 180
+                            step: 1
+                            suffix: "°"
+                            value: root.viz
+                                ? (root.viz.vizAngle > 180
+                                    ? root.viz.vizAngle - 360
+                                    : root.viz.vizAngle)
+                                : 0
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.rotateViz(v);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.rotateViz(v);
+                            }
+                        }
+
+                        GridLayout {
+                            id: vizPlaceGrid
+                            Layout.fillWidth: true
+                            columns: 3
+                            columnSpacing: 4
+                            rowSpacing: 4
+
+                            Repeater {
+                                model: [
+                                    { key: "centre", label: "Centro" },
+                                    { key: "square", label: "Cuadrado" },
+                                    { key: "fullwidth", label: "Ancho completo" },
+                                    { key: "top", label: "Arriba" },
+                                    { key: "middle", label: "Medio" },
+                                    { key: "bottom", label: "Abajo" }
+                                ]
+
+                                delegate: StyledSurface {
+                                    id: vizPlaceChip
+
+                                    required property var modelData
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 26
+                                    radius: 9
+                                    variant: "chip"
+                                    showBorder: false
 
                                     Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: musicOption.modelData.label
-                                        color: musicOption.current
-                                            ? Theme.m3OnPrimary
-                                            : Theme.text
+                                        anchors.centerIn: parent
+                                        width: parent.width - 4
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: vizPlaceChip.modelData.label
+                                        color: Theme.text
                                         font.family: Theme.fontUI
-                                        font.pixelSize: 10
-                                        font.weight: musicOption.current
-                                            ? Font.DemiBold
-                                            : Font.Normal
+                                        font.pixelSize: 9
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
                                     }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (root.musicSettings) {
+                                                root.musicSettings.applyVizPlacePreset(
+                                                    vizPlaceChip.modelData.key);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ── Color ────────────────────────────
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+                        spacing: 4
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Color"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+
+                        SettingSwitch {
+                            Layout.fillWidth: true
+                            compact: true
+                            visible: !root.vizAura
+                            label: "Degradado"
+                            note: root.viz && root.viz.vizHasColor && root.viz.vizHasColor2
+                                ? "De la base al segundo color"
+                                : "Actívalo para fijar dos paradas"
+                            value: root.viz ? root.viz.vizGradient : false
+                            onToggled: {
+                                if (!root.musicSettings)
+                                    return;
+                                if (!root.musicSettings.vizGradient)
+                                    root.ensureVizStops();
+                                root.musicSettings.setVizGradient(
+                                    !root.musicSettings.vizGradient);
+                            }
+                        }
+
+                        VizHexField {
+                            Layout.fillWidth: true
+                            label: "Color base"
+                            value: root.viz ? root.viz.vizColor : ""
+                            showSwatch: true
+                            onCommitted: (value) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizColor(value);
+                            }
+                        }
+
+                        VizHexField {
+                            Layout.fillWidth: true
+                            visible: !root.vizAura
+                                && (root.viz ? root.viz.vizGradient : false)
+                            label: "Segundo color"
+                            value: root.viz ? root.viz.vizColor2 : ""
+                            showSwatch: true
+                            onCommitted: (value) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizColor2(value);
+                            }
+                        }
+
+                        VizHexField {
+                            Layout.fillWidth: true
+                            visible: root.vizAura
+                            label: "Campo 2"
+                            value: root.viz ? root.viz.vizAuraColor2 : ""
+                            showSwatch: true
+                            onCommitted: (value) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizAuraColor2(value);
+                            }
+                        }
+
+                        VizHexField {
+                            Layout.fillWidth: true
+                            visible: root.vizAura
+                            label: "Campo 3"
+                            value: root.viz ? root.viz.vizAuraColor3 : ""
+                            showSwatch: true
+                            onCommitted: (value) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizAuraColor3(value);
+                            }
+                        }
+
+                        StyledSurface {
+                            id: vizAutoColor
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            visible: root.viz && (root.viz.vizHasColor
+                                || (root.vizAura
+                                    && (root.viz.vizHasAura2
+                                        || root.viz.vizHasAura3)))
+                            radius: 9
+                            variant: autoColorHover.hovered
+                                ? "focus" : "chip"
+                            showBorder: false
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "Seguir la paleta del tema"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                            }
+
+                            HoverHandler {
+                                id: autoColorHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (root.musicSettings)
+                                        root.musicSettings.clearVizColor();
+                                }
+                            }
+                        }
+                    }
+
+                    // ── Reproducción ─────────────────────
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+                        spacing: 4
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Reproducción"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+
+                        SettingSwitch {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Onda en silencio"
+                            note: "Deja una onda mínima cuando no suena nada."
+                            value: root.viz ? root.viz.vizIdleWave : true
+                            onToggled: {
+                                if (root.musicSettings) {
+                                    root.musicSettings.setVizSetting("idleWave",
+                                        !root.musicSettings.vizIdleWave);
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Text {
+                                Layout.preferredWidth: 84
+                                text: "Fotogramas"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            SegmentedChoice {
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
+                                compact: true
+                                options: root.vizFpsOptions
+                                value: root.viz ? String(root.viz.vizFps) : "60"
+                                onPicked: (key) => {
+                                    if (root.musicSettings)
+                                        root.musicSettings.setVizSetting("fps", key);
+                                }
+                            }
+                        }
+
+                        SettingSwitch {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Adaptativo"
+                            note: "Baja los fps si la shell se sobrecarga."
+                            value: root.viz ? root.viz.vizAdaptive : true
+                            onToggled: {
+                                if (root.musicSettings) {
+                                    root.musicSettings.setVizSetting("adaptive",
+                                        !root.musicSettings.vizAdaptive);
+                                }
+                            }
+                        }
+                    }
+
+                    // ── Forma ────────────────────────────
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+                        spacing: 4
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Forma"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            visible: !root.vizAura
+                            label: "Bandas"
+                            labelWidth: 96
+                            from: root.vizStyle === "petals" ? 4 : 16
+                            to: 128
+                            step: 1
+                            suffix: ""
+                            value: root.viz ? root.viz.vizBars : 64
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("bars", v);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("bars", v);
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            visible: root.vizShapeSet
+
+                            Text {
+                                Layout.preferredWidth: 96
+                                text: "Esquinas"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            DropdownChoice {
+                                Layout.fillWidth: true
+                                compact: true
+                                options: root.vizShapeOptions
+                                value: root.viz ? root.viz.vizShape : "rounded"
+                                onPicked: (key) => {
+                                    if (root.musicSettings)
+                                        root.musicSettings.setVizSetting("shape", key);
+                                }
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            visible: root.vizSegSet
+                            label: "Segmentos"
+                            labelWidth: 96
+                            from: 3
+                            to: 24
+                            step: 1
+                            suffix: ""
+                            value: root.viz ? root.viz.vizSegments : 10
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("segments", v);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("segments", v);
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            visible: root.viz
+                                ? Viz.thicknessApplies(root.vizStyle)
+                                : root.vizShapeSet
+                            label: "Grosor"
+                            labelWidth: 96
+                            from: 20
+                            to: 100
+                            step: 1
+                            suffix: " %"
+                            value: root.viz ? root.viz.vizThickness * 100 : 58
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("thickness", v / 100);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("thickness", v / 100);
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            visible: root.vizGrowSet
+
+                            Text {
+                                Layout.preferredWidth: 96
+                                text: "Crecimiento"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            DropdownChoice {
+                                Layout.fillWidth: true
+                                compact: true
+                                options: root.vizGrowOptions
+                                value: root.viz ? root.viz.vizGrow : "up"
+                                onPicked: (key) => {
+                                    if (root.musicSettings)
+                                        root.musicSettings.setVizSetting("grow", key);
+                                }
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            visible: root.vizPolarSet
+                            label: "Rotación"
+                            labelWidth: 96
+                            from: -30
+                            to: 30
+                            step: 1
+                            suffix: "°"
+                            value: root.viz ? root.viz.vizSpin : 0
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("spin", v);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("spin", v);
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            visible: root.vizReflSet
+                            label: "Reflejo"
+                            labelWidth: 96
+                            from: 0
+                            to: 30
+                            step: 1
+                            suffix: " %"
+                            value: root.viz ? root.viz.vizReflection * 100 : 10
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("reflection", v / 100);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("reflection", v / 100);
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            visible: root.vizBloomSet
+                            label: "Brillo"
+                            labelWidth: 96
+                            from: 0
+                            to: 100
+                            step: 1
+                            suffix: " %"
+                            value: root.viz ? root.viz.vizBloom * 100 : 60
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("bloom", v / 100);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("bloom", v / 100);
+                            }
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 3
+                            columnSpacing: 4
+                            rowSpacing: 4
+
+                            StyledSurface {
+                                id: vizMirrorChip
+
+                                readonly property bool current:
+                                    root.viz && root.viz.vizMirror
+                                visible: !root.vizAura && root.vizStyle !== "frame"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 26
+                                radius: 9
+                                variant: vizMirrorChip.current
+                                    ? "primary" : "internalbg"
+                                showBorder: false
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Espejo"
+                                    color: vizMirrorChip.current
+                                        ? Theme.surfaceItemColor("primary")
+                                        : Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
                                 }
 
                                 MouseArea {
@@ -808,7 +1733,334 @@ Flickable {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
                                         if (root.musicSettings)
-                                            root.musicSettings.setVisualizer(musicOption.modelData.key);
+                                            root.musicSettings.toggleVizMirror();
+                                    }
+                                }
+                            }
+
+                            StyledSurface {
+                                id: vizPeaksChip
+
+                                readonly property bool current:
+                                    root.viz && root.viz.vizPeaks
+                                visible: root.viz ? Viz.peaksApply(root.vizStyle) : false
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 26
+                                radius: 9
+                                variant: vizPeaksChip.current
+                                    ? "primary" : "internalbg"
+                                showBorder: false
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Picos"
+                                    color: vizPeaksChip.current
+                                        ? Theme.surfaceItemColor("primary")
+                                        : Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.musicSettings)
+                                            root.musicSettings.toggleVizPeaks();
+                                    }
+                                }
+                            }
+
+                            StyledSurface {
+                                id: vizFlipChip
+
+                                visible: root.vizStyle !== "frame"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 26
+                                radius: 9
+                                variant: "internalbg"
+                                showBorder: false
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Voltear"
+                                    color: Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.musicSettings)
+                                            root.musicSettings.flipVisualizer();
+                                    }
+                                }
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Ganancia"
+                            labelWidth: 96
+                            from: 50
+                            to: 200
+                            step: 1
+                            suffix: " %"
+                            value: root.viz ? root.viz.vizGain * 100 : 100
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("gain", v / 100);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("gain", v / 100);
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Suavizado"
+                            labelWidth: 96
+                            from: 0
+                            to: 100
+                            step: 1
+                            suffix: " %"
+                            value: root.viz ? root.viz.vizSmoothing * 100 : 50
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("smoothing", v / 100);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("smoothing", v / 100);
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Inclinación X"
+                            labelWidth: 96
+                            from: -35
+                            to: 35
+                            step: 1
+                            suffix: "°"
+                            value: root.viz ? root.viz.vizTiltX : 0
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("tiltX", v);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("tiltX", v);
+                            }
+                        }
+
+                        SettingSlider {
+                            Layout.fillWidth: true
+                            compact: true
+                            label: "Inclinación Y"
+                            labelWidth: 96
+                            from: -35
+                            to: 35
+                            step: 1
+                            suffix: "°"
+                            value: root.viz ? root.viz.vizTiltY : 0
+                            onMoved: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("tiltY", v);
+                            }
+                            onCommitted: (v) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setVizSetting("tiltY", v);
+                            }
+                        }
+
+                        StyledSurface {
+                            id: vizLevelChip
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            radius: 9
+                            variant: levelHover.hovered
+                                ? "focus" : "internalbg"
+                            showBorder: false
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "Nivelar inclinación"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                            }
+
+                            HoverHandler {
+                                id: levelHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (root.musicSettings)
+                                        root.musicSettings.levelVizTilt();
+                                }
+                            }
+                        }
+                    }
+
+                    // ── Campo (aura) ─────────────────────
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+                        spacing: 4
+                        visible: root.vizAura
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Campo"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+
+                        GridLayout {
+                            id: vizAuraEdgeGrid
+                            Layout.fillWidth: true
+                            columns: 4
+                            columnSpacing: 4
+                            rowSpacing: 4
+
+                            Repeater {
+                                model: root.vizAuraEdgeRows
+
+                                delegate: StyledSurface {
+                                    id: vizEdgeChip
+
+                                    required property var modelData
+
+                                    readonly property bool current:
+                                        root.viz
+                                        && root.viz.hasAuraEdge(vizEdgeChip.modelData.key)
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 26
+                                    radius: 9
+                                    variant: vizEdgeChip.current
+                                        ? "primary" : "internalbg"
+                                    showBorder: false
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        width: parent.width - 4
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: vizEdgeChip.modelData.label
+                                        color: vizEdgeChip.current
+                                            ? Theme.surfaceItemColor("primary")
+                                            : Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 9
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (root.musicSettings) {
+                                                root.musicSettings.toggleAuraEdge(
+                                                    vizEdgeChip.modelData.key);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        GridLayout {
+                            id: vizAuraEnumGrid
+                            Layout.fillWidth: true
+                            columns: 2
+                            columnSpacing: 12
+                            rowSpacing: 4
+
+                            Repeater {
+                                model: root.vizAuraEnumRows
+
+                                delegate: RowLayout {
+                                    id: vizEnumRow
+
+                                    required property var modelData
+
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Text {
+                                        Layout.preferredWidth: 104
+                                        text: vizEnumRow.modelData.label
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+
+                                    DropdownChoice {
+                                        Layout.fillWidth: true
+                                        compact: true
+                                        options: vizEnumRow.modelData.options
+                                        value: root.vizStringOf(vizEnumRow.modelData.key)
+                                        onPicked: (key) => {
+                                            if (root.musicSettings) {
+                                                root.musicSettings.setVizSetting(
+                                                    vizEnumRow.modelData.key, key);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Repeater {
+                            model: root.vizAuraSliderRows
+
+                            delegate: SettingSlider {
+                                id: vizAuraSlider
+
+                                required property var modelData
+
+                                Layout.fillWidth: true
+                                compact: true
+                                label: vizAuraSlider.modelData.label
+                                labelWidth: 152
+                                from: vizAuraSlider.modelData.from
+                                to: vizAuraSlider.modelData.to
+                                step: vizAuraSlider.modelData.step
+                                suffix: vizAuraSlider.modelData.suffix
+                                value: root.vizValueOf(vizAuraSlider.modelData.key)
+                                    * vizAuraSlider.modelData.scale
+                                onMoved: (v) => {
+                                    if (root.musicSettings) {
+                                        root.musicSettings.setVizSetting(
+                                            vizAuraSlider.modelData.key,
+                                            v / vizAuraSlider.modelData.scale);
+                                    }
+                                }
+                                onCommitted: (v) => {
+                                    if (root.musicSettings) {
+                                        root.musicSettings.setVizSetting(
+                                            vizAuraSlider.modelData.key,
+                                            v / vizAuraSlider.modelData.scale);
                                     }
                                 }
                             }
@@ -816,387 +2068,7 @@ Flickable {
                     }
                 }
             }
-
-            ConfigCard {
-                id: layoutCard
-
-                x: 0
-                y: root.appearanceHeight + root.dashboardGap
-                width: root.leftColumnWidth
-                height: root.layoutHeight
-                title: "Barra y dock"
-                subtitle: root.configuring === "bar"
-                    ? "Barra: "
-                        + root.labelFor(root.barPositionRows, ShellLayout.barPosition).toLowerCase()
-                        + ", " + (ShellLayout.barAnchored ? "anclada" : "dinámica")
-                    : "Dock: "
-                        + root.labelFor(root.dockPositionRows, ShellLayout.dockPosition).toLowerCase()
-                        + ", " + (root.dockAnchored ? "anclado" : "dinámico")
-                iconKind: "layout"
-                headerAction: targetSegmented
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 10
-
-                    // Vista previa del escritorio: la barra y el dock en su
-                    // borde; la del elemento elegido se resalta.
-                    Rectangle {
-                        id: desktopPreview
-
-                        Layout.preferredWidth: 170
-                        Layout.fillHeight: true
-                        radius: 14
-                        color: Theme.m3SurfaceContainer
-                        clip: true
-
-                        Rectangle {
-                            id: previewSurface
-
-                            anchors.fill: parent
-                            anchors.margins: 5
-                            radius: 10
-                            gradient: Gradient {
-                                orientation: Gradient.Horizontal
-                                GradientStop {
-                                    position: 0.0
-                                    color: Theme.m3SurfaceContainerHigh
-                                }
-                                GradientStop {
-                                    position: 1.0
-                                    color: Theme.m3SurfaceContainerHighest
-                                }
-                            }
-
-                            Rectangle {
-                                id: previewBar
-
-                                readonly property bool horizontal:
-                                    ShellLayout.barPosition === "top"
-                                    || ShellLayout.barPosition === "bottom"
-
-                                width: previewBar.horizontal
-                                    ? previewSurface.width - 18
-                                    : 12
-                                height: previewBar.horizontal
-                                    ? 12
-                                    : previewSurface.height - 18
-                                x: ShellLayout.barPosition === "left"
-                                    ? 7
-                                    : ShellLayout.barPosition === "right"
-                                        ? previewSurface.width - width - 7
-                                        : (previewSurface.width - width) / 2
-                                y: ShellLayout.barPosition === "top"
-                                    ? 7
-                                    : ShellLayout.barPosition === "bottom"
-                                        ? previewSurface.height - height - 7
-                                        : (previewSurface.height - height) / 2
-                                radius: 4
-                                color: Theme.m3Primary
-                                opacity: root.configuring === "bar" ? 1 : 0.45
-
-                                Behavior on opacity {
-                                    NumberAnimation { duration: Theme.durFast }
-                                }
-                            }
-
-                            Rectangle {
-                                id: previewDock
-
-                                readonly property bool horizontal:
-                                    ShellLayout.dockPosition === "top"
-                                    || ShellLayout.dockPosition === "bottom"
-
-                                width: previewDock.horizontal ? 52 : 10
-                                height: previewDock.horizontal ? 10 : 52
-                                x: ShellLayout.dockPosition === "left"
-                                    ? 7
-                                    : ShellLayout.dockPosition === "right"
-                                        ? previewSurface.width - width - 7
-                                        : (previewSurface.width - width) / 2
-                                y: ShellLayout.dockPosition === "top"
-                                    ? 7
-                                    : ShellLayout.dockPosition === "bottom"
-                                        ? previewSurface.height - height - 7
-                                        : (previewSurface.height - height) / 2
-                                radius: 5
-                                color: Theme.m3OnSurface
-                                opacity: root.configuring === "dock" ? 1 : 0.45
-
-                                Behavior on opacity {
-                                    NumberAnimation { duration: Theme.durFast }
-                                }
-                            }
-                        }
-                    }
-
-                    // Controles del elemento elegido en el encabezado:
-                    // etiquetas arriba y controles a todo el ancho para
-                    // aprovechar el espacio de la tarjeta.
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 6
-
-                        Text {
-                            text: "Modo"
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 11
-                        }
-
-                        SegmentedChoice {
-                            Layout.fillWidth: true
-                            height: 32
-                            options: root.configuring === "bar"
-                                ? root.barModeRows : root.dockModeRows
-                            value: root.configuring === "bar"
-                                ? (ShellLayout.effectiveBarAnchored ? "anchored" : "dynamic")
-                                : (root.dockAnchored ? "anchored" : "dynamic")
-                            onPicked: (key) => {
-                                if (root.configuring === "bar")
-                                    ShellLayout.setBarAnchored(key === "anchored");
-                                else
-                                    root.setDockAnchored(key === "anchored");
-                            }
-                        }
-
-                        Text {
-                            text: "Posición"
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 11
-                        }
-
-                        PositionPicker {
-                            Layout.fillWidth: true
-                            options: root.configuring === "bar"
-                                ? root.barPositionRows : root.dockPositionRows
-                            value: root.configuring === "bar"
-                                ? ShellLayout.barPosition : ShellLayout.effectiveDockPosition
-                            onPicked: (key) => {
-                                if (root.configuring === "bar")
-                                    ShellLayout.setBarPosition(key);
-                                else
-                                    ShellLayout.setDockPosition(key);
-                            }
-                        }
-
-                        // Aviso de las restricciones del Modo Marea mientras
-                        // está activo: la barra va anclada arriba y el
-                        // dock no puede ir arriba.
-                        Text {
-                            visible: ShellLayout.mareaActive
-                            text: root.configuring === "bar"
-                                ? "En Modo Marea la barra va anclada arriba: la opción Dinámica está desactivada hasta desactivar el modo."
-                                : "En Modo Marea el dock no puede ir arriba: ese borde es de la barra."
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 10
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            CompactToggle {
-                                Layout.fillWidth: true
-                                label: "Principal"
-                                description: root.configuring === "bar"
-                                    ? "Barra en el monitor principal"
-                                    : "Dock en el monitor principal"
-                                value: root.configuring === "bar"
-                                    ? ShellLayout.barOnPrimary : ShellLayout.dockOnPrimary
-                                available: root.configuring === "bar"
-                                    ? (!ShellLayout.barOnPrimary
-                                        || ShellLayout.barPrimaryCanTurnOff)
-                                    : true
-                                onToggled: {
-                                    if (root.configuring === "bar")
-                                        ShellLayout.setBarOnPrimary(!ShellLayout.barOnPrimary);
-                                    else
-                                        ShellLayout.setDockOnPrimary(!ShellLayout.dockOnPrimary);
-                                }
-                            }
-
-                            CompactToggle {
-                                Layout.fillWidth: true
-                                label: "Secund."
-                                description: root.configuring === "bar"
-                                    ? "Barra en monitores secundarios"
-                                    : "Dock en monitores secundarios"
-                                value: root.configuring === "bar"
-                                    ? ShellLayout.barOnSecondary : ShellLayout.dockOnSecondary
-                                onToggled: {
-                                    if (root.configuring === "bar")
-                                        ShellLayout.setBarOnSecondary(!ShellLayout.barOnSecondary);
-                                    else
-                                        ShellLayout.setDockOnSecondary(!ShellLayout.dockOnSecondary);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            ConfigCard {
-                id: shellCard
-
-                x: root.rightColumnX
-                y: root.scaleHeight + root.musicHeight + 2 * root.dashboardGap
-                width: root.rightColumnWidth
-                height: root.shellHeight
-                title: "Shell"
-                subtitle: "Actualización de la shell"
-                glyph: "猫"
-
-                readonly property bool upToDate:
-                    UpdateStatus.loaded && UpdateStatus.repo !== ""
-                    && UpdateStatus.state === "uptodate"
-                readonly property bool hasProblem:
-                    UpdateStatus.dirty || UpdateStatus.state === "error"
-                readonly property bool canCheck: UpdateStatus.loaded
-                    && UpdateStatus.repo !== ""
-                    && !UpdateStatus.dirty
-                    && UpdateStatus.state !== "updating"
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 10
-
-                    // Indicador de estado: al día, problema o revisando.
-                    Rectangle {
-                        width: 26
-                        height: 26
-                        radius: 13
-                        color: shellCard.upToDate
-                            ? Theme.m3Primary
-                            : shellCard.hasProblem
-                                ? Theme.m3ErrorContainer
-                                : Theme.chipHover
-
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.durFast }
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: shellCard.upToDate
-                                ? "✓"
-                                : shellCard.hasProblem
-                                    ? "!"
-                                    : "…"
-                            color: shellCard.upToDate
-                                ? Theme.m3OnPrimary
-                                : shellCard.hasProblem
-                                    ? Theme.m3OnErrorContainer
-                                    : Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 13
-                            font.weight: Font.DemiBold
-                        }
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.updateStatusText()
-                        color: UpdateStatus.state === "error"
-                            ? Theme.m3Error
-                            : Theme.text
-                        font.family: Theme.fontUI
-                        font.pixelSize: 11
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideRight
-                        verticalAlignment: Text.AlignVCenter
-                    }
-
-                    Rectangle {
-                        id: updateButton
-
-                        Layout.preferredWidth: updateLabel.implicitWidth + 24
-                        height: 32
-                        radius: 11
-                        color: UpdateStatus.pending && !UpdateStatus.dirty
-                            ? Theme.m3Primary
-                            : Theme.chipHover
-                        opacity: shellCard.canCheck ? 1 : 0.6
-
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.durFast }
-                        }
-
-                        Text {
-                            id: updateLabel
-
-                            anchors.centerIn: parent
-                            text: UpdateStatus.pending && !UpdateStatus.dirty
-                                ? "Actualizar ahora"
-                                : UpdateStatus.state === "updating"
-                                    ? "Actualizando…"
-                                    : UpdateStatus.state === "checking"
-                                        ? "Buscando…"
-                                        : "Buscar"
-                            color: UpdateStatus.pending && !UpdateStatus.dirty
-                                ? Theme.m3OnPrimary
-                                : Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: shellCard.canCheck
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (UpdateStatus.pending && !UpdateStatus.dirty)
-                                    UpdateStatus.startUpdate();
-                                else
-                                    UpdateStatus.refresh();
-                            }
-                        }
-                    }
-                }
-
-                // Sonidos de la shell: el interruptor vive junto a la
-                // tarjeta de actualización; la nota enseña el tema activo.
-                SettingSwitch {
-                    Layout.fillWidth: true
-                    compact: true
-                    label: "Sonidos de eventos"
-                    note: "Tema: " + root.soundTheme
-                    value: root.soundsEnabled
-                    onToggled: root.setSoundsEnabled(!root.soundsEnabled)
-                }
-            }
         }
-    }
-
-    FileView {
-        id: dockConfigFile
-        preload: false
-        blockAllReads: true
-        blockWrites: true
-        Component.onCompleted: data()
-        path: ThemeStyle.configDir + "/dock.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-
-        JsonAdapter {
-            id: dockConfig
-            property bool dockPinned: false
-        }
-    }
-
-    Process {
-        id: dockModeWriter
-        onExited: dockConfigFile.reload()
     }
 
     FileView {
@@ -1213,7 +2085,13 @@ Flickable {
 
     Process {
         id: scaleWriter
-        onExited: shellRestart.running = true
+        onExited: (exitCode) => {
+            if (exitCode === 0) {
+                shellRestart.running = true;
+                return;
+            }
+            root.scaleError = "No se pudo guardar la escala.";
+        }
     }
 
     FileView {
@@ -1258,105 +2136,5 @@ Flickable {
             "setsid", "sh", "-c",
             "sleep 0.5; systemctl --user daemon-reload; systemctl --user restart caparazon-shell.service"
         ]
-    }
-
-    FileView {
-        id: materialFile
-        preload: false
-        blockAllReads: true
-        blockWrites: true
-        Component.onCompleted: data()
-        path: ThemeStyle.palettePathFor("material")
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoadFailed: root.materialFailed = true
-
-        JsonAdapter {
-            id: materialAdapter
-            property string surfaceContainer: "#211f26"
-            property string surfaceContainerHigh: "#2b2930"
-            property string primary: "#d0bcff"
-        }
-    }
-
-    FileView {
-        id: oledFile
-        preload: false
-        blockAllReads: true
-        blockWrites: true
-        Component.onCompleted: data()
-        path: ThemeStyle.palettePathFor("oled")
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoadFailed: root.oledFailed = true
-
-        JsonAdapter {
-            id: oledAdapter
-            property string surfaceContainer: "#211f26"
-            property string surfaceContainerHigh: "#2b2930"
-            property string primary: "#d0bcff"
-        }
-    }
-
-    FileView {
-        id: perlaFile
-        preload: false
-        blockAllReads: true
-        blockWrites: true
-        Component.onCompleted: data()
-        path: ThemeStyle.palettePathFor("perla")
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoadFailed: root.perlaFailed = true
-
-        JsonAdapter {
-            id: perlaAdapter
-            property string surfaceContainer: "#211f26"
-            property string surfaceContainerHigh: "#2b2930"
-            property string primary: "#d0bcff"
-        }
-    }
-
-    FileView {
-        id: ghostFile
-        preload: false
-        blockAllReads: true
-        blockWrites: true
-        Component.onCompleted: data()
-        path: ThemeStyle.palettePathFor("ghost")
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoadFailed: root.ghostFailed = true
-
-        JsonAdapter {
-            id: ghostAdapter
-            property string surfaceContainer: "#211f26"
-            property string surfaceContainerHigh: "#2b2930"
-            property string primary: "#d0bcff"
-        }
-    }
-
-    FileView {
-        id: mambaNegraFile
-        preload: false
-        blockAllReads: true
-        blockWrites: true
-        Component.onCompleted: data()
-        path: ThemeStyle.palettePathFor("mamba-negra")
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoadFailed: root.mambaNegraFailed = true
-
-        JsonAdapter {
-            id: mambaNegraAdapter
-            property string surfaceContainer: "#211f26"
-            property string surfaceContainerHigh: "#2b2930"
-            property string primary: "#d0bcff"
-        }
     }
 }

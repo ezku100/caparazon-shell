@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "../../theme"
 
 // Una sola instancia para toda la shell: evita un proceso de muestreo por
 // monitor. El script entrega los valores una vez por segundo.
@@ -25,9 +26,14 @@ Item {
 
     // Medidores apagados desde la barra (por clave: cpu, ram, gpu, ...). Se
     // guardan en disco para que sigan apagados tras reiniciar la shell.
-    readonly property string metersPath: Quickshell.env("HOME")
-        + "/.config/caparazon-shell/meters.json"
+    // ThemeStyle.configDir respeta XDG_CONFIG_HOME con fallback a ~/.config.
+    readonly property string metersPath: ThemeStyle.configDir + "/meters.json"
     property var hiddenMeters: []
+
+    // El muestreador es un proceso largo: si muere se relanza con backoff
+    // exponencial suave para no entrar en un bucle de procesos si falla.
+    property int samplerRetryDelay: 1000
+    property real samplerStartedAt: 0
 
     function clamp(value) {
         return Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
@@ -127,10 +133,20 @@ Item {
             "bash", "-c",
             "mkdir -p \"$1\"; [ -f \"$2\" ] || printf '%s\\n' '{\"hidden\":[]}' > \"$2\"",
             "bash",
-            Quickshell.env("HOME") + "/.config/caparazon-shell",
+            ThemeStyle.configDir,
             root.metersPath
         ]
         onExited: metersFile.reload()
+    }
+
+    Timer {
+        id: samplerRestart
+        interval: root.samplerRetryDelay
+        repeat: false
+        onTriggered: {
+            if (!sampler.running)
+                sampler.running = true;
+        }
     }
 
     Process {
@@ -154,6 +170,18 @@ Item {
                     root.cpu, root.ram, root.gpu,
                     root.swap, root.network, root.temperature]);
             }
+        }
+        onRunningChanged: {
+            if (running)
+                root.samplerStartedAt = Date.now();
+        }
+        onExited: {
+            const lived = Date.now() - root.samplerStartedAt;
+            samplerRestart.interval = lived > 30000 ? 1000 : root.samplerRetryDelay;
+            root.samplerRetryDelay = lived > 30000
+                ? 2000
+                : Math.min(root.samplerRetryDelay * 2, 30000);
+            samplerRestart.restart();
         }
     }
 }

@@ -7,8 +7,8 @@ import "../../theme"
   Volumen de los sonidos de notificación.
 
   Vive en ~/.config/caparazon/sound.json junto al interruptor de sonidos
-  de la tarjeta Shell de Configs. El fichero se parchea con python3 para
-  no perder `enabled` ni claves futuras; así el volumen sobrevive a los
+  de la tarjeta Shell de Configs. El fichero se actualiza con `caparazon-state`
+  para no perder `enabled` ni claves futuras; así el volumen sobrevive a los
   reinicios de la shell y de la PC.
 
   shell.qml lee el mismo fichero con watchChanges y lo aplica en cada
@@ -23,27 +23,7 @@ Item {
     property int volume: 100
     property bool loaded: false
 
-    // La escritura atómica reutiliza el patrón de ShellConfigPanel: leer el
-    // JSON, cambiar sólo esta clave y renombrar el temporal.
-    readonly property string patchScript: [
-        "import json, os, sys",
-        "path = sys.argv[1]",
-        "volume = max(0, min(100, int(sys.argv[2])))",
-        "os.makedirs(os.path.dirname(path), exist_ok=True)",
-        "data = {}",
-        "try:",
-        "    with open(path, encoding='utf-8') as handle:",
-        "        loaded = json.load(handle)",
-        "    if isinstance(loaded, dict):",
-        "        data = loaded",
-        "except (OSError, ValueError):",
-        "    data = {}",
-        "data['notificationVolume'] = volume",
-        "tmp = path + '.tmp'",
-        "with open(tmp, 'w', encoding='utf-8') as handle:",
-        "    json.dump(data, handle)",
-        "os.replace(tmp, path)"
-    ].join("\n")
+    // caparazon-state escribe el JSON de forma atómica conservando el resto.
 
     onVolumeChanged: save()
 
@@ -66,9 +46,8 @@ Item {
             return;
 
         writer.command = [
-            "python3", "-c", root.patchScript,
-            root.settingsPath,
-            String(root.volume)
+            "caparazon-state", "set", root.settingsPath,
+            "notificationVolume", String(root.volume)
         ];
         writer.running = true;
     }

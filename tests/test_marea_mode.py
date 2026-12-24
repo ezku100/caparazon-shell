@@ -74,7 +74,7 @@ def test_the_marea_mode_pins_the_bar_top_and_keeps_the_dock_movable() -> None:
 def test_the_marea_mode_forces_the_bar_anchored() -> None:
     layout = contents(LAYOUT)
     shell = contents(SHELL)
-    panel = contents(REPOSITORY_ROOT / "modules" / "secondmenu" / "ShellConfigPanel.qml")
+    panel = contents(REPOSITORY_ROOT / "modules" / "secondmenu" / "BarDockPanel.qml")
 
     # Una barra dinámica se escondería y el visualizador quedaría huérfano:
     # en Modo Marea la barra va siempre anclada; la preferencia del usuario
@@ -133,14 +133,17 @@ def test_the_marea_bar_spans_full_width_without_background() -> None:
     assert "root.mareaActive ? 1.0 : root.barWidth" in layout
     assert "ShellLayout.effectiveBarWidth" in bar
     assert "readonly property bool marea: ShellLayout.mareaActive" in bar
-    # Márgenes laterales a cero en horizontal; el contenido conserva su
-    # edgeMargin y al salir vuelve el margen normal.
-    assert ": (bar.marea ? 0 : bar.sideMargin - Theme.shadowPad)" in bar
+    # La ventana ocupa siempre todo el monitor; el ancho del labio se aplica
+    # en la superficie y Marea usa el ancho completo.
+    assert "left: 0" in bar and "right: 0" in bar
+    assert "bar.marea ? 0 : bar.sideMargin" in bar
+    assert "bar.marea ? parent.width" in bar
     # Fondo y sombra se funden a transparente solo con el modo activo.
     assert "opacity: bar.marea ? 0 : 1" in bar
     assert bar.count("opacity: bar.marea ? 0 : 1") == 2
     assert bar.count("Behavior on opacity") >= 2
-    assert "bar.marea ? parent.width : parent.width - 2 * Theme.shadowPad" in bar
+    assert "bar.marea ? parent.width" in bar
+    assert "parent.width - 2 * bar.sideMargin" in bar
 
 
 def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:

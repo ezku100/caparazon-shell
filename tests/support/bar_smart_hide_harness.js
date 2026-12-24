@@ -27,8 +27,13 @@ try {
 }
 
 const stateFor = context.stateFor;
+const smartStateFor = context.smartStateFor;
 const maskRect = context.maskRect;
 const exclusiveZone = context.exclusiveZone;
+const barOffset = context.barOffset;
+const windowNear = context.windowNear;
+const anyWindowNear = context.anyWindowNear;
+const bodyRect = context.bodyRect;
 
 function same(left, right) {
     if (left === right) {
@@ -72,6 +77,39 @@ const leftMetrics = {
     hotEdge: 6,
 };
 const rightMetrics = Object.assign({}, leftMetrics, { position: "right" });
+
+// Medidas para la ocultación inteligente por proximidad de ventanas.
+const smartMetrics = {
+    position: "top",
+    screenWidth: 1920,
+    screenHeight: 1080,
+    screenName: "DP-2",
+    barThickness: 40,
+    shadowPad: 12,
+    barWidthFrac: 0.88,
+    hotEdge: 6,
+};
+
+const nearTop = {
+    appId: "app",
+    x: 400,
+    y: 0,
+    width: 800,
+    height: 600,
+    output: "DP-2",
+    minimized: false,
+    visible: true,
+};
+const farWindow = {
+    appId: "app",
+    x: 400,
+    y: 600,
+    width: 800,
+    height: 200,
+    output: "DP-2",
+    minimized: false,
+    visible: true,
+};
 
 const cases = [
     {
@@ -126,13 +164,13 @@ const cases = [
         id: "mascara-arriba",
         detail: "arriba la barra acepta el cuerpo menos el aire de la sombra",
         run: () => maskRect("revealed", topMetrics),
-        expected: { x: 12, y: 0, width: 1896, height: 40 },
+        expected: { x: 0, y: 0, width: 1920, height: 40 },
     },
     {
         id: "mascara-abajo",
         detail: "abajo el cuerpo se pega al filo inferior",
         run: () => maskRect("revealed", bottomMetrics),
-        expected: { x: 12, y: 12, width: 1896, height: 40 },
+        expected: { x: 0, y: 12, width: 1920, height: 40 },
     },
     {
         id: "mascara-izquierda",
@@ -147,6 +185,47 @@ const cases = [
         expected: { x: 12, y: 0, width: 40, height: 1920 },
     },
     {
+        id: "mascara-fraccion-revelada-arriba",
+        detail: "con ancho fraccional sólo el tramo de la barra acepta clics",
+        run: () => maskRect("revealed", {
+            ...topMetrics,
+            barWidthFrac: 0.84,
+            edgeInset: 4,
+        }),
+        expected: { x: 154, y: 4, width: 1613, height: 40 },
+    },
+    {
+        id: "mascara-fraccion-oculta-arriba",
+        detail: "oculta, la franja sensible tampoco tapa los laterales",
+        run: () => maskRect("hidden", {
+            ...topMetrics,
+            barWidthFrac: 0.84,
+        }),
+        expected: { x: 154, y: 0, width: 1613, height: 6 },
+    },
+    {
+        id: "mascara-fraccion-revelada-abajo",
+        detail: "abajo con inset de forma la máscara coincide con la superficie",
+        run: () => maskRect("revealed", {
+            ...bottomMetrics,
+            barWidthFrac: 0.84,
+            edgeInset: 4,
+        }),
+        expected: { x: 154, y: 8, width: 1613, height: 40 },
+    },
+    {
+        id: "oculta-offset-deslizamiento",
+        detail: "oculta se desliza fuera de pantalla como el dock",
+        run: () => barOffset("hidden", topMetrics),
+        expected: 52,
+    },
+    {
+        id: "revelada-offset-cero",
+        detail: "revelada queda en su sitio",
+        run: () => barOffset("revealed", topMetrics),
+        expected: 0,
+    },
+    {
         id: "anclada-reserva-franja",
         detail: "anclada reserva su grosor en el compositor",
         run: () => exclusiveZone(true, 40),
@@ -157,6 +236,94 @@ const cases = [
         detail: "dinámica no reserva nada: las ventanas llegan al borde",
         run: () => exclusiveZone(false, 40),
         expected: 0,
+    },
+    {
+        id: "inteligente-escritorio-vacio",
+        detail: "sin ventanas cerca la barra dinámica se queda visible",
+        run: () => smartStateFor(false, false, false),
+        expected: "revealed",
+    },
+    {
+        id: "inteligente-ventana-cerca",
+        detail: "con una ventana cerca la barra se oculta",
+        run: () => smartStateFor(false, false, true),
+        expected: "hidden",
+    },
+    {
+        id: "inteligente-raton-manda",
+        detail: "el puntero sobre la barra la revela aunque haya ventana cerca",
+        run: () => smartStateFor(false, true, true),
+        expected: "revealed",
+    },
+    {
+        id: "inteligente-anclada-manda",
+        detail: "anclada ignora ventanas y puntero",
+        run: () => smartStateFor(true, false, true),
+        expected: "anchored",
+    },
+    {
+        id: "cuerpo-arriba",
+        detail: "la barra horizontal flota centrada con su ancho efectivo",
+        run: () => bodyRect(smartMetrics),
+        expected: { x: 115, y: 0, width: 1690, height: 40 },
+    },
+    {
+        id: "ventana-cerca-arriba",
+        detail: "una ventana que toca el borde superior está cerca de la barra",
+        run: () => windowNear(smartMetrics, nearTop, 24),
+        expected: true,
+    },
+    {
+        id: "ventana-lejos",
+        detail: "una ventana en el centro no molesta a la barra",
+        run: () => windowNear(smartMetrics, farWindow, 24),
+        expected: false,
+    },
+    {
+        id: "ventana-se-mueve-cerca",
+        detail: "al mover la ventana hacia el borde se acerca a la barra",
+        run: () => windowNear(
+            smartMetrics,
+            Object.assign({}, farWindow, { y: 10, height: 120 }),
+            24
+        ),
+        expected: true,
+    },
+    {
+        id: "ventana-otra-pantalla",
+        detail: "una ventana de otro monitor no oculta esta barra",
+        run: () => windowNear(
+            smartMetrics,
+            Object.assign({}, nearTop, { output: "eDP-1" }),
+            24
+        ),
+        expected: false,
+    },
+    {
+        id: "ventana-minimizada",
+        detail: "una ventana minimizada no cuenta como ventana abierta",
+        run: () => windowNear(
+            smartMetrics,
+            Object.assign({}, nearTop, { minimized: true }),
+            24
+        ),
+        expected: false,
+    },
+    {
+        id: "ventana-otro-escritorio",
+        detail: "una ventana de otro escritorio no oculta la barra",
+        run: () => windowNear(
+            smartMetrics,
+            Object.assign({}, nearTop, { visible: false }),
+            24
+        ),
+        expected: false,
+    },
+    {
+        id: "cualquier-ventana-cerca",
+        detail: "basta una ventana cercana entre varias para ocultar",
+        run: () => anyWindowNear(smartMetrics, [farWindow, nearTop], 24),
+        expected: true,
     },
 ];
 

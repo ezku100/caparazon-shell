@@ -29,6 +29,8 @@ Item {
 
     // Barra pegada al borde izquierdo: los globos salen hacia la derecha.
     property bool barAtLeft: false
+    // Pantalla de la barra para posicionar los globos en su monitor.
+    property var barScreen: null
 
     // Al pulsar cualquier anillo se abre la categoría del monitor del
     // sistema en el menú secundario.
@@ -58,6 +60,7 @@ Item {
             tipAbove: root.tipAbove
             vertical: root.vertical
             barAtLeft: root.barAtLeft
+            barScreen: root.barScreen
             label: "CPU"
             value: root.cpu
             visible: !root.isHidden("cpu")
@@ -69,6 +72,7 @@ Item {
             tipAbove: root.tipAbove
             vertical: root.vertical
             barAtLeft: root.barAtLeft
+            barScreen: root.barScreen
             label: "RAM"
             value: root.ram
             visible: !root.isHidden("ram")
@@ -80,6 +84,7 @@ Item {
             tipAbove: root.tipAbove
             vertical: root.vertical
             barAtLeft: root.barAtLeft
+            barScreen: root.barScreen
             label: "GPU"
             value: root.gpu
             visible: !root.isHidden("gpu")
@@ -91,6 +96,7 @@ Item {
             tipAbove: root.tipAbove
             vertical: root.vertical
             barAtLeft: root.barAtLeft
+            barScreen: root.barScreen
             label: "Swap"
             value: root.swap
             visible: !root.isHidden("swap")
@@ -102,6 +108,7 @@ Item {
             tipAbove: root.tipAbove
             vertical: root.vertical
             barAtLeft: root.barAtLeft
+            barScreen: root.barScreen
             label: "Red"
             value: root.network
             visible: !root.isHidden("network")
@@ -112,6 +119,7 @@ Item {
             tipAbove: root.tipAbove
             vertical: root.vertical
             barAtLeft: root.barAtLeft
+            barScreen: root.barScreen
             label: "Temp"
             value: root.temperature
             unit: "°C"

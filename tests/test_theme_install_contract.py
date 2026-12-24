@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from tests.support.backend_helpers import shared_backend_dir
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -67,6 +69,8 @@ def register(app, descriptor):
     values = tomllib.loads(path.read_text(encoding="utf-8"))
     template_name = Path(values["input_path"]).name
     source = path.parent / template_name
+    if not source.is_file():
+        source = Path(os.path.expanduser(values["input_path"]))
     installed = REGISTRY / "templates" / app / template_name
     installed.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, installed)
@@ -166,6 +170,9 @@ def isolated_environment(
         # compositor de los procesos vivos y la prueba dependería de en qué
         # sesión esté la máquina.
         "CAPARAZON_COMPOSITOR": "kde",
+        # Las pruebas no deben salir a la red ni al gestor de paquetes.
+        "CAPARAZON_SKIP_DEPS": "1",
+        "CAPARAZON_BACKEND_BIN": str(shared_backend_dir()),
     }
 
 
@@ -247,16 +254,31 @@ def test_installer_registers_the_global_menu_shortcut(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     home = tmp_path / "home"
-    desktop = (
-        home / ".local" / "share" / "applications" / "net.local.quickshell-2.desktop"
-    )
+    applications = home / ".local" / "share" / "applications"
+    desktop = applications / "net.local.caparazon-menu.desktop"
     assert desktop.is_file()
     content = desktop.read_text(encoding="utf-8")
-    assert "ipc call menu toggle" in content
-    assert str(home / ".config" / "quickshell" / "caparazon") in content
+    # Exec estable: wrapper absoluto instalado, sin rutas de config ni
+    # binario de Quickshell que KWin pueda cachear mal.
+    assert (
+        f"Exec={home / '.local' / 'bin' / 'caparazon-shell-ipc'} menu toggle"
+        in content
+    )
+    assert "ipc call menu toggle" not in content
+    assert str(home / ".config" / "quickshell" / "caparazon") not in content
+    assert not (applications / "net.local.quickshell-2.desktop").exists()
+    # Copia para KGlobalAccelD (registro en caliente y respaldo de arranque).
+    # Fuera de applications/ KIO exige un .desktop ejecutable y con shebang;
+    # si no, KGlobalAccel registra Meta pero ApplicationLauncherJob lo rechaza.
+    hot = home / ".local" / "share" / "kglobalaccel" / "net.local.caparazon-menu.desktop"
+    assert hot.is_file()
+    assert hot.read_text(encoding="utf-8") == content
+    assert content.startswith("#!/usr/bin/env xdg-open\n")
+    assert os.access(hot, os.X_OK)
     shortcuts = (home / ".config" / "kglobalshortcutsrc").read_text(encoding="utf-8")
-    assert "[services][net.local.quickshell-2.desktop]" in shortcuts
+    assert "[services][net.local.caparazon-menu.desktop]" in shortcuts
     assert "_launch=Meta" in shortcuts
+    assert "net.local.quickshell-2.desktop" not in shortcuts
 
 
 def test_installer_frees_meta_from_the_plasma_launcher(tmp_path: Path) -> None:
@@ -271,7 +293,7 @@ def test_installer_frees_meta_from_the_plasma_launcher(tmp_path: Path) -> None:
     shortcuts = config / "kglobalshortcutsrc"
     shortcuts.write_text(
         "[plasmashell]\n"
-        "activate application launcher=Meta\\tAlt+F1,Meta\\tAlt+F1,Lanzador\n"
+        "activate application launcher=Meta\\tAlt+F1,Alt+F1,Lanzador\n"
         "other action=Ctrl+Space,Ctrl+Space,Otra\n",
         encoding="utf-8",
     )
@@ -280,10 +302,41 @@ def test_installer_frees_meta_from_the_plasma_launcher(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     content = shortcuts.read_text(encoding="utf-8")
-    assert "activate application launcher=Alt+F1," in content
+    # KGlobalAccel guarda tres campos separados por comas (activas, defaults,
+    # nombre) y dentro de cada campo las alternativas van con \t. Se quita Meta
+    # de las activas, se conserva Alt+F1 y se respeta el resto del archivo.
+    assert "activate application launcher=Alt+F1,Alt+F1,Lanzador" in content
+    assert "activate application launcher=Meta" not in content
     assert "_launch=Meta" in content
     # El resto de atajos de plasmashell no se toca.
     assert "other action=Ctrl+Space,Ctrl+Space,Otra" in content
+
+
+def test_installer_frees_meta_but_keeps_plasma_launcher_defaults(
+    tmp_path: Path,
+) -> None:
+    """Quitar Meta de las claves activas no debe romper el campo de defaults."""
+    if shutil.which("git") is None:
+        pytest.skip("git no disponible")
+    engine = make_fake_engine(tmp_path)
+    environ = isolated_environment(tmp_path, engine_repository=engine)
+    home = tmp_path / "home"
+    config = home / ".config"
+    config.mkdir(parents=True)
+    shortcuts = config / "kglobalshortcutsrc"
+    shortcuts.write_text(
+        "[plasmashell]\n"
+        "activate application launcher=Meta,Meta\\tAlt+F1,Lanzador\n",
+        encoding="utf-8",
+    )
+
+    result = run_installer("instalar", environ)
+
+    assert result.returncode == 0, result.stderr
+    content = shortcuts.read_text(encoding="utf-8")
+    # Activas = Alt+F1; defaults intactos (Meta y Alt+F1); nombre intacto.
+    assert "activate application launcher=Alt+F1,Meta\\tAlt+F1,Lanzador" in content
+    assert "_launch=Meta" in content
 
 
 def test_installer_keeps_a_custom_plasma_launcher_shortcut(tmp_path: Path) -> None:
@@ -308,6 +361,199 @@ def test_installer_keeps_a_custom_plasma_launcher_shortcut(tmp_path: Path) -> No
     content = shortcuts.read_text(encoding="utf-8")
     assert "activate application launcher=Ctrl+Space,Ctrl+Space,Lanzador" in content
     assert "_launch=Meta" in content
+
+
+def test_installer_cleans_legacy_shortcuts_and_keeps_the_main_shortcut(
+    tmp_path: Path,
+) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git no disponible")
+    engine = make_fake_engine(tmp_path)
+    environ = isolated_environment(tmp_path, engine_repository=engine)
+    home = tmp_path / "home"
+    applications = home / ".local" / "share" / "applications"
+    applications.mkdir(parents=True)
+    legacy = [
+        applications / "net.local.quickshell-2.desktop",
+        applications / "net.local.caparazon-configs.desktop",
+        applications / "net.local.caparazon-power.desktop.desktop",
+        applications / "net.local.caparazon-screenshot.desktop.bak",
+    ]
+    for path in legacy:
+        path.write_text("[Desktop Entry]\n", encoding="utf-8")
+    config = home / ".config"
+    config.mkdir(parents=True)
+    shortcuts = config / "kglobalshortcutsrc"
+    shortcuts.write_text(
+        "[services][net.local.caparazon-configs.desktop]\n"
+        "_launch=Ctrl+Alt+C\n"
+        "[services][net.local.caparazon-power.desktop.desktop]\n"
+        "_launch=Ctrl+Alt+P\n"
+        "[services][net.local.quickshell-2.desktop]\n"
+        "_launch=Meta\n"
+        "[other]\n"
+        "key=value\n",
+        encoding="utf-8",
+    )
+
+    result = run_installer("instalar", environ)
+
+    assert result.returncode == 0, result.stderr
+    for path in legacy:
+        assert not path.exists(), path
+    main = applications / "net.local.caparazon-menu.desktop"
+    assert main.is_file()
+    assert "net.local.quickshell-2.desktop" not in main.read_text(encoding="utf-8")
+    content = shortcuts.read_text(encoding="utf-8")
+    for legacy_id in (
+        "net.local.caparazon-configs.desktop",
+        "net.local.caparazon-power.desktop.desktop",
+        "net.local.quickshell-2.desktop",
+    ):
+        assert legacy_id not in content, legacy_id
+    assert "[services][net.local.caparazon-menu.desktop]" in content
+    assert "_launch=Meta" in content
+    assert "[other]" in content and "key=value" in content
+
+
+def test_installer_registers_and_cleans_kglobalaccel_over_dbus(tmp_path: Path) -> None:
+    """Registro en caliente con actionId de 4 campos y limpieza de Meta."""
+    if shutil.which("git") is None:
+        pytest.skip("git no disponible")
+    engine = make_fake_engine(tmp_path)
+    environ = isolated_environment(tmp_path, engine_repository=engine)
+    home = tmp_path / "home"
+    config = home / ".config"
+    config.mkdir(parents=True)
+    shortcuts = config / "kglobalshortcutsrc"
+    shortcuts.write_text(
+        "[plasmashell]\n"
+        "activate application launcher=Meta\\tAlt+F1,Alt+F1,Lanzador\n",
+        encoding="utf-8",
+    )
+    fake_bin = tmp_path / "fake-gdbus"
+    fake_bin.mkdir()
+    log = tmp_path / "gdbus.log"
+    gdbus = fake_bin / "gdbus"
+    gdbus.write_text(
+        "#!/bin/sh\n"
+        '{\n'
+        "  printf 'CALL'\n"
+        '  for arg in "$@"; do printf \'\\t%s\' "$arg"; done\n'
+        "  printf '\\n'\n"
+        '} >> "$GDBUS_LOG"\n',
+        encoding="utf-8",
+    )
+    gdbus.chmod(0o755)
+    environ["PATH"] = f"{fake_bin}:{environ['PATH']}"
+    environ["GDBUS_LOG"] = str(log)
+
+    result = run_installer("instalar", environ)
+
+    assert result.returncode == 0, result.stderr
+    calls: list[tuple[str, list[str]]] = []
+    for line in log.read_text(encoding="utf-8").splitlines():
+        fields = line.split("\t")
+        assert fields[0] == "CALL"
+        args = fields[1:]
+        method_index = args.index("--method")
+        method = args[method_index + 1]
+        calls.append((method, args[method_index + 2 :]))
+
+    def action_ids_for(method: str) -> list[list[str]]:
+        return [
+            cast("list[str]", json.loads(args[0]))
+            for call_method, args in calls
+            if call_method == method and args
+        ]
+
+    new_id = ["net.local.caparazon-menu.desktop", "_launch", "Caparazón Menu", "Caparazón Menu"]
+    assert new_id in action_ids_for("org.kde.KGlobalAccel.doRegister")
+
+    new_sets = [
+        args
+        for method, args in calls
+        if method == "org.kde.KGlobalAccel.setShortcutKeys"
+        and json.loads(args[0]) == new_id
+    ]
+    assert new_sets, "no se registró el atajo nuevo en KGlobalAccel"
+    assert new_sets[0][1] == "[([16777250,0,0,0],)]"
+    # Flags 6 = SetPresent (2) | NoAutoloading (4): sin SetPresent la acción
+    # existe y se puede invokeShortcut(), pero KGlobalAccelD la descarta en
+    # keyEvent() porque isPresent queda falso y Meta no dispara nada.
+    assert new_sets[0][2] == "6"
+
+    old_id = ["net.local.quickshell-2.desktop", "_launch", "Caparazón Menu", "Caparazón Menu"]
+    old_sets = [
+        args
+        for method, args in calls
+        if method == "org.kde.KGlobalAccel.setShortcutKeys"
+        and json.loads(args[0]) == old_id
+    ]
+    assert old_sets, "no se quitó el atajo viejo en KGlobalAccel"
+    assert old_sets[0][1] == "[]"
+    assert old_sets[0][2] == "4"
+
+    plasma_sets = [
+        args
+        for method, args in calls
+        if method == "org.kde.KGlobalAccel.setShortcutKeys"
+        and json.loads(args[0])[0] == "plasmashell"
+    ]
+    assert plasma_sets, "no se liberó Meta del lanzador de plasmashell"
+    assert len(json.loads(plasma_sets[0][0])) == 4
+    assert plasma_sets[0][1] == "[([150994992,0,0,0],)]"
+    assert "16777250" not in plasma_sets[0][1]
+    assert plasma_sets[0][2] == "4"
+
+
+def test_installer_tolerates_a_failing_gdbus(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git no disponible")
+    engine = make_fake_engine(tmp_path)
+    environ = isolated_environment(tmp_path, engine_repository=engine)
+    fake_bin = tmp_path / "fake-gdbus-fail"
+    fake_bin.mkdir()
+    gdbus = fake_bin / "gdbus"
+    gdbus.write_text("#!/bin/sh\nexit 7\n", encoding="utf-8")
+    gdbus.chmod(0o755)
+    environ["PATH"] = f"{fake_bin}:{environ['PATH']}"
+
+    result = run_installer("instalar", environ)
+
+    assert result.returncode == 0, result.stderr
+    shortcuts = (
+        tmp_path / "home" / ".config" / "kglobalshortcutsrc"
+    ).read_text(encoding="utf-8")
+    assert "[services][net.local.caparazon-menu.desktop]" in shortcuts
+    assert "_launch=Meta" in shortcuts
+
+
+def test_uninstall_removes_only_managed_scale_dropins(tmp_path: Path) -> None:
+    environ = isolated_environment(tmp_path, engine_repository=tmp_path / "none")
+    home = tmp_path / "home"
+    dropin_dir = (
+        home / ".config" / "systemd" / "user" / "caparazon-shell.service.d"
+    )
+    dropin_dir.mkdir(parents=True)
+    (dropin_dir / "scale.conf").write_text("[Service]\n", encoding="utf-8")
+    (dropin_dir / "scale-xdg.conf").write_text("[Service]\n", encoding="utf-8")
+    custom = dropin_dir / "custom.conf"
+    custom.write_text("[Service]\n", encoding="utf-8")
+
+    result = run_installer("desinstalar", environ)
+
+    assert result.returncode == 0, result.stderr
+    assert not (dropin_dir / "scale.conf").exists()
+    assert not (dropin_dir / "scale-xdg.conf").exists()
+    assert custom.is_file()
+
+    custom.unlink()
+    dropin_dir.mkdir(parents=True, exist_ok=True)
+    (dropin_dir / "scale.conf").write_text("[Service]\n", encoding="utf-8")
+    result = run_installer("desinstalar", environ)
+    assert result.returncode == 0, result.stderr
+    assert not dropin_dir.exists()
 
 
 def test_template_publishes_every_required_token() -> None:
@@ -478,19 +724,20 @@ def test_mamba_negra_is_oled_with_perla_accent_intensity() -> None:
         ),
     )
 
-    surfaces = (
+    # Mamba Negra pinta los containers bajos en negro puro (sin los grises
+    # #080808/#0F0F0F de OLED); los altos mantienen la jerarquía.
+    for key in (
         "surface",
         "surfaceContainerLowest",
         "surfaceContainerLow",
         "surfaceContainer",
-        "surfaceContainerHigh",
-        "surfaceContainerHighest",
-        "fgSurface",
-        "fgSurfaceVariant",
-        "outline",
-        "outlineVariant",
-    )
-    assert all(mamba[key] == oled[key] for key in surfaces)
+    ):
+        assert mamba[key] == "#000000"
+    assert mamba["surfaceContainerHigh"] == "#161616"
+    assert mamba["surfaceContainerHighest"] == "#1E1E1E"
+    assert mamba["outline"] == "#6E6E6E"
+    assert mamba["outlineVariant"] == "#2A2A2A"
+    assert oled["surface"] == "#000000"
     accent_keys = (
         "primary",
         "fgPrimary",
@@ -527,7 +774,8 @@ def test_installer_requires_the_theme_dependencies() -> None:
 
     for dependency in ("matugen", "inotifywait", "flock", "kreadconfig6"):
         assert dependency in contents
-    assert "apt install" in contents
+    # El consejo de instalación sale de la familia detectada, no de apt fijo.
+    assert "install_hint" in contents
 
 
 def test_installer_validates_the_generated_palette() -> None:
@@ -562,6 +810,7 @@ def test_palette_read_errors_are_visible() -> None:
 
     assert "printErrors: true" in contents
     assert 'property string surface: "#141218"' in contents
+    assert "En PikaOS" not in INSTALLER.read_text(encoding="utf-8")
 
 
 def test_isolated_install_registers_the_palette(tmp_path: Path) -> None:

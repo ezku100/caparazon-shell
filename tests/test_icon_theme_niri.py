@@ -1,9 +1,8 @@
-"""Contrato QML: los iconos del sistema y del menú sólo se ajustan en niri.
+"""Contrato QML: los iconos del sistema y del menú se resuelven para Plasma.
 
-En Plasma el tema de iconos lo pone KDE y lo vigila IconThemeWatcher. En niri
-no hay nadie que lo configure: la shell necesita saber en qué compositor está
-para ofrecer la categoría "Niri configs", y necesita una forma de escribir el tema
-sin tocar ficheros de configuración desde el QML.
+El tema de iconos lo pone KDE y lo vigila IconThemeWatcher; CompositorService
+expone el compositor detectado para el resolvedor. "Escritorio KDE" está
+siempre disponible y "Niri configs" sólo aparece en sesión niri.
 """
 
 from __future__ import annotations
@@ -39,28 +38,30 @@ def test_the_compositor_service_exposes_the_niri_flag() -> None:
     assert '"niri"' in contents
 
 
-def test_the_niri_configs_panel_has_no_theme_panels() -> None:
-    panel = REPOSITORY_ROOT / "modules" / "secondmenu" / "NiriConfigsPanel.qml"
+def test_the_desktop_panel_has_no_theme_panels() -> None:
+    panel = REPOSITORY_ROOT / "modules" / "secondmenu" / "DesktopConfigsPanel.qml"
     contents = panel.read_text(encoding="utf-8")
 
     assert "IconThemePanel" not in contents
     assert "CursorThemePanel" not in contents
 
 
-def test_the_icon_category_only_shows_on_niri() -> None:
+def test_the_desktop_category_is_always_available_and_niri_is_conditional() -> None:
     contents = SECOND_MENU.read_text(encoding="utf-8")
 
     assert "CompositorService.niri" in contents
     assert '"niri-configs"' in contents
     assert '"Niri configs"' in contents
+    assert '"escritorio"' in contents
+    assert '"Escritorio KDE"' in contents
     assert '"iconos"' not in contents
 
 
-def test_the_niri_configs_category_mounts_the_tabs_panel() -> None:
+def test_the_desktop_category_mounts_the_desktop_panel() -> None:
     contents = SECOND_MENU.read_text(encoding="utf-8")
 
-    assert "NiriConfigsPanel" in contents
-    assert 'root.category === "niri-configs"' in contents
+    assert "DesktopConfigsPanel" in contents
+    assert 'root.category === "escritorio"' in contents
 
 
 def test_the_watcher_no_longer_watches_the_default_icon_theme_file() -> None:

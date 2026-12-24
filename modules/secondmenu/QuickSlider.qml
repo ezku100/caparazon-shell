@@ -2,6 +2,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 
 // Slider de los ajustes rápidos: tarjeta con el nombre del control, el
 // porcentaje a la derecha y la barra rellena hasta el valor.
@@ -40,11 +41,18 @@ Item {
     property bool expandable: false
     property bool expanded: false
     property string chevronSource: ""
+    // Protección auditiva («ear-bang»): limita las subidas bruscas de
+    // volumen, como al tocar el extremo de la barra con auriculares puestos.
+    // Bajar el volumen siempre es inmediato.
+    property bool protectionEnabled: false
+    property real maxJump: 0.15
+    property bool protectionLimited: false
 
     signal moved(real value)
     // Pulsar el icono es una acción aparte (silenciar el audio).
     signal iconActivated()
     signal toggled()
+    signal protectionTriggered()
 
     implicitHeight: 62
     implicitWidth: 240
@@ -59,16 +67,44 @@ Item {
         return ratio * root.maximum;
     }
 
-    Rectangle {
+    function noteProtection() {
+        root.protectionLimited = true;
+        protectionReset.restart();
+        root.protectionTriggered();
+    }
+
+    // Devuelve el valor seguro para pasar de `current` a `target`. Sólo
+    // recorta subidas: bajar o silenciar nunca debe esperar.
+    function clampProtected(current, target) {
+        const bounded = Math.max(0, Math.min(root.maximum, target));
+        if (!root.protectionEnabled || root.maxJump <= 0)
+            return bounded;
+        const jump = bounded - current;
+        if (jump <= 0 || jump <= root.maxJump)
+            return bounded;
+        const allowed = Math.max(0, Math.min(root.maximum,
+            current + root.maxJump));
+        root.noteProtection();
+        return allowed;
+    }
+
+    Timer {
+        id: protectionReset
+        interval: 1200
+        onTriggered: root.protectionLimited = false
+    }
+
+    StyledSurface {
         id: card
         anchors.fill: parent
         radius: Theme.radius
-        color: Theme.chip
+        variant: "chip"
+        showBorder: false
         // Mismo apagado que los tiles sin backend (WiFi): 0.5.
         opacity: root.available ? 1 : 0.5
 
         Behavior on opacity {
-            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
         }
 
         IconImage {
@@ -117,7 +153,7 @@ Item {
             }
 
             Behavior on rotation {
-                NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
             }
         }
 
@@ -128,7 +164,7 @@ Item {
             anchors.verticalCenter: icon.verticalCenter
             horizontalAlignment: Text.AlignRight
             text: root.available ? root.percent + " %" : root.unavailableText
-            color: Theme.textDim
+            color: root.protectionLimited ? Theme.m3Error : Theme.textDim
             font.family: Theme.fontUI
             font.pixelSize: 11
         }
@@ -159,7 +195,7 @@ Item {
                     enabled: !root.dragging
                     NumberAnimation {
                         duration: Theme.durFast
-                        easing.type: Easing.OutCubic
+                        easing.type: Easing.OutQuart
                     }
                 }
             }
@@ -180,7 +216,7 @@ Item {
                     enabled: !root.dragging
                     NumberAnimation {
                         duration: Theme.durFast
-                        easing.type: Easing.OutCubic
+                        easing.type: Easing.OutQuart
                     }
                 }
             }
@@ -217,25 +253,42 @@ Item {
             anchors.fill: parent
             enabled: root.available
             cursorShape: Qt.PointingHandCursor
+            // En tactil el Flickable del panel no debe robar el arrastre
+            // horizontal/vertical cuando se empieza sobre el deslizador.
+            preventStealing: true
             // Parámetro formal: QML 6 ya no inyecta `mouse` en el manejador.
             onPressed: function(mouse) {
                 root.dragging = true;
-                root.dragValue = root.valueAt(mouse.x);
+                root.dragValue = root.clampProtected(
+                    root.shownValue, root.valueAt(mouse.x));
                 root.moved(root.dragValue);
             }
             onPositionChanged: function(mouse) {
                 if (!input.pressed)
                     return;
-                root.dragValue = root.valueAt(mouse.x);
+                root.dragValue = root.clampProtected(
+                    root.dragValue, root.valueAt(mouse.x));
                 root.moved(root.dragValue);
             }
             onReleased: root.dragging = false
             onCanceled: root.dragging = false
+            onWheel: function(wheel) {
+                if (!root.available || wheel.angleDelta.y === 0)
+                    return;
+                const direction = wheel.angleDelta.y > 0 ? 1 : -1;
+                const step = root.normalMaximum * 0.05;
+                const base = root.shownValue;
+                const next = root.clampProtected(base, base + direction * step);
+                if (next !== base)
+                    root.moved(next);
+                wheel.accepted = true;
+            }
         }
 
         MouseArea {
             anchors.fill: chevron
-            anchors.margins: -4
+            // Área táctil de ~36 px centrada en el chevron.
+            anchors.margins: -11
             visible: root.expandable
             enabled: root.available
             cursorShape: Qt.PointingHandCursor
@@ -246,16 +299,31 @@ Item {
         // debe mover el slider. Sólo cubre la fila del título para no robar
         // el inicio de arrastre en el extremo izquierdo de la barra.
         MouseArea {
+            id: iconButton
             anchors.left: parent.left
             anchors.leftMargin: 6
             anchors.right: icon.right
             anchors.rightMargin: 6
             anchors.top: parent.top
-            anchors.topMargin: 6
-            height: 26
+            anchors.topMargin: 3
+            height: 36
             enabled: root.available
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.iconActivated()
+            property bool longPressHandled: false
+            onPressed: iconButton.longPressHandled = false
+            onPressAndHold: {
+                if (!root.expandable)
+                    return;
+                iconButton.longPressHandled = true;
+                root.toggled();
+            }
+            onClicked: {
+                if (iconButton.longPressHandled) {
+                    iconButton.longPressHandled = false;
+                    return;
+                }
+                root.iconActivated();
+            }
         }
     }
 }

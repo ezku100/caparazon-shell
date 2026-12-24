@@ -21,6 +21,10 @@ Item {
     // niri pintaría los escritorios que KDE dejó hace días ahí.
     property bool queryOk: false
 
+    // El watcher es un proceso largo: si muere se relanza con backoff suave.
+    property int watcherRetryDelay: 1000
+    property real watcherStartedAt: 0
+
     readonly property var desks: queriedDesks.length > 0
         ? queriedDesks
         : (root.queryOk ? [] : stateAdapter.desktops)
@@ -135,6 +139,16 @@ Item {
         }
     }
 
+    Timer {
+        id: watcherRestart
+        interval: root.watcherRetryDelay
+        repeat: false
+        onTriggered: {
+            if (!watcher.running)
+                watcher.running = true;
+        }
+    }
+
     Process {
         id: watcher
         running: true
@@ -147,6 +161,18 @@ Item {
                     root.applyState(JSON.parse(line));
                 } catch (e) { }
             }
+        }
+        onRunningChanged: {
+            if (running)
+                root.watcherStartedAt = Date.now();
+        }
+        onExited: {
+            const lived = Date.now() - root.watcherStartedAt;
+            watcherRestart.interval = lived > 30000 ? 1000 : root.watcherRetryDelay;
+            root.watcherRetryDelay = lived > 30000
+                ? 2000
+                : Math.min(root.watcherRetryDelay * 2, 30000);
+            watcherRestart.restart();
         }
     }
 

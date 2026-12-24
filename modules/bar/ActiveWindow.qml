@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Ventana activa, alimentada por ActiveWindowService.
@@ -15,6 +16,10 @@ Item {
     property bool compact: false
     // Vertical: sólo el icono; el nombre no cabe en 40 px.
     property bool vertical: false
+    // Barra estrecha: sólo el icono, sin nombre, para no empujar al centro.
+    property bool tight: false
+    // La barra lo oculta por completo cuando no cabe.
+    property bool allowed: true
 
     readonly property bool isDesktop: root.appId === "plasmashell"
 
@@ -69,7 +74,7 @@ Item {
 
     implicitWidth: visible ? row.implicitWidth : 0
     implicitHeight: root.vertical ? 26 : Theme.barHeight
-    visible: appId !== ""
+    visible: root.allowed && appId !== ""
 
     Row {
         id: row
@@ -83,10 +88,11 @@ Item {
             height: 26
 
             // Mismo fondo circular que el indicador de perfil de energía.
-            Rectangle {
+            StyledSurface {
                 anchors.fill: parent
+                variant: "chip"
                 radius: width / 2
-                color: Qt.lighter(Theme.chipHover, 1.3)
+                showBorder: false
             }
 
             IconImage {
@@ -103,7 +109,7 @@ Item {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            visible: !root.vertical && root.appName !== ""
+            visible: !root.vertical && !root.tight && root.appName !== ""
             width: Math.min(root.compact ? 110 : 170, implicitWidth)
             text: root.appName
             color: Theme.text

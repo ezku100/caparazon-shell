@@ -20,17 +20,20 @@ def test_the_bar_defines_the_visible_vertical_center() -> None:
     contents = BAR.read_text(encoding="utf-8")
 
     assert "readonly property real barCenterY" in contents
-    assert "Theme.shadowPad + Theme.barHeight / 2" in contents
+    # El centro sigue a la barra desplazada por la forma (labio, contenida o
+    # píldora) y descuenta el aire de la sombra por abajo.
+    assert "parent.height - bar.shapeEdgeInset - Theme.barHeight / 2" in contents
+    assert "bar.shapeEdgeInset + Theme.barHeight / 2" in contents
     assert "id: barCenterV" in contents
 
 
 def test_the_horizontal_groups_hang_from_the_visible_center() -> None:
-    """Los seis grupos horizontales se anclan al centro de la franja."""
+    """Los grupos horizontales se anclan al centro de la franja."""
     contents = BAR.read_text(encoding="utf-8")
 
-    assert contents.count("verticalCenter: barCenterV.verticalCenter") == 6
-    # El reloj ya no se centra en el frame (que incluye la sombra).
-    assert "anchors.centerIn: parent" not in contents
+    assert contents.count("verticalCenter: barCenterV.verticalCenter") == 3
+    # El reloj se centra en la franja visible mediante el carril central.
+    assert "x: Math.round(horizontalBar.centerLaneX())" in contents
 
 
 def test_only_the_vertical_middle_group_uses_the_frame_center() -> None:
@@ -46,14 +49,19 @@ def test_the_launcher_kanji_has_no_permanent_background() -> None:
 
     assert "root.vertical" not in contents
     assert "property bool vertical" not in contents
-    assert 'hover.hovered ? Qt.lighter(Theme.chipHover, 1.45) : "transparent"' in contents
+    assert 'hover.hovered ? Theme.chipHover : "transparent"' in contents
 
 
 def test_the_horizontal_ends_keep_a_margin_from_the_lip() -> None:
     """El lanzador y el apagado no se pegan al filo del labio."""
     contents = BAR.read_text(encoding="utf-8")
 
-    margin = "Theme.shadowPad + Theme.radiusTop + Theme.padH"
-    assert f"readonly property int edgeMargin: {margin}" in contents
-    # Un margen por extremo; el valor ya descuenta el labio del trazo.
+    assert "readonly property int compactEdgePadding: 8" in contents
+    assert "readonly property int edgeMargin: bar.lipShape" in contents
+    assert "? bar.sideMargin + Theme.radiusTop + Theme.padH" in contents
+    assert ": bar.sideMargin + bar.compactEdgePadding" in contents
+    assert "readonly property int verticalEndMargin: bar.lipShape" in contents
+    assert contents.count("Margin: bar.verticalEndMargin") == 2
+    # Un margen por extremo; el valor ya descuenta el labio del trazo y la
+    # separación lateral de la forma contenida/píldora.
     assert contents.count("Margin: bar.edgeMargin") == 2

@@ -83,11 +83,14 @@ def test_keyboard_panel_compacts_its_controls_and_pins_apply_at_the_bottom() -> 
     assert "Layout.fillHeight: true" in contents
     assert "elide: Text.ElideRight" in contents
     assert contents.index("Layout.fillHeight: true") < contents.index("id: applyButton")
-    start = contents.index("id: applyButton")
+    apply_id = contents.index("id: applyButton")
+    start = contents.rfind("StyledSurface {", 0, apply_id)
     block = contents[start:contents.index("Text {", start)]
     assert "border.width" not in block
     assert "border.color" not in block
-    assert "Theme.chipHover" in block
+    assert "StyledSurface {" in block
+    assert 'variant: applyButton.canApply ? "primary" : "chip"' in block
+    assert "showBorder: false" in block
 
 
 def test_keyboard_panel_uses_a_full_width_variant_dropdown() -> None:

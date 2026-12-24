@@ -5,6 +5,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 import "EmojiData.js" as EmojiData
 import "InputMode.js" as InputMode
@@ -34,7 +35,7 @@ PanelWindow {
 
     readonly property int animDuration: 220
     // Lenguaje unificado de apertura/cierre (ver tests/test_menus_animacion.py):
-    // abrir con OutQuint y elevar; cerrar con despedida rapida sin cascada.
+    // abrir y cerrar en fundido con OutQuart; sin deslizamiento desde abajo.
     readonly property int animOpen: 260
     readonly property int animClose: 170
     readonly property int cardWidth: Math.min(860,
@@ -46,6 +47,9 @@ PanelWindow {
     // borde del menú o sube railWidth para hacerla más ancha.
     readonly property int railWidth: 60
     readonly property int railInset: 8
+    // Radio de la tarjeta: 24 en caparazon (16 + 8), 22 en Liquid Glass
+    // (14 + 8) y 0 en los perfiles rectos (Dotsquared, Retro).
+    readonly property int cardRadius: Theme.roundness === 0 ? 0 : Theme.roundness + 8
     // Icono de la distro (PikaOS). Se usa el primer nombre que exista en el
     // tema de iconos; si ninguno existe se queda el icono genérico.
     readonly property string distroIcon: root.findIcon([
@@ -115,22 +119,22 @@ PanelWindow {
     readonly property int emojiCellHeight: 52
 
     readonly property var categories: [
-        { key: "all",         icon: root.distroIcon || "applications-all",
-          tint: root.distroIcon === "", label: "Todas" },
-        { key: "development", icon: "applications-development", label: "Desarrollo" },
-        { key: "graphics",    icon: "applications-graphics",    label: "Gráficos" },
-        { key: "internet",    icon: "applications-internet",    label: "Internet" },
-        { key: "multimedia",  icon: "applications-multimedia",  label: "Multimedia" },
-        { key: "office",      icon: "applications-office",      label: "Oficina" },
-        { key: "games",       icon: "applications-games",       label: "Juegos" },
-        { key: "system",      icon: "applications-system",      label: "Sistema" },
-        { key: "utilities",   icon: "applications-utilities",   label: "Utilidades" },
-        { key: "other",       icon: "applications-other",       label: "Otras" }
+        { key: "all",         icon: "apps",       label: "Todas" },
+        { key: "development", icon: "code",       label: "Desarrollo" },
+        { key: "graphics",    icon: "palette",    label: "Gráficos" },
+        { key: "internet",    icon: "globe",      label: "Internet" },
+        { key: "multimedia",  icon: "multimedia", label: "Multimedia" },
+        { key: "office",      icon: "office",     label: "Oficina" },
+        { key: "games",       icon: "games",      label: "Juegos" },
+        { key: "system",      icon: "system",     label: "Sistema" },
+        { key: "utilities",   icon: "utilities",  label: "Utilidades" },
+        { key: "other",       icon: "other",      label: "Otras" }
     ]
     readonly property var modeTabs: [
-        { key: "apps",      icon: "applications-all",                 label: "Apps" },
-        { key: "emoji",     icon: "preferences-desktop-emoticons",    label: "Emojis" },
-        { key: "clipboard", icon: "xclipboard",                       label: "Portapapeles" }
+        { key: "apps",       icon: "apps",      label: "Apps" },
+        { key: "emoji",      icon: "emoji",     label: "Emojis" },
+        { key: "clipboard",  icon: "clipboard", label: "Portapapeles" },
+        { key: "wallpapers", icon: "wallpaper", label: "Fondos" }
     ]
     readonly property var searchScopes: [
         { key: "all",       label: "Todo" },
@@ -176,7 +180,13 @@ PanelWindow {
     }
 
     // Cualquier cambio de contexto cierra el menú flotante del tile.
-    onModeChanged: root.closeTileMenu()
+    onModeChanged: {
+        root.closeTileMenu();
+        if (root.mode === "wallpapers") {
+            searchInput.text = "";
+            root.refreshWallpapers();
+        }
+    }
     onCategoryChanged: root.closeTileMenu()
     onAppsViewChanged: root.closeTileMenu()
     onSpotlightActiveChanged: root.closeTileMenu()
@@ -236,9 +246,12 @@ PanelWindow {
         JsonAdapter {
             id: pinsAdapter
             property var pinned: []
-            // La misma bandera que lee y escribe el dock: si no se declara
-            // aquí, writeAdapter() la borraría de dock.json al anclar.
+            // Las mismas banderas que lee y escribe el dock: si no se
+            // declaran aquí, writeAdapter() las borraría de dock.json al
+            // anclar.
             property bool dockPinned: false
+            property bool dockRecolor: true
+            property real dockRecolorStrength: 1.0
         }
     }
 
@@ -1156,7 +1169,25 @@ PanelWindow {
             root.insertEmoji(root.filteredEmojis[0].char);
         } else if (root.mode === "clipboard" && root.filteredClipboard.length > 0) {
             root.copyClipboard(root.filteredClipboard[0].text);
+        } else if (root.mode === "wallpapers") {
+            wallpaperGallery.activateCurrent();
         }
+    }
+
+    // La galería de fondos relee el catálogo cada vez que se abre el launcher
+    // o se entra en la pestaña Fondos (el singleton además observa sus
+    // carpetas y el backend avisa al terminar).
+    function refreshWallpapers() {
+        // Si ya hay un escaneo en marcha no se encola otro: el resultado en
+        // curso actualizará la galería en caliente al terminar.
+        if (!WallpaperSettings.scanning)
+            WallpaperSettings.refresh();
+    }
+
+    function moveWallpaperSelection(direction) {
+        if (root.mode !== "wallpapers")
+            return;
+        wallpaperGallery.moveSelection(direction);
     }
 
     function selectMode(nextMode) {
@@ -1165,6 +1196,8 @@ PanelWindow {
         root.menuState.mode = nextMode;
         if (nextMode === "apps")
             root.menuState.category = "all";
+        if (nextMode === "wallpapers")
+            root.refreshWallpapers();
         searchInput.text = "";
         root.spotlightIndex = 0;
         root.spotlightScope = "all";
@@ -1398,7 +1431,8 @@ PanelWindow {
 
     // La ventana vive solo mientras el menu esta abierto o cerrando (ver
     // Bar.qml): se mapea solo en la pantalla que lo abrio.
-    visible: (root.opened || root.closing)
+    visible: (root.opened || root.closing
+        || (root.menuState && root.menuState.closing))
         && root.menuState
         && root.menuState.activeScreen === root.menuScreen
     anchors { top: true; left: true; right: true; bottom: true }
@@ -1410,6 +1444,16 @@ PanelWindow {
     WlrLayershell.keyboardFocus: root.active
         ? WlrKeyboardFocus.Exclusive
         : WlrKeyboardFocus.None
+    // KWin mapea el scope/namespace a WindowType (scopeToType): con el
+    // "quickshell" por defecto sería una ventana Normal y el efecto Overview
+    // incluiría su miniatura en el WindowHeap, colapsándola hacia la esquina
+    // superior izquierda. "notification" también lo excluye, pero KWin 6.7
+    // activa por defecto el efecto slidingnotifications, que desliza esas
+    // ventanas con un muelle al mapearlas. "utility" queda fuera del
+    // WindowHeap (máscara 0 en WindowFilterModel), no es Notification ni
+    // popup/OSD y conserva la capa Overlay sin animación del compositor.
+    // En niri no cambia nada.
+    WlrLayershell.namespace: "utility"
 
     onOpenedChanged: {
         if (root.opened) {
@@ -1421,6 +1465,10 @@ PanelWindow {
             root.fileResults = [];
             root.fileQuery = "";
             root.usageStamp += 1;
+            // La pestaña recordada por el menú puede ser Fondos (clic derecho
+            // en el lanzador): se refresca el catálogo al abrir.
+            if (root.mode === "wallpapers")
+                root.refreshWallpapers();
             root.resetSelection();
             root.selector = InputMode.transition(root.selector, { type: "open" });
             emojiGrid.currentIndex = 0;
@@ -1447,6 +1495,8 @@ PanelWindow {
             searchInput.text = "";
             root.appRevision += 1;
             root.usageStamp += 1;
+            if (root.mode === "wallpapers")
+                root.refreshWallpapers();
             Qt.callLater(function() {
                 if (root.active)
                     searchInput.forceActiveFocus();
@@ -1528,10 +1578,11 @@ PanelWindow {
         radius: Theme.radius
         color: "transparent"
 
-        Rectangle {
+        StyledSurface {
             anchors.fill: parent
+            variant: "focus"
             radius: Theme.radius
-            color: Theme.chipHover
+            showBorder: false
             opacity: tileMenuRowHover.hovered ? 1 : 0
         }
 
@@ -1545,11 +1596,25 @@ PanelWindow {
             }
             spacing: 10
 
+            LineIcon {
+                id: tileMenuLineIcon
+                anchors.verticalCenter: parent.verticalCenter
+                name: tileMenuRow.icon
+                size: 16
+                color: Theme.iconTint
+            }
+
             IconImage {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: !tileMenuLineIcon.available
                 implicitSize: 16
                 source: IconResolver.source(tileMenuRow.icon,
                     "application-x-executable")
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1.0
+                    colorizationColor: Theme.iconTint
+                }
             }
 
             Text {
@@ -1603,32 +1668,14 @@ PanelWindow {
         anchors.centerIn: parent
         width: root.cardWidth
         height: root.cardHeight
+        // Aparición y cierre en fundido, sin desplazamiento vertical ni pop
+        // de escala: el menú no debe subir desde abajo.
         opacity: root.active ? 1 : 0
-        scale: root.active ? 1 : 0.92
-        transformOrigin: Item.Center
 
         Behavior on opacity {
             NumberAnimation {
                 duration: root.active ? 200 : root.animClose
-                easing.type: Easing.OutCubic
-            }
-        }
-        Behavior on scale {
-            NumberAnimation {
-                duration: root.active ? root.animOpen : root.animClose
-                easing.type: root.active ? Easing.OutBack : Easing.InCubic
-                easing.overshoot: 1.2
-            }
-        }
-
-        transform: Translate {
-            y: root.active ? 0 : 14
-            Behavior on y {
-                NumberAnimation {
-                    duration: root.active ? root.animOpen : root.animClose
-                    easing.type: root.active ? Easing.OutBack : Easing.InCubic
-                    easing.overshoot: 1.2
-                }
+                easing.type: Easing.OutQuart
             }
         }
 
@@ -1648,7 +1695,7 @@ PanelWindow {
             // que 1 impide que asome como un marco alrededor de la tarjeta.
             blurMax: 16
             shadowEnabled: true
-            shadowColor: "black"
+            shadowColor: Theme.shadowColor
             shadowOpacity: 0.38
             shadowBlur: 0.5
             shadowScale: 0.97
@@ -1656,13 +1703,11 @@ PanelWindow {
             shadowVerticalOffset: 16
         }
 
-        Rectangle {
+        StyledSurface {
             id: cardSurface
             anchors.fill: parent
-            radius: 24
-            color: Theme.surface
-            border.width: 1
-            border.color: Theme.m3OutlineVariant
+            variant: "popup"
+            radius: root.cardRadius
             // La dibuja el MultiEffect; ocultarla evita dibujarla dos veces
             // y que quede un halo en las esquinas.
             visible: false
@@ -1675,14 +1720,14 @@ PanelWindow {
             onClicked: {}
         }
 
-        Rectangle {
+        StyledSurface {
             id: rail
             x: root.railInset
             y: root.railInset
             width: root.railWidth - 2 * root.railInset
             height: parent.height - 2 * root.railInset
-            radius: 18
-            color: Theme.chip
+            variant: "rail"
+            radius: Theme.roundness === 0 ? 0 : Theme.radius + 2
 
             Column {
                 id: categoryColumn
@@ -1719,7 +1764,7 @@ PanelWindow {
                 bottomMargin: 18
             }
 
-            Rectangle {
+            StyledSurface {
                 id: searchBox
                 anchors {
                     left: parent.left
@@ -1728,10 +1773,8 @@ PanelWindow {
                     top: parent.top
                 }
                 height: 46
-                radius: height / 2
-                color: Theme.chip
-                border.width: searchInput.activeFocus ? 1 : 0
-                border.color: Theme.m3Primary
+                variant: "chip"
+                radius: Theme.roundness === 0 ? 0 : height / 2
 
                 Item {
                     id: searchIcon
@@ -1740,8 +1783,17 @@ PanelWindow {
                     width: 18
                     height: 18
 
+                    LineIcon {
+                        id: searchLineIcon
+                        anchors.centerIn: parent
+                        name: "search"
+                        size: 18
+                        color: Theme.iconTintMuted
+                    }
+
                     IconImage {
                         anchors.fill: parent
+                        visible: !searchLineIcon.available
                         source: IconResolver.firstOf(["edit-find", "system-search", "edit-find-symbolic"])
                         layer.enabled: true
                         layer.effect: MultiEffect {
@@ -1764,7 +1816,7 @@ PanelWindow {
                     clip: true
                     color: Theme.text
                     selectionColor: Theme.m3Primary
-                    selectedTextColor: Theme.m3OnPrimary
+                    selectedTextColor: Theme.surfaceItemColor("primary")
                     font.family: Theme.fontUI
                     font.pixelSize: 14
                     font.weight: Font.Medium
@@ -1789,6 +1841,8 @@ PanelWindow {
                             root.moveAppSelection("down");
                         else if (root.mode === "emoji")
                             emojiGrid.forceActiveFocus();
+                        else if (root.mode === "wallpapers")
+                            root.moveWallpaperSelection("down");
                         else
                             clipboardList.forceActiveFocus();
                     }
@@ -1797,6 +1851,8 @@ PanelWindow {
                             root.moveSpotlight("up");
                         else if (root.mode === "apps")
                             root.moveAppSelection("up");
+                        else if (root.mode === "wallpapers")
+                            root.moveWallpaperSelection("up");
                         else
                             event.accepted = false;
                     }
@@ -1805,6 +1861,8 @@ PanelWindow {
                             event.accepted = false;
                         else if (root.mode === "apps" && root.filteredApps.length > 0)
                             root.moveAppSelection("left");
+                        else if (root.mode === "wallpapers")
+                            root.moveWallpaperSelection("left");
                         else
                             event.accepted = false;
                     }
@@ -1813,6 +1871,8 @@ PanelWindow {
                             event.accepted = false;
                         else if (root.mode === "apps" && root.filteredApps.length > 0)
                             root.moveAppSelection("right");
+                        else if (root.mode === "wallpapers")
+                            root.moveWallpaperSelection("right");
                         else
                             event.accepted = false;
                     }
@@ -1831,7 +1891,9 @@ PanelWindow {
                         ? "Buscar emojis…"
                         : root.mode === "clipboard"
                             ? "Buscar en el portapapeles…"
-                            : "Buscar aplicaciones…"
+                            : root.mode === "wallpapers"
+                                ? "Buscar fondos…"
+                                : "Buscar aplicaciones…"
                     color: Theme.textDim
                     font: searchInput.font
                     elide: Text.ElideRight
@@ -1850,13 +1912,14 @@ PanelWindow {
                     opacity: width > 0 ? 1 : 0
 
                     Behavior on opacity {
-                        NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+                        NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
                     }
 
-                    Rectangle {
+                    StyledSurface {
                         anchors.fill: parent
+                        variant: "focus"
                         radius: 13
-                        color: Theme.chipHover
+                        showBorder: false
                         opacity: clearHover.hovered ? 1 : 0
                     }
 
@@ -1907,6 +1970,16 @@ PanelWindow {
                         font.weight: Font.Medium
                     }
                 }
+
+                // El foco del buscador conserva el acento del tema por
+                // encima de la superficie del perfil.
+                Rectangle {
+                    anchors.fill: parent
+                    radius: searchBox.radius
+                    color: "transparent"
+                    border.width: searchInput.activeFocus ? 1 : 0
+                    border.color: Theme.m3Primary
+                }
             }
 
             Row {
@@ -1928,25 +2001,24 @@ PanelWindow {
                     radius: 19
                     color: "transparent"
 
-                    Rectangle {
+                    StyledSurface {
                         anchors.fill: parent
+                        variant: viewToggleHover.hovered ? "focus" : "chip"
                         radius: 19
-                        color: Theme.chip
+                        showBorder: false
                     }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 19
-                        color: Theme.chipHover
-                        opacity: viewToggleHover.hovered ? 1 : 0
-
-                        Behavior on opacity {
-                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-                        }
+                    LineIcon {
+                        id: viewToggleLineIcon
+                        anchors.centerIn: parent
+                        name: root.appsView === "grid" ? "list" : "grid"
+                        size: 17
+                        color: Theme.iconTintMuted
                     }
 
                     IconImage {
                         anchors.centerIn: parent
+                        visible: !viewToggleLineIcon.available
                         implicitSize: 17
                         source: IconResolver.source(root.appsView === "grid"
                             ? "view-list" : "view-grid", "view-list")
@@ -1977,13 +2049,13 @@ PanelWindow {
                     }
                 }
 
-                Rectangle {
+                StyledSurface {
                     id: modeTabsBox
                     width: modeTabsRow.implicitWidth + 8
                     height: 46
                     y: (topControls.height - height) / 2
-                    radius: 23
-                    color: Theme.chip
+                    variant: "chip"
+                    radius: Theme.roundness === 0 ? 0 : height / 2
 
                     Row {
                         id: modeTabsRow
@@ -1995,33 +2067,62 @@ PanelWindow {
 
                             delegate: Rectangle {
                                 id: modeTab
-                                width: modeTabRow.implicitWidth + 26
+                                width: modeTabRow.implicitWidth + 18
                                 height: 38
                                 radius: 19
                                 color: "transparent"
 
-                                Rectangle {
+                                StyledSurface {
                                     anchors.fill: parent
+                                    variant: root.mode === modelData.key
+                                            && modeTabHover.hovered
+                                        ? "primaryFocus" : "primary"
                                     radius: 19
-                                    color: Theme.m3Primary
+                                    showBorder: false
                                     opacity: root.mode === modelData.key ? 1 : 0
+
+                                    Behavior on opacity {
+                                        NumberAnimation {
+                                            duration: Theme.durFast
+                                            easing.type: Easing.OutQuart
+                                        }
+                                    }
                                 }
 
-                                Rectangle {
+                                StyledSurface {
                                     anchors.fill: parent
+                                    variant: "focus"
                                     radius: 19
-                                    color: Theme.chipHover
+                                    showBorder: false
                                     opacity: root.mode !== modelData.key
                                         && modeTabHover.hovered ? 1 : 0
+
+                                    Behavior on opacity {
+                                        NumberAnimation {
+                                            duration: Theme.durFast
+                                            easing.type: Easing.OutQuart
+                                        }
+                                    }
                                 }
 
                                 Row {
                                     id: modeTabRow
                                     anchors.centerIn: parent
-                                    spacing: 6
+                                    spacing: 5
+
+                                    LineIcon {
+                                        id: modeTabLineIcon
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        name: modelData.icon
+                                        size: 14
+                                        color: root.mode === modelData.key
+                                            ? Theme.surfaceItemColor("primary")
+                                            : Theme.iconTintMuted
+                                    }
 
                                     IconImage {
                                         anchors.verticalCenter: parent.verticalCenter
+                                        visible: !modeTabLineIcon.available
                                         implicitSize: 14
                                         source: IconResolver.source(modelData.icon,
                                             "application-x-executable")
@@ -2029,7 +2130,7 @@ PanelWindow {
                                         layer.effect: MultiEffect {
                                             colorization: 1.0
                                             colorizationColor: root.mode === modelData.key
-                                                ? Theme.m3OnPrimary
+                                                ? Theme.surfaceItemColor("primary")
                                                 : Theme.iconTintMuted
                                         }
                                     }
@@ -2038,10 +2139,10 @@ PanelWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: modelData.label
                                         color: root.mode === modelData.key
-                                            ? Theme.m3OnPrimary
+                                            ? Theme.surfaceItemColor("primary")
                                             : Theme.textDim
                                         font.family: Theme.fontUI
-                                        font.pixelSize: 12
+                                        font.pixelSize: 11
                                         font.weight: Font.DemiBold
                                     }
                                 }
@@ -2089,25 +2190,43 @@ PanelWindow {
                             radius: 13
                             color: "transparent"
 
-                            Rectangle {
+                            StyledSurface {
                                 anchors.fill: parent
+                                variant: scopeChip.active && scopeHover.hovered
+                                    ? "primaryFocus" : "primary"
                                 radius: 13
-                                color: Theme.m3Primary
+                                showBorder: false
                                 opacity: scopeChip.active ? 1 : 0
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutQuart
+                                    }
+                                }
                             }
 
-                            Rectangle {
+                            StyledSurface {
                                 anchors.fill: parent
+                                variant: "focus"
                                 radius: 13
-                                color: Theme.chipHover
+                                showBorder: false
                                 opacity: !scopeChip.active && scopeHover.hovered ? 1 : 0
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutQuart
+                                    }
+                                }
                             }
 
                             Text {
                                 id: scopeLabel
                                 anchors.centerIn: parent
                                 text: modelData.label
-                                color: scopeChip.active ? Theme.m3OnPrimary : Theme.textDim
+                                color: scopeChip.active
+                                    ? Theme.surfaceItemColor("primary") : Theme.textDim
                                 font.family: Theme.fontUI
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold
@@ -2169,9 +2288,18 @@ PanelWindow {
                             Row {
                                 spacing: 6
 
+                                LineIcon {
+                                    id: recentLineIcon
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: "recent"
+                                    size: 14
+                                    color: Theme.iconTintMuted
+                                }
+
                                 IconImage {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    implicitSize: 13
+                                    visible: !recentLineIcon.available
+                                    implicitSize: 14
                                     source: IconResolver.source("document-open-recent",
                                         "document-open-recent")
                                     layer.enabled: true
@@ -2219,9 +2347,18 @@ PanelWindow {
                         Row {
                             spacing: 6
 
+                            LineIcon {
+                                id: appsHeaderLineIcon
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "apps"
+                                size: 14
+                                color: Theme.iconTintMuted
+                            }
+
                             IconImage {
                                 anchors.verticalCenter: parent.verticalCenter
-                                implicitSize: 13
+                                visible: !appsHeaderLineIcon.available
+                                implicitSize: 14
                                 source: IconResolver.source("applications-all",
                                     "applications-all")
                                 layer.enabled: true
@@ -2280,27 +2417,10 @@ PanelWindow {
                             id: gridCell
                             width: appGrid.cellWidth
                             height: appGrid.cellHeight
-                            // Ola de tiles: desfase capped por indice con micro-pop;
+                            // Ola de tiles: fundido con desfase acotado por índice;
                             // al cerrar el desfase vale cero y la despedida es 1:1.
+                            // Sin desplazamiento vertical ni escala.
                             opacity: root.active ? 1 : 0
-                            scale: root.active ? 1 : 0.95
-                            transformOrigin: Item.Center
-                            transform: Translate {
-                                y: root.active ? 0 : Math.min(6 + index * 2, 18)
-                                Behavior on y {
-                                    NumberAnimation {
-                                        duration: root.active ? root.animOpen : root.animClose
-                                        easing.type: root.active ? Easing.OutQuint : Easing.OutCubic
-                                    }
-                                }
-                            }
-                            Behavior on scale {
-                                NumberAnimation {
-                                    duration: root.active ? root.animOpen : root.animClose
-                                    easing.type: root.active ? Easing.OutBack : Easing.OutCubic
-                                    easing.overshoot: 1.02
-                                }
-                            }
                             Behavior on opacity {
                                 SequentialAnimation {
                                     PauseAnimation {
@@ -2308,7 +2428,7 @@ PanelWindow {
                                     }
                                     NumberAnimation {
                                         duration: root.active ? root.animOpen : root.animClose
-                                        easing.type: root.active ? Easing.OutQuint : Easing.OutCubic
+                                        easing.type: root.active ? Easing.OutQuart : Easing.OutQuart
                                     }
                                 }
                             }
@@ -2362,10 +2482,13 @@ PanelWindow {
                                     radius: 8
                                     color: "transparent"
 
-                                    Rectangle {
+                                    StyledSurface {
                                         anchors.fill: parent
+                                        variant: letterButton.activeLetter
+                                            ? "primary" : "chip"
                                         radius: 8
-                                        color: Theme.m3Primary
+                                        showBorder: false
+                                        visible: letterButton.activeLetter
                                         opacity: letterButton.activeLetter ? 1 : 0
                                     }
 
@@ -2373,7 +2496,7 @@ PanelWindow {
                                         anchors.centerIn: parent
                                         text: modelData.letter
                                         color: letterButton.activeLetter
-                                            ? Theme.m3OnPrimary
+                                            ? Theme.surfaceItemColor("primary")
                                             : Theme.textDim
                                         font.family: Theme.fontUI
                                         font.pixelSize: 9
@@ -2637,10 +2760,11 @@ PanelWindow {
                                             radius: 12
                                             color: "transparent"
 
-                                            Rectangle {
+                                            StyledSurface {
                                                 anchors.fill: parent
+                                                variant: "focus"
                                                 radius: 12
-                                                color: Theme.chipHover
+                                                showBorder: false
                                                 opacity: quickActionHover.hovered ? 1 : 0
                                             }
 
@@ -2654,11 +2778,25 @@ PanelWindow {
                                                 }
                                                 spacing: 10
 
+                                                LineIcon {
+                                                    id: quickActionLineIcon
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    name: modelData.icon
+                                                    size: 16
+                                                    color: Theme.iconTint
+                                                }
+
                                                 IconImage {
                                                     anchors.verticalCenter: parent.verticalCenter
+                                                    visible: !quickActionLineIcon.available
                                                     implicitSize: 16
                                                     source: IconResolver.source(modelData.icon,
                                                         "application-x-executable")
+                                                    layer.enabled: true
+                                                    layer.effect: MultiEffect {
+                                                        colorization: 1.0
+                                                        colorizationColor: Theme.iconTint
+                                                    }
                                                 }
 
                                                 Text {
@@ -2740,7 +2878,7 @@ PanelWindow {
                             Behavior on opacity {
                                 NumberAnimation {
                                     duration: Theme.durFast
-                                    easing.type: Easing.OutCubic
+                                    easing.type: Easing.OutQuart
                                 }
                             }
                         }
@@ -2801,10 +2939,11 @@ PanelWindow {
                             height: 26
                             visible: root.clipboardItems.length > 0
 
-                            Rectangle {
+                            StyledSurface {
                                 anchors.fill: parent
+                                variant: "focus"
                                 radius: 13
-                                color: Theme.chipHover
+                                showBorder: false
                                 opacity: clearHistoryHover.hovered ? 1 : 0
                             }
 
@@ -2871,7 +3010,7 @@ PanelWindow {
                                 Behavior on opacity {
                                     NumberAnimation {
                                         duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
+                                        easing.type: Easing.OutQuart
                                     }
                                 }
                             }
@@ -2963,6 +3102,13 @@ PanelWindow {
                     }
                 }
 
+                WallpaperGallery {
+                    id: wallpaperGallery
+                    anchors.fill: parent
+                    visible: root.mode === "wallpapers"
+                    query: root.mode === "wallpapers" ? searchInput.text : ""
+                }
+
                 Item {
                     id: spotlightPane
                     anchors.fill: parent
@@ -3012,19 +3158,22 @@ PanelWindow {
                             radius: 14
                             color: "transparent"
 
-                            Rectangle {
+                            StyledSurface {
                                 anchors.fill: parent
+                                variant: "focus"
                                 radius: 14
-                                color: Theme.chipHover
+                                showBorder: false
                                 opacity: !spotlightRow.isBest
                                     && (root.safeSpotlightIndex === index
                                         || spotHover.hovered) ? 1 : 0
                             }
 
-                            Rectangle {
+                            StyledSurface {
                                 anchors.fill: parent
+                                variant: spotlightRow.isBest && spotHover.hovered
+                                    ? "primaryFocus" : "primary"
                                 radius: 14
-                                color: Theme.m3Primary
+                                showBorder: false
                                 opacity: spotlightRow.isBest ? 1 : 0
                             }
 
@@ -3058,7 +3207,7 @@ PanelWindow {
                                             && modelData.kind !== "app"
                                         layer.effect: MultiEffect {
                                             colorization: 1.0
-                                            colorizationColor: Theme.m3OnPrimary
+                                            colorizationColor: Theme.surfaceItemColor("primary")
                                         }
                                     }
                                 }
@@ -3073,7 +3222,7 @@ PanelWindow {
                                         width: parent.width
                                         text: modelData.title || ""
                                         color: spotlightRow.isBest
-                                            ? Theme.m3OnPrimary : Theme.text
+                                            ? Theme.surfaceItemColor("primary") : Theme.text
                                         font.family: Theme.fontUI
                                         font.pixelSize: spotlightRow.isBest ? 14 : 12
                                         font.weight: Font.DemiBold
@@ -3085,7 +3234,7 @@ PanelWindow {
                                         width: parent.width
                                         text: modelData.subtitle || ""
                                         color: spotlightRow.isBest
-                                            ? Theme.m3OnPrimary : Theme.textDim
+                                            ? Theme.surfaceItemColor("primary") : Theme.textDim
                                         opacity: spotlightRow.isBest ? 0.8 : 1
                                         font.family: Theme.fontUI
                                         font.pixelSize: 11
@@ -3103,13 +3252,13 @@ PanelWindow {
                                         width: 24
                                         height: 22
                                         radius: 6
-                                        color: Theme.m3OnPrimary
+                                        color: Theme.surfaceItemColor("primary")
                                         opacity: 0.22
 
                                         Text {
                                             anchors.centerIn: parent
                                             text: "↵"
-                                            color: Theme.m3OnPrimary
+                                            color: Theme.surfaceItemColor("primary")
                                             font.pixelSize: 12
                                         }
                                     }
@@ -3117,7 +3266,7 @@ PanelWindow {
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: root.spotlightActionLabel(modelData)
-                                        color: Theme.m3OnPrimary
+                                        color: Theme.surfaceItemColor("primary")
                                         font.family: Theme.fontUI
                                         font.pixelSize: 11
                                         font.weight: Font.DemiBold
@@ -3234,7 +3383,7 @@ PanelWindow {
 
             // Menú flotante de la app (clic derecho sobre un tile). Mismo
             // lenguaje que los FloatingMenu de Configs rápidas: burbuja chip
-            // con borde, asomo con escala desde el tile y filas de 32 px.
+            // con borde, aparición en fundido y filas de 32 px.
             Rectangle {
                 id: tileMenu
 
@@ -3255,22 +3404,9 @@ PanelWindow {
                 z: 50
                 visible: opacity > 0
                 opacity: tileMenu.open ? 1 : 0
+                // Fundido puro: sin escala ni deslizamiento desde el tile.
                 Behavior on opacity {
-                    NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-                }
-
-                // Asoma desde el borde del tile con un leve escalado, para
-                // que no aparezca de golpe sobre la cuadrícula.
-                scale: tileMenu.open ? 1.0 : 0.96
-                transformOrigin: tileMenu.above ? Item.Bottom : Item.Top
-                Behavior on scale {
-                    NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-                }
-                transform: Translate {
-                    y: tileMenu.open ? 0 : (tileMenu.above ? 5 : -5)
-                    Behavior on y {
-                        NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-                    }
+                    NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
                 }
 
                 radius: Theme.radius + 4

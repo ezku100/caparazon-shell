@@ -40,7 +40,7 @@ wait_for_shell() {
 
 SHELL_PATH=""
 if ! wait_for_shell; then
-    echo "caparazon-guardian: no encuentro la ruta de la shell de Caparazon" >&2
+    echo "caparazon-guardian: no encuentro la ruta de la shell de Caparazón" >&2
     exit 1
 fi
 

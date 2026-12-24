@@ -98,4 +98,6 @@ def test_the_panel_offers_the_sound_switch() -> None:
     # refleja sin reiniciar.
     assert "kdeglobals" in contents
     assert "setSoundsEnabled" in contents
-    assert "soundPrefsPatch" in contents
+    assert '"caparazon-state", "set"' in contents
+    assert '"/sound.json"' in contents
+    assert "python3" not in contents

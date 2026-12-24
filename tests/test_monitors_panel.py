@@ -52,10 +52,11 @@ def test_monitors_panel_previews_and_selects_outputs() -> None:
     assert "root.selectedName = name" in contents
     assert "String(thumbnail.index + 1)" in contents
     assert 'text: "★"' in contents
-    assert "border.width: selected ? 2 : 0" in contents
-    assert "border.color: selected" in contents
-    assert "Theme.m3Primary" in contents
-    assert "Theme.chipHover" in contents
+    assert "StyledSurface {" in contents
+    assert 'variant: thumbnail.selected ? "primary" : "chip"' in contents
+    assert 'variant: applyButton.canApply ? "primary" : "chip"' in contents
+    assert 'Theme.surfaceItemColor("primary")' in contents
+    assert "Qt.darker(Theme.chip, 1.45)" in contents
 
 
 def test_monitors_panel_marks_selection_independently_from_primary() -> None:

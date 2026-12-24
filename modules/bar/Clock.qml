@@ -1,10 +1,12 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../icons"
 import "../../theme"
+import "../../components"
 
 // Reloj: hora grande + fecha. Sin fondo propio (lo pone el chip del padre).
 // Rueda del ratón: alterna a modo captura (cámara para captura de pantalla y
@@ -20,6 +22,7 @@ Item {
     // Posición de la barra para orientar el globo de ayuda.
     property bool tipAbove: false
     property bool barAtLeft: false
+    property var barScreen: null
     // Modo captura: muestra los iconos de captura y grabación en lugar del reloj.
     property bool captureMode: false
     // Estado de la grabación en curso.
@@ -30,6 +33,8 @@ Item {
     property string screenshotMode: "full"
     property int screenshotDelay: 0
     property bool optionsOpen: false
+    // Mantiene montada la tarjeta de opciones mientras se desvanece al cerrar.
+    property bool optionsClosing: false
     property var recordCommand: ["caparazon-wm", "record", "start"]
 
     // Aviso efímero (sustituye al reloj unos segundos).
@@ -118,6 +123,22 @@ Item {
 
     // ── Captura de pantalla ─────────────────────────────────────────────
 
+    function openOptions() {
+        root.optionsClosing = false;
+        optionsCloseTimer.stop();
+        root.optionsOpen = true;
+    }
+
+    function closeOptions() {
+        if (!root.optionsOpen)
+            return;
+        // Primero `optionsClosing`: el Loader mantiene la tarjeta mapeada
+        // mientras dura el fundido de salida.
+        root.optionsClosing = true;
+        optionsCloseTimer.restart();
+        root.optionsOpen = false;
+    }
+
     function takeScreenshot() {
         const mode = root.screenshotMode;
         root.optionsOpen = false;
@@ -133,8 +154,11 @@ Item {
     }
 
     function triggerScreenshot(mode) {
+        // Los menús viven en WlrLayer.Overlay: se cierran antes de abrir
+        // Spectacle para que su interfaz de captura no quede detrás.
+        Quickshell.execDetached(["caparazon-shell-ipc", "overlays", "close"]);
         screenshotProcess.command = ["caparazon-wm", "screenshot", mode];
-        screenshotProcess.running = true;
+        screenshotLaunchTimer.restart();
     }
 
     // ── Grabación ────────────────────────────────────────────────────────
@@ -236,16 +260,11 @@ Item {
         id: row
         visible: !root.vertical && opacity > 0
         opacity: (root.captureMode || root.showingToast) ? 0 : 1
-        scale: (root.captureMode || root.showingToast) ? 0.94 : 1.0
         anchors.centerIn: parent
         spacing: 9
 
         Behavior on opacity {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-        }
-
-        Behavior on scale {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
         }
 
         // Punto rojo discreto mientras se graba (aunque el menú esté cerrado).
@@ -301,16 +320,11 @@ Item {
         id: column
         visible: root.vertical && opacity > 0
         opacity: (root.captureMode || root.showingToast) ? 0 : 1
-        scale: (root.captureMode || root.showingToast) ? 0.94 : 1.0
         anchors.centerIn: parent
         spacing: 0
 
         Behavior on opacity {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-        }
-
-        Behavior on scale {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
         }
 
         Rectangle {
@@ -367,11 +381,10 @@ Item {
     // Cápsula igual a la de la bandeja: pastilla con el acento translúcido
     // de fondo, sin borde.
 
-    Rectangle {
+    StyledSurface {
         id: capturePill
         anchors.centerIn: parent
         opacity: root.captureMode ? 1 : 0
-        scale: root.captureMode ? 1.0 : 0.92
         visible: opacity > 0
 
         implicitWidth: root.vertical ? 34 : captureContent.width + 12
@@ -379,15 +392,11 @@ Item {
         width: implicitWidth
         height: implicitHeight
         radius: Math.min(width, height) / 2
-        color: Qt.rgba(Theme.m3Primary.r, Theme.m3Primary.g,
-            Theme.m3Primary.b, 0.16)
+        variant: "focus"
+        showBorder: false
 
         Behavior on opacity {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-        }
-
-        Behavior on scale {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
         }
 
         Item {
@@ -436,7 +445,7 @@ Item {
                         }
 
                         Behavior on scale {
-                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
                         }
                     }
 
@@ -486,7 +495,7 @@ Item {
                         }
 
                         Behavior on scale {
-                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
                         }
                     }
 
@@ -531,7 +540,7 @@ Item {
                                 autoExit.restart();
                         }
                         onClicked: {
-                            root.optionsOpen = false;
+                            root.closeOptions();
                             root.recordCommand = [
                                 "caparazon-wm", "record",
                                 root.recording ? "stop" : "start"
@@ -566,7 +575,7 @@ Item {
                         }
 
                         Behavior on scale {
-                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
                         }
                     }
 
@@ -587,7 +596,7 @@ Item {
                                 autoExit.restart();
                         }
                         onClicked: {
-                            root.optionsOpen = false;
+                            root.closeOptions();
                             root.recordCommand = [
                                 "caparazon-wm", "record",
                                 root.recordingPaused ? "resume" : "pause"
@@ -623,7 +632,7 @@ Item {
                         }
 
                         Behavior on scale {
-                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
                         }
                     }
 
@@ -643,7 +652,10 @@ Item {
                                 autoExit.restart();
                         }
                         onClicked: {
-                            root.optionsOpen = !root.optionsOpen;
+                            if (root.optionsOpen)
+                                root.closeOptions();
+                            else
+                                root.openOptions();
                             tipDelay.stop();
                             root.tipVisible = false;
                             autoExit.restart();
@@ -676,11 +688,10 @@ Item {
 
     // ── Aviso efímero con acción ─────────────────────────────────────────
 
-    Rectangle {
+    StyledSurface {
         id: toastPill
         anchors.centerIn: parent
         opacity: root.showingToast ? 1 : 0
-        scale: root.showingToast ? 1.0 : 0.92
         visible: opacity > 0
 
         implicitWidth: root.vertical
@@ -690,14 +701,11 @@ Item {
         width: implicitWidth
         height: implicitHeight
         radius: 9
-        color: Theme.chip
+        variant: "chip"
+        showBorder: false
 
         Behavior on opacity {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-        }
-
-        Behavior on scale {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
         }
 
         Row {
@@ -757,50 +765,169 @@ Item {
 
     // ── Menú de opciones de captura (modo y retardo) ─────────────────────
 
+    Timer {
+        id: optionsCloseTimer
+        interval: Theme.dur + 20
+        onTriggered: root.optionsClosing = false
+    }
+
     Loader {
-        active: root.optionsOpen && root.captureMode
-        sourceComponent: PopupWindow {
+        active: (root.optionsOpen || root.optionsClosing) && root.captureMode
+        sourceComponent: PanelWindow {
             id: optionsPopup
             visible: true
+            screen: root.barScreen
+            anchors {
+                top: true
+                left: true
+                right: true
+                bottom: true
+            }
+            exclusionMode: ExclusionMode.Ignore
+            focusable: false
             color: "transparent"
-            grabFocus: false
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            // "utility": fuera de Overview y sin el muelle de slidingnotifications.
+            WlrLayershell.namespace: "utility"
 
-            readonly property int bleed: 14
             readonly property int bodyWidth: 236
+            readonly property int edgeGap: 6
+            readonly property int screenMargin: 12
+            readonly property real screenW: screen ? screen.width : 1920
+            readonly property real screenH: screen ? screen.height : 1080
+            readonly property int barWindowThickness:
+                Theme.barHeight + Theme.shadowPad
+            property real anchorX: 0
+            property real anchorY: 0
+            property real anchorW: 1
+            property real anchorH: 1
+            // La tarjeta de opciones aparece y se despide con fundido en su
+            // posición; `armed` retrasa un turno el primer fundido de entrada.
+            property bool armed: false
+            readonly property bool revealed: root.optionsOpen
+                && optionsPopup.armed && root.captureMode
 
-            anchor.item: optionsButton
-            anchor.edges: root.vertical
-                ? (root.barAtLeft ? Edges.Right : Edges.Left)
-                : (root.tipAbove ? Edges.Bottom : Edges.Top)
-            anchor.gravity: root.vertical
-                ? (root.barAtLeft ? Edges.Right : Edges.Left)
-                : (root.tipAbove ? Edges.Top : Edges.Bottom)
-            anchor.adjustment: root.vertical
-                ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
-            anchor.rect.x: root.vertical
+            function refreshAnchor() {
+                if (!optionsButton)
+                    return;
+                const point = optionsButton.mapToItem(null, 0, 0);
+                let originX = 0;
+                let originY = 0;
+                if (root.vertical) {
+                    originX = root.barAtLeft
+                        ? 0 : screenW - barWindowThickness;
+                } else if (root.tipAbove) {
+                    originY = screenH - barWindowThickness;
+                }
+                anchorX = point.x + originX;
+                anchorY = point.y + originY;
+                anchorW = optionsButton.width;
+                anchorH = optionsButton.height;
+            }
+
+            Component.onCompleted: {
+                refreshAnchor();
+                Qt.callLater(function() {
+                    optionsPopup.armed = true;
+                });
+            }
+
+            readonly property real itemCenterX: anchorX + anchorW / 2
+            readonly property real itemCenterY: anchorY + anchorH / 2
+            readonly property real barInnerX: root.vertical
                 ? (root.barAtLeft
-                    ? Math.round((Theme.barHeight + optionsButton.width) / 2 + 6)
-                    : -Math.round((Theme.barHeight - optionsButton.width) / 2 + 6))
-                : Math.round(optionsButton.width / 2)
-            anchor.rect.y: root.vertical
-                ? Math.round(optionsButton.height / 2)
+                    ? itemCenterX + Theme.barHeight / 2
+                    : itemCenterX - Theme.barHeight / 2)
+                : itemCenterX
+            readonly property real barInnerY: root.vertical
+                ? itemCenterY
                 : (root.tipAbove
-                    ? -(Theme.barHeight - optionsButton.height) / 2 - 6
-                    : Math.round((Theme.barHeight + optionsButton.height) / 2 + 6))
-            anchor.rect.width: 1
-            anchor.rect.height: 1
+                    ? itemCenterY - Theme.barHeight / 2
+                    : itemCenterY + Theme.barHeight / 2)
+            readonly property real bodyHeight: optionsColumn.implicitHeight + 24
+            readonly property real availableHeight: {
+                if (root.vertical)
+                    return Math.max(1, screenH - screenMargin * 2);
+                if (root.tipAbove)
+                    return Math.max(1, barInnerY - edgeGap - screenMargin);
+                return Math.max(1,
+                    screenH - barInnerY - edgeGap - screenMargin);
+            }
+            readonly property real usedHeight: Math.max(1,
+                Math.min(bodyHeight, availableHeight))
+            readonly property real cardX: {
+                if (root.vertical) {
+                    const x = root.barAtLeft
+                        ? barInnerX + edgeGap
+                        : barInnerX - edgeGap - bodyWidth;
+                    return Math.max(screenMargin,
+                        Math.min(x, screenW - bodyWidth - screenMargin));
+                }
+                const centered = itemCenterX - bodyWidth / 2;
+                return Math.max(screenMargin,
+                    Math.min(centered, screenW - bodyWidth - screenMargin));
+            }
+            readonly property real cardY: {
+                if (root.vertical) {
+                    const centered = itemCenterY - usedHeight / 2;
+                    return Math.max(screenMargin,
+                        Math.min(centered, screenH - usedHeight - screenMargin));
+                }
+                if (root.tipAbove)
+                    return Math.max(screenMargin,
+                        barInnerY - edgeGap - usedHeight);
+                return barInnerY + edgeGap;
+            }
 
-            implicitWidth: bodyWidth + bleed * 2
-            implicitHeight: optionsBody.height + bleed * 2
+            // Modal: captura clics fuera de la tarjeta para cerrar el menú,
+            // sin tapar la franja de la barra.
+            mask: Region {
+                x: 0
+                y: 0
+                width: optionsPopup.screenW
+                height: optionsPopup.screenH
 
-            mask: Region { item: optionsBody }
+                Region {
+                    x: root.vertical && !root.barAtLeft
+                        ? optionsPopup.screenW - Theme.barHeight : 0
+                    y: !root.vertical && root.tipAbove
+                        ? optionsPopup.screenH - Theme.barHeight : 0
+                    width: root.vertical
+                        ? Theme.barHeight : optionsPopup.screenW
+                    height: root.vertical
+                        ? optionsPopup.screenH : Theme.barHeight
+                    intersection: Intersection.Subtract
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: root.optionsOpen
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onPressed: root.closeOptions()
+            }
 
             Item {
                 id: optionsBody
-                x: optionsPopup.bleed
-                y: optionsPopup.bleed
+                x: optionsPopup.cardX
+                y: optionsPopup.cardY
                 width: optionsPopup.bodyWidth
-                height: optionsColumn.implicitHeight + 24
+                height: optionsPopup.usedHeight
+                opacity: optionsPopup.revealed ? 1 : 0
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.dur
+                        easing.type: Easing.OutQuart
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                    onPressed: function(mouse) { mouse.accepted = true }
+                }
 
                 MultiEffect {
                     source: optionsBubble
@@ -846,7 +973,7 @@ Item {
                         Repeater {
                             model: root.screenshotModes
 
-                            delegate: Rectangle {
+                            delegate: StyledSurface {
                                 id: modeSegment
                                 required property var modelData
                                 readonly property bool current:
@@ -855,20 +982,26 @@ Item {
                                 width: (modeRow.width - 8) / 3
                                 height: 30
                                 radius: 10
-                                color: current ? Theme.m3Primary : Theme.chip
-
-                                Behavior on color {
-                                    ColorAnimation { duration: Theme.durFast }
-                                }
+                                showBorder: false
+                                variant: modeSegment.current
+                                    ? (modeHover.hovered
+                                        ? "primaryFocus" : "primary")
+                                    : (modeHover.hovered ? "focus" : "chip")
 
                                 Text {
                                     anchors.centerIn: parent
                                     text: modeSegment.modelData.label
                                     color: modeSegment.current
-                                        ? Theme.m3OnPrimary : Theme.text
+                                        ? Theme.surfaceItemColor("primary")
+                                        : Theme.text
                                     font.family: Theme.fontUI
                                     font.pixelSize: 12
                                     font.weight: Font.DemiBold
+                                }
+
+                                HoverHandler {
+                                    id: modeHover
+                                    cursorShape: Qt.PointingHandCursor
                                 }
 
                                 MouseArea {
@@ -899,7 +1032,7 @@ Item {
                         Repeater {
                             model: root.screenshotDelays
 
-                            delegate: Rectangle {
+                            delegate: StyledSurface {
                                 id: delaySegment
                                 required property var modelData
                                 readonly property bool current:
@@ -908,20 +1041,26 @@ Item {
                                 width: (delayRow.width - 8) / 3
                                 height: 30
                                 radius: 10
-                                color: current ? Theme.m3Primary : Theme.chip
-
-                                Behavior on color {
-                                    ColorAnimation { duration: Theme.durFast }
-                                }
+                                showBorder: false
+                                variant: delaySegment.current
+                                    ? (delayHover.hovered
+                                        ? "primaryFocus" : "primary")
+                                    : (delayHover.hovered ? "focus" : "chip")
 
                                 Text {
                                     anchors.centerIn: parent
                                     text: delaySegment.modelData.label
                                     color: delaySegment.current
-                                        ? Theme.m3OnPrimary : Theme.text
+                                        ? Theme.surfaceItemColor("primary")
+                                        : Theme.text
                                     font.family: Theme.fontUI
                                     font.pixelSize: 12
                                     font.weight: Font.DemiBold
+                                }
+
+                                HoverHandler {
+                                    id: delayHover
+                                    cursorShape: Qt.PointingHandCursor
                                 }
 
                                 MouseArea {
@@ -952,106 +1091,135 @@ Item {
         onTriggered: root.tipVisible = true
     }
 
+    Timer {
+        id: tipCloseTimer
+        interval: Theme.dur + 20
+        onTriggered: {
+            if (!root.tipVisible)
+                root.tipTarget = null;
+        }
+    }
+
+    onTipVisibleChanged: {
+        if (root.tipVisible) {
+            tipCloseTimer.stop();
+        } else if (root.tipTarget !== null && root.tipText !== "") {
+            tipCloseTimer.restart();
+        }
+    }
+
     function showTip(target, text) {
+        tipDelay.stop();
+        const switching = root.tipTarget !== null
+            && root.tipTarget !== target;
+        root.tipVisible = false;
+        tipCloseTimer.stop();
+        if (switching) {
+            // Otro botón: retirar el globo anterior sin morphing y abrir el
+            // nuevo tras el retardo normal.
+            root.tipTarget = null;
+            root.tipText = "";
+            Qt.callLater(function() {
+                if (root.tipTarget === null) {
+                    root.tipTarget = target;
+                    root.tipText = text;
+                    tipDelay.restart();
+                }
+            });
+            return;
+        }
         root.tipTarget = target;
         root.tipText = text;
-        root.tipVisible = false;
         tipDelay.restart();
     }
 
     function hideTip(target) {
         if (root.tipTarget === target) {
             tipDelay.stop();
-            root.tipVisible = false;
-            root.tipTarget = null;
+            if (root.tipVisible) {
+                root.tipVisible = false;
+            } else {
+                tipCloseTimer.stop();
+                root.tipTarget = null;
+            }
         }
     }
 
+    TextMetrics {
+        id: tipMetrics
+        font.family: Theme.fontUI
+        font.pixelSize: 13
+        font.weight: Font.Medium
+        text: root.tipText
+    }
+
+    readonly property int tooltipWidth: Math.max(96,
+        Math.ceil(tipMetrics.width) + 28)
+
     Loader {
-        active: root.tipVisible && root.tipText !== "" && root.tipTarget !== null
-        sourceComponent: PopupWindow {
-            id: tip
-            visible: true
-            color: "transparent"
-            grabFocus: false
+        active: root.tipText !== "" && root.tipTarget !== null
+        sourceComponent: BarPopup {
+            opened: root.tipVisible
+            anchorItem: root.tipTarget
+            barScreen: root.barScreen
+            menusAbove: root.tipAbove
+            vertical: root.vertical
+            barAtLeft: root.barAtLeft
+            cardWidth: root.tooltipWidth
+            cardHeight: 36
 
-            readonly property int bleed: 14
-            readonly property int bodyWidth: Math.max(96, tipText.implicitWidth + 28)
-            readonly property int bodyHeight: 36
-
-            anchor.item: root.tipTarget
-            anchor.edges: root.vertical
-                ? (root.barAtLeft ? Edges.Right : Edges.Left)
-                : (root.tipAbove ? Edges.Bottom : Edges.Top)
-            anchor.gravity: root.vertical
-                ? (root.barAtLeft ? Edges.Right : Edges.Left)
-                : (root.tipAbove ? Edges.Top : Edges.Bottom)
-            anchor.adjustment: root.vertical
-                ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
-            anchor.rect.x: root.vertical
-                ? (root.barAtLeft
-                    ? Math.round((Theme.barHeight + root.tipTarget.width) / 2 + 6)
-                    : -Math.round((Theme.barHeight - root.tipTarget.width) / 2 + 6))
-                : Math.round(root.tipTarget.width / 2)
-            anchor.rect.y: root.vertical
-                ? Math.round(root.tipTarget.height / 2)
-                : (root.tipAbove
-                    ? -(Theme.barHeight - root.tipTarget.height) / 2 - 6
-                    : Math.round((Theme.barHeight + root.tipTarget.height) / 2 + 6))
-            anchor.rect.width: 1
-            anchor.rect.height: 1
-
-            implicitWidth: bodyWidth + bleed * 2
-            implicitHeight: bodyHeight + bleed * 2
-
-            mask: Region { item: bubble }
-
-            Item {
-                id: body
-                x: tip.bleed
-                y: tip.bleed
-                width: tip.bodyWidth
-                height: tip.bodyHeight
-
-                MultiEffect {
-                    source: bubble
-                    anchors.fill: bubble
-                    blurMax: 24
-                    shadowEnabled: true
-                    shadowColor: Theme.shadowColor
-                    shadowOpacity: 0.20
-                    shadowBlur: 0.32
-                    shadowHorizontalOffset: root.vertical
-                        ? (root.barAtLeft ? 3 : -3)
-                        : 0
-                    shadowVerticalOffset: root.vertical
-                        ? 0 : (root.tipAbove ? -3 : 3)
-                }
-
-                Rectangle {
-                    id: bubble
+            contentComponent: Component {
+                Item {
+                    id: body
                     anchors.fill: parent
-                    radius: 16
-                    color: Theme.surface
-                }
 
-                Text {
-                    id: tipText
-                    anchors.centerIn: parent
-                    text: root.tipText
-                    color: Theme.m3OnSurface
-                    font.family: Theme.fontUI
-                    font.pixelSize: 13
-                    font.weight: Font.Medium
-                    wrapMode: Text.NoWrap
-                    elide: Text.ElideNone
-                    textFormat: Text.PlainText
+                    MultiEffect {
+                        source: bubble
+                        anchors.fill: bubble
+                        blurMax: 24
+                        shadowEnabled: true
+                        shadowColor: Theme.shadowColor
+                        shadowOpacity: 0.20
+                        shadowBlur: 0.32
+                        shadowHorizontalOffset: root.vertical
+                            ? (root.barAtLeft ? 3 : -3)
+                            : 0
+                        shadowVerticalOffset: root.vertical
+                            ? 0 : (root.tipAbove ? -3 : 3)
+                    }
+
+                    Rectangle {
+                        id: bubble
+                        anchors.fill: parent
+                        radius: 16
+                        color: Theme.surface
+                    }
+
+                    Text {
+                        id: tipText
+                        anchors.centerIn: parent
+                        text: root.tipText
+                        color: Theme.m3OnSurface
+                        font.family: Theme.fontUI
+                        font.pixelSize: 13
+                        font.weight: Font.Medium
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideNone
+                        textFormat: Text.PlainText
+                    }
                 }
             }
         }
     }
 
     // ── Procesos ─────────────────────────────────────────────────────────
+
+    Timer {
+        id: screenshotLaunchTimer
+        interval: 90
+        repeat: false
+        onTriggered: screenshotProcess.running = true
+    }
 
     Process {
         id: screenshotProcess
@@ -1162,8 +1330,11 @@ Item {
             autoExit.restart();
         } else {
             root.optionsOpen = false;
+            root.optionsClosing = false;
+            optionsCloseTimer.stop();
             tipDelay.stop();
             root.tipVisible = false;
+            tipCloseTimer.stop();
             root.tipTarget = null;
         }
     }

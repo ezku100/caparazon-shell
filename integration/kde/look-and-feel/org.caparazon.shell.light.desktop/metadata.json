@@ -1,0 +1,23 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Caparazón Shell"
+            }
+        ],
+        "Category": "",
+        "Description": "Variante clara de Caparazón: Material 3 opaco, acento lavanda profundo y superficies claras.",
+        "Description[es]": "Variante clara de Caparazón: Material 3 opaco, acento lavanda profundo y superficies claras.",
+        "EnabledByDefault": true,
+        "Id": "org.caparazon.shell.light.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "Caparazón Claro",
+        "Name[es]": "Caparazón Claro",
+        "Version": "1.0.0",
+        "Website": "https://github.com/leriart/caparazon-shell"
+    },
+    "Keywords": "Desktop;Workspace;Appearance;Look and Feel;Logout;Lock;Suspend;Shutdown;Hibernate;",
+    "Keywords[es]": "Escritorio;Espacio de trabajo;Apariencia;Aspecto visual;Cerrar sesion;Bloquear;Suspender;Apagar;Hibernar;",
+    "X-Plasma-APIVersion": "2"
+}

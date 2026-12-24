@@ -3,7 +3,7 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = REPOSITORY_ROOT / "theme" / "ShellLayout.qml"
 SHELL = REPOSITORY_ROOT / "shell.qml"
-PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "ShellConfigPanel.qml"
+PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "BarDockPanel.qml"
 TOGGLE = REPOSITORY_ROOT / "modules" / "secondmenu" / "ToggleRow.qml"
 
 

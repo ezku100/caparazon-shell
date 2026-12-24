@@ -90,7 +90,7 @@ Rectangle {
             Behavior on x {
                 NumberAnimation {
                     duration: Theme.durFast
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.OutQuart
                 }
             }
         }

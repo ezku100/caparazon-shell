@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
+import "../../components"
 
 /*
   Tarjeta base del rediseño de Configs.
@@ -10,7 +11,7 @@ import "../../theme"
   propiedades Layout sin inventar un contenedor distinto en cada bloque.
 */
 
-Rectangle {
+Item {
     id: root
 
     property string title: ""
@@ -33,8 +34,15 @@ Rectangle {
     implicitHeight: 14 + header.height + 8
         + contentLayout.implicitHeight + 14
 
-    radius: Theme.radius
-    color: Theme.chip
+    // El fondo lo pinta la superficie "card" del perfil activo: sólido,
+    // degradado o halftone, con su borde y opacidad. El contenido queda
+    // encima sin atenuarse.
+    StyledSurface {
+        id: background
+        anchors.fill: parent
+        variant: "card"
+        radius: Theme.radiusCard
+    }
 
     Item {
         id: header

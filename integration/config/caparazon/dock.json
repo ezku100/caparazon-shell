@@ -1,5 +1,7 @@
 {
     "dockPinned": true,
+    "dockRecolor": true,
+    "dockRecolorStrength": 1.0,
     "pinned": [
         {
             "command": [
@@ -110,6 +112,26 @@
             "name": "Steam",
             "newCommand": [
                 "/usr/bin/steam"
+            ],
+            "pinned": true
+        },
+        {
+            "command": [
+                "steamosctl",
+                "switch-to-game-mode"
+            ],
+            "entryId": "steamos-gaming-mode.desktop",
+            "icon": "gaming-return",
+            "key": "gaming-mode",
+            "matches": [
+                "steamos-gaming-mode",
+                "gaming-mode",
+                "gaming-return"
+            ],
+            "name": "Modo Gaming",
+            "newCommand": [
+                "steamosctl",
+                "switch-to-game-mode"
             ],
             "pinned": true
         },

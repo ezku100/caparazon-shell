@@ -4,12 +4,8 @@ import Quickshell.Io
 import QtQuick
 
 /*
-  Sampler compartido del espectro de audio.
-
-  Varios componentes pueden necesitar waves.json a la vez: el modo compacto
-  de Música, las ondas de Ajustes rápidos y el visualizador de fondo. El
-  sampler (modules/music/spectrumfeed.py) se arranca con el primer cliente y
-  se detiene cuando se va el último, así ninguno mata el trabajo de otro.
+  Sampler compartido del espectro: arranca caparazon-spectrumfeed con el
+  primer cliente y lo detiene al salir el último.
 */
 Item {
     id: root
@@ -20,8 +16,15 @@ Item {
 
     function acquire() {
         root.clients += 1;
-        if (root.clients === 1 && !feed.running)
-            feed.running = true;
+        if (root.clients === 1 && !feed.running) {
+            // Si un pkill anterior sigue en marcha, esperar a que termine
+            // evita lanzar un sampler que moriría recién nacido; el timer de
+            // rearme lo arranca en cuanto stopProcess salga.
+            if (stopProcess.running)
+                rearmTimer.restart();
+            else
+                feed.running = true;
+        }
     }
 
     function release() {
@@ -36,8 +39,7 @@ Item {
     Process {
         id: feed
         command: [
-            "python3",
-            Quickshell.shellPath("modules/music/spectrumfeed.py"),
+            "caparazon-spectrumfeed",
             Quickshell.env("HOME") + "/.cache/caparazon"
         ]
 
@@ -54,7 +56,7 @@ Item {
     // pkill, así que no se mata a sí mismo.
     Process {
         id: stopProcess
-        command: ["pkill", "-f", "spectrumfeed[.]py"]
+        command: ["pkill", "-f", "caparazon-spectrumfeed"]
         onExited: {
             // Si alguien pidió el sampler mientras se estaba deteniendo, se
             // vuelve a levantar tras dejar que el pkill termine de matar al
@@ -71,8 +73,12 @@ Item {
         interval: 80
         repeat: false
         onTriggered: {
-            if (root.clients > 0 && !feed.running)
-                feed.running = true;
+            if (root.clients > 0 && !feed.running) {
+                if (stopProcess.running)
+                    rearmTimer.restart();
+                else
+                    feed.running = true;
+            }
         }
     }
 

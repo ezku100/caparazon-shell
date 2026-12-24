@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Effects
 import "../profile"
 import "../../theme"
+import "../../components"
 import "../icons"
 import "../music"
 import "../music/ArtUrls.js" as ArtUrls
@@ -34,7 +35,8 @@ Item {
         const list = [];
         for (let i = 0; i < players.length; ++i) {
             const p = players[i];
-            if (p && (p.isPlaying || p.trackTitle !== "")) list.push(p);
+            if (p && (p.isPlaying || String(p.trackTitle || "") !== ""))
+                list.push(p);
         }
         return list;
     }
@@ -78,7 +80,7 @@ Item {
             from: 0
             to: 1
             duration: 220
-            easing.type: Easing.OutCubic
+            easing.type: Easing.OutQuart
         }
     }
 
@@ -103,13 +105,13 @@ Item {
         }
     }
 
-    readonly property bool hasPlayer: player !== null
-    readonly property bool playing: hasPlayer && player.isPlaying
+    readonly property bool hasPlayer: player !== null && player !== undefined
+    readonly property bool playing: hasPlayer && player ? player.isPlaying : false
 
     // Carátulas a probar, en orden: la que manda el reproductor y, si no la
     // hay, la miniatura del vídeo. Los navegadores no mandan mpris:artUrl
     // cuando suena YouTube: sólo dan la URL del vídeo.
-    readonly property list<string> artCandidates: ArtUrls.artCandidates(player)
+    readonly property list<string> artCandidates: ArtUrls.artCandidates(player) || []
     property int artIndex: 0
     // Acumulador para el cambio de reproductor con rueda del ratón sobre el cover
     property real wheelAccum: 0
@@ -147,14 +149,21 @@ Item {
     readonly property string rawAlbum: player ? (player.trackAlbum || "") : ""
 
     readonly property string trackTitle: hasPlayer ? (rawTitle || "Sin título") : "Sin reproducción"
-    readonly property string trackArtist: hasPlayer ? (rawArtist || player.identity || "") : "Abre un reproductor"
+    readonly property string trackArtist: hasPlayer && player
+        ? (rawArtist || player.identity || "") : "Abre un reproductor"
 
     // ── Progreso (Quickshell expone position y length en SEGUNDOS) ────
-    readonly property bool hasLength: hasPlayer && player.lengthSupported && player.length > 0
-    readonly property bool canSeek: hasLength && player.canSeek && player.positionSupported
+    readonly property bool hasLength: player !== null && player !== undefined
+        && player.lengthSupported && Number(player.length) > 0
+    readonly property bool canSeek: hasLength && player
+        ? (player.canSeek && player.positionSupported) : false
     property real displayPosition: 0
-    readonly property real progress: hasLength
-        ? Math.max(0, Math.min(1, displayPosition / player.length)) : 0
+    // El reproductor puede desaparecer entre la evaluación de `hasLength` y
+    // este binding; se vuelve a comprobar para no leer `length` de null.
+    readonly property real progress: hasLength && player
+        && Number(player.length) > 0
+        ? Math.max(0, Math.min(1,
+            (Number(displayPosition) || 0) / Number(player.length))) : 0
 
     // Interpolación entre lecturas de MPRIS (para el relleno por palabras)
     property real posBase: 0
@@ -178,8 +187,10 @@ Item {
     }
 
     function seekTo(ratio) {
-        if (!canSeek) return;
-        const target = Math.max(0, Math.min(1, ratio)) * player.length;
+        if (!canSeek || !player) return;
+        const length = Number(player.length);
+        if (!(length > 0)) return;
+        const target = Math.max(0, Math.min(1, ratio)) * length;
         player.position = target;
         displayPosition = target;
         posBase = target;
@@ -220,19 +231,23 @@ Item {
     }
 
     // ── Aleatorio / repetir ───────────────────────────────────────────
-    readonly property bool shuffleOn: hasPlayer && player.shuffleSupported && player.shuffle
-    readonly property bool loopSupported: hasPlayer && player.loopSupported
-    readonly property bool loopOn: loopSupported && player.loopState !== MprisLoopState.None
-    readonly property bool loopTrack: loopSupported && player.loopState === MprisLoopState.Track
+    readonly property bool shuffleOn: hasPlayer && player
+        ? (player.shuffleSupported && player.shuffle) : false
+    readonly property bool loopSupported: hasPlayer && player
+        ? player.loopSupported : false
+    readonly property bool loopOn: loopSupported && player
+        ? player.loopState !== MprisLoopState.None : false
+    readonly property bool loopTrack: loopSupported && player
+        ? player.loopState === MprisLoopState.Track : false
 
     function toggleShuffle() {
-        if (hasPlayer && player.shuffleSupported)
+        if (hasPlayer && player && player.shuffleSupported)
             player.shuffle = !player.shuffle;
     }
 
     // Ciclo: sin repetir → lista → pista → sin repetir
     function cycleLoop() {
-        if (!loopSupported) return;
+        if (!loopSupported || !player) return;
         const s = player.loopState;
         if (s === MprisLoopState.None) player.loopState = MprisLoopState.Playlist;
         else if (s === MprisLoopState.Playlist) player.loopState = MprisLoopState.Track;
@@ -249,7 +264,8 @@ Item {
         id: lyricsDebounce
         interval: 400
         onTriggered: lyricsService.fetchFor(root.rawArtist, root.rawTitle, root.rawAlbum,
-                                            root.hasLength ? root.player.length : 0)
+                                            root.hasLength && root.player
+                                                ? root.player.length : 0)
     }
 
     // Quita marcas de tiempo [00:12.34] y etiquetas [ar:...] si vinieran en LRC.
@@ -340,7 +356,7 @@ Item {
     readonly property bool albumSmall: root.hasLyrics && !root.compact
     property real albumMix: root.albumSmall ? 0 : 1
     Behavior on albumMix {
-        NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 420; easing.type: Easing.OutQuart }
     }
 
     // Posición para la letra: con palabras se interpola a cada fotograma
@@ -396,17 +412,23 @@ Item {
         width: diameter
         height: diameter
 
-        readonly property color fg: !available ? Theme.textDim
-            : filled ? Theme.m3OnPrimary
+        readonly property color fg: !available ? Theme.iconTintMuted
+            : filled ? Theme.surfaceItemColor("primary")
             : active ? Theme.m3Primary
-            : Theme.text
+            : Theme.iconTint
 
-        Rectangle {
+        StyledSurface {
             anchors.fill: parent
             radius: width / 2
-            color: btn.filled ? Theme.m3Primary
-                : (hover.hovered && btn.available ? Theme.chipHover
-                    : (btn.subtleBackground ? Theme.chip : "transparent"))
+            variant: btn.filled
+                ? (hover.hovered && btn.available ? "primaryFocus" : "primary")
+                : (hover.hovered && btn.available
+                    ? "focus"
+                    : "chip")
+            showBorder: false
+            visible: btn.filled
+                || (hover.hovered && btn.available)
+                || btn.subtleBackground
             opacity: btn.filled && !btn.available ? 0.4 : 1
         }
 
@@ -639,7 +661,7 @@ Item {
                         // modo no lo desplace a destiempo.
                         property real shiftAmount: root.playing ? 0 : 1
                         Behavior on shiftAmount {
-                            NumberAnimation { duration: 480; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: 480; easing.type: Easing.OutQuart }
                         }
                         readonly property real shift: shiftAmount * stage.coverSize * 0.22
 
@@ -703,10 +725,11 @@ Item {
                         // rueda, que cambia de reproductor.
                         MouseArea {
                             anchors.fill: parent
-                            enabled: root.hasPlayer && root.player.canTogglePlaying
+                            enabled: root.hasPlayer && root.player
+                                ? root.player.canTogglePlaying : false
                             acceptedButtons: Qt.LeftButton
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.player.togglePlaying()
+                            onClicked: if (root.player) root.player.togglePlaying()
                         }
                     }
 
@@ -781,7 +804,7 @@ Item {
                     artist: root.trackArtist
                     fallbackColor: Theme.m3Primary
                     onTogglePlayback: {
-                        if (root.hasPlayer && root.player.canTogglePlaying)
+                        if (root.player && root.player.canTogglePlaying)
                             root.player.togglePlaying();
                     }
                     onCyclePlayer: root.cyclePlayer(delta)
@@ -847,12 +870,14 @@ Item {
                         Behavior on focusAmount {
                             NumberAnimation {
                                 duration: 240
-                                easing.type: Easing.OutCubic
+                                easing.type: Easing.OutQuart
                             }
                         }
                         readonly property real dimOpacity: Math.max(0.3,
                             0.72 - lineItem.distance * 0.14)
-                        readonly property bool wordSynced: modelData.words.length > 0
+                        readonly property var words: (lineItem.modelData
+                            && lineItem.modelData.words) ? lineItem.modelData.words : []
+                        readonly property bool wordSynced: lineItem.words.length > 0
 
                         width: ListView.view.width
                         height: Math.max(dimText.implicitHeight,
@@ -861,7 +886,7 @@ Item {
                         Behavior on height {
                             NumberAnimation {
                                 duration: 240
-                                easing.type: Easing.OutCubic
+                                easing.type: Easing.OutQuart
                             }
                         }
 
@@ -888,7 +913,7 @@ Item {
                                 Behavior on blur {
                                     NumberAnimation {
                                         duration: 280
-                                        easing.type: Easing.OutCubic
+                                        easing.type: Easing.OutQuart
                                     }
                                 }
                             }
@@ -901,7 +926,7 @@ Item {
                                 anchors.leftMargin: 22
                                 anchors.rightMargin: 22
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: lineItem.modelData.text.length > 0
+                                text: lineItem.modelData && lineItem.modelData.text
                                     ? lineItem.modelData.text : "♪"
                                 wrapMode: Text.WordWrap
                                 horizontalAlignment: Text.AlignHCenter
@@ -923,7 +948,7 @@ Item {
                                 anchors.leftMargin: 22
                                 anchors.rightMargin: 22
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: lineItem.modelData.text.length > 0
+                                text: lineItem.modelData && lineItem.modelData.text
                                     ? lineItem.modelData.text : "♪"
                                 wrapMode: Text.WordWrap
                                 horizontalAlignment: Text.AlignHCenter
@@ -950,14 +975,19 @@ Item {
                                     width: lineItem.width - 44
 
                                     Repeater {
-                                        model: lineItem.modelData.words
+                                        model: lineItem.words
 
                                         delegate: Item {
                                             id: seg
                                             required property var modelData
 
-                                            readonly property real p: Math.max(0, Math.min(1,
-                                                (root.lyricsPos - modelData.t) / (modelData.e - modelData.t)))
+                                            readonly property real p: {
+                                                const from = Number(modelData.t) || 0;
+                                                const span = (Number(modelData.e) || 0) - from;
+                                                return Math.max(0, Math.min(1,
+                                                    (root.lyricsPos - from)
+                                                        / (span > 0 ? span : 0.05)));
+                                            }
 
                                             width: dim.implicitWidth + (modelData.space ? fm.advanceWidth(" ") : 0)
                                             height: dim.implicitHeight
@@ -995,7 +1025,10 @@ Item {
                             anchors.fill: parent
                             enabled: root.canSeek
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.seekTo(lineItem.modelData.t / root.player.length)
+                            onClicked: {
+                                if (root.player && Number(root.player.length) > 0)
+                                    root.seekTo(lineItem.modelData.t / root.player.length);
+                            }
                         }
                     }
                 }
@@ -1052,7 +1085,7 @@ Item {
                     id: timeLeft
                     width: 36
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.formatTime(seek.dragging && root.hasLength
+                    text: root.formatTime(seek.dragging && root.hasLength && root.player
                         ? seek.dragRatio * root.player.length
                         : root.displayPosition)
                     color: Theme.textDim
@@ -1086,7 +1119,7 @@ Item {
                         readonly property color rest: Theme.m3OutlineVariant
 
                         Behavior on amp {
-                            NumberAnimation { duration: 350; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: 350; easing.type: Easing.OutQuart }
                         }
 
                         onAmpChanged: wave.requestPaint()
@@ -1174,6 +1207,7 @@ Item {
                         hoverEnabled: true
                         enabled: root.canSeek
                         cursorShape: Qt.PointingHandCursor
+                        preventStealing: true
 
                         function ratioAt(x) {
                             return Math.max(0, Math.min(1, x / width));
@@ -1200,7 +1234,8 @@ Item {
                     width: 36
                     anchors.verticalCenter: parent.verticalCenter
                     horizontalAlignment: Text.AlignRight
-                    text: root.hasLength ? root.formatTime(root.player.length) : "--:--"
+                    text: root.hasLength && root.player
+                        ? root.formatTime(root.player.length) : "--:--"
                     color: Theme.textDim
                     font.family: Theme.fontUI
                     font.pixelSize: 10
@@ -1217,7 +1252,8 @@ Item {
                         glyph: "shuffle"
                         diameter: 32
                         iconSize: 16
-                        available: root.hasPlayer && root.player.shuffleSupported
+                        available: root.hasPlayer && root.player
+                            ? root.player.shuffleSupported : false
                         active: root.shuffleOn
                         onClicked: root.toggleShuffle()
                     }
@@ -1227,8 +1263,9 @@ Item {
                         glyph: "prev"
                         diameter: 36
                         iconSize: 18
-                        available: root.hasPlayer && root.player.canGoPrevious
-                        onClicked: root.player.previous()
+                        available: root.hasPlayer && root.player
+                            ? root.player.canGoPrevious : false
+                        onClicked: if (root.player) root.player.previous()
                     }
 
                     MediaButton {
@@ -1237,8 +1274,9 @@ Item {
                         diameter: 44
                         iconSize: 20
                         filled: true
-                        available: root.hasPlayer && root.player.canTogglePlaying
-                        onClicked: root.player.togglePlaying()
+                        available: root.hasPlayer && root.player
+                            ? root.player.canTogglePlaying : false
+                        onClicked: if (root.player) root.player.togglePlaying()
                     }
 
                     MediaButton {
@@ -1246,8 +1284,9 @@ Item {
                         glyph: "next"
                         diameter: 36
                         iconSize: 18
-                        available: root.hasPlayer && root.player.canGoNext
-                        onClicked: root.player.next()
+                        available: root.hasPlayer && root.player
+                            ? root.player.canGoNext : false
+                        onClicked: if (root.player) root.player.next()
                     }
 
                     MediaButton {
@@ -1290,7 +1329,7 @@ Item {
                 ? 1.0 : 0.38
 
             Behavior on opacity {
-                NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: 140; easing.type: Easing.OutQuart }
             }
 
             HoverHandler {
@@ -1303,7 +1342,7 @@ Item {
                 width: 34
                 horizontalAlignment: Text.AlignRight
                 text: root.formatTime(compactProgress.dragging
-                    && root.hasLength
+                    && root.hasLength && root.player
                     ? compactProgress.dragRatio * root.player.length
                     : root.displayPosition)
                 color: Theme.textDim
@@ -1317,8 +1356,9 @@ Item {
                 glyph: "prev"
                 diameter: 24
                 iconSize: 12
-                available: root.hasPlayer && root.player.canGoPrevious
-                onClicked: root.player.previous()
+                available: root.hasPlayer && root.player
+                    ? root.player.canGoPrevious : false
+                onClicked: if (root.player) root.player.previous()
             }
 
             MediaButton {
@@ -1328,8 +1368,9 @@ Item {
                 diameter: 28
                 iconSize: 13
                 subtleBackground: true
-                available: root.hasPlayer && root.player.canTogglePlaying
-                onClicked: root.player.togglePlaying()
+                available: root.hasPlayer && root.player
+                    ? root.player.canTogglePlaying : false
+                onClicked: if (root.player) root.player.togglePlaying()
             }
 
             MediaButton {
@@ -1338,8 +1379,9 @@ Item {
                 glyph: "next"
                 diameter: 24
                 iconSize: 12
-                available: root.hasPlayer && root.player.canGoNext
-                onClicked: root.player.next()
+                available: root.hasPlayer && root.player
+                    ? root.player.canGoNext : false
+                onClicked: if (root.player) root.player.next()
             }
         }
 
@@ -1378,6 +1420,7 @@ Item {
                 hoverEnabled: true
                 enabled: root.canSeek
                 cursorShape: Qt.PointingHandCursor
+                preventStealing: true
 
                 function ratioAt(x) {
                     return Math.max(0, Math.min(1, x / width));
@@ -1420,14 +1463,16 @@ Item {
             NumberAnimation { duration: 120 }
         }
 
-        Rectangle {
+        StyledSurface {
             anchors.fill: parent
             radius: width / 2
-            color: compactHover.hovered
-                ? Theme.chipHover
-                : (root.compact ? "transparent" : Theme.chip)
-            border.width: root.compact && !compactHover.hovered ? 0 : 1
-            border.color: Theme.hairline
+            variant: compactHover.hovered ? "focus" : "chip"
+            showBorder: !root.compact || compactHover.hovered
+            opacity: compactHover.hovered || !root.compact ? 1 : 0
+
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.durFast }
+            }
         }
 
         IconImage {

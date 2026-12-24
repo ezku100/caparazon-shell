@@ -27,7 +27,7 @@ rewrite_service() {
         "$shell_dir/integration/systemd/caparazon-shell.service.in" > "$UNIT"
 }
 
-say "== Caparazon: reparacion =="
+say "== Caparazón: reparacion =="
 say "Carpeta: $shell_dir"
 
 if [ ! -f "$launcher" ]; then

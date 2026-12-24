@@ -3,13 +3,15 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
+import "../../components"
 
 /*
-  Tarjeta de Teclado de Niri configs.
+  Tarjeta de Teclado del escritorio KDE.
 
   Los chips cambian de distribución con un clic; el desplegable elige la
-  variante de esa distribución. Como el cambio toca el config de niri, se
-  guarda con el botón Aplicar llamando a `caparazon-wm keyboard-layout`.
+  variante de esa distribución. Como el cambio escribe kxkbrc y avisa a
+  Plasma, se guarda con el botón Aplicar llamando a
+  `caparazon-wm keyboard-layout`.
 */
 Item {
     id: root
@@ -25,20 +27,23 @@ Item {
     property string noticeMessage: ""
     property bool applying: false
 
-    // Tres filas de dos chips, como la referencia. Cada fila se centra
-    // por separado en la columna estrecha del tablero.
+    // Tres filas de tres chips con todo el catálogo habitual del CLI. Cada
+    // fila se centra por separado en la columna del tablero.
     readonly property var quickRows: [
         [
             { layout: "es", variant: "", label: "Español" },
-            { layout: "latam", variant: "", label: "Latinoamérica" }
+            { layout: "latam", variant: "", label: "Latinoamérica" },
+            { layout: "pt", variant: "", label: "Portugués" }
         ],
         [
             { layout: "us", variant: "", label: "English (US)" },
-            { layout: "gb", variant: "", label: "English (UK)" }
+            { layout: "gb", variant: "", label: "English (UK)" },
+            { layout: "fr", variant: "", label: "Français" }
         ],
         [
-            { layout: "fr", variant: "", label: "Français" },
-            { layout: "de", variant: "", label: "Deutsch" }
+            { layout: "de", variant: "", label: "Deutsch" },
+            { layout: "it", variant: "", label: "Italiano" },
+            { layout: "jp", variant: "", label: "Japonés" }
         ]
     ]
 
@@ -214,7 +219,7 @@ Item {
                     Repeater {
                         model: chipRow.modelData
 
-                        delegate: Rectangle {
+                        delegate: StyledSurface {
                             id: chip
 
                             required property var modelData
@@ -225,13 +230,8 @@ Item {
                             width: chipText.implicitWidth + 16
                             height: 28
                             radius: 9
-                            color: selected
-                                ? Theme.m3Primary
-                                : Theme.chipHover
-
-                            Behavior on color {
-                                ColorAnimation { duration: Theme.durFast }
-                            }
+                            variant: selected ? "primary" : "chip"
+                            showBorder: false
 
                             Text {
                                 id: chipText
@@ -239,7 +239,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: chip.modelData.label
                                 color: chip.selected
-                                    ? Theme.m3OnPrimary
+                                    ? Theme.surfaceItemColor("primary")
                                     : Theme.text
                                 font.family: Theme.fontUI
                                 font.pixelSize: 11
@@ -276,7 +276,7 @@ Item {
             onPicked: (key) => root.chooseVariant(key)
         }
 
-        Rectangle {
+        StyledSurface {
             id: applyButton
 
             readonly property bool canApply:
@@ -288,15 +288,14 @@ Item {
             Layout.preferredHeight: 32
             Layout.maximumHeight: 40
             radius: 9
-            color: applyButton.canApply
-                ? Theme.m3Primary
-                : Theme.chipHover
+            variant: applyButton.canApply ? "primary" : "chip"
+            showBorder: false
 
             Text {
                 anchors.centerIn: parent
                 text: root.applying ? "Aplicando…" : "Aplicar"
                 color: applyButton.canApply
-                    ? Theme.m3OnPrimary
+                    ? Theme.surfaceItemColor("primary")
                     : Theme.text
                 font.family: Theme.fontUI
                 font.pixelSize: 11
@@ -362,6 +361,7 @@ Item {
                 root.variant = root.pendingVariant;
                 root.label = root.pendingLabel;
                 root.noticeMessage = "Teclado aplicado.";
+                load.running = true;
             } else if (root.errorMessage.length === 0) {
                 root.errorMessage = "No se pudo aplicar el teclado";
             }

@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import "../profile"
 import "../../theme"
+import "../../components"
 import "../icons"
 import "CalendarMath.js" as Cal
 
@@ -180,12 +181,13 @@ Item {
         spacing: 12
 
         // ── Calendario del mes con pronóstico en cada día ─────────────
-        Rectangle {
+        StyledSurface {
             id: calendarCard
             width: mainLayout.width - rightColumn.width - mainLayout.spacing
             height: mainLayout.height
             radius: Theme.radius
-            color: Theme.chip
+            variant: "card"
+            showBorder: false
 
             Column {
                 id: calendarInner
@@ -202,21 +204,22 @@ Item {
                     height: 30
 
                     // El badge G abre el diálogo de calendarios enlazados.
-                    Rectangle {
+                    StyledSurface {
                         id: googleBadge
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         width: 24
                         height: 24
                         radius: 12
-                        color: "transparent"
-                        border.width: 1
-                        border.color: calendar.linked ? "#4285F4" : Theme.m3OutlineVariant
+                        variant: calendar.linked ? "primary" : "chip"
+                        showBorder: false
 
                         Text {
                             anchors.centerIn: parent
                             text: "G"
-                            color: calendar.linked ? "#4285F4" : Theme.textDim
+                            color: calendar.linked
+                                ? Theme.surfaceItemColor("primary")
+                                : Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 12
                             font.weight: Font.DemiBold
@@ -260,15 +263,14 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 3
 
-                        Rectangle {
+                        StyledSurface {
                             id: todayButton
                             anchors.verticalCenter: parent.verticalCenter
                             width: 44
                             height: 24
                             radius: 12
-                            color: todayHover.hovered
-                                ? Theme.chipHover
-                                : Qt.alpha(Theme.chipHover, 0.7)
+                            variant: todayHover.hovered ? "focus" : "chip"
+                            showBorder: false
 
                             Text {
                                 anchors.centerIn: parent
@@ -296,10 +298,12 @@ Item {
                             width: 24
                             height: 24
 
-                            Rectangle {
+                            StyledSurface {
                                 anchors.fill: parent
                                 radius: 12
-                                color: prevHover.hovered ? Theme.chipHover : "transparent"
+                                variant: prevHover.hovered ? "focus" : "chip"
+                                showBorder: false
+                                opacity: prevHover.hovered ? 1 : 0
                             }
 
                             Text {
@@ -328,10 +332,12 @@ Item {
                             width: 24
                             height: 24
 
-                            Rectangle {
+                            StyledSurface {
                                 anchors.fill: parent
                                 radius: 12
-                                color: nextHover.hovered ? Theme.chipHover : "transparent"
+                                variant: nextHover.hovered ? "focus" : "chip"
+                                showBorder: false
+                                opacity: nextHover.hovered ? 1 : 0
                             }
 
                             Text {
@@ -446,7 +452,7 @@ Item {
                                             Behavior on color {
                                                 ColorAnimation {
                                                     duration: Theme.durFast
-                                                    easing.type: Easing.OutCubic
+                                                    easing.type: Easing.OutQuart
                                                 }
                                             }
                                         }
@@ -548,7 +554,8 @@ Item {
                                                     colorizationColor: cellItem.selected
                                                         ? Theme.m3OnPrimary
                                                         : (cellItem.cell.current
-                                                            ? Theme.text : Theme.textDim)
+                                                            ? Theme.iconTint
+                                                            : Theme.iconTintMuted)
                                                 }
                                             }
 
@@ -619,7 +626,7 @@ Item {
                     }
                 }
 
-                Rectangle {
+                StyledSurface {
                     id: weatherPill
                     anchors.right: parent.right
                     anchors.top: parent.top
@@ -628,7 +635,8 @@ Item {
                     width: weatherPillRow.width + 20
                     height: 30
                     radius: 15
-                    color: Theme.m3Primary
+                    variant: "primary"
+                    showBorder: false
 
                     Row {
                         id: weatherPillRow
@@ -644,7 +652,7 @@ Item {
                             layer.enabled: true
                             layer.effect: MultiEffect {
                                 colorization: 1.0
-                                colorizationColor: Theme.m3OnPrimary
+                                colorizationColor: Theme.surfaceItemColor("primary")
                             }
                         }
 
@@ -652,7 +660,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: isNaN(weather.temperature)
                                 ? "" : Math.round(weather.temperature) + "°C"
-                            color: Theme.m3OnPrimary
+                            color: Theme.surfaceItemColor("primary")
                             font.family: Theme.fontUI
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
@@ -683,19 +691,21 @@ Item {
                             width: (switchRow.width - 4) / 2
                             height: switchRow.height
 
-                            Rectangle {
+                            StyledSurface {
                                 anchors.fill: parent
                                 radius: 12
-                                color: viewButton.active
-                                    ? Theme.m3Primary
-                                    : (viewHover.hovered ? Theme.chipHover : Theme.chip)
+                                variant: viewButton.active
+                                    ? "primary"
+                                    : (viewHover.hovered ? "focus" : "chip")
+                                showBorder: false
                             }
 
                             Text {
                                 anchors.centerIn: parent
                                 text: viewButton.modelData.label
                                 color: viewButton.active
-                                    ? Theme.m3OnPrimary : Theme.textDim
+                                    ? Theme.surfaceItemColor("primary")
+                                    : Theme.textDim
                                 font.family: Theme.fontUI
                                 font.pixelSize: 10
                                 font.weight: viewButton.active
@@ -736,12 +746,13 @@ Item {
                     onNotificationActivated: root.notificationActivated(entry)
                 }
 
-                Rectangle {
+                StyledSurface {
                     id: eventsCard
                     anchors.fill: parent
                     visible: root.view === "events"
                     radius: Theme.radius
-                    color: Theme.chip
+                    variant: "card"
+                    showBorder: false
 
                     Column {
                         anchors.fill: parent

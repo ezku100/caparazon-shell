@@ -30,6 +30,7 @@ try {
 const iconTheme = context.iconTheme;
 const cursorTheme = context.cursorTheme;
 const themeDecision = context.themeDecision;
+const cursorDecision = context.cursorDecision;
 const restartCommand = context.restartCommand;
 const relaunchCommand = context.relaunchCommand;
 
@@ -153,6 +154,42 @@ const cases = [
             ),
     },
     {
+        id: "a_new_cursor_syncs_without_restarting",
+        name: "Un cursor nuevo sincroniza sin reiniciar la shell",
+        run: () => cursorDecision("breeze_cursors", "Adwaita", true),
+        expect: (decision) =>
+            check(
+                decision.theme === "Adwaita" &&
+                    decision.sync === true &&
+                    decision.restart === false,
+                JSON.stringify(decision),
+            ),
+    },
+    {
+        id: "the_same_cursor_stays_quiet",
+        name: "El mismo cursor no hace nada",
+        run: () => cursorDecision("Adwaita", "Adwaita", true),
+        expect: (decision) =>
+            check(
+                decision.theme === "Adwaita" &&
+                    decision.sync === false &&
+                    decision.restart === false,
+                JSON.stringify(decision),
+            ),
+    },
+    {
+        id: "first_cursor_is_only_a_baseline",
+        name: "El primer cursor solo fija la linea base",
+        run: () => cursorDecision("", "Adwaita", false),
+        expect: (decision) =>
+            check(
+                decision.theme === "Adwaita" &&
+                    decision.sync === false &&
+                    decision.restart === false,
+                JSON.stringify(decision),
+            ),
+    },
+    {
         id: "the_restart_command_uses_a_transient_unit",
         name: "El reinicio va por una unidad transitoria",
         run: () => restartCommand("app-caparazon@autostart.service"),
@@ -163,8 +200,25 @@ const cases = [
                     argv[2].indexOf(
                         "systemd-run --user --on-active=0.3",
                     ) !== -1 &&
+                    argv[2].indexOf("--collect") !== -1 &&
+                    argv[2].indexOf(
+                        "--unit=caparazon-icon-theme-reload",
+                    ) !== -1 &&
                     argv[argv.length - 1] === "app-caparazon@autostart.service",
                 list(argv),
+            ),
+    },
+    {
+        id: "the_restart_command_collects_the_transient_unit",
+        name: "La unidad transitoria se recoge al terminar (--collect)",
+        run: () => restartCommand("app-caparazon@autostart.service"),
+        expect: (argv) =>
+            check(
+                argv[2].indexOf("--collect") !== -1 &&
+                    argv[2].indexOf(
+                        "--unit=caparazon-icon-theme-reload",
+                    ) !== -1,
+                argv[2],
             ),
     },
     {

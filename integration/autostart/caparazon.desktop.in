@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Caparazón
-Comment=Shell de escritorio para Plasma 6 y niri (Quickshell)
+Name=Caparazón Shell
+Comment=Shell de escritorio Caparazón para KDE Plasma 6 Wayland (Quickshell)
 Exec=@SHELL_PATH@/scripts/caparazon-shell
 Icon=quickshell
 Terminal=false
 NoDisplay=false
 X-KDE-autostart-after=panel
 X-KDE-autostart-phase=2
-# Sin OnlyShowIn: la shell arranca tanto en Plasma como en niri.
+# Arranque de usuario para Plasma 6 Wayland (servicio systemd principal).

@@ -5,20 +5,23 @@ BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 MONITOR = REPOSITORY_ROOT / "modules" / "bar" / "ResourceMonitor.qml"
 
 
-def test_the_compact_bar_shows_the_rings_only_with_the_tray_folded() -> None:
-    """En barra compacta los anillos aparecen cuando la bandeja se pliega."""
+def test_the_rings_hide_when_the_bar_has_no_room() -> None:
+    """Los anillos son un módulo más y se ocultan si la barra es estrecha."""
     contents = BAR.read_text(encoding="utf-8")
 
-    assert "!bar.compactBar || tray.collapsed" in contents
-    assert "opacity: ringsShown ? 1 : 0" in contents
+    assert "moduleAllowedInLane" in contents
+    assert 'return lane !== "right" || bar.width >= 1080' in contents
+    assert 'case "resources": return hResources' in contents
+    assert "ResourceMonitor {" in contents
 
 
-def test_the_rings_fade_instead_of_popping() -> None:
+def test_the_vertical_rings_fade_with_the_tray() -> None:
     contents = BAR.read_text(encoding="utf-8")
 
-    assert "visible: !bar.vertical && opacity > 0" in contents
-    assert "Behavior on opacity" in contents
-    assert "x: resourceMonitor.ringsShown ? 0 : 10" in contents
+    start = contents.index("id: resourceMonitorV")
+    block = contents[start:]
+    assert "Behavior on opacity" in block
+    assert "opacity: ringsShown ? 1 : 0" in block
 
 
 def test_the_vertical_rings_step_aside_when_the_tray_unfolds() -> None:

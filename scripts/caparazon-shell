@@ -1,13 +1,21 @@
 #!/bin/sh
-# Caparazón — lanzador de la shell con escala y tema de iconos por sesión.
+# Caparazón Shell — lanzador de la shell con escala y entorno de sesión Plasma.
 #
-# En Plasma se deja que KDE fije el tema vía plataforma Qt.
-# En niri, systemd no hereda el entorno del compositor: se le pide el tema
-# al CLI instalado y se exporta antes de arrancar Quickshell.
+# KDE fija el tema (Kvantum/KColorScheme) vía la plataforma Qt. El lanzador
+# sólo reconstruye el entorno mínimo que systemd --user no hereda del
+# compositor (Wayland, Xwayland, XDG_SESSION_TYPE y XDG_CURRENT_DESKTOP).
 set -u
 
 shell_dir="$(cd "$(dirname "$0")/.." && pwd)"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/caparazon"
+
+# Anti-duplicado: una segunda instancia disputaría el bus de notificaciones,
+# PipeWire y los watchers. Si ya vive una instancia de esta shell, salir 0.
+if command -v pgrep >/dev/null 2>&1; then
+    if pgrep -u "$(id -u)" -f "quickshell -p $shell_dir" >/dev/null 2>&1; then
+        exit 0
+    fi
+fi
 
 scale=1
 for candidate in "$config_dir/scale.env" "$config_dir/scale"; do
@@ -25,34 +33,59 @@ export QT_SCALE_FACTOR="$scale"
 # Al inicio de sesión el socket de Wayland puede tardar: si Quickshell
 # arranca antes, muere con "no Qt platform plugin could be initialized" y
 # systemd reinicia la unit, dejando el arranque a medias.
+#
+# El plazo se puede acortar en pruebas con CAPARAZON_WAYLAND_TIMEOUT (segundos).
+# Al caducar se devuelve error: lanzar quickshell sin compositor sólo
+# produciría un bucle de reinicios con el mismo fallo.
+wayland_runtime=""
+wayland_timeout=60
 wait_for_wayland() {
-    runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-    deadline=$(( $(date +%s) + 60 ))
-    while [ "$(date +%s)" -lt "$deadline" ]; do
-        if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "$runtime/$WAYLAND_DISPLAY" ]; then
-            return 0
-        fi
+    wayland_runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    wayland_timeout="${CAPARAZON_WAYLAND_TIMEOUT:-60}"
+    case "$wayland_timeout" in
+        ''|*[!0-9]*) wayland_timeout=60 ;;
+    esac
+    wayland_deadline=$(( $(date +%s) + wayland_timeout ))
+    while [ "$(date +%s)" -lt "$wayland_deadline" ]; do
+        # WAYLAND_DISPLAY puede ser ruta absoluta: no anteponer runtime.
+        case "${WAYLAND_DISPLAY:-}" in
+            /*) [ -S "$WAYLAND_DISPLAY" ] && return 0 ;;
+            "") ;;
+            *) [ -S "$wayland_runtime/$WAYLAND_DISPLAY" ] && return 0 ;;
+        esac
         if [ -z "${WAYLAND_DISPLAY:-}" ]; then
-            for sock in "$runtime"/wayland-*; do
+            for sock in "$wayland_runtime"/wayland-*; do
                 if [ -S "$sock" ]; then
                     WAYLAND_DISPLAY="$(basename "$sock")"
                     export WAYLAND_DISPLAY
+                    return 0
                 fi
+            done
+        fi
+        # Releer del gestor de usuario si startplasma aún no lo sincronizó.
+        if command -v systemctl >/dev/null 2>&1; then
+            for var in WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP KDE_SESSION_VERSION; do
+                eval "current=\${$var:-}"
+                [ -n "$current" ] && continue
+                value="$(systemctl --user show-environment 2>/dev/null | sed -n "s/^$var=//p" | head -n 1)"
+                [ -n "$value" ] && eval "export $var=\$value"
             done
         fi
         sleep 0.2
     done
-    return 0
+    return 1
 }
 
 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -z "${DISPLAY:-}" ]; then
-    wait_for_wayland
+    if ! wait_for_wayland; then
+        printf 'caparazon-shell: no se encontro el socket de Wayland en %s (WAYLAND_DISPLAY=%s) tras %ss; no se lanza quickshell.\n' \
+            "$wayland_runtime" "${WAYLAND_DISPLAY:-<vacio>}" "$wayland_timeout" >&2
+        exit 1
+    fi
 fi
 
-# niri deja su socket en el runtime dir. El servicio puede arrancar antes de
-# que la sesión lo importe en el entorno: sin él, el CLI responde como si la
-# sesión fuera de KDE y la barra se queda sin escritorios ni monitor
-# principal.
+# niri deja su socket en el runtime dir; el servicio puede arrancar antes de
+# que la sesión lo exporte al gestor de usuario.
 if [ -z "${NIRI_SOCKET:-}" ]; then
     runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
     for sock in "$runtime"/niri.*.sock; do
@@ -80,12 +113,11 @@ if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
     fi
 fi
 
-# El compositor no siempre exporta su entorno al gestor de sesión: niri, por
-# ejemplo, sólo lo deja en la sesión del terminal. Sin XDG_SESSION_TYPE las
-# apps que lanza el menú heredan un entorno sin sesión y Electron cae a la
-# plataforma X11, donde muere con "Missing X server or $DISPLAY". GTK avisa
-# "cannot open display". Por eso el lanzador reconstruye lo que hace falta,
-# igual que hace con WAYLAND_DISPLAY y NIRI_SOCKET más abajo.
+# El compositor no siempre exporta su entorno al gestor de sesión. Sin
+# XDG_SESSION_TYPE las apps que lanza el menú heredan un entorno sin sesión
+# y Electron cae a la plataforma X11, donde muere con "Missing X server or
+# $DISPLAY". GTK avisa "cannot open display". Por eso el lanzador reconstruye
+# lo que hace falta, igual que hace con WAYLAND_DISPLAY más arriba.
 if [ -z "${XDG_SESSION_TYPE:-}" ]; then
     if [ -n "${WAYLAND_DISPLAY:-}" ]; then
         XDG_SESSION_TYPE="wayland"
@@ -98,8 +130,6 @@ fi
 if [ -z "${XDG_CURRENT_DESKTOP:-}" ]; then
     if [ -n "${NIRI_SOCKET:-}" ]; then
         XDG_CURRENT_DESKTOP="niri"
-    elif [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
-        XDG_CURRENT_DESKTOP="wayland"
     else
         XDG_CURRENT_DESKTOP="KDE"
     fi
@@ -110,13 +140,14 @@ cli="$(command -v caparazon-wm 2>/dev/null || true)"
 if [ -z "$cli" ] && [ -x "$HOME/.local/bin/caparazon-wm" ]; then
     cli="$HOME/.local/bin/caparazon-wm"
 fi
-
 if [ -n "$cli" ]; then
     compositor="$("$cli" detect 2>/dev/null || true)"
 else
     compositor=""
 fi
 
+# En niri systemd no hereda el tema de iconos del compositor: se consulta al
+# CLI para exportarlo antes de arrancar Quickshell. En KDE manda kdeglobals.
 case "$compositor" in
     niri)
         theme_json="$("$cli" icon-theme 2>/dev/null || true)"
@@ -132,6 +163,19 @@ case "$compositor" in
         ;;
 esac
 
+# Plataforma Qt según la sesión ya confirmada: nunca fijar wayland en X11
+# (rompe sin compositor) ni xcb en Wayland (pierde layer-shell).
+if [ -z "${QT_QPA_PLATFORM:-}" ]; then
+    if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+        QT_QPA_PLATFORM="wayland"
+    elif [ -n "${DISPLAY:-}" ]; then
+        QT_QPA_PLATFORM="xcb"
+    fi
+    export QT_QPA_PLATFORM
+fi
+
+# La plataforma Qt es KDE: así Quickshell respeta el esquema de color, la
+# tipografía y el factor de escala que gestiona Plasma.
 export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-kde}"
 
 # Bajo systemd la shell va en primer plano: systemd la gestiona y la puede

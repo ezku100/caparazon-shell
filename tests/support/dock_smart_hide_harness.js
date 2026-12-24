@@ -27,9 +27,13 @@ try {
 }
 
 const stateFor = context.stateFor;
+const smartStateFor = context.smartStateFor;
 const maskRect = context.maskRect;
 const dockOffset = context.dockOffset;
 const exclusiveZone = context.exclusiveZone;
+const windowNear = context.windowNear;
+const anyWindowNear = context.anyWindowNear;
+const bodyRect = context.bodyRect;
 
 // La superficie del dock mide dockHeight + shadowPad.
 const metrics = {
@@ -79,6 +83,60 @@ const leftMetrics = {
     bottomGap: 0,
 };
 const rightMetrics = Object.assign({}, leftMetrics, { position: "right" });
+
+// Medidas para la ocultación inteligente por proximidad de ventanas.
+const smartMetrics = {
+    position: "bottom",
+    screenWidth: 1920,
+    screenHeight: 1080,
+    screenName: "DP-2",
+    dockLength: 360,
+    dockThickness: 52,
+    shadowPad: 12,
+    hotEdge: 6,
+    bottomGap: 0,
+};
+
+const fullScreen = {
+    appId: "app",
+    x: 0,
+    y: 0,
+    width: 1920,
+    height: 1080,
+    output: "DP-2",
+    minimized: false,
+    visible: true,
+};
+const nearDock = {
+    appId: "app",
+    x: 800,
+    y: 930,
+    width: 200,
+    height: 100,
+    output: "DP-2",
+    minimized: false,
+    visible: true,
+};
+const farCorner = {
+    appId: "app",
+    x: 0,
+    y: 930,
+    width: 200,
+    height: 100,
+    output: "DP-2",
+    minimized: false,
+    visible: true,
+};
+const nearTop = {
+    appId: "app",
+    x: 780,
+    y: 0,
+    width: 360,
+    height: 60,
+    output: "DP-2",
+    minimized: false,
+    visible: true,
+};
 
 const cases = [
     {
@@ -182,6 +240,66 @@ const cases = [
         detail: "a la derecha y apartado, la franja sensible queda al filo",
         run: () => maskRect("hidden", rightMetrics),
         expected: { x: 58, y: 780, width: 6, height: 360 },
+    },
+    {
+        id: "inteligente-escritorio-vacio",
+        detail: "sin ventanas cerca el dock dinámico se queda visible",
+        run: () => smartStateFor(false, false, false),
+        expected: "revealed",
+    },
+    {
+        id: "inteligente-ventana-cerca",
+        detail: "con una ventana cerca el dock se oculta",
+        run: () => smartStateFor(false, false, true),
+        expected: "hidden",
+    },
+    {
+        id: "inteligente-raton-manda",
+        detail: "el puntero sobre el dock lo revela aunque haya ventana cerca",
+        run: () => smartStateFor(false, true, true),
+        expected: "revealed",
+    },
+    {
+        id: "inteligente-anclado-manda",
+        detail: "anclado ignora ventanas y puntero",
+        run: () => smartStateFor(true, false, true),
+        expected: "anchored",
+    },
+    {
+        id: "cuerpo-abajo",
+        detail: "el dock se centra en el borde inferior",
+        run: () => bodyRect(smartMetrics),
+        expected: { x: 780, y: 1028, width: 360, height: 52 },
+    },
+    {
+        id: "ventana-pantalla-completa",
+        detail: "una ventana maximizada tapa la zona del dock",
+        run: () => windowNear(smartMetrics, fullScreen, 24),
+        expected: true,
+    },
+    {
+        id: "ventana-cerca-abajo-centro",
+        detail: "una ventana que se acerca al dock por el centro lo oculta",
+        run: () => windowNear(smartMetrics, nearDock, 24),
+        expected: true,
+    },
+    {
+        id: "ventana-abajo-lejos",
+        detail: "una ventana en la esquina inferior izquierda no toca el dock",
+        run: () => windowNear(smartMetrics, farCorner, 24),
+        expected: false,
+    },
+    {
+        id: "ventana-cerca-arriba",
+        detail: "una ventana pegada arriba no oculta el dock de abajo",
+        run: () => windowNear(smartMetrics, nearTop, 24),
+        expected: false,
+    },
+    {
+        id: "cualquier-ventana-cerca",
+        detail: "basta una ventana cercana entre varias para ocultar el dock",
+        run: () => anyWindowNear(smartMetrics, [farCorner, nearDock], 24),
+        expected: true,
     },
 ];
 

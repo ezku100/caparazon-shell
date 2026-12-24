@@ -1,14 +1,15 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
-  Fila con etiqueta, nota y interruptor para las tarjetas de niri.
+  Fila con etiqueta, nota e interruptor para las tarjetas de ajustes.
 
   Sustituye a ToggleRow en tarjetas que ya traen su propio fondo: la fila
-  usa una superficie interior (`Theme.chipHover`, nunca negro puro) y deja
-  sitio a una muestra de color opcional junto al interruptor.
+  usa la superficie interior del perfil y deja sitio a una muestra de color
+  opcional junto al interruptor.
 */
-Rectangle {
+StyledSurface {
     id: root
 
     property string label: ""
@@ -26,7 +27,8 @@ Rectangle {
     implicitHeight: root.compact ? (root.note.length > 0 ? 30 : 24) : 46
     height: implicitHeight
     radius: root.compact ? 8 : 11
-    color: Theme.chipHover
+    variant: "internalbg"
+    showBorder: false
     opacity: root.available ? 1 : 0.55
 
     Column {
@@ -75,7 +77,7 @@ Rectangle {
         color: root.swatch.length > 0 ? root.swatch : "transparent"
     }
 
-    Rectangle {
+    StyledSurface {
         id: track
 
         anchors {
@@ -86,11 +88,8 @@ Rectangle {
         width: root.compact ? 34 : 38
         height: root.compact ? 20 : 22
         radius: height / 2
-        color: root.value ? Theme.m3Primary : Theme.chip
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-        }
+        variant: root.value ? "primary" : "chip"
+        showBorder: false
 
         Rectangle {
             width: 14
@@ -100,13 +99,15 @@ Rectangle {
             x: root.value
                 ? parent.width - width - (root.compact ? 3 : 4)
                 : (root.compact ? 3 : 4)
-            color: root.value ? Theme.m3OnPrimary : Theme.textDim
+            color: root.value
+                ? Theme.surfaceItemColor("primary")
+                : Theme.textDim
 
             Behavior on x {
-                NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
             }
             Behavior on color {
-                ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+                ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
             }
         }
     }

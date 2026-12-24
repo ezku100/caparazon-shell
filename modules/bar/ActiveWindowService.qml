@@ -11,6 +11,13 @@ Item {
     property string appId: ""
     property string title: ""
     property var windowAppIds: []
+    // Geometría y estado de cada ventana normal (KWin): permite a la barra y
+    // al dock apartarse de forma inteligente cuando una ventana se acerca.
+    property var windows: []
+
+    // El watcher es un proceso largo: si muere se relanza con backoff suave.
+    property int watcherRetryDelay: 1000
+    property real watcherStartedAt: 0
 
     function applyState(doc) {
         if (!doc || typeof doc !== "object")
@@ -21,6 +28,7 @@ Item {
             root.title = doc.title;
         if (Array.isArray(doc.appIds))
             root.windowAppIds = doc.appIds;
+        root.windows = Array.isArray(doc.windows) ? doc.windows : [];
     }
 
     Process {
@@ -37,6 +45,16 @@ Item {
         }
     }
 
+    Timer {
+        id: watcherRestart
+        interval: root.watcherRetryDelay
+        repeat: false
+        onTriggered: {
+            if (!watcher.running)
+                watcher.running = true;
+        }
+    }
+
     Process {
         id: watcher
         running: true
@@ -49,6 +67,18 @@ Item {
                     root.applyState(JSON.parse(line));
                 } catch (e) { }
             }
+        }
+        onRunningChanged: {
+            if (running)
+                root.watcherStartedAt = Date.now();
+        }
+        onExited: {
+            const lived = Date.now() - root.watcherStartedAt;
+            watcherRestart.interval = lived > 30000 ? 1000 : root.watcherRetryDelay;
+            root.watcherRetryDelay = lived > 30000
+                ? 2000
+                : Math.min(root.watcherRetryDelay * 2, 30000);
+            watcherRestart.restart();
         }
     }
 

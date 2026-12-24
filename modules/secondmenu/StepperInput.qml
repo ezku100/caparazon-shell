@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
   Entrada numérica compacta con flechas arriba/abajo.
@@ -8,7 +9,7 @@ import "../../theme"
   perder el foco o pulsar Intro; las flechas avanzan de uno en uno y avisan
   con `valueEdited` sin escribir nada por su cuenta.
 */
-Rectangle {
+StyledSurface {
     id: root
 
     property string label: ""
@@ -23,7 +24,8 @@ Rectangle {
     implicitHeight: root.compact ? 24 : 30
     implicitWidth: root.compact ? 48 : 108
     radius: root.compact ? 8 : 10
-    color: Theme.chipHover
+    variant: "internalbg"
+    showBorder: false
     opacity: root.available ? 1 : 0.55
 
     function updateText() {
@@ -108,13 +110,14 @@ Rectangle {
         }
         width: root.compact ? 13 : 16
 
-        Rectangle {
+        StyledSurface {
             visible: root.compact
             anchors.fill: parent
             anchors.topMargin: 3
             anchors.bottomMargin: 3
             radius: 4
-            color: Theme.chip
+            variant: "chip"
+            showBorder: false
         }
 
         Text {

@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
@@ -11,6 +12,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import "../profile"
 import "../../theme"
+import "../../components"
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
 import "../music"
@@ -141,12 +143,28 @@ Item {
         root.audioNodes(true), Pipewire.defaultAudioSink)
     readonly property var sourceNodes: root.sortedNodes(
         root.audioNodes(false), Pipewire.defaultAudioSource)
+    // Streams activos de PipeWire (aplicaciones reproduciendo o grabando)
+    // para el mezclador por aplicación de los menús de audio.
+    readonly property var outputAppStreams: root.streamNodes(true)
+    readonly property var inputAppStreams: root.streamNodes(false)
+    readonly property var trackedAppStreams:
+        root.outputAppStreams.concat(root.inputAppStreams)
     readonly property string checkIcon: IconResolver.firstOf([
         "emblem-ok", "checkmark", "dialog-ok-apply"
     ])
     readonly property string chevronIcon: IconResolver.firstOf([
         "pan-down", "go-down"
     ])
+
+    // ── Protección auditiva («ear-bang») ──────────────────────────────
+    // Limita las subidas bruscas de volumen, persistida en
+    // ~/.config/caparazon/quick-settings.json.
+    readonly property real maxVolumeJump: 0.15
+    property bool earBangProtection: true
+    property bool quickSettingsLoaded: false
+    property bool quickSettingsApplying: false
+    readonly property string quickSettingsPath:
+        ThemeStyle.configDir + "/quick-settings.json"
 
     // ── Luz nocturna ──────────────────────────────────────────────────
     // Un clic recorre apagada → suave → media → fuerte (como el perfil).
@@ -188,6 +206,15 @@ Item {
                 .localeCompare(String(b.description || b.name));
         });
         return copy;
+    }
+
+    function streamNodes(sinks) {
+        const all = Pipewire.nodes ? Pipewire.nodes.values : [];
+        return all.filter(function(node) {
+            if (!node || !node.isStream || !node.audio)
+                return false;
+            return node.isSink === sinks;
+        });
     }
 
     // ── Radios ────────────────────────────────────────────────────────
@@ -295,6 +322,48 @@ Item {
     readonly property bool doNotDisturb: root.quickState
         ? root.quickState.doNotDisturb : false
 
+    // ── Batería (UPower) ──────────────────────────────────────────────
+    readonly property var batteryDevice: UPower.displayDevice
+    readonly property bool batteryAvailable: root.batteryDevice !== null
+        && root.batteryDevice.ready === true
+        && root.batteryDevice.isPresent !== false
+        && root.batteryDevice.type === UPowerDeviceType.Battery
+    readonly property int batteryPercent: root.batteryAvailable
+        ? Math.max(0, Math.min(100, Math.round(root.batteryDevice.percentage * 100)))
+        : 0
+    readonly property bool batteryCharging: root.batteryAvailable
+        && root.batteryDevice.state === UPowerDeviceState.Charging
+    readonly property bool batteryPlugged: root.batteryAvailable
+        && (root.batteryDevice.state === UPowerDeviceState.Charging
+            || root.batteryDevice.state === UPowerDeviceState.FullyCharged
+            || root.batteryDevice.state === UPowerDeviceState.PendingCharge
+            || UPower.onBattery === false)
+
+    function batteryFormatTime(seconds) {
+        if (!(seconds > 0) || !isFinite(seconds))
+            return "";
+        const total = Math.round(seconds / 60);
+        const hours = Math.floor(total / 60);
+        const minutes = total % 60;
+        if (hours > 0)
+            return hours + " h " + minutes + " min";
+        return minutes + " min";
+    }
+
+    function batterySummaryText() {
+        if (!root.batteryAvailable)
+            return "";
+        const base = "Batería " + root.batteryPercent + " %";
+        if (root.batteryCharging) {
+            const time = root.batteryFormatTime(root.batteryDevice.timeToFull);
+            return base + " · Cargando" + (time ? " · " + time + " para llenar" : "");
+        }
+        if (root.batteryPlugged)
+            return base + " · Conectada";
+        const time = root.batteryFormatTime(root.batteryDevice.timeToEmpty);
+        return base + (time ? " · " + time + " restantes" : "");
+    }
+
     // ── Brillo (CLI) ──────────────────────────────────────────────────
     property bool brightnessAvailable: false
     property real brightnessPercent: 0
@@ -342,6 +411,61 @@ Item {
         }
     }
 
+    onEarBangProtectionChanged: {
+        if (!root.quickSettingsApplying)
+            root.saveQuickSettings();
+    }
+
+    // quick-settings.json: preferencias de Configs rápidas que deben
+    // sobrevivir a reinicios (por ahora, la protección auditiva).
+    Process {
+        id: quickSettingsInit
+        running: true
+        command: [
+            "bash", "-c",
+            "mkdir -p \"$1\"; [ -f \"$2\" ] || printf '%s\\n' '{\"earBangProtection\":true}' > \"$2\"",
+            "bash",
+            ThemeStyle.configDir,
+            root.quickSettingsPath
+        ]
+        onExited: quickSettingsFile.reload()
+    }
+
+    Process {
+        id: quickSettingsWriter
+        onExited: quickSettingsFile.reload()
+    }
+
+    FileView {
+        id: quickSettingsFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: root.quickSettingsPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+
+        JsonAdapter {
+            id: quickSettingsAdapter
+            property bool earBangProtection: true
+        }
+    }
+
+    Connections {
+        target: quickSettingsFile
+        function onLoaded() {
+            const enabled = quickSettingsAdapter.earBangProtection !== false;
+            root.quickSettingsLoaded = true;
+            if (root.earBangProtection === enabled)
+                return;
+            root.quickSettingsApplying = true;
+            root.earBangProtection = enabled;
+            root.quickSettingsApplying = false;
+        }
+    }
+
     // Los nodos de audio se quedan vivos mientras el panel está montado: sin
     // seguimiento, Pipewire puede soltar el nodo y el valor deja de llegar.
     PwObjectTracker {
@@ -350,6 +474,10 @@ Item {
 
     PwObjectTracker {
         objects: root.source ? [root.source] : []
+    }
+
+    PwObjectTracker {
+        objects: root.trackedAppStreams
     }
 
     function setStatus(message, isError) {
@@ -438,9 +566,32 @@ Item {
         if (network.connected) {
             if (root.wifiDevice)
                 root.wifiDevice.disconnect();
+            else
+                network.disconnect();
             return;
         }
         network.connect();
+    }
+
+    // Conectar una red segura nueva con la contraseña introducida en el
+    // menú (WifiNetwork.connectWithPsk de Quickshell.Networking).
+    function connectWifiNetwork(network, password) {
+        if (!network)
+            return;
+        const psk = String(password || "");
+        if (psk.length > 0) {
+            network.connectWithPsk(psk);
+            return;
+        }
+        network.connect();
+    }
+
+    // Olvidar una red guardada (Network.forget de Quickshell.Networking).
+    function forgetWifiNetwork(network) {
+        if (!network)
+            return;
+        network.forget();
+        root.setStatus("Red olvidada: " + WifiNetworks.label(network), false);
     }
 
     // ── Estilo ────────────────────────────────────────────────────────
@@ -489,6 +640,26 @@ Item {
             device.connect();
     }
 
+    // Olvidar (desemparejar) un dispositivo Bluetooth.
+    function forgetBluetoothDevice(device) {
+        if (!device)
+            return;
+        const name = BluetoothDevice.deviceName(device);
+        device.forget();
+        root.setStatus(
+            name.length > 0 ? "Dispositivo olvidado: " + name
+                : "Dispositivo olvidado",
+            false);
+    }
+
+    // Emparejar un dispositivo nuevo (BluetoothDevice.pair de Quickshell).
+    function pairBluetoothDevice(device) {
+        if (!device)
+            return;
+        device.pair();
+        root.setStatus("Emparejando dispositivo…", false);
+    }
+
     function scanBluetooth() {
         if (!root.adapter || root.adapter.discovering)
             return;
@@ -514,6 +685,29 @@ Item {
         root.quickState.doNotDisturb = !root.quickState.doNotDisturb;
     }
 
+    function toggleEarBangProtection() {
+        root.earBangProtection = !root.earBangProtection;
+    }
+
+    function quickSettingsPayload() {
+        return "{\"earBangProtection\":"
+            + (root.earBangProtection ? "true" : "false") + "}";
+    }
+
+    function saveQuickSettings() {
+        if (!root.quickSettingsLoaded)
+            return;
+        quickSettingsWriter.command = [
+            "bash", "-c",
+            "mkdir -p \"$1\"; printf '%s\\n' \"$2\" > \"$3.tmp\" && mv \"$3.tmp\" \"$3\"",
+            "bash",
+            ThemeStyle.configDir,
+            root.quickSettingsPayload(),
+            root.quickSettingsPath
+        ];
+        quickSettingsWriter.running = true;
+    }
+
     function cyclePowerProfile() {
         if (root.powerChoices.length === 0)
             return;
@@ -528,6 +722,20 @@ Item {
         profileRefresh.restart();
     }
 
+    function powerProfileLabel() {
+        switch (String(root.powerProfile || "")) {
+        case "low-power":
+        case "power-saver":
+            return "Ahorro";
+        case "balanced":
+            return "Equilibrado";
+        case "performance":
+            return "Rendimiento";
+        default:
+            return String(root.powerProfile || "");
+        }
+    }
+
     function applyBrightness(percent) {
         if (!root.brightnessAvailable)
             return;
@@ -539,7 +747,10 @@ Item {
     }
 
     function takeScreenshot() {
-        screenshot.running = true;
+        // Cierra los overlays (el menú abierto está en WlrLayer.Overlay)
+        // antes de lanzar Spectacle para que su UI no quede detrás.
+        Quickshell.execDetached(["caparazon-shell-ipc", "overlays", "close"]);
+        screenshotLaunchTimer.restart();
     }
 
     function toggleRecording() {
@@ -700,6 +911,13 @@ Item {
                 }
             }
         }
+    }
+
+    Timer {
+        id: screenshotLaunchTimer
+        interval: 90
+        repeat: false
+        onTriggered: screenshot.running = true
     }
 
     Process {
@@ -1095,21 +1313,15 @@ Item {
         width: filled ? 30 : 24
         height: width
 
-        Rectangle {
+        StyledSurface {
             anchors.fill: parent
             radius: width / 2
-            color: btn.filled
-                ? Theme.m3Primary
-                : (hover.hovered && btn.available
-                    ? Theme.chipHover : "transparent")
+            variant: btn.filled
+                ? (hover.hovered && btn.available ? "primaryFocus" : "primary")
+                : (hover.hovered && btn.available ? "focus" : "chip")
+            showBorder: false
+            visible: btn.filled || (hover.hovered && btn.available)
             opacity: btn.available ? 1 : 0.35
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Theme.durFast
-                    easing.type: Easing.OutCubic
-                }
-            }
         }
 
         IconImage {
@@ -1120,7 +1332,8 @@ Item {
             layer.effect: MultiEffect {
                 colorization: 1.0
                 colorizationColor: btn.filled
-                    ? Theme.m3OnPrimary : Theme.text
+                    ? Theme.surfaceItemColor("primary")
+                    : Theme.iconTint
             }
         }
 
@@ -1139,42 +1352,30 @@ Item {
 
     // Panel flotante pegado a su disparador (el Item que lo contiene). Con
     // `above` se abre hacia arriba, para los disparadores del borde de abajo.
-    component FloatingMenu: Rectangle {
+    component FloatingMenu: Item {
         id: menu
 
         property bool open: false
         property bool above: false
-        // Mismo tono que las tiles; el borde lo separa al flotar encima.
-        property color fill: Theme.chip
         default property alias content: holder.data
 
         z: 30
         visible: opacity > 0
         opacity: menu.open ? 1 : 0
         Behavior on opacity {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
         }
 
-        // Asoma desde el borde de su disparador con un leve escalado, para
-        // que no aparezca de golpe sobre las tiles.
-        scale: menu.open ? 1.0 : 0.96
-        transformOrigin: menu.above ? Item.Bottom : Item.Top
-        Behavior on scale {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-        }
-        transform: Translate {
-            y: menu.open ? 0 : (menu.above ? 5 : -5)
-            Behavior on y {
-                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-            }
-        }
-
+        // Fundido puro, sin escala ni deslizamiento desde el disparador.
         y: menu.above ? -menu.height - 6 : parent.height + 6
         height: holder.childrenRect.height + 16
-        radius: Theme.radius + 4
-        color: menu.fill
-        border.width: 1
-        border.color: Theme.m3Outline
+
+        StyledSurface {
+            anchors.fill: parent
+            radius: Theme.radius + 4
+            variant: "popup"
+            showBorder: true
+        }
 
         // Se traga los clics para que no lleguen a lo que hay debajo.
         MouseArea {
@@ -1221,12 +1422,13 @@ Item {
                 spacing: 12
 
                 // ── Héroe ─────────────────────────────────────────────
-                Rectangle {
+                StyledSurface {
                     id: userCard
                     Layout.fillHeight: true
                     Layout.preferredWidth: Math.max(256, Math.min(300, content.width * 0.37))
                     radius: 28
-                    color: Theme.chip
+                    variant: "card"
+                    showBorder: false
                     z: root.recordOptionsOpen ? 30 : 0
 
                     // El fondo va en su propio recorte: la imagen lleva un
@@ -1391,6 +1593,19 @@ Item {
                                         elide: Text.ElideRight
                                     }
                                 }
+
+                                Text {
+                                    id: batterySummary
+                                    visible: root.batteryAvailable
+                                    width: parent.width
+                                    text: root.batterySummaryText()
+                                    color: root.batteryPercent <= 20 && !root.batteryPlugged
+                                        ? Theme.m3Error : Qt.alpha(Theme.text, 0.72)
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                    elide: Text.ElideRight
+                                }
                             }
                         }
 
@@ -1483,6 +1698,8 @@ Item {
                             width: parent.width
                             height: 96
 
+                            // Tarjeta tonal translúcida del Caparazón original
+                            // (no es una superficie de perfil).
                             Rectangle {
                                 id: insightBackground
                                 anchors.fill: parent
@@ -1490,13 +1707,6 @@ Item {
                                 color: insightHover.hovered
                                     ? Qt.alpha(Theme.chipHover, 0.94)
                                     : Qt.alpha(Theme.chip, 0.86)
-
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
                             }
 
                             // Vista de calendario: semana actual, lunes a domingo.
@@ -1506,18 +1716,11 @@ Item {
                                 anchors.margins: 12
                                 opacity: root.heroCardShowsRings ? 0 : 1
                                 visible: opacity > 0
-                                scale: root.heroCardShowsRings ? 0.96 : 1
 
                                 Behavior on opacity {
                                     NumberAnimation {
                                         duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                                Behavior on scale {
-                                    NumberAnimation {
-                                        duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
+                                        easing.type: Easing.OutQuart
                                     }
                                 }
 
@@ -1607,18 +1810,11 @@ Item {
                                 anchors.margins: 12
                                 opacity: root.heroCardShowsRings ? 1 : 0
                                 visible: opacity > 0
-                                scale: root.heroCardShowsRings ? 1 : 0.96
 
                                 Behavior on opacity {
                                     NumberAnimation {
                                         duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                                Behavior on scale {
-                                    NumberAnimation {
-                                        duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
+                                        easing.type: Easing.OutQuart
                                     }
                                 }
 
@@ -1779,13 +1975,6 @@ Item {
                                 color: phraseHover.hovered
                                     ? Qt.alpha(Theme.chipHover, 0.94)
                                     : Qt.alpha(Theme.chip, 0.86)
-
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
                             }
 
                             // El fondo alterna la tarjeta; se declara antes de
@@ -1810,18 +1999,11 @@ Item {
                                 anchors.margins: 10
                                 opacity: root.phraseCardShowsMusic ? 0 : 1
                                 visible: opacity > 0
-                                scale: root.phraseCardShowsMusic ? 0.96 : 1
 
                                 Behavior on opacity {
                                     NumberAnimation {
                                         duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                                Behavior on scale {
-                                    NumberAnimation {
-                                        duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
+                                        easing.type: Easing.OutQuart
                                     }
                                 }
 
@@ -1894,18 +2076,11 @@ Item {
                                 anchors.margins: 10
                                 opacity: root.phraseCardShowsMusic ? 1 : 0
                                 visible: opacity > 0
-                                scale: root.phraseCardShowsMusic ? 1 : 0.96
 
                                 Behavior on opacity {
                                     NumberAnimation {
                                         duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                                Behavior on scale {
-                                    NumberAnimation {
-                                        duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
+                                        easing.type: Easing.OutQuart
                                     }
                                 }
 
@@ -2101,21 +2276,12 @@ Item {
                             radius: 15
                             enabled: root.recordAvailable
                             opacity: root.recordAvailable ? 1 : 0.5
-
+                            // La grabación conserva su tinta de error; el
+                            // resto usa los tonos chip/chipHover originales.
                             color: root.recording
-                                ? (recordHover.hovered
-                                    ? Qt.alpha(Theme.m3ErrorContainer, 0.96)
-                                    : Qt.alpha(Theme.m3ErrorContainer, 0.88))
+                                ? Theme.m3ErrorContainer
                                 : (recordHover.hovered
-                                    ? Qt.alpha(Theme.chipHover, 0.94)
-                                    : Qt.alpha(Theme.chip, 0.86))
-
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Theme.durFast
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
+                                    ? Theme.chipHover : Theme.chip)
 
                             HoverHandler {
                                 id: recordHover
@@ -2136,7 +2302,7 @@ Item {
                                     colorization: 1.0
                                     colorizationColor: root.recording
                                         ? Theme.m3Error
-                                        : Qt.alpha(Theme.text, 0.85)
+                                        : Theme.iconTint
                                 }
                             }
 
@@ -2151,14 +2317,13 @@ Item {
                                 layer.enabled: true
                                 layer.effect: MultiEffect {
                                     colorization: 1.0
-                                    colorizationColor:
-                                        Qt.alpha(Theme.text, 0.8)
+                                    colorizationColor: Theme.iconTintMuted
                                 }
 
                                 Behavior on rotation {
                                     NumberAnimation {
                                         duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
+                                        easing.type: Easing.OutQuart
                                     }
                                 }
                             }
@@ -2319,7 +2484,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: 12
+                    spacing: 10
 
                     Column {
                         id: slidersColumn
@@ -2340,6 +2505,8 @@ Item {
                                 value: root.sinkVolume
                                 maximum: 1.5
                                 normalMaximum: 1
+                                protectionEnabled: root.earBangProtection
+                                maxJump: root.maxVolumeJump
                                 iconSource: IconResolver.firstOf(BarIcons.volumeNames(
                                     root.sinkMuted, root.sinkVolume, false))
                                 expandable: true
@@ -2363,6 +2530,9 @@ Item {
                                 AudioDeviceMenu {
                                     width: parent.width
                                     devices: root.sinkNodes
+                                    streams: root.outputAppStreams
+                                    protectionEnabled: root.earBangProtection
+                                    maxJump: root.maxVolumeJump
                                     defaultName: root.sink ? root.sink.name : ""
                                     checkSource: root.checkIcon
                                     onSelected: (node) => {
@@ -2415,6 +2585,9 @@ Item {
                                 AudioDeviceMenu {
                                     width: parent.width
                                     devices: root.sourceNodes
+                                    streams: root.inputAppStreams
+                                    protectionEnabled: root.earBangProtection
+                                    maxJump: root.maxVolumeJump
                                     defaultName: root.source ? root.source.name : ""
                                     checkSource: root.checkIcon
                                     onSelected: (node) => {
@@ -2436,7 +2609,9 @@ Item {
                             maximum: 100
                             normalMaximum: 100
                             iconSource: IconResolver.firstOf([
-                                "display-brightness", "brightness"
+                                "display-brightness-symbolic", "display-brightness",
+                                "brightness", "video-display",
+                                "preferences-desktop-display"
                             ])
                             onMoved: (value) => {
                                 // Optimista: el asa ya está donde el puntero, así que
@@ -2445,6 +2620,17 @@ Item {
                                 root.brightnessPending = value;
                                 brightnessDebounce.restart();
                             }
+                        }
+
+                        // Protección auditiva («ear-bang»): persistida en
+                        // quick-settings.json; limita subidas bruscas de
+                        // volumen en el altavoz y en las aplicaciones.
+                        CompactToggle {
+                            width: parent.width
+                            height: 36
+                            label: "Protección auditiva"
+                            value: root.earBangProtection
+                            onToggled: root.toggleEarBangProtection()
                         }
                     }
 
@@ -2497,6 +2683,8 @@ Item {
                                     checkSource: root.checkIcon
                                     onScanRequested: root.scanBluetooth()
                                     onActivated: (device) => root.toggleBluetoothDevice(device)
+                                    onForgetRequested: (device) => root.forgetBluetoothDevice(device)
+                                    onPairRequested: (device) => root.pairBluetoothDevice(device)
                                 }
                             }
                         }
@@ -2533,6 +2721,8 @@ Item {
                                     networks: root.wifiNetworks
                                     checkSource: root.checkIcon
                                     onActivated: (network) => root.toggleNetwork(network)
+                                    onPskSubmitted: (network, password) => root.connectWifiNetwork(network, password)
+                                    onForgetRequested: (network) => root.forgetWifiNetwork(network)
                                 }
                             }
                         }
@@ -2557,7 +2747,7 @@ Item {
                             iconSource: IconResolver.firstOf(
                                 BarIcons.powerProfileNames(root.powerProfile))
                             title: "Energía"
-                            stateText: root.powerProfile
+                            stateText: root.powerProfileLabel()
                             active: root.powerProfile === "performance"
                             onActivated: root.cyclePowerProfile()
                         }
@@ -2645,7 +2835,8 @@ Item {
                         color: root.statusIsError ? Theme.m3Error : Theme.textDim
                         font.family: Theme.fontUI
                         font.pixelSize: 11
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
                     }
                 }
             }

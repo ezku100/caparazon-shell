@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
   Selector compacto de borde para barra y dock.
@@ -9,7 +10,7 @@ import "../../theme"
   derecha.
 */
 
-Rectangle {
+Item {
     id: root
 
     required property var options
@@ -19,7 +20,6 @@ Rectangle {
 
     implicitHeight: 30
     height: implicitHeight
-    color: "transparent"
 
     function symbolFor(key) {
         if (key === "top")
@@ -40,7 +40,7 @@ Rectangle {
         Repeater {
             model: root.options
 
-            delegate: Rectangle {
+            delegate: StyledSurface {
                 id: positionButton
 
                 required property var modelData
@@ -56,17 +56,16 @@ Rectangle {
                     / root.options.length
                 height: 30
                 radius: 10
+                variant: positionButton.current ? "primary" : "chip"
+                showBorder: false
                 opacity: positionButton.optionDisabled ? 0.35 : 1
-                color: positionButton.current ? Theme.m3Primary : Theme.chip
-
-                Behavior on color {
-                    ColorAnimation { duration: Theme.durFast }
-                }
 
                 Text {
                     anchors.centerIn: parent
                     text: root.symbolFor(positionButton.modelData.key)
-                    color: positionButton.current ? Theme.m3OnPrimary : Theme.text
+                    color: positionButton.current
+                        ? Theme.surfaceItemColor("primary")
+                        : Theme.text
                     font.family: Theme.fontUI
                     font.pixelSize: 16
                     font.weight: Font.DemiBold

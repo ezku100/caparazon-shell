@@ -134,3 +134,53 @@ def test_the_window_badge_stays_inside_the_glass() -> None:
 
     assert top >= MIN_MARGIN
     assert top + badge_height <= row_height()
+
+
+def app_icon() -> str:
+    """El bloque del contenedor de la app dentro de DockApp."""
+    contents = qml(DOCK_APP)
+    start = contents.index("Item {\n        id: appIcon")
+    end = contents.index("\n    }", start)
+    return contents[start:end]
+
+
+def test_the_dock_app_icon_is_twenty_percent_larger() -> None:
+    """El icono de la app mide 29 px (24 × 1.2), sin tocar el contenedor.
+
+    El contenedor táctil de 44×44 se conserva para no romper los márgenes
+    del cristal ni el centrado de los iconos en la fila.
+    """
+    contents = qml(DOCK_APP)
+    icon_size = number(app_icon(), "width")
+    assert "id: appIconImage" in app_icon()
+    app_width = number(contents, "implicitWidth")
+    app_height = number(contents, "implicitHeight")
+
+    assert icon_size == 29
+    assert "un 20 % mayor" in app_icon()
+    assert app_width == 44
+    assert app_height == 44
+
+    icon_top = top_offset(app_height) + (app_height - icon_size) // 2
+    assert icon_top >= MIN_MARGIN
+    assert icon_top + icon_size <= row_height() - MIN_MARGIN
+
+
+def test_the_dock_app_icon_requests_a_high_resolution_source() -> None:
+    """El icono del dock se decodifica nítido y luego se reduce al tamaño.
+
+    IconImage pedía sourceSize igual al tamaño lógico (29 px), de modo que en
+    pantallas con escala 1.25/1.5 el SVG se rasterizaba a 29 px y se veía
+    pixelado al ampliarlo. La Image directa pide 128 px de fuente, con
+    suavizado y mipmap para la reducción.
+    """
+    block = app_icon()
+    assert "Image {" in block
+    assert "layer.enabled: true" in block
+    assert "layer.effect: MultiEffect" in block
+    assert "sourceSize.width: 128" in block
+    assert "sourceSize.height: 128" in block
+    assert "smooth: true" in block
+    assert "mipmap: true" in block
+    assert "asynchronous: false" in block
+    assert "fillMode: Image.PreserveAspectFit" in block

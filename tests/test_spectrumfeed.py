@@ -1,47 +1,71 @@
 """Contrato del sampler del espectro del modo compacto de Música.
 
-``spectrumfeed.py`` es una adaptación del ``wavefeed.py`` del plugin de
-Noctalia: arranca cava con salida raw a un FIFO y publica 128 valores en
-``waves.json``. Se llamó distinto a propósito para que su ``pkill`` no mate
-el sampler del plugin.
+``caparazon-spectrumfeed`` (backend Go) es una adaptación del ``wavefeed.py`` del
+plugin de Noctalia: arranca cava con salida raw a un FIFO y publica 128
+valores en ``waves.json``.
 """
 
 from __future__ import annotations
 
-import importlib.util
+import json
+import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from types import ModuleType
+import pytest
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-MODULE_PATH = REPOSITORY_ROOT / "modules" / "music" / "spectrumfeed.py"
+from tests.support.backend_helpers import build_backend
 
 
-def load_module() -> ModuleType:
-    """Carga el script como módulo sin ejecutar su main."""
-    spec = importlib.util.spec_from_file_location("spectrumfeed", MODULE_PATH)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+@pytest.fixture(scope="module")
+def sampler(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return build_backend(
+        "caparazon-spectrumfeed", tmp_path_factory.mktemp("spectrumfeed-bin")
+    )
 
 
-def test_the_cava_config_asks_for_128_bars(tmp_path: Path) -> None:
+def _cli(
+    sampler: Path, *args: str, input_bytes: bytes = b""
+) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(  # noqa: S603
+        [str(sampler), *args],
+        input=input_bytes,
+        capture_output=True,
+        check=False,
+        timeout=10,
+    )
+
+
+def _normalize(
+    sampler: Path, frame: list[int], reference: float
+) -> tuple[list[int], float]:
+    result = _cli(
+        sampler,
+        "--normalize",
+        input_bytes=json.dumps(
+            {"frame": frame, "reference": reference}
+        ).encode(),
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    return payload["frame"], payload["reference"]
+
+
+def test_the_cava_config_asks_for_128_bars(sampler: Path) -> None:
     """Cava publica 128 bandas: una por barra sólida independiente."""
-    module = load_module()
-    config = module.cava_config(str(tmp_path / "prueba.fifo"))
+    result = _cli(sampler, "--cava-config", "/tmp/prueba.fifo")
+    config = result.stdout.decode()
 
-    assert module.BARS == 128
+    assert result.returncode == 0
     assert "bars = 128" in config
 
 
-def test_the_cava_config_writes_raw_8_bit_to_the_fifo(tmp_path: Path) -> None:
+def test_the_cava_config_writes_raw_8_bit_to_the_fifo(
+    sampler: Path, tmp_path: Path
+) -> None:
     """La salida es raw, 8 bits, mono, al FIFO indicado."""
     fifo = tmp_path / "prueba.fifo"
-    config = load_module().cava_config(str(fifo))
+    result = _cli(sampler, "--cava-config", str(fifo))
+    config = result.stdout.decode()
 
     assert "method = raw" in config
     assert f"raw_target = {fifo}" in config
@@ -50,60 +74,66 @@ def test_the_cava_config_writes_raw_8_bit_to_the_fifo(tmp_path: Path) -> None:
     assert "mono_option = average" in config
 
 
-def test_the_state_files_live_in_the_datadir(tmp_path: Path) -> None:
+def test_the_state_files_live_in_the_datadir(
+    sampler: Path, tmp_path: Path
+) -> None:
     """Config, FIFO y waves viven juntos en el datadir pedido."""
-    conf, fifo, waves = load_module().paths(str(tmp_path))
+    result = _cli(sampler, "--paths", str(tmp_path))
+    payload = json.loads(result.stdout)
 
-    assert conf == str(tmp_path / "cava.conf")
-    assert fifo == str(tmp_path / "cava.fifo")
-    assert waves == str(tmp_path / "waves.json")
+    assert payload["conf"] == str(tmp_path / "cava.conf")
+    assert payload["fifo"] == str(tmp_path / "cava.fifo")
+    assert payload["waves"] == str(tmp_path / "waves.json")
+    assert payload["wave"] == str(tmp_path / "wave.json")
 
 
-def test_normalize_lifts_a_quiet_frame_to_full_scale() -> None:
+def test_normalize_lifts_a_quiet_frame_to_full_scale(sampler: Path) -> None:
     """Con el volumen bajo el pico tiene que llegar arriba."""
-    frame, reference = load_module().normalize([10, 20, 5], 0.0)
+    frame, reference = _normalize(sampler, [10, 20, 5], 0.0)
 
     assert max(frame) == 255
     assert reference == 20
 
 
-def test_normalize_keeps_the_shape_of_the_frame() -> None:
-    frame, _ = load_module().normalize([10, 20, 5], 0.0)
+def test_normalize_keeps_the_shape_of_the_frame(sampler: Path) -> None:
+    frame, _ = _normalize(sampler, [10, 20, 5], 0.0)
 
     assert frame == [128, 255, 64]
 
 
-def test_normalize_treats_silence_as_zero() -> None:
+def test_normalize_treats_silence_as_zero(sampler: Path) -> None:
     """Sin música no se amplifica el ruido de fondo."""
-    frame, reference = load_module().normalize([3, 1, 0], 200.0)
+    frame, reference = _normalize(sampler, [3, 1, 0], 200.0)
 
     assert frame == [0, 0, 0]
     assert reference == 0.0
 
 
-def test_normalize_holds_the_reference_across_frames() -> None:
+def test_normalize_holds_the_reference_across_frames(sampler: Path) -> None:
     """Un golpe fuerte mantiene la escala un momento: evita el bombeo."""
-    module = load_module()
-    _, reference = module.normalize([200, 100], 0.0)
-    quiet, reference = module.normalize([40, 20], reference)
+    _, reference = _normalize(sampler, [200, 100], 0.0)
+    quiet, reference = _normalize(sampler, [40, 20], reference)
 
     assert reference > 40
     assert max(quiet) < 255
 
 
-def test_normalize_raises_the_reference_gradually() -> None:
+def test_normalize_raises_the_reference_gradually(sampler: Path) -> None:
     """Un golpe fuerte no debe cambiar la escala de golpe: da tirones."""
-    module = load_module()
-    _, reference = module.normalize([200] * 32, 100.0)
+    _, reference = _normalize(sampler, [200] * 32, 100.0)
 
     assert 100 < reference < 200
 
 
-def test_split_frames_takes_whole_frames_and_keeps_the_remainder() -> None:
+def test_split_frames_takes_whole_frames_and_keeps_the_remainder(
+    sampler: Path,
+) -> None:
     """La lectura no bloqueante puede dejar medio frame: no se pierde."""
-    module = load_module()
+    result = _cli(
+        sampler, "--split-frames", "128", input_bytes=bytes(range(140))
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
 
-    frames, rest = module.split_frames(bytes(range(140)))
-
-    assert frames == [bytes(range(128))]
-    assert rest == bytes(range(128, 140))
+    assert payload["frames"] == [list(range(128))]
+    assert payload["rest"] == list(range(128, 140))

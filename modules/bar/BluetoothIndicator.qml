@@ -4,6 +4,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Indicador de Bluetooth. Sólo ocupa espacio cuando BlueZ reconoce al menos
@@ -18,31 +19,31 @@ Item {
         && root.adapter.enabled
         && root.adapter.state === BluetoothAdapterState.Enabled
 
+    readonly property string lineIconName: root.active
+        ? "bluetooth" : "bluetooth-off"
+
     readonly property string iconSource: root.active
-        ? IconResolver.firstOf(["bluetooth-active", "bluetooth", "preferences-system-bluetooth"])
-        : IconResolver.firstOf(["bluetooth-disabled", "bluetooth-off", "preferences-system-bluetooth"])
+        ? IconResolver.firstOf([
+            "bluetooth-active-symbolic", "bluetooth-active",
+            "bluetooth", "preferences-system-bluetooth"])
+        : IconResolver.firstOf([
+            "bluetooth-disabled-symbolic", "bluetooth-disabled",
+            "bluetooth-off", "preferences-system-bluetooth"])
 
     implicitWidth: 28
     implicitHeight: 26
     visible: root.available
 
     // Mismo círculo de fondo que el selector de perfil de energía.
-    Rectangle {
+    StyledSurface {
         anchors.centerIn: parent
         width: 26
         height: 26
         radius: width / 2
-        color: root.active
-            ? (hover.hovered
-                ? Qt.lighter(Theme.m3Primary, 1.08)
-                : Theme.m3Primary)
-            : (hover.hovered
-                ? Qt.lighter(Theme.chipHover, 1.45)
-                : Qt.lighter(Theme.chipHover, 1.3))
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-        }
+        showBorder: false
+        variant: root.active
+            ? (hover.hovered ? "primaryFocus" : "primary")
+            : (hover.hovered ? "focus" : "chip")
     }
 
     HoverHandler {
@@ -50,14 +51,26 @@ Item {
         cursorShape: Qt.PointingHandCursor
     }
 
+    LineIcon {
+        id: lineIcon
+        anchors.centerIn: parent
+        name: root.lineIconName
+        size: 16
+        color: root.active
+            ? Theme.surfaceItemColor("primary") : Theme.iconTintMuted
+    }
+
+    // Respaldo temático si algún día falta el SVG lineal.
     IconImage {
         anchors.centerIn: parent
         implicitSize: 16
         source: root.iconSource
+        visible: !lineIcon.available
         layer.enabled: true
         layer.effect: MultiEffect {
             colorization: 1.0
-            colorizationColor: root.active ? Theme.m3OnPrimary : Theme.iconTintMuted
+            colorizationColor: root.active
+                ? Theme.surfaceItemColor("primary") : Theme.iconTintMuted
         }
     }
 

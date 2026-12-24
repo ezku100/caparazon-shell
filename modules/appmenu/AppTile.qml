@@ -55,6 +55,9 @@ Item {
     // Clic derecho sobre la tarjeta: el menú pide el menú flotante de la app.
     signal contextRequested()
 
+    // En táctil, pulsación larga = clic derecho.
+    property bool longPressHandled: false
+
     // IconResolver.resolved() ya prueba los candidatos de un nombre (exacto,
     // sin -symbolic, minúsculas, dominios invertidos) y resuelve también rutas
     // absolutas, como las de las AppImage (Icon=/home/.../.icons/limusic).
@@ -86,7 +89,7 @@ Item {
         Behavior on opacity {
             NumberAnimation {
                 duration: root.active ? Theme.durFast : 0
-                easing.type: Easing.OutCubic
+                easing.type: Easing.OutQuart
             }
         }
     }
@@ -134,7 +137,7 @@ Item {
         Behavior on color {
             ColorAnimation {
                 duration: root.active ? Theme.durFast : 0
-                easing.type: Easing.OutCubic
+                easing.type: Easing.OutQuart
             }
         }
     }
@@ -176,7 +179,7 @@ Item {
             property: "rotation"
             to: 0
             duration: 85
-            easing.type: Easing.OutCubic
+            easing.type: Easing.OutQuart
         }
         PauseAnimation { duration: 240 }
     }
@@ -187,7 +190,7 @@ Item {
         property: "rotation"
         to: 0
         duration: 0
-        easing.type: Easing.OutCubic
+        easing.type: Easing.OutQuart
     }
 
     HoverHandler {
@@ -199,7 +202,17 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
+        onPressed: root.longPressHandled = false
+        onPressAndHold: {
+            root.longPressHandled = true;
+            root.contextRequested();
+        }
+        onCanceled: root.longPressHandled = false
         onClicked: function(mouse) {
+            if (root.longPressHandled) {
+                root.longPressHandled = false;
+                return;
+            }
             if (mouse.button === Qt.RightButton) {
                 root.contextRequested();
                 return;

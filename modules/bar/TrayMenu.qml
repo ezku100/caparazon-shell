@@ -1,45 +1,129 @@
 import Quickshell
+import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 
-// Menú de bandeja propio: burbuja Material 3 con cola superior.
+// Menú de bandeja propio: burbuja Material 3 sin blur.
 // QMenu nativo no se puede estilizar, así que dibujamos el menú en QML
-// usando QsMenuOpener (datos DBusMenu) y PopupWindow (superficie Wayland).
-PopupWindow {
+// usando QsMenuOpener (datos DBusMenu).
+//
+// La tarjeta vive en un PanelWindow overlay de la pantalla de la barra y se
+// posiciona en coordenadas locales del monitor. Así no depende del
+// xdg_popup: en configuraciones con varios monitores apilados y
+// QT_SCALE_FACTOR el compositor podía colocarlo sobre la barra o encima de
+// ella; aquí el borde superior siempre queda debajo de la barra (o encima
+// cuando la barra está abajo, o al lado interior si es vertical).
+PanelWindow {
     id: root
 
     required property var menuHandle
     required property Item anchorItem
+    // Pantalla de la barra que abrió el menú.
+    property var barScreen: null
 
     // Menú padre cuando este es un submenú. Permite cerrar toda la cadena.
     property var parentMenu: null
-    // Menú raíz: se ancla centrado en el icono. Los submenús anclan a la
-    // izquierda y alineados con la fila que los invoca.
-    property bool centerAnchor: true
-    // La barra está abajo: burbuja por encima del icono y cola hacia abajo.
+    // La barra está abajo: la tarjeta crece hacia arriba.
     property bool menusAbove: false
-    // Barra vertical: el menú sale hacia el interior de la pantalla a la
+    // Barra vertical: la tarjeta sale hacia el interior de la pantalla a la
     // altura del icono (derecha si la barra está a la izquierda y viceversa).
     property bool vertical: false
     property bool barAtLeft: false
     property bool opened: false
+    // La ventana sigue mapeada mientras la tarjeta se desvanece al cerrar.
+    property bool closing: false
     // El puntero está dentro de la burbuja; el icono de la bandeja lo usa
     // para no cerrar el menú al pasar del icono a la burbuja.
     property bool menuHovered: false
     property int menuWidth: 252
     property var menuState: null
-    // El menú raíz cuelga hacia abajo; los submenús se abren a la izquierda.
-    property int anchorEdge: Edges.Top
-    property int anchorGravity: Edges.Bottom
-    property int anchorAdjustment: PopupAdjustment.SlideX
-
-    readonly property int bleed: 14
     property var childMenu: null
 
-    readonly property int maxMenuHeight: Math.min(720, (screen ? screen.height : 1080) - 160)
+    // Coordenadas de pantalla del icono o de la fila que abre el menú. Se
+    // recalculan al abrir (y al cambiar de submenú) con mapToItem, porque las
+    // posiciones de los ítems no son propiedades observables.
+    property real anchorX: 0
+    property real anchorY: 0
+    property real anchorW: 1
+    property real anchorH: 1
+
+    readonly property int edgeGap: 6
+    readonly property int screenMargin: 12
+    readonly property real screenW: root.screen ? root.screen.width : 1920
+    readonly property real screenH: root.screen ? root.screen.height : 1080
+    readonly property int barWindowThickness: Theme.barHeight + Theme.shadowPad
+    readonly property real itemCenterX: root.anchorX + root.anchorW / 2
+    readonly property real itemCenterY: root.anchorY + root.anchorH / 2
+    // Borde interior de la barra (el que mira al escritorio).
+    readonly property real barInnerX: root.vertical
+        ? (root.barAtLeft
+            ? root.itemCenterX + Theme.barHeight / 2
+            : root.itemCenterX - Theme.barHeight / 2)
+        : root.itemCenterX
+    readonly property real barInnerY: root.vertical
+        ? root.itemCenterY
+        : (root.menusAbove
+            ? root.itemCenterY - Theme.barHeight / 2
+            : root.itemCenterY + Theme.barHeight / 2)
+    readonly property real cardWidth: Math.max(160,
+        Math.min(root.menuWidth, root.screenW - root.screenMargin * 2))
+    readonly property real maxMenuHeight: {
+        if (root.parentMenu) {
+            return Math.max(120, Math.min(720,
+                root.screenH - root.anchorY - root.screenMargin));
+        }
+        if (root.vertical)
+            return Math.max(120, Math.min(720,
+                root.screenH - root.screenMargin * 2));
+        if (root.menusAbove) {
+            return Math.max(120, Math.min(720,
+                root.barInnerY - root.edgeGap - root.screenMargin));
+        }
+        return Math.max(120, Math.min(720,
+            root.screenH - root.barInnerY - root.edgeGap - root.screenMargin));
+    }
+    readonly property int menuContentHeight: menuColumn.implicitHeight + 12
+    readonly property real bodyHeight: Math.max(40,
+        Math.min(root.menuContentHeight, root.maxMenuHeight))
+
+    // Menú raíz horizontal arriba: centrado bajo el icono y siempre debajo
+    // de la barra. Abajo: por encima; vertical: al costado interior.
+    readonly property real cardX: {
+        if (root.parentMenu) {
+            return Math.max(root.screenMargin,
+                root.anchorX - root.cardWidth - root.edgeGap);
+        }
+        if (root.vertical) {
+            const x = root.barAtLeft
+                ? root.barInnerX + root.edgeGap
+                : root.barInnerX - root.edgeGap - root.cardWidth;
+            return Math.max(root.screenMargin,
+                Math.min(x, root.screenW - root.cardWidth - root.screenMargin));
+        }
+        const centered = root.itemCenterX - root.cardWidth / 2;
+        return Math.max(root.screenMargin,
+            Math.min(centered, root.screenW - root.cardWidth - root.screenMargin));
+    }
+    readonly property real cardY: {
+        if (root.parentMenu) {
+            return Math.max(root.screenMargin,
+                Math.min(root.anchorY,
+                    root.screenH - root.bodyHeight - root.screenMargin));
+        }
+        if (root.vertical) {
+            const centered = root.itemCenterY - root.bodyHeight / 2;
+            return Math.max(root.screenMargin,
+                Math.min(centered, root.screenH - root.bodyHeight - root.screenMargin));
+        }
+        if (root.menusAbove)
+            return Math.max(root.screenMargin,
+                root.barInnerY - root.edgeGap - root.bodyHeight);
+        return root.barInnerY + root.edgeGap;
+    }
 
     signal activated()
     signal submenuRequested(var handle, var anchor)
@@ -62,11 +146,36 @@ PopupWindow {
             handle.menu.sendClosed();
     }
 
+    function refreshAnchor() {
+        if (!root.anchorItem)
+            return;
+        const point = root.anchorItem.mapToItem(null, 0, 0);
+        let originX = 0;
+        let originY = 0;
+        if (!root.parentMenu) {
+            // El icono vive en la ventana de la barra, que está anclada a un
+            // borde del monitor; se traduce a coordenadas locales de pantalla.
+            if (root.vertical) {
+                originX = root.barAtLeft
+                    ? 0 : root.screenW - root.barWindowThickness;
+            } else if (root.menusAbove) {
+                originY = root.screenH - root.barWindowThickness;
+            }
+        }
+        root.anchorX = point.x + originX;
+        root.anchorY = point.y + originY;
+        root.anchorW = root.anchorItem.width;
+        root.anchorH = root.anchorItem.height;
+    }
+
     function open() {
         if (opened || !menuHandle)
             return;
+        refreshAnchor();
         if (menuState && typeof menuState.activate === "function")
             menuState.activate(root);
+        closing = false;
+        closeTimer.stop();
         opened = true;
         notifyOpened(menuHandle);
     }
@@ -79,6 +188,8 @@ PopupWindow {
         }
         if (!opened)
             return;
+        // `closing` va antes: la ventana sigue mapeada durante el fundido.
+        closing = true;
         opened = false;
         menuHovered = false;
         if (menuState && typeof menuState.deactivate === "function")
@@ -101,7 +212,7 @@ PopupWindow {
         menu.open();
     }
 
-    // Menú raíz de la cadena (el que tiene la cola y el icono de la barra).
+    // Menú raíz de la cadena (el que cuelga del icono de la barra).
     function topMenu() {
         let menu = root;
         while (menu.parentMenu)
@@ -124,66 +235,75 @@ PopupWindow {
         close();
     }
 
-    visible: opened
+    onAnchorItemChanged: if (root.opened) root.refreshAnchor()
+    onOpenedChanged: {
+        if (root.opened) {
+            root.closing = false;
+            closeTimer.stop();
+            root.refreshAnchor();
+        } else {
+            root.closing = true;
+            closeTimer.restart();
+        }
+    }
+
+    Timer {
+        id: closeTimer
+        interval: Theme.dur + 20
+        onTriggered: root.closing = false
+    }
+
+    // La barra puede estar revelándose o la bandeja animando su ancho: se
+    // recalcula el ancla mientras el menú está abierto para no quedar torcido.
+    Timer {
+        interval: 120
+        repeat: true
+        running: root.opened && root.anchorItem !== null
+        onTriggered: root.refreshAnchor()
+    }
+
+    visible: opened || closing
+    screen: root.barScreen
+    anchors {
+        top: true
+        left: true
+        right: true
+        bottom: true
+    }
+    exclusionMode: ExclusionMode.Ignore
+    focusable: false
     color: "transparent"
-    // Sin grabFocus, Quickshell crea la ventana como Qt::ToolTip y NO
-    // como Qt::Popup. Un Qt::Popup se queda con el puntero y se come los
-    // clics de la barra y de los demás iconos; por eso el menú no se
-    // cerraba y cambiar de icono requería dos clics.
-    grabFocus: false
+    // Misma capa y scope que los demás overlays de la shell: queda por encima
+    // de las ventanas, fuera del WindowHeap de Overview y sin el deslizamiento
+    // de slidingnotifications (scope "utility", no "notification").
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.namespace: "utility"
 
-    anchor.item: anchorItem
-    anchor.edges: root.vertical
-        ? (root.barAtLeft
-            ? (root.centerAnchor ? Edges.Right : (Edges.Right | Edges.Top))
-            : (root.centerAnchor ? Edges.Left : (Edges.Left | Edges.Top)))
-        : anchorEdge
-    anchor.gravity: root.vertical
-        ? (root.barAtLeft
-            ? (root.centerAnchor ? Edges.Right : (Edges.Right | Edges.Bottom))
-            : (root.centerAnchor ? Edges.Left : (Edges.Left | Edges.Bottom)))
-        : anchorGravity
-    anchor.adjustment: root.vertical ? PopupAdjustment.SlideY : anchorAdjustment
+    // El menú raíz captura clics fuera de la tarjeta (sin tapar la franja de
+    // la barra, para seguir cambiando de icono); el submenú sólo ocupa su
+    // tarjeta para no bloquear el hover del menú padre. La sombra queda fuera
+    // de la máscara y no roba eventos.
+    mask: Region {
+        x: root.parentMenu ? body.x : 0
+        y: root.parentMenu ? body.y : 0
+        width: root.parentMenu ? body.width : root.screenW
+        height: root.parentMenu ? body.height : root.screenH
 
-    // El icono mide 26 px y está centrado en la barra de 40 px: su borde
-    // inferior queda 7 px por encima del borde real. Anclamos el popup al
-    // borde real de la barra, no al del icono.
-    readonly property real barBottomInItem: anchorItem
-        ? (Theme.barHeight + anchorItem.height) / 2
-        : 0
-    // En vertical, borde interior de la barra en coordenadas del icono.
-    readonly property real barInnerInItem: anchorItem
-        ? (root.barAtLeft
-            ? (Theme.barHeight + anchorItem.width) / 2
-            : -(Theme.barHeight - anchorItem.width) / 2)
-        : 0
-
-    // Sin cola: la burbuja flota junto al borde real de la barra (el cuerpo
-    // queda inset bleed por la sombra, igual que los globos de los anillos).
-    // Menú raíz: punto central en el icono. Submenú: todo el alto del icono.
-    anchor.rect.x: centerAnchor
-        ? (root.vertical
-            ? Math.round(root.barInnerInItem
-                + (root.barAtLeft ? 6 : -6))
-            : (anchorItem ? anchorItem.width / 2 : 0))
-        : 0
-    anchor.rect.y: centerAnchor
-        ? (root.vertical
-            ? Math.round((anchorItem ? anchorItem.height : 0) / 2)
-            : (menusAbove
-                ? -(Theme.barHeight - (anchorItem ? anchorItem.height : 0)) / 2 - 6
-                : barBottomInItem + 6))
-        : 0
-    anchor.rect.width: centerAnchor ? 1 : (anchorItem ? anchorItem.width : 1)
-    anchor.rect.height: centerAnchor ? 1 : (anchorItem ? anchorItem.height : 1)
-
-    implicitWidth: menuWidth + bleed * 2
-    implicitHeight: bleed + body.height + bleed
-
-    // El área transparente alrededor de la burbuja no debe capturar clics.
-    mask: Region { item: body }
-
-    onClosed: close()
+        Region {
+            x: root.parentMenu || root.vertical
+                ? (root.vertical && !root.parentMenu && !root.barAtLeft
+                    ? root.screenW - Theme.barHeight : 0)
+                : 0
+            y: root.parentMenu || root.vertical || !root.menusAbove ? 0
+                : root.screenH - Theme.barHeight
+            width: root.parentMenu
+                ? 0 : (root.vertical ? Theme.barHeight : root.screenW)
+            height: root.parentMenu
+                ? 0 : (root.vertical ? root.screenH : Theme.barHeight)
+            intersection: Intersection.Subtract
+        }
+    }
 
     Shortcut {
         sequence: "Escape"
@@ -202,18 +322,36 @@ PopupWindow {
 
         opacity: root.opened ? 1 : 0
         Behavior on opacity {
-            NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
         }
 
-        // Cuerpo de la burbuja (la sombra vive en el bleed que lo rodea).
+        // Clic fuera de la tarjeta: cierra el menú raíz. La franja de la
+        // barra queda fuera de la máscara para seguir cambiando de icono.
+        MouseArea {
+            anchors.fill: parent
+            enabled: !root.parentMenu
+            visible: !root.parentMenu
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onPressed: root.close()
+        }
+
+        // Cuerpo de la tarjeta; la sombra se dibuja fuera de la máscara.
         Item {
             id: body
-            x: root.bleed
-            y: root.bleed
-            width: root.menuWidth
+            x: root.cardX
+            y: root.cardY
+            width: root.cardWidth
+            height: root.bodyHeight
 
-            readonly property int contentHeight: menuColumn.implicitHeight + 12
-            height: Math.max(40, Math.min(contentHeight, root.maxMenuHeight))
+            readonly property int contentHeight: root.menuContentHeight
+
+            // Evita que un clic en el relleno de la tarjeta llegue al fondo
+            // y cierre el menú.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onPressed: function(mouse) { mouse.accepted = true }
+            }
 
             MultiEffect {
                 source: bubble
@@ -229,11 +367,15 @@ PopupWindow {
                 shadowVerticalOffset: root.vertical ? 0 : 3
             }
 
-            Rectangle {
+            // La dibuja el MultiEffect (fondo + sombra); oculta para no
+            // duplicar la superficie translúcida del perfil.
+            StyledSurface {
                 id: bubble
                 anchors.fill: parent
-                radius: 16
-                color: Theme.surface
+                visible: false
+                variant: "popup"
+                radius: Theme.radius
+                showBorder: true
             }
 
             HoverHandler {
@@ -276,15 +418,23 @@ PopupWindow {
                                 color: Theme.m3OutlineVariant
                             }
 
-                            Rectangle {
+                            StyledSurface {
                                 id: hoverPill
                                 visible: !entry.separator
                                 anchors.fill: parent
                                 anchors.margins: 4
+                                variant: "focus"
                                 radius: 8
-                                color: hover.hovered && entry.entryEnabled
-                                    ? Theme.chipHover
-                                    : "transparent"
+                                showBorder: false
+                                opacity: hover.hovered && entry.entryEnabled
+                                    ? 1 : 0
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutQuart
+                                    }
+                                }
                             }
 
                             RowLayout {
@@ -309,7 +459,9 @@ PopupWindow {
                                     Layout.fillWidth: true
                                     text: entry.modelData ? entry.modelData.text : ""
                                     color: entry.entryEnabled
-                                        ? Theme.m3OnSurface
+                                        ? (hover.hovered
+                                            ? hoverPill.itemColor
+                                            : Theme.m3OnSurface)
                                         : Theme.m3OnSurfaceVariant
                                     opacity: entry.entryEnabled ? 1 : 0.5
                                     font.family: Theme.fontUI

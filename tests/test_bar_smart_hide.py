@@ -18,6 +18,7 @@ import pytest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 HARNESS = REPOSITORY_ROOT / "tests" / "support" / "bar_smart_hide_harness.js"
+BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 
 
 class StateCase(TypedDict):
@@ -75,6 +76,31 @@ def test_the_dynamic_bar_keeps_a_hot_edge_on_every_border() -> None:
         "width": 6,
         "height": 1920,
     }
+
+
+def test_the_bar_mask_only_covers_the_visible_bar_span() -> None:
+    """Los márgenes laterales de la barra no deben tragarse clics de ventanas."""
+    assert CASES["mascara-fraccion-revelada-arriba"]["value"] == {
+        "x": 154,
+        "y": 4,
+        "width": 1613,
+        "height": 40,
+    }
+    assert CASES["mascara-fraccion-oculta-arriba"]["value"] == {
+        "x": 154,
+        "y": 0,
+        "width": 1613,
+        "height": 6,
+    }
+    assert CASES["mascara-fraccion-revelada-abajo"]["value"] == {
+        "x": 154,
+        "y": 8,
+        "width": 1613,
+        "height": 40,
+    }
+    bar = BAR.read_text(encoding="utf-8")
+    assert "edgeInset: bar.shapeEdgeInset" in bar
+    assert "barWidthFrac: bar.vertical ? 1 : ShellLayout.effectiveBarWidth" in bar
 
 
 def test_the_dynamic_bar_does_not_reserve_screen_space() -> None:

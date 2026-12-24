@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Modo Gaming
+GenericName=Volver a Gaming Mode
+Comment=Cambia SteamOS a Gaming Mode
+Exec=steamosctl switch-to-game-mode
+Icon=gaming-return
+Terminal=false
+StartupNotify=false
+Categories=Game;
