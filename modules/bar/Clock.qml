@@ -790,16 +790,16 @@ Item {
                 : (root.tipAbove ? Edges.Top : Edges.Bottom)
             anchor.adjustment: root.vertical
                 ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
-            anchor.rect.x: root.vertical
+            anchor.rect.x: ShellLayout.popupShiftX(optionsButton) + (root.vertical
                 ? (root.barAtLeft
                     ? Math.round((Theme.barHeight + optionsButton.width) / 2 + 6)
                     : -Math.round((Theme.barHeight - optionsButton.width) / 2 + 6))
-                : Math.round(optionsButton.width / 2)
-            anchor.rect.y: root.vertical
+                : Math.round(optionsButton.width / 2))
+            anchor.rect.y: ShellLayout.popupShiftY(optionsButton) + (root.vertical
                 ? Math.round(optionsButton.height / 2)
                 : (root.tipAbove
                     ? -(Theme.barHeight - optionsButton.height) / 2 - 6
-                    : Math.round((Theme.barHeight + optionsButton.height) / 2 + 6))
+                    : Math.round((Theme.barHeight + optionsButton.height) / 2 + 6)))
             anchor.rect.width: 1
             anchor.rect.height: 1
 
@@ -1001,16 +1001,16 @@ Item {
                 : (root.tipAbove ? Edges.Top : Edges.Bottom)
             anchor.adjustment: root.vertical
                 ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
-            anchor.rect.x: root.vertical
+            anchor.rect.x: ShellLayout.popupShiftX(root.tipTarget) + (root.vertical
                 ? (root.barAtLeft
                     ? Math.round((Theme.barHeight + root.tipTarget.width) / 2 + 6)
                     : -Math.round((Theme.barHeight - root.tipTarget.width) / 2 + 6))
-                : Math.round(root.tipTarget.width / 2)
-            anchor.rect.y: root.vertical
+                : Math.round(root.tipTarget.width / 2))
+            anchor.rect.y: ShellLayout.popupShiftY(root.tipTarget) + (root.vertical
                 ? Math.round(root.tipTarget.height / 2)
                 : (root.tipAbove
                     ? -(Theme.barHeight - root.tipTarget.height) / 2 - 6
-                    : Math.round((Theme.barHeight + root.tipTarget.height) / 2 + 6))
+                    : Math.round((Theme.barHeight + root.tipTarget.height) / 2 + 6)))
             anchor.rect.width: 1
             anchor.rect.height: 1
 
