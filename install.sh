@@ -456,6 +456,9 @@ install_shell_service() {
     # Si el servicio fallo muchas veces, systemd lo bloquea ("start request
     # repeated too quickly"): hay que limpiar ese estado antes de arrancarlo.
     systemctl --user reset-failed caparazon-shell.service >/dev/null 2>&1 || true
+    # `enable` no borra el enlace de default.target que dejo una version
+    # anterior: sin esto la shell seguiria arrancando antes que Plasma.
+    systemctl --user disable caparazon-shell.service >/dev/null 2>&1 || true
     systemctl --user enable --now caparazon-shell.service \
         || echo "AVISO: no se pudo habilitar caparazon-shell.service" >&2
 }

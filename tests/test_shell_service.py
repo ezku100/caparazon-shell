@@ -25,7 +25,27 @@ def test_the_unit_template_is_a_user_service() -> None:
     assert "Type=exec" in contents
     assert "ExecStart=@SHELL_LAUNCHER@" in contents
     assert "Restart=on-failure" in contents
-    assert "WantedBy=default.target" in contents
+
+
+def test_the_unit_starts_with_the_graphical_session() -> None:
+    """Con default.target arranca antes que Plasma, sin XAUTHORITY ni DISPLAY.
+
+    Las apps X11 que lanza el menú (Steam, por ejemplo) heredan ese entorno y
+    no abren. graphical-session.target llega cuando el compositor ya lo exportó.
+    """
+    contents = UNIT_TEMPLATE.read_text(encoding="utf-8")
+
+    assert "WantedBy=graphical-session.target" in contents
+    assert "WantedBy=default.target" not in contents
+
+
+def test_the_installer_drops_the_old_target_link_before_enabling() -> None:
+    """`enable` no borra el enlace de default.target de una versión anterior."""
+    contents = INSTALLER.read_text(encoding="utf-8")
+
+    disable = contents.index("systemctl --user disable caparazon-shell.service")
+    enable = contents.index("systemctl --user enable --now caparazon-shell.service")
+    assert disable < enable
 
 
 def test_the_unit_carries_the_qt_platform_theme() -> None:
