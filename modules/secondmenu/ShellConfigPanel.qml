@@ -1069,6 +1069,17 @@ Flickable {
                             value: ShellLayout.dockLauncher
                             onToggled: ShellLayout.setDockLauncher(!ShellLayout.dockLauncher)
                         }
+
+                        // Anclada, la barra ya muestra la hora.
+                        CompactToggle {
+                            visible: root.configuring === "bar" && !ShellLayout.mareaActive
+                            Layout.fillWidth: true
+                            label: "Hora siempre visible"
+                            description: "Muesca con la hora mientras la barra está oculta"
+                            value: ShellLayout.barClockNotch
+                            available: !ShellLayout.effectiveBarAnchored
+                            onToggled: ShellLayout.setBarClockNotch(!ShellLayout.barClockNotch)
+                        }
                     }
                 }
             }

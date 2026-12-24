@@ -617,7 +617,7 @@ readable JSON in `~/.config/caparazon/`:
 
 | File | Content |
 | --- | --- |
-| `display.json` | Bar position (`barPosition`) and dock position (`dockPosition`), which screens show bar and dock, anchored bar, full-width bar without the notch shape (`barFull`) and dock with the original theme icons (`dockOriginalIcons`) and with an application menu button (`dockLauncher`) |
+| `display.json` | Bar position (`barPosition`) and dock position (`dockPosition`), which screens show bar and dock, anchored bar, full-width bar without the notch shape (`barFull`) and dock with the original theme icons (`dockOriginalIcons`) and with an application menu button (`dockLauncher`), and time in view while the bar is hidden (`barClockNotch`) |
 | `dock.json` | Pinned dock (`dockPinned`) and pinned apps |
 | `hidden-apps.json` | Apps hidden from the menu (`Ctrl+H` shows them) |
 | `tray.json` | Collapsed or expanded tray |

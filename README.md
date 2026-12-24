@@ -618,7 +618,7 @@ legibles en `~/.config/caparazon/`:
 
 | Archivo | Contenido |
 | --- | --- |
-| `display.json` | Posición de barra (`barPosition`) y dock (`dockPosition`), qué pantallas muestran barra y dock, barra anclada, barra completa sin muesca (`barFull`) y dock con los iconos originales del tema (`dockOriginalIcons`) y con botón del menú de aplicaciones (`dockLauncher`) |
+| `display.json` | Posición de barra (`barPosition`) y dock (`dockPosition`), qué pantallas muestran barra y dock, barra anclada, barra completa sin muesca (`barFull`) y dock con los iconos originales del tema (`dockOriginalIcons`) y con botón del menú de aplicaciones (`dockLauncher`), y hora a la vista con la barra oculta (`barClockNotch`) |
 | `dock.json` | Dock anclado (`dockPinned`) y apps ancladas |
 | `hidden-apps.json` | Apps ocultas del menú (`Ctrl+H` las muestra) |
 | `tray.json` | Bandeja plegada o desplegada |

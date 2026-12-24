@@ -289,6 +289,26 @@ PanelWindow {
         }
     }
 
+    // Hora siempre a la vista con la barra oculta (opción de Configs). Cede
+    // el sitio a la barra a medida que ésta aparece.
+    Loader {
+        id: clockNotch
+        active: ShellLayout.barClockNotch && !bar.anchored
+        x: bar.vertical
+            ? (bar.atLeft ? 0 : parent.width - width)
+            : Math.round((parent.width - width) / 2)
+        y: bar.vertical
+            ? Math.round((parent.height - height) / 2)
+            : (bar.atBottom ? parent.height - height : 0)
+        opacity: 1 - bar.reveal
+
+        sourceComponent: ClockNotch {
+            atBottom: bar.atBottom
+            atLeft: bar.atLeft
+            atRight: bar.atRight
+        }
+    }
+
     Item {
         id: frame
         // Horizontal: ocupa el ancho y crece en alto desde el filo. Vertical:
