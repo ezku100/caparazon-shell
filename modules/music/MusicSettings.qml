@@ -7,7 +7,7 @@ import QtQuick
 
   El fichero es un JSON mínimo:
   {"compact": true, "visualizer": "vinyl", "desktopVisualizer": false,
-   "desktopVisualizerStyle": "bars"}.
+   "desktopVisualizerStyle": "bars", "desktopVisualizerSecondary": true}.
   Vive en la caché de Caparazón y se escribe de forma atómica (a un .tmp y
   renombrando), como el resto de estado del repo.
 */
@@ -24,12 +24,16 @@ Item {
     // Visualizador del modo compacto: "vinyl" (disco) o "retro" (cassette).
     property string visualizer: "vinyl"
 
-    // Visualizador de fondo a pantalla completa en el monitor principal.
-    // Se apaga o se enciende desde Configs > Música.
+    // Visualizador de fondo a pantalla completa en todos los monitores
+    // (principal y secundarios). Se apaga o se enciende desde Configs > Diseño.
     property bool desktopVisualizer: false
 
     // Forma del visualizador de fondo: "bars", "waves" o "solid".
     property string desktopVisualizerStyle: "bars"
+
+    // Mostrar el visualizador también en los monitores secundarios; si se
+    // apaga, sólo aparece en el monitor principal. Se elige en Diseño.
+    property bool desktopVisualizerSecondary: true
 
     // Estado para el selector de Configs: "off", "bars", "waves" o "solid".
     readonly property string desktopVisualizerMode:
@@ -43,6 +47,7 @@ Item {
     onVisualizerChanged: save()
     onDesktopVisualizerChanged: save()
     onDesktopVisualizerStyleChanged: save()
+    onDesktopVisualizerSecondaryChanged: save()
 
     // Cambia el modo compacto desde el panel. Si el valor no cambia no hace
     // nada, así la carga inicial no reescribe el fichero.
@@ -69,6 +74,15 @@ Item {
             return;
 
         root.desktopVisualizer = value;
+    }
+
+    // Decide si el visualizador de fondo también sale en los monitores
+    // secundarios (true) o sólo en el principal (false).
+    function setDesktopVisualizerSecondary(value) {
+        if (root.desktopVisualizerSecondary === value)
+            return;
+
+        root.desktopVisualizerSecondary = value;
     }
 
     // Cambia la forma del visualizador de fondo: "bars", "waves" o "solid".
@@ -101,6 +115,7 @@ Item {
         adapter.visualizer = root.visualizer;
         adapter.desktopVisualizer = root.desktopVisualizer;
         adapter.desktopVisualizerStyle = root.desktopVisualizerStyle;
+        adapter.desktopVisualizerSecondary = root.desktopVisualizerSecondary;
         file.writeAdapter();
     }
 
@@ -110,7 +125,7 @@ Item {
         running: true
         command: [
             "bash", "-c",
-            "mkdir -p \"$1\"; [ -f \"$2\" ] || printf '%s\\n' '{\"compact\":false,\"visualizer\":\"vinyl\",\"desktopVisualizer\":false,\"desktopVisualizerStyle\":\"bars\"}' > \"$2\"",
+            "mkdir -p \"$1\"; [ -f \"$2\" ] || printf '%s\\n' '{\"compact\":false,\"visualizer\":\"vinyl\",\"desktopVisualizer\":false,\"desktopVisualizerStyle\":\"bars\",\"desktopVisualizerSecondary\":true}' > \"$2\"",
             "bash",
             root.settingsDir,
             root.settingsPath
@@ -135,6 +150,7 @@ Item {
             property string visualizer: "vinyl"
             property bool desktopVisualizer: false
             property string desktopVisualizerStyle: "bars"
+            property bool desktopVisualizerSecondary: true
         }
     }
 
@@ -155,6 +171,10 @@ Item {
                 adapter.desktopVisualizerStyle === "waves" ? "waves"
                 : adapter.desktopVisualizerStyle === "solid" ? "solid"
                 : "bars";
+            // Ficheros antiguos sin la clave conservan el valor por defecto:
+            // el visualizador sale también en los secundarios.
+            root.desktopVisualizerSecondary =
+                adapter.desktopVisualizerSecondary !== false;
             root.loaded = true;
         }
     }

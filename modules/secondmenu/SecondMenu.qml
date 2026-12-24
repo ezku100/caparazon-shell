@@ -79,6 +79,7 @@ PanelWindow {
         { key: "rapidas", icon: "preferences-system", label: "Configs rápidas" },
         { key: "calendario", icon: "notifications", label: "Calendario" },
         { key: "musica", icon: "audio", label: "Música" },
+        { key: "diseno", icon: "applications-graphics", label: "Diseño" },
         { key: "sistema", icon: "utilities-system-monitor", label: "Monitor del sistema" },
         { key: "configs", glyph: "猫", label: "Configs de Caparazón Shell" }
     ]
@@ -463,6 +464,8 @@ PanelWindow {
                         return niriConfigsComponent;
                     if (root.category === "configs")
                         return configComponent;
+                    if (root.category === "diseno")
+                        return designComponent;
                     if (root.category === "musica")
                         return musicComponent;
                     if (root.category === "sistema")
@@ -532,6 +535,14 @@ PanelWindow {
             Component {
                 id: configComponent
                 ShellConfigPanel {
+                    anchors.fill: parent
+                    musicSettings: root.musicSettings
+                }
+            }
+
+            Component {
+                id: designComponent
+                DesignPanel {
                     anchors.fill: parent
                     musicSettings: root.musicSettings
                 }
