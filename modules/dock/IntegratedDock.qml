@@ -25,6 +25,7 @@ Item {
     property real maxLength: 100000
 
     signal musicRequested()
+    signal swipeRequested(string direction)
 
     readonly property int buttonBox: 40
     readonly property int buttonSpacing: 6
@@ -127,6 +128,11 @@ Item {
     }
     readonly property real effectiveLength:
         BarDockFusion.inlineDockWidth(root.naturalLength, root.maxLength)
+    // Si el espacio no alcanza, encoge el grupo completo para mostrar todos
+    // los iconos en vez de recortarlos.
+    readonly property real fitRatio:
+        root.naturalLength > 0 && root.maxLength > 0
+            ? Math.min(1, root.maxLength / root.naturalLength) : 1
 
     readonly property bool recolorEnabled: pinsAdapter.dockRecolor !== false
     readonly property real recolorStrength: {
@@ -162,16 +168,16 @@ Item {
             ? contentHeight > height
             : contentWidth > width
         boundsBehavior: Flickable.StopAtBounds
-        contentWidth: root.vertical
-            ? width : Math.max(width, dockRow.implicitWidth)
-        contentHeight: root.vertical
-            ? Math.max(height, dockColumn.implicitHeight) : height
+        contentWidth: root.vertical ? width : root.effectiveLength
+        contentHeight: root.vertical ? root.effectiveLength : height
 
         Row {
             id: dockRow
             visible: !root.vertical
             spacing: root.buttonSpacing
-            y: Math.round((flick.height - height) / 2)
+            scale: root.fitRatio
+            transformOrigin: Item.TopLeft
+            y: Math.round((flick.height - height * root.fitRatio) / 2)
 
             Item {
                 visible: musicWidget.hasPlayer
@@ -185,7 +191,11 @@ Item {
                     transformOrigin: Item.Center
                     orientationActive: !root.vertical
                     compact: false
+                    swipeEnabled: true
                     onActivated: root.musicRequested()
+                    onSwipeRequested: function(direction) {
+                        root.swipeRequested(direction);
+                    }
                 }
             }
 
@@ -203,6 +213,7 @@ Item {
                         scale: root.compactScale
                         transformOrigin: Item.Center
                         dragEnabled: false
+                        swipeEnabled: true
                         app: compactSlot.modelData
                         instanceCount: root.countFor(compactSlot.modelData)
                         focused: root.isFocused(compactSlot.modelData)
@@ -216,6 +227,9 @@ Item {
                         onMenuRequested: function(anchor) {
                             root.openAppMenu(compactSlot.modelData, compactSlot);
                         }
+                        onSwipeRequested: function(direction) {
+                            root.swipeRequested(direction);
+                        }
                     }
                 }
             }
@@ -225,7 +239,9 @@ Item {
             id: dockColumn
             visible: root.vertical
             spacing: root.buttonSpacing
-            x: Math.round((flick.width - width) / 2)
+            scale: root.fitRatio
+            transformOrigin: Item.TopLeft
+            x: Math.round((flick.width - width * root.fitRatio) / 2)
 
             Item {
                 visible: musicTile.hasPlayer
@@ -239,7 +255,11 @@ Item {
                     transformOrigin: Item.Center
                     orientationActive: root.vertical
                     compact: true
+                    swipeEnabled: true
                     onActivated: root.musicRequested()
+                    onSwipeRequested: function(direction) {
+                        root.swipeRequested(direction);
+                    }
                 }
             }
 
@@ -257,6 +277,7 @@ Item {
                         scale: root.compactScale
                         transformOrigin: Item.Center
                         dragEnabled: false
+                        swipeEnabled: true
                         app: compactVerticalSlot.modelData
                         instanceCount: root.countFor(compactVerticalSlot.modelData)
                         focused: root.isFocused(compactVerticalSlot.modelData)
@@ -270,6 +291,9 @@ Item {
                         onMenuRequested: function(anchor) {
                             root.openAppMenu(compactVerticalSlot.modelData,
                                 compactVerticalSlot);
+                        }
+                        onSwipeRequested: function(direction) {
+                            root.swipeRequested(direction);
                         }
                     }
                 }

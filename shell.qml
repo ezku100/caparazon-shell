@@ -1135,8 +1135,10 @@ ShellRoot {
             activeAppId: activeWindowService.appId
             windowAppIds: activeWindowService.windowAppIds
             windows: activeWindowService.windows
-            trayMenuState: shellRoot.trayMenuState
+            appMenuState: shellRoot.appMenuState
             secondMenuState: shellRoot.secondMenuState
+            trayMenuState: shellRoot.trayMenuState
+            workspacesService: workspacesSvc
         }
     }
 

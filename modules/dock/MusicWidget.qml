@@ -7,6 +7,7 @@ import "../../theme"
 import "../../components"
 import "../music/ArtUrls.js" as ArtUrls
 import "../profile"
+import "../../theme/TouchGestures.js" as TouchGestures
 
 // Widget compacto de reproducción dentro del dock.
 // El cover gira solo mientras el reproductor está reproduciendo.
@@ -21,6 +22,7 @@ Item {
     // Se emite al pulsar la carátula o el título: el dock abre con esto el
     // menú secundario en la categoría Música.
     signal activated()
+    signal swipeRequested(string direction)
 
     readonly property var players: Mpris.players && Mpris.players.values
         ? Mpris.players.values
@@ -142,6 +144,10 @@ Item {
     // Lo pone el dock: el puntero está encima (despliega) y la orientación.
     property bool hovering: false
     property bool expanded: false
+    property bool swipeEnabled: false
+    property bool swipeHandled: false
+    property real swipePressX: 0
+    property real swipePressY: 0
 
     // El dock mantiene dos copias del widget, una por orientación, y sólo una
     // se ve. La oculta no debe descargar ni decodificar la carátula: en una
@@ -454,7 +460,31 @@ Item {
             : Math.max(0, row.x + controls.x - row.spacing)
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated()
+        onPressed: function(mouse) {
+            root.swipeHandled = false;
+            const point = root.mapToItem(null, mouse.x, mouse.y);
+            root.swipePressX = point.x;
+            root.swipePressY = point.y;
+        }
+        onReleased: function(mouse) {
+            if (!root.swipeEnabled || mouse.button !== Qt.LeftButton)
+                return;
+            const point = root.mapToItem(null, mouse.x, mouse.y);
+            const dir = TouchGestures.direction(root.swipePressX,
+                root.swipePressY, point.x, point.y,
+                Theme.touchSwipeThreshold);
+            if (dir) {
+                root.swipeHandled = true;
+                root.swipeRequested(dir);
+            }
+        }
+        onClicked: function(mouse) {
+            if (root.swipeHandled) {
+                root.swipeHandled = false;
+                return;
+            }
+            root.activated();
+        }
     }
 
     // Sólo observa: no consume clics ni hover de la carátula.

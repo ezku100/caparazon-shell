@@ -12,6 +12,7 @@ import "DockEntries.js" as DockEntries
 import "DockSmartHide.js" as DockSmartHide
 import "DockFit.js" as DockFit
 import "../../theme/BarDockFusion.js" as BarDockFusion
+import "../../theme/TouchGestures.js" as TouchGestures
 
 PanelWindow {
     id: dock
@@ -21,8 +22,10 @@ PanelWindow {
     property var windowAppIds: []
     // Ventanas normales con su geometría (las publica ActiveWindowService).
     property var windows: []
-    property var trayMenuState: null
+    property var appMenuState: null
     property var secondMenuState: null
+    property var trayMenuState: null
+    property var workspacesService: null
 
     // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
     // segunda barra, pero sirve a todos: el dock lo usa para abrir las apps
@@ -44,6 +47,45 @@ PanelWindow {
             return;
         }
         dock.secondMenuState.open(dock.screen, "musica");
+    }
+
+    function openAppsMenu() {
+        if (!dock.appMenuState)
+            return;
+        if (dock.appMenuState.opened) {
+            dock.appMenuState.close();
+            return;
+        }
+        if (dock.secondMenuState && dock.secondMenuState.opened)
+            dock.secondMenuState.close();
+        dock.appMenuState.open(dock.screen, "apps");
+    }
+
+    function openQuickMenu() {
+        if (!dock.secondMenuState)
+            return;
+        if (dock.secondMenuState.opened) {
+            dock.secondMenuState.close();
+            return;
+        }
+        dock.secondMenuState.open(dock.screen, "rapidas");
+    }
+
+    function performSwipe(direction) {
+        const action = TouchGestures.actionForSwipe(direction);
+        if (action === "apps") {
+            dock.openAppsMenu();
+        } else if (action === "quick") {
+            dock.openQuickMenu();
+        } else if (action === "workspace-next" || action === "workspace-prev") {
+            if (dock.workspacesService
+                    && typeof dock.workspacesService.stepWorkspace === "function") {
+                dock.workspacesService.stepWorkspace(
+                    dock.screen ? dock.screen.name : "",
+                    action === "workspace-next" ? 1 : -1);
+            }
+        }
+        return action !== "";
     }
 
     // Arranque de fábrica. El estado real vive en ~/.config/caparazon/dock.json
@@ -465,11 +507,25 @@ PanelWindow {
             };
         }
         const body = dock.bodyWindowRect;
+        // Incluye el puente hasta el filo para que el puntero/gesto no salga
+        // de la máscara al cruzar el hueco de un dock flotante.
+        if (dock.vertical) {
+            return {
+                x: dock.atLeft ? 0 : body.x,
+                y: body.y,
+                width: dock.atLeft
+                    ? body.x + body.width
+                    : dock.dockWindowWidth - body.x,
+                height: base.height
+            };
+        }
         return {
             x: body.x,
-            y: body.y,
+            y: dock.atTop ? 0 : body.y,
             width: base.width,
-            height: base.height
+            height: dock.atTop
+                ? body.y + body.height
+                : dock.dockWindowHeight - body.y
         };
     }
 
@@ -516,14 +572,31 @@ PanelWindow {
         // existe hover de ratón.
         MouseArea {
             id: revealArea
+            property real pressX: 0
+            property real pressY: 0
+            property bool wasRevealed: false
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
-            onPressed: {
+            onPressed: function(mouse) {
+                revealArea.pressX = mouse.x;
+                revealArea.pressY = mouse.y;
+                revealArea.wasRevealed = dock.dockPinned
+                    || dock.smartState !== "hidden";
                 dock.touchHide.stop();
                 dock.pointerOnDock = true;
             }
-            onReleased: {
+            onReleased: function(mouse) {
+                const dir = TouchGestures.direction(revealArea.pressX,
+                    revealArea.pressY, mouse.x, mouse.y,
+                    Theme.touchSwipeThreshold);
+                if (dir) {
+                    if (revealArea.wasRevealed)
+                        dock.performSwipe(dir);
+                    else if (!dock.menuOpen && !dockHover.hovered)
+                        dock.touchHide.restart();
+                    return;
+                }
                 if (!dock.menuOpen && !dockHover.hovered)
                     dock.touchHide.restart();
             }

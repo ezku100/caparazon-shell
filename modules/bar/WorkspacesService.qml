@@ -105,6 +105,37 @@ Item {
             fetch.running = true;
     }
 
+    // Cambia de escritorio con un gesto táctil horizontal o vertical.
+    function stepWorkspace(screenName, step) {
+        const list = root.desksForScreen(screenName);
+        if (!list || list.length < 2)
+            return false;
+        const currentId = root.screenCurrentId(screenName);
+        let index = -1;
+        for (let i = 0; i < list.length; ++i) {
+            const item = list[i];
+            if (item && (item.id === currentId || item.active === true)) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0)
+            index = 0;
+        const count = list.length;
+        let next = (index + (Number(step) || 0)) % count;
+        if (next < 0)
+            next += count;
+        const desk = list[next];
+        if (!desk)
+            return false;
+        const target = (Number(desk.pos) || 0) + 1;
+        Quickshell.execDetached([
+            "caparazon-wm", "workspace-switch",
+            String(target > 0 ? target : next + 1)
+        ]);
+        return true;
+    }
+
     function applyState(doc) {
         if (!doc || typeof doc !== "object")
             return;

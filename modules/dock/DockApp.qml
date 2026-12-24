@@ -5,6 +5,7 @@ import QtQuick.Effects
 import "../../theme"
 import "../icons"
 import "DockRecolor.js" as DockRecolor
+import "../../theme/TouchGestures.js" as TouchGestures
 
 Item {
     id: root
@@ -30,6 +31,7 @@ Item {
 
     signal activated(bool newInstance)
     signal menuRequested(var anchorItem)
+    signal swipeRequested(string direction)
 
     readonly property bool running: root.instanceCount > 0
     // Estado visual de pulsación para dar respuesta al dedo en táctil,
@@ -38,6 +40,7 @@ Item {
     property bool longPressHandled: false
     // Arrastre para reordenar las apps ancladas del dock.
     property bool dragEnabled: true
+    property bool swipeEnabled: false
     property bool dragCandidate: false
     property bool dragging: false
     property real dragDeltaX: 0
@@ -408,8 +411,20 @@ Item {
         }
         onReleased: function(mouse) {
             root.touchPressed = false;
+            const point = scenePoint(mouse);
+            if (!root.dragging && root.swipeEnabled
+                    && mouse.button === Qt.LeftButton) {
+                const dir = TouchGestures.direction(root.dragPressX,
+                    root.dragPressY, point.x, point.y,
+                    Theme.touchSwipeThreshold);
+                if (dir) {
+                    root.longPressHandled = true;
+                    root.dragCandidate = false;
+                    root.swipeRequested(dir);
+                    return;
+                }
+            }
             if (root.dragging) {
-                const point = scenePoint(mouse);
                 root.dragging = false;
                 root.dragDeltaX = 0;
                 root.dragDeltaY = 0;

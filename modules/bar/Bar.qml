@@ -13,6 +13,7 @@ import "../dock"
 import "BarSmartHide.js" as BarSmartHide
 import "BarConfig.js" as BarConfig
 import "../../theme/BarDockFusion.js" as BarDockFusion
+import "../../theme/TouchGestures.js" as TouchGestures
 
 // Caparazón — barra superior.
 // Panel layer-shell anclado arriba, forma "nacida del borde" y acabado
@@ -134,6 +135,30 @@ PanelWindow {
         secondMenuState.open(bar.screen, "musica");
     }
 
+    function touchAction(action) {
+        if (action === "apps") {
+            bar.openAppMenu();
+        } else if (action === "quick") {
+            bar.openSecondMenu("rapidas");
+        } else if (action === "workspace-next" || action === "workspace-prev") {
+            if (bar.workspacesService
+                    && typeof bar.workspacesService.stepWorkspace === "function") {
+                bar.workspacesService.stepWorkspace(
+                    bar.screen ? bar.screen.name : "",
+                    TouchGestures.workspaceStep(
+                        action === "workspace-next" ? "left" : "right"));
+            }
+        }
+    }
+
+    function performSwipe(direction) {
+        const action = TouchGestures.actionForSwipe(direction);
+        if (!action)
+            return false;
+        bar.touchAction(action);
+        return true;
+    }
+
     function leftComponent(id) {
         if (id === "launcher")
             return launcherComponent;
@@ -170,7 +195,12 @@ PanelWindow {
     // (ShellLayout.effectiveBarWidth). Las formas Contenida y Píldora ocupan
     // el ancho completo con sólo su inset de forma, sin espacios sobrantes.
     readonly property bool lipShape: Theme.barShape === "lip"
-    readonly property int sideMargin: Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
+    // La barra unificada ocupa todo el ancho para que quepan todos los
+    // iconos del dock y el reproductor en una sola línea.
+    readonly property int sideMargin: bar.fusedWithDock ? 0
+        : Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
+    readonly property real touchBarWidthFrac:
+        bar.fusedWithDock ? 1 : ShellLayout.effectiveBarWidth
     // Modo Marea: barra a todo el ancho y fondo transparente para que se vea
     // el visualizador que va detrás.
     readonly property bool marea: ShellLayout.mareaActive
@@ -314,7 +344,7 @@ PanelWindow {
         screenWidth: bar.screen ? bar.screen.width : 0,
         screenHeight: bar.screen ? bar.screen.height : 0,
         barThickness: Theme.barHeight,
-        barWidthFrac: ShellLayout.effectiveBarWidth
+        barWidthFrac: bar.touchBarWidthFrac
     })
     readonly property bool windowNear:
         BarSmartHide.anyWindowNear(bar.proximityMetrics, bar.windows, Theme.smartHideMargin)
@@ -425,7 +455,7 @@ PanelWindow {
             shadowPad: Theme.shadowPad,
             hotEdge: Theme.barHotEdge,
             edgeInset: bar.shapeEdgeInset,
-            barWidthFrac: bar.vertical ? 1 : ShellLayout.effectiveBarWidth
+            barWidthFrac: bar.vertical ? 1 : bar.touchBarWidthFrac
         })
         x: rect.x
         y: rect.y
@@ -438,15 +468,32 @@ PanelWindow {
         // dinámica era imposible de abrir.
         MouseArea {
             id: revealArea
+            property real pressX: 0
+            property real pressY: 0
+            property bool wasRevealed: false
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
-            onPressed: {
+            onPressed: function(mouse) {
+                revealArea.pressX = mouse.x;
+                revealArea.pressY = mouse.y;
+                revealArea.wasRevealed = bar.anchored
+                    || bar.smartState !== "hidden";
                 bar.touchHide.stop();
                 bar.pointerLeft = false;
                 bar.pointerOnBar = true;
             }
-            onReleased: {
+            onReleased: function(mouse) {
+                const dir = TouchGestures.direction(revealArea.pressX,
+                    revealArea.pressY, mouse.x, mouse.y,
+                    Theme.touchSwipeThreshold);
+                if (dir) {
+                    if (revealArea.wasRevealed)
+                        bar.performSwipe(dir);
+                    else if (!bar.menuOpen && !barHover.hovered)
+                        bar.touchHide.restart();
+                    return;
+                }
                 if (!bar.menuOpen && !barHover.hovered)
                     bar.touchHide.restart();
             }
@@ -1340,6 +1387,9 @@ PanelWindow {
                                         barScreen: bar.screen
                                         maxLength: horizontalBar.inlineDockRoom
                                         onMusicRequested: bar.openMusicMenu()
+                                        onSwipeRequested: function(direction) {
+                                            bar.performSwipe(direction);
+                                        }
                                     }
                                 }
                             }
@@ -1697,6 +1747,9 @@ PanelWindow {
                                         maxLength: Math.round((bar.screen
                                             ? bar.screen.height : 1080) * 0.22)
                                         onMusicRequested: bar.openMusicMenu()
+                                        onSwipeRequested: function(direction) {
+                                            bar.performSwipe(direction);
+                                        }
                                     }
                                 }
                             }

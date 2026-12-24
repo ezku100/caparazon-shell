@@ -213,8 +213,9 @@ QtObject {
     readonly property int dockHotEdge: 16   // franja sensible en el borde inferior
     readonly property int barHotEdge: 16    // franja sensible de la barra dinámica
     // Margen alrededor de la barra/dock para ocultarse cuando una ventana
-    // abierta o en movimiento se acerca a su zona.
-    readonly property int smartHideMargin: 24
+    // abierta o en movimiento se acerca a su zona. Cero: primero tiene que
+    // tocar/invadir la zona visible; antes se ocultaba en cuanto se acercaba.
+    readonly property int smartHideMargin: 0
     readonly property int radius:    theme.roundness  // radio inferior (convexo)
     readonly property int radiusTop: theme.roundness === 0 ? 0 : theme.roundness + 2
     readonly property int radiusSmall: theme.roundness === 0 ? 0 : Math.max(theme.roundness - 4, 4)
@@ -237,6 +238,9 @@ QtObject {
     // Tras un toque en el filo, la barra o el dock se quedan visibles este
     // tiempo para poder pulsar sus botones sin depender del hover del ratón.
     readonly property int touchRevealHold: 6000
+    // Distancia mínima de un gesto táctil para abrir apps/Configs o cambiar
+    // de escritorio en la barra y el dock.
+    readonly property int touchSwipeThreshold: 48
 
     // ── Tipografía ───────────────────────────────────────────────────────
     // El perfil caparazon conserva el aspecto de siempre. Su serif por defecto

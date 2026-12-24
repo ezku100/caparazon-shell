@@ -53,7 +53,7 @@ def _boot_id() -> str:
 
 def test_theme_declares_the_smart_hide_margin() -> None:
     contents = THEME.read_text(encoding="utf-8")
-    assert "smartHideMargin: 24" in contents
+    assert "smartHideMargin: 0" in contents
 
 
 def test_active_window_service_publishes_window_geometry() -> None:
@@ -79,7 +79,7 @@ def test_bar_and_dock_use_the_proximity_calculation() -> None:
     assert (
         "BarSmartHide.smartStateFor(bar.anchored, bar.pointerOnBar, bar.windowNear)"
     ) in bar
-    assert "barWidthFrac: ShellLayout.effectiveBarWidth" in bar
+    assert "barWidthFrac: bar.touchBarWidthFrac" in bar
 
     dock = DOCK.read_text(encoding="utf-8")
     assert (

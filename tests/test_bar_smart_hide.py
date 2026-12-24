@@ -100,7 +100,7 @@ def test_the_bar_mask_only_covers_the_visible_bar_span() -> None:
     }
     bar = BAR.read_text(encoding="utf-8")
     assert "edgeInset: bar.shapeEdgeInset" in bar
-    assert "barWidthFrac: bar.vertical ? 1 : ShellLayout.effectiveBarWidth" in bar
+    assert "barWidthFrac: bar.vertical ? 1 : bar.touchBarWidthFrac" in bar
 
 
 def test_the_dynamic_bar_does_not_reserve_screen_space() -> None:

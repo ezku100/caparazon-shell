@@ -131,6 +131,8 @@ def test_bar_hosts_integrated_dock_in_the_same_line() -> None:
     assert "BarDockFusion.inlineRoom(" in bar
     assert "BarDockFusion.inlineCenterX(" in bar
     assert "onMusicRequested: bar.openMusicMenu()" in bar
+    assert "onSwipeRequested: function(direction)" in bar
+    assert "readonly property int sideMargin: bar.fusedWithDock ? 0" in bar
     # La superficie de la barra vuelve a ser la suya, sin fusiones apiladas.
     assert "fusionVisual" not in bar
     assert "fusionGeometry" not in bar
@@ -167,6 +169,10 @@ def test_integrated_dock_uses_real_dock_apps_and_single_line_layout() -> None:
     assert "DockApp {" in integrated
     assert "scale: root.compactScale" in integrated
     assert "dragEnabled: false" in integrated
+    assert "swipeEnabled: true" in integrated
+    assert "swipeRequested" in integrated
+    assert "fitRatio" in integrated
+    assert "scale: root.fitRatio" in integrated
     assert "Flickable {" in integrated
     assert "contentWidth: root.vertical" in integrated
     assert "DockMenu {" in integrated
