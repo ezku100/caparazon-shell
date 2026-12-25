@@ -2,6 +2,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../../../theme"
 import "../LightningSpectrum.qml"
+import "../SwellVisualizer.qml"
+import "../LedVisualizer.qml"
+import "../AuroraVisualizer.qml"
+import "../EmbersVisualizer.qml"
+import "../SparklesVisualizer.qml"
 import "lib/color.js" as VisualizerColor
 
 /*
@@ -34,6 +39,9 @@ Item {
     readonly property string style: root.cfg ? root.cfg.styleId : "bars"
     readonly property bool aura: root.style === "aura"
     readonly property bool lightning: root.style === "lightning"
+    readonly property bool ambientStyle: root.style === "swell"
+        || root.style === "led" || root.style === "aurora"
+        || root.style === "embers" || root.style === "sparkles"
     readonly property bool polar: field.polar
     readonly property int govTier: root.aura ? auraMotion.govTier : motion.govTier
 
@@ -45,7 +53,7 @@ Item {
     // real del monitor capturada por el backend Go.
     VisualizerFeed {
         id: feed
-        active: root.active && root.visible
+        active: root.active && root.visible && !root.ambientStyle
         wantWaveform: root.active && root.visible && root.style === "line"
     }
 
@@ -82,7 +90,8 @@ Item {
         cfg: root.cfg ? root.cfg : fallbackCfg
         style: root.style
         demo: root.demo
-        active: root.visible && root.active && !root.aura && !root.lightning
+        active: root.visible && root.active && !root.aura
+            && !root.lightning && !root.ambientStyle
         sourceLevels: feed.levels
         sourceSounding: feed.sourceSounding
             || (root.style === "line" && feed.waveSounding)
@@ -164,7 +173,8 @@ Item {
     SpectrumField {
         id: field
         anchors.fill: parent
-        visible: root.active && root.visible && !root.aura && !root.lightning
+        visible: root.active && root.visible && !root.aura
+            && !root.lightning && !root.ambientStyle
 
         levels: motion.levels
         peaks: motion.peaks
@@ -192,6 +202,55 @@ Item {
         spin: motion.spinDeg
         flipped: root.cfg ? root.cfg.mirror : false
         phase: motion.phase
+    }
+
+    // Estilos ambientales: ocupan la franja inferior como en su diseño
+    // original y usan su propio LevelsSource sobre el sampler compartido.
+    Item {
+        id: ambientStage
+
+        anchors {
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
+        }
+        height: Math.round(parent.height * 0.25)
+        visible: root.active && root.visible && root.ambientStyle
+
+        SwellVisualizer {
+            anchors.fill: parent
+            visible: root.style === "swell"
+            active: root.active && root.visible && root.style === "swell"
+            playing: root.active && root.visible
+        }
+
+        LedVisualizer {
+            anchors.fill: parent
+            visible: root.style === "led"
+            active: root.active && root.visible && root.style === "led"
+            playing: root.active && root.visible
+        }
+
+        AuroraVisualizer {
+            anchors.fill: parent
+            visible: root.style === "aurora"
+            active: root.active && root.visible && root.style === "aurora"
+            playing: root.active && root.visible
+        }
+
+        EmbersVisualizer {
+            anchors.fill: parent
+            visible: root.style === "embers"
+            active: root.active && root.visible && root.style === "embers"
+            playing: root.active && root.visible
+        }
+
+        SparklesVisualizer {
+            anchors.fill: parent
+            visible: root.style === "sparkles"
+            active: root.active && root.visible && root.style === "sparkles"
+            playing: root.active && root.visible
+        }
     }
 
     LightningSpectrum {

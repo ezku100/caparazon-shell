@@ -247,6 +247,8 @@ Item {
     function canonicalStyle(value) {
         if (value === "lightning")
             return "lightning";
+        if (Viz.isAmbient(value))
+            return "" + value;
         if (value === "waves")
             return "wave";
         if (value === "solid")

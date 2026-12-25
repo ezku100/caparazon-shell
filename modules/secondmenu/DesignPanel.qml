@@ -66,6 +66,36 @@ Flickable {
             note: "Barras redondeadas y opacas, como el modo compacto."
         },
         {
+            key: "swell",
+            label: "Oleaje",
+            icon: "swell",
+            note: "Ola opaca con degradado, como la Marea del modo superior."
+        },
+        {
+            key: "led",
+            label: "LED",
+            icon: "led",
+            note: "Ecualizador de segmentos retro, como un Hi-Fi de los 80."
+        },
+        {
+            key: "aurora",
+            label: "Aurora",
+            icon: "aurora",
+            note: "Cintas de luz que ondean al ritmo de la música."
+        },
+        {
+            key: "embers",
+            label: "Brasas",
+            icon: "embers",
+            note: "Brasas que ascienden, más densas cuanto más suena."
+        },
+        {
+            key: "sparkles",
+            label: "Destellos",
+            icon: "sparkles",
+            note: "Un campo de estrellas que titila al ritmo."
+        },
+        {
             key: "lightning",
             label: "Rayos",
             icon: "audio",

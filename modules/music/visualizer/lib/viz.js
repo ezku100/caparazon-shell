@@ -43,9 +43,40 @@ var styles = [
 
 var knownStyles = styles.map(function (s) { return s.key; });
 
+// Estilos ambientales que añadió Caparazón al visualizador anterior. Se
+// conservan para no perder las preferencias guardadas con esas claves, pero
+// fuera del catálogo de 16: los dibujan sus propios componentes con el
+// sampler compartido.
+var ambientStyles = [
+    {key: "swell", label: "Oleaje",
+      note: "Ola opaca con degradado, como la Marea del modo superior." },
+    {key: "led", label: "LED",
+      note: "Ecualizador de segmentos retro, como un Hi-Fi de los 80." },
+    {key: "aurora", label: "Aurora",
+      note: "Cintas de luz que ondean al ritmo de la música." },
+    {key: "embers", label: "Brasas",
+      note: "Brasas que ascienden, más densas cuanto más suena." },
+    {key: "sparkles", label: "Destellos",
+      note: "Un campo de estrellas que titila al ritmo." }
+];
+var ambientKeys = ambientStyles.map(function (s) { return s.key; });
+
 // Alias de valores antiguos de Caparazón y de Ryoku:
 // waves -> wave, solid -> bars, circle -> orb.
 var styleAliases = { waves: "wave", solid: "bars", circle: "orb" };
+
+function isAmbient(key) {
+    return ambientKeys.indexOf("" + (key || "")) >= 0;
+}
+
+function ambientEntry(key) {
+    var id = "" + (key || "");
+    for (var i = 0; i < ambientStyles.length; i++) {
+        if (ambientStyles[i].key === id)
+            return ambientStyles[i];
+    }
+    return null;
+}
 
 function normalizeStyle(raw) {
     var key = "" + (raw || "bars");
@@ -65,9 +96,19 @@ function styleEntry(key) {
     return styles[0];
 }
 
-function labelOf(key) { return styleEntry(key).label; }
-function noteOf(key) { return styleEntry(key).note; }
-function kindOf(key) { return styleEntry(key).kind; }
+function labelOf(key) {
+    var ambient = ambientEntry(key);
+    return ambient ? ambient.label : styleEntry(key).label;
+}
+function noteOf(key) {
+    var ambient = ambientEntry(key);
+    return ambient ? ambient.note : styleEntry(key).note;
+}
+function kindOf(key) {
+    if (isAmbient(key))
+        return "ambient";
+    return styleEntry(key).kind;
+}
 function isPolar(key) { return kindOf(key) === "polar"; }
 function isAura(key) { return normalizeStyle(key) === "aura"; }
 

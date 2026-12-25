@@ -26,8 +26,10 @@ QtObject {
     readonly property var knownStyles: Viz.knownStyles
 
     readonly property string rawStyle: "" + item.val("style", "bars")
+    readonly property bool ambientStyle: Viz.isAmbient(item.rawStyle)
     readonly property string styleId: item.rawStyle === "lightning"
-        ? "lightning" : Viz.normalizeStyle(item.rawStyle)
+        ? "lightning"
+        : (item.ambientStyle ? item.rawStyle : Viz.normalizeStyle(item.rawStyle))
     readonly property bool isPolar: Viz.isPolar(item.styleId)
     readonly property bool isAura: Viz.isAura(item.styleId)
     readonly property bool isFrame: item.styleId === "frame"

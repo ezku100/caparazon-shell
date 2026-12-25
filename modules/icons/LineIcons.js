@@ -254,6 +254,13 @@ var ALIASES = {
     "pan-up": "chevron-up",
     "go-up": "chevron-up",
 
+    // Estilos ambientales del visualizador de fondo
+    "swell": "wallpaper",
+    "led": "multimedia",
+    "aurora": "nightlight",
+    "embers": "star",
+    "sparkles": "star",
+
     // Fondos de pantalla
     "wallpaper": "wallpaper",
     "preferences-desktop-wallpaper": "wallpaper",
