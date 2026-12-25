@@ -38,6 +38,22 @@ Item {
     property real barSpacing: 3
     property real barRadius: 2
 
+    // Grosor configurable de las barras: fracción del paso entre barras
+    // (0 = conservar barSpacing/barRadius de siempre). El redondeo va de
+    // 0 (cuadrada) a 1 (cápsula completa).
+    property real barWidthRatio: 0
+    property real barRounding: -1
+    // Altura máxima de las barras (fracción del alto): < 1 deja aire
+    // arriba para que los picos no toquen el borde de la franja.
+    property real barHeightRatio: 1.0
+
+    // Equivalente para las barras sólidas del visualizador de fondo.
+    property real solidWidthRatio: 0.70
+    property real solidRounding: 1.0
+
+    // Altura máxima de la onda (fracción del alto). 0.9 = la de siempre.
+    property real waveAmplitude: 0.9
+
     // Modo onda: una curva suave en vez de barras. Se usa de fondo en la
     // tarjeta de perfil, así que va translúcida.
     property bool waveStyle: false
@@ -54,14 +70,18 @@ Item {
 
     // Modo Marea: una ola rellena anclada al borde superior y creciendo
     // hacia abajo. Se dibuja en una sola figura Shape (un paso de render),
-    // con 64 puntos de control suavizados por Catmull-Rom y un trazo
-    // continuo de 2 px. El relleno se traslapa por dentro del borde y a los
-    // lados para que no asomen rendijas ni rebabas claras.
+    // con muestreo denso proporcional al ancho (~4 px entre puntos) y un
+    // trazo continuo de 2 px. El relleno se traslapa por dentro del borde y
+    // a los lados para que no asomen rendijas ni rebabas claras.
     property bool mareaStyle: false
+    // Efecto de la ola de Modo Marea: "ola", "bajamar", "orilla", "halo",
+    // "bicolor", "pulso" o "rompeolas".
+    property string mareaEffect: "ola"
     property real mareaMinHeight: Theme.barHeight
     property real mareaMaxHeight: Math.round(Theme.barHeight * 1.5)
     property color mareaColor: Theme.m3Surface
     property color mareaEdgeColor: Theme.m3Primary
+    property color mareaTertiaryColor: Theme.m3Tertiary
     property real mareaEdgeWidth: 2
     property real mareaGlowWidth: 4
     property real mareaGlowOpacity: 0.12
@@ -69,6 +89,9 @@ Item {
     property real mareaPhase: 0
     property real mareaBass: 0
     property real mareaTreble: 0
+    // Pulso de golpe: sube a 1 con un ataque de graves y decae suave. Lo
+    // usa el efecto "pulso" para ensanchar/iluminar la cresta.
+    property real mareaBeat: 0
     property double mareaLastTick: 0
 
     // Niveles suavizados del último frame, de 0 a 1. Es `list<real>` y no
@@ -184,7 +207,8 @@ Item {
         const h = wave.height;
         for (let i = 0; i < curve.length; ++i) {
             pts.push(Qt.point(
-                (i * w) / (curve.length - 1), h - curve[i] * h * 0.9));
+                (i * w) / (curve.length - 1),
+                h - curve[i] * h * root.waveAmplitude));
         }
         return pts;
     }
@@ -239,6 +263,13 @@ Item {
             ? Math.min(1, (bassSum / bassCount) * 3.4) : 0;
         const trebleTarget = trebleCount > 0
             ? Math.min(1, (trebleSum / trebleCount) * 4.0) : 0;
+        // Detección sencilla de golpe: un salto de graves con umbral y
+        // enfriamiento para no retitilar en cada frame de un bajo sostenido.
+        const bassRise = bassTarget - root.mareaBass;
+        if (bassTarget > 0.42 && bassRise > 0.08 && root.mareaBeat < 0.35)
+            root.mareaBeat = 1;
+        else
+            root.mareaBeat = Math.max(0, root.mareaBeat - dt * 2.8);
         root.mareaBass += (bassTarget - root.mareaBass)
             * (bassTarget > root.mareaBass ? 0.38 : 0.06);
         root.mareaTreble += (trebleTarget - root.mareaTreble)
@@ -262,7 +293,10 @@ Item {
         const topY = minH;
         const bottomY = Math.max(topY, maxH - lineW * 0.5);
         const midY = (topY + bottomY) * 0.5;
-        const amp = (bottomY - topY) * 0.5 * (0.42 + 0.58 * root.mareaPulse);
+        const beatAmp = root.mareaEffect === "pulso"
+            ? 1 + 0.28 * root.mareaBeat : 1;
+        const amp = (bottomY - topY) * 0.5
+            * (0.42 + 0.58 * root.mareaPulse) * beatAmp;
         const wave =
             0.36 * Math.sin(2 * Math.PI * 4 * t + phase)
             + 0.28 * Math.sin(2 * Math.PI * 7 * t - phase * 1.31 + 0.9)
@@ -272,7 +306,11 @@ Item {
         return Math.max(topY, Math.min(bottomY, midY + norm * amp));
     }
 
-    // Puntos de control de la curva: 64 a todo el ancho.
+    // Puntos de la curva: muestreo denso proporcional al ancho (un punto
+    // cada ~4 px, entre 192 y 640). Antes eran 64 puntos para 19 ciclos de
+    // onda: apenas 3 muestras por ciclo, y el trazo salía facetado y
+    // pixelado al moverse. La x queda fraccionaria para que el
+    // antialiasing y el trazo de 2 px no bailen entre píxeles enteros.
     function mareaControlPoints() {
         const pts = [];
         const w = root.width;
@@ -280,51 +318,20 @@ Item {
         if (!root.mareaStyle || w <= 0 || h <= 0)
             return pts;
         const phase = root.mareaPhase;
-        for (let i = 0; i < 64; ++i) {
-            const t = i / 63;
+        const count = Math.max(192, Math.min(640, Math.round(w / 4)));
+        for (let i = 0; i < count; ++i) {
+            const t = i / (count - 1);
             pts.push({
-                x: Math.round(-4 + (w + 8) * t),
+                x: -4 + (w + 8) * t,
                 y: root.mareaY(t, phase)
             });
         }
         return pts;
     }
 
-    // Catmull-Rom con 3 subdivisiones por tramo: la curva pasa por los 64
-    // puntos de control y sale lisa, sin esquinas de polilínea.
-    function mareaCurve(pts) {
-        const out = [];
-        const n = pts.length;
-        if (n < 2)
-            return out;
-        const steps = 3;
-        for (let i = 0; i < n - 1; ++i) {
-            const p0 = pts[Math.max(0, i - 1)];
-            const p1 = pts[i];
-            const p2 = pts[i + 1];
-            const p3 = pts[Math.min(n - 1, i + 2)];
-            for (let s = 0; s < steps; ++s) {
-                const t = s / steps;
-                const t2 = t * t;
-                const t3 = t2 * t;
-                out.push({
-                    x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t
-                        + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2
-                        + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
-                    y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * t
-                        + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2
-                        + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
-                });
-            }
-        }
-        out.push(pts[n - 1]);
-        return out;
-    }
-
-    // Curva muestreada una sola vez por frame; el relleno y los tramos del
-    // trazo la comparten para no recalcularla 30 veces por tick.
-    readonly property var mareaPoints:
-        root.mareaCurve(root.mareaControlPoints())
+    // Curva muestreada una sola vez por frame; el relleno y el trazo la
+    // comparten para no recalcularla 30 veces por tick.
+    readonly property var mareaPoints: root.mareaControlPoints()
 
     // Relleno de la ola: de la parte superior (y=-1, para no dejar rendija
     // en el borde) hasta pasar por debajo de la línea y de su brillo, y de
@@ -364,15 +371,122 @@ Item {
         return pts;
     }
 
-    // Una sola figura: relleno con degradado del color de fondo del estilo
-    // al color de énfasis. El fondo base llega hasta la mitad de la altura
-    // de la barra y el degradado arranca ahí hacia el color de énfasis.
-    // Sin trazo, para que el antialiasing de la curva no deje píxeles
-    // blancos.
+    // Efecto "rompeolas": la barra recta sólida ocupa el alto normal de
+    // la barra y el Oleaje se dibuja colgando de su borde inferior, en el
+    // espacio restante hasta el máximo del visualizador. El relleno va de
+    // la base recta de la barra a la cresta ondulada.
+    readonly property list<point> mareaDiqueFillPath: {
+        const path = [];
+        const w = root.width;
+        const h = root.height;
+        if (!root.mareaStyle || w <= 0 || h <= 0)
+            return path;
+        const curve = root.mareaPoints;
+        if (!curve || curve.length < 2)
+            return path;
+        const barH = Math.max(0,
+            Math.min(h, Math.round(root.mareaMinHeight)));
+        path.push(Qt.point(-4, barH));
+        for (let i = 0; i < curve.length; ++i)
+            path.push(Qt.point(curve[i].x,
+                Math.max(barH, Math.min(h, curve[i].y))));
+        path.push(Qt.point(curve[curve.length - 1].x, barH));
+        return path;
+    }
+
+    // Barra recta y sólida con el color de fondo del estilo activo. Un
+    // filo tenue en su borde inferior y una sombra corta debajo separan la
+    // barra del Oleaje que cuelga de ella, sin añadir una línea dura.
+    Rectangle {
+        id: mareaStraightBar
+        visible: root.mareaStyle && root.mareaEffect === "rompeolas"
+        x: 0
+        y: 0
+        width: root.width
+        height: Math.max(0,
+            Math.min(root.height, Math.round(root.mareaMinHeight)))
+        color: root.mareaColor
+    }
+
+    Rectangle {
+        id: mareaStraightBarEdge
+        visible: root.mareaStyle && root.mareaEffect === "rompeolas"
+        z: 2
+        x: 0
+        y: Math.max(0, mareaStraightBar.height - 1)
+        width: root.width
+        height: 1
+        color: Qt.rgba(root.mareaEdgeColor.r,
+            root.mareaEdgeColor.g, root.mareaEdgeColor.b, 0.38)
+    }
+
+    Rectangle {
+        id: mareaStraightBarShadow
+        visible: root.mareaStyle && root.mareaEffect === "rompeolas"
+        z: 1
+        x: 0
+        y: mareaStraightBar.height
+        width: root.width
+        height: Math.max(0,
+            Math.min(6, root.height - mareaStraightBar.height))
+        gradient: Gradient {
+            orientation: Gradient.Vertical
+            GradientStop {
+                position: 0
+                color: Qt.rgba(0, 0, 0, 0.24)
+            }
+            GradientStop {
+                position: 1
+                color: Qt.rgba(0, 0, 0, 0)
+            }
+        }
+    }
+
+    // Efecto base "ola", "bajamar" y "pulso": relleno con degradado
+    // vertical del color de fondo del estilo al de énfasis. Sin trazo, para
+    // que el antialiasing de la curva no deje píxeles blancos.
     Shape {
         id: mareaShape
         anchors.fill: parent
-        visible: root.mareaStyle
+        visible: root.mareaStyle && (root.mareaEffect === "ola"
+            || root.mareaEffect === "bajamar"
+            || root.mareaEffect === "pulso")
+        antialiasing: true
+        smooth: true
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillGradient: LinearGradient {
+                x1: 0; y1: 0
+                x2: 0; y2: root.height
+                GradientStop { position: 0; color: root.mareaColor }
+                GradientStop {
+                    // Efecto "bajamar": el degradado arranca en el borde
+                    // inferior de la barra normal, lo más abajo que puede
+                    // quedar sin desaparecer con la ola en su punto mínimo.
+                    position: root.height > 0
+                        ? root.mareaEffect === "bajamar"
+                            ? Math.min(1, Theme.barHeight / root.height)
+                            : Math.min(1, (Theme.barHeight * 0.5) / root.height)
+                        : 1
+                    color: root.mareaColor
+                }
+                GradientStop { position: 1; color: root.mareaEdgeColor }
+            }
+            strokeColor: "transparent"
+
+            PathPolyline {
+                path: root.mareaFillPath
+            }
+        }
+    }
+
+    // Efecto "marea bicolor": el cuerpo sigue siendo el fondo del estilo y
+    // la cresta pasa de acento primario a terciario.
+    Shape {
+        id: mareaBicolorShape
+        anchors.fill: parent
+        visible: root.mareaStyle && root.mareaEffect === "bicolor"
         antialiasing: true
         smooth: true
         preferredRendererType: Shape.CurveRenderer
@@ -386,14 +500,174 @@ Item {
                     position: root.height > 0
                         ? Math.min(1, (Theme.barHeight * 0.5) / root.height)
                         : 1
-                    color: root.mareaColor
+                    color: root.mareaEdgeColor
                 }
-                GradientStop { position: 1; color: root.mareaEdgeColor }
+                GradientStop { position: 1; color: root.mareaTertiaryColor }
             }
             strokeColor: "transparent"
 
             PathPolyline {
                 path: root.mareaFillPath
+            }
+        }
+    }
+
+    // Efecto "pulso de golpe": el degradado base y una cresta con halo que
+    // se ensancha y aviva con cada ataque de graves.
+    Shape {
+        id: mareaPulseHaloShape
+        anchors.fill: parent
+        visible: root.mareaStyle && root.mareaEffect === "pulso"
+        antialiasing: true
+        smooth: true
+        preferredRendererType: Shape.CurveRenderer
+        opacity: 0.16 + 0.60 * root.mareaBeat
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: root.mareaEdgeColor
+            strokeWidth: root.mareaGlowWidth + 5 * root.mareaBeat
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: root.mareaStrokePath
+            }
+        }
+    }
+
+    Shape {
+        id: mareaPulseEdgeShape
+        anchors.fill: parent
+        visible: root.mareaStyle && root.mareaEffect === "pulso"
+        antialiasing: true
+        smooth: true
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: root.mareaEdgeColor
+            strokeWidth: root.mareaEdgeWidth + 1.8 * root.mareaBeat
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: root.mareaStrokePath
+            }
+        }
+    }
+
+    // Efectos "orilla" (Cresta) y "halo" (Cresta con halo): relleno plano
+    // con el color de fondo del estilo y un trazo en la cresta con el de
+    // énfasis.
+    Shape {
+        id: mareaSolidShape
+        anchors.fill: parent
+        visible: root.mareaStyle && (root.mareaEffect === "orilla"
+            || root.mareaEffect === "halo")
+        antialiasing: true
+        smooth: true
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillColor: root.mareaColor
+            strokeColor: "transparent"
+
+            PathPolyline {
+                path: root.mareaFillPath
+            }
+        }
+    }
+
+    // Halo suave bajo el trazo de "halo" (Cresta con halo).
+    Shape {
+        id: mareaHaloShape
+        anchors.fill: parent
+        visible: root.mareaStyle && root.mareaEffect === "halo"
+        antialiasing: true
+        smooth: true
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: Qt.rgba(root.mareaEdgeColor.r,
+                root.mareaEdgeColor.g, root.mareaEdgeColor.b,
+                Math.min(0.55, root.mareaGlowOpacity * 2.5))
+            strokeWidth: root.mareaGlowWidth * 2
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: root.mareaStrokePath
+            }
+        }
+    }
+
+    Shape {
+        id: mareaEdgeShape
+        anchors.fill: parent
+        visible: root.mareaStyle && (root.mareaEffect === "orilla"
+            || root.mareaEffect === "halo")
+        antialiasing: true
+        smooth: true
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: root.mareaEdgeColor
+            strokeWidth: root.mareaEdgeWidth
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: root.mareaStrokePath
+            }
+        }
+    }
+
+    // Efecto "rompeolas": Oleaje en el espacio restante bajo la barra
+    // recta, con el degradado horizontal primario → terciario de Oleaje y
+    // su cresta resaltada.
+    Shape {
+        id: mareaDiqueWaveShape
+        anchors.fill: parent
+        visible: root.mareaStyle && root.mareaEffect === "rompeolas"
+        antialiasing: true
+        smooth: true
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillGradient: LinearGradient {
+                x1: 0; y1: 0
+                x2: root.width; y2: 0
+                GradientStop { position: 0; color: root.mareaEdgeColor }
+                GradientStop { position: 1; color: root.mareaTertiaryColor }
+            }
+            strokeColor: "transparent"
+
+            PathPolyline {
+                path: root.mareaDiqueFillPath
+            }
+        }
+    }
+
+    Shape {
+        id: mareaDiqueEdgeShape
+        anchors.fill: parent
+        visible: root.mareaStyle && root.mareaEffect === "rompeolas"
+        antialiasing: true
+        smooth: true
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: Qt.lighter(root.mareaEdgeColor, 1.30)
+            strokeWidth: root.mareaEdgeWidth
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: root.mareaStrokePath
             }
         }
     }
@@ -447,7 +721,12 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: root.barInset
         anchors.rightMargin: root.barInset
-        spacing: root.barSpacing
+        // Con grosor configurable la separación se deriva del paso para que
+        // cada barra mida exactamente la fracción pedida.
+        spacing: root.barWidthRatio > 0
+            ? Math.max(0, width * (1 - root.barWidthRatio)
+                / Math.max(1, root.rowBars - 1))
+            : root.barSpacing
         visible: !root.waveStyle && !root.symmetric && !root.solidStyle
             && !root.mareaStyle && root.hasActivity
 
@@ -461,11 +740,17 @@ Item {
                     ? root.shownLevels[index]
                     : 0
 
-                width: (parent.width - (root.rowBars - 1) * parent.spacing)
-                    / Math.max(1, root.rowBars)
-                height: Math.max(2, level * parent.height)
+                width: root.barWidthRatio > 0
+                    ? (parent.width / Math.max(1, root.rowBars))
+                        * root.barWidthRatio
+                    : (parent.width - (root.rowBars - 1) * parent.spacing)
+                        / Math.max(1, root.rowBars)
+                height: Math.max(2,
+                    level * parent.height * root.barHeightRatio)
                 anchors.bottom: parent.bottom
-                radius: Math.min(root.barRadius, width / 2)
+                radius: root.barRounding >= 0
+                    ? width * 0.5 * root.barRounding
+                    : Math.min(root.barRadius, width / 2)
                 color: SpectrumMath.mixColor(
                     Theme.m3Primary, Theme.m3Tertiary, index, root.rowBars)
             }
@@ -485,7 +770,8 @@ Item {
 
         readonly property int totalBars: Math.max(1, root.rowBars)
         readonly property real pitch: width / totalBars
-        readonly property real barWidth: Math.max(2, pitch * 0.70)
+        readonly property real barWidth: Math.max(2,
+            pitch * Math.max(0.1, Math.min(1, root.solidWidthRatio)))
         readonly property real maxBarHeight: height * 0.86
 
         Repeater {
@@ -513,7 +799,8 @@ Item {
                 width: solidBars.barWidth
                 height: visibleHeight + width / 2
                 y: solidBars.height - visibleHeight
-                radius: width / 2
+                radius: width * 0.5 * Math.max(
+                    0, Math.min(1, root.solidRounding))
                 color: SpectrumMath.mixColor(
                     Theme.m3Primary, Theme.m3Tertiary,
                     index, solidBars.totalBars)

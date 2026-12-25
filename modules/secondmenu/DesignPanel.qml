@@ -8,7 +8,8 @@ import "../../theme"
 
   Reúne en una categoría propia lo que antes vivía en la tarjeta Música de
   Configs de Caparazón Shell: el visualizador de fondo (silencio, escamas,
-  mareas, oleaje, núcleo, LED, aurora, brasas o destellos) y el interruptor para
+  mareas, oleaje, núcleo, segmentos, LED, aurora, brasas o destellos) y el
+  interruptor para
   limitarlo al monitor principal o mostrarlo también en los monitores
   secundarios. El visualizador del modo compacto (vinilo o cassette) sigue
   en Configs de Caparazón Shell.
@@ -73,6 +74,12 @@ Flickable {
             note: "Barras redondeadas y opacas, como el modo compacto."
         },
         {
+            key: "segments",
+            label: "Segmentos",
+            icon: "segments",
+            note: "Barras sólidas partidas en bloques, como un Núcleo troceado."
+        },
+        {
             key: "led",
             label: "LED",
             icon: "led",
@@ -96,6 +103,20 @@ Flickable {
             icon: "sparkles",
             note: "Un campo de estrellas que titila al ritmo."
         }
+    ]
+
+    // Efectos del visualizador de Modo Marea (la ola de la barra), con
+    // nombres del mismo estilo evocador que los visualizadores: Ola,
+    // Bajamar, Cresta, Cresta con halo, Marea bicolor, Pulso de golpe y
+    // Rompeolas (barra recta sólida + Oleaje en el espacio restante).
+    readonly property var mareaEffectRows: [
+        { key: "ola", label: "Ola" },
+        { key: "bajamar", label: "Bajamar" },
+        { key: "orilla", label: "Cresta" },
+        { key: "halo", label: "Cresta con halo" },
+        { key: "bicolor", label: "Marea bicolor" },
+        { key: "pulso", label: "Pulso de golpe" },
+        { key: "rompeolas", label: "Rompeolas" }
     ]
 
     function labelFor(rows, key) {
@@ -125,14 +146,8 @@ Flickable {
     readonly property string currentPosition: root.musicSettings
         ? root.musicSettings.desktopVisualizerPosition
         : "bottom"
-    readonly property string currentSize: root.musicSettings
-        ? root.musicSettings.desktopVisualizerSize
-        : "medium"
-
     readonly property string geometrySubtitle:
         root.labelFor(root.positionRows, root.currentPosition)
-        + " · "
-        + root.labelFor(root.sizeRows, root.currentSize)
 
     readonly property var positionRows: [
         { key: "bottom", label: "Abajo" },
@@ -140,11 +155,137 @@ Flickable {
         { key: "left", label: "Izquierda" },
         { key: "right", label: "Derecha" }
     ]
-    readonly property var sizeRows: [
-        { key: "small", label: "Pequeño" },
-        { key: "medium", label: "Mediano" },
-        { key: "large", label: "Grande" }
-    ]
+
+    // Controles de apariencia del estilo activo. El valor visible es un
+    // porcentaje; la transparencia se invierte al guardar (0 % = opaco,
+    // 90 % = casi invisible).
+    readonly property var styleAdjustments: {
+        const s = root.musicSettings;
+        if (!s)
+            return [];
+        const style = root.currentDesktopVisualizerMode;
+        const transparency = (opacity, key) => ({
+            key: key,
+            label: "Transparencia",
+            from: 0,
+            to: 90,
+            invert: true,
+            step: 1,
+            suffix: " %",
+            value: Math.round((1 - opacity) * 100)
+        });
+        const percent = (key, label, value, from, to) => ({
+            key: key,
+            label: label,
+            from: from,
+            to: to,
+            invert: false,
+            step: 1,
+            suffix: " %",
+            value: Math.round(value * 100)
+        });
+        const count = (key, value) => ({
+            key: key,
+            label: "Cantidad",
+            from: 8,
+            to: 128,
+            invert: false,
+            step: 1,
+            suffix: "",
+            value: Math.round(value)
+        });
+        const height = percent("height", "Altura",
+            s.desktopVisualizerHeight, 5, 40);
+
+        if (style === "bars") {
+            return [
+                height,
+                count("barsCount", s.desktopVisualizerBarsCount),
+                percent("barsThickness", "Grosor",
+                    s.desktopVisualizerBarsThickness, 20, 100),
+                percent("barsRounding", "Redondeo",
+                    s.desktopVisualizerBarsRounding, 0, 100),
+                transparency(s.desktopVisualizerBarsOpacity, "barsOpacity")
+            ];
+        }
+        if (style === "waves") {
+            return [
+                height,
+                percent("wavesThickness", "Grosor",
+                    s.desktopVisualizerWavesThickness, 30, 100),
+                transparency(s.desktopVisualizerWavesOpacity, "wavesOpacity")
+            ];
+        }
+        if (style === "swell") {
+            return [
+                height,
+                percent("swellThickness", "Grosor",
+                    s.desktopVisualizerSwellThickness, 25, 100),
+                transparency(s.desktopVisualizerSwellOpacity, "swellOpacity")
+            ];
+        }
+        if (style === "solid") {
+            return [
+                height,
+                count("solidCount", s.desktopVisualizerSolidCount),
+                percent("solidThickness", "Grosor",
+                    s.desktopVisualizerSolidThickness, 20, 100),
+                percent("solidRounding", "Redondeo",
+                    s.desktopVisualizerSolidRounding, 0, 100),
+                transparency(s.desktopVisualizerSolidOpacity, "solidOpacity")
+            ];
+        }
+        if (style === "segments") {
+            return [
+                height,
+                count("segmentsCount", s.desktopVisualizerSegmentsCount),
+                percent("segmentsThickness", "Grosor",
+                    s.desktopVisualizerSegmentsThickness, 20, 100),
+                percent("segmentsRounding", "Redondeo",
+                    s.desktopVisualizerSegmentsRounding, 0, 100),
+                transparency(s.desktopVisualizerSegmentsOpacity,
+                    "segmentsOpacity")
+            ];
+        }
+        if (style === "led") {
+            return [
+                height,
+                count("ledCount", s.desktopVisualizerLedCount),
+                percent("ledThickness", "Grosor",
+                    s.desktopVisualizerLedThickness, 20, 100),
+                percent("ledRounding", "Redondeo",
+                    s.desktopVisualizerLedRounding, 0, 100),
+                transparency(s.desktopVisualizerLedOpacity, "ledOpacity")
+            ];
+        }
+        if (style === "aurora")
+            return [height, transparency(
+                s.desktopVisualizerAuroraOpacity, "auroraOpacity")];
+        if (style === "embers")
+            return [height, transparency(
+                s.desktopVisualizerEmbersOpacity, "embersOpacity")];
+        if (style === "sparkles")
+            return [height, transparency(
+                s.desktopVisualizerSparklesOpacity, "sparklesOpacity")];
+        return [];
+    }
+
+    function applyAdjustment(row, value) {
+        const s = root.musicSettings;
+        if (!s || !row)
+            return;
+        if (row.key === "height") {
+            s.setDesktopVisualizerHeight(value / 100);
+            return;
+        }
+        if (row.key === "barsCount" || row.key === "solidCount"
+                || row.key === "ledCount" || row.key === "segmentsCount") {
+            s.setDesktopVisualizerBarCount(row.key, value);
+            return;
+        }
+        const normalized = row.invert ? 1 - value / 100 : value / 100;
+        s.setDesktopVisualizerAppearance(row.key, normalized);
+    }
 
 
     readonly property string screensSubtitle:
@@ -167,7 +308,7 @@ Flickable {
 
     // El alto del tablero lo manda el submenú; si la ventana es muy baja se
     // conserva un mínimo legible y el Flickable de la categoría aparece.
-    readonly property real boardHeight: Math.max(380, root.height)
+    readonly property real boardHeight: Math.max(512, root.height)
 
     Column {
         id: body
@@ -266,22 +407,49 @@ Flickable {
                     }
                 }
 
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        Layout.preferredWidth: 72
+                        text: "Efecto Marea"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    // Siete efectos: un desplegable compacto cabe donde
+                    // el segmentado se quedaba sin ancho para las etiquetas.
+                    DropdownChoice {
+                        Layout.fillWidth: true
+                        compact: true
+                        opensUpward: true
+                        visibleRows: root.mareaEffectRows.length
+                        options: root.mareaEffectRows
+                        value: ShellLayout.mareaEffect
+                        onPicked: (key) => ShellLayout.setMareaEffect(key)
+                    }
+                }
             }
 
-            // Columna derecha: pantallas y colocación del visualizador,
-            // como las columnas de tarjetas de Configs.
+            // Columna derecha: pantallas, colocación y ajustes del estilo
+            // activo, como las columnas de tarjetas de Configs.
             Column {
                 id: rightColumn
 
                 width: root.rightColumnWidth
                 height: root.boardHeight
-                spacing: 10
+                spacing: 8
 
                 ConfigCard {
                     id: screensCard
 
                     width: parent.width
-                    height: Math.max(190, Math.round(root.boardHeight * 0.46))
+                    height: 178
+                    contentSpacing: 6
                     title: "Pantallas"
                     subtitle: root.screensSubtitle
                     iconKind: "monitor"
@@ -399,52 +567,73 @@ Flickable {
                     id: geometryCard
 
                     width: parent.width
-                    height: root.boardHeight - screensCard.height - 10
-                    title: "Posición y tamaño"
+                    height: 104
+                    contentSpacing: 6
+                    title: "Posición"
                     subtitle: root.geometrySubtitle
                     iconKind: "layout"
 
-                    Item { Layout.fillHeight: true }
-
-                    Text {
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: "Posición"
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 10
-                        font.weight: Font.DemiBold
-                    }
+                        spacing: 8
 
-                    SegmentedChoice {
-                        Layout.fillWidth: true
-                        compact: true
-                        height: 28
-                        options: root.positionRows
-                        value: root.currentPosition
-                        onPicked: (key) => {
-                            if (root.musicSettings)
-                                root.musicSettings.setDesktopVisualizerPosition(key);
+                        Text {
+                            Layout.preferredWidth: 58
+                            text: "Posición"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+
+                        SegmentedChoice {
+                            Layout.fillWidth: true
+                            compact: true
+                            height: 26
+                            options: root.positionRows
+                            value: root.currentPosition
+                            onPicked: (key) => {
+                                if (root.musicSettings)
+                                    root.musicSettings.setDesktopVisualizerPosition(key);
+                            }
                         }
                     }
 
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Tamaño"
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 10
-                        font.weight: Font.DemiBold
-                    }
+                }
 
-                    SegmentedChoice {
-                        Layout.fillWidth: true
-                        compact: true
-                        height: 28
-                        options: root.sizeRows
-                        value: root.currentSize
-                        onPicked: (key) => {
-                            if (root.musicSettings)
-                                root.musicSettings.setDesktopVisualizerSize(key);
+                ConfigCard {
+                    id: styleCard
+
+                    visible: root.visualizerActive
+                    width: parent.width
+                    height: Math.max(0, root.boardHeight
+                        - screensCard.height - geometryCard.height
+                        - 2 * rightColumn.spacing)
+                    contentSpacing: 3
+                    title: "Ajustes"
+                    subtitle: root.labelFor(root.desktopVisualizerRows,
+                        root.currentDesktopVisualizerMode)
+                    iconKind: root.iconFor(root.desktopVisualizerRows,
+                        root.currentDesktopVisualizerMode)
+
+                    Item { Layout.fillHeight: true }
+
+                    Repeater {
+                        model: root.styleAdjustments
+
+                        delegate: SettingSlider {
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            compact: true
+                            label: modelData.label
+                            from: modelData.from
+                            to: modelData.to
+                            step: modelData.step
+                            suffix: modelData.suffix
+                            value: modelData.value
+                            onCommitted: (value) => root.applyAdjustment(
+                                modelData, value)
                         }
                     }
 

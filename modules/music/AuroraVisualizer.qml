@@ -129,9 +129,20 @@ Item {
             for (let r = 0; r < canvas.ribbons.length; ++r) {
                 const ribbon = canvas.ribbons[r];
                 const color = ribbonColor(ribbon.color);
-                const amp = h * (0.22 + 0.44 * e) * ribbon.amp;
-                const half = h * ribbon.thick * (0.45 + 0.75 * e);
+                const rawAmp = h * (0.22 + 0.44 * e) * ribbon.amp;
+                const rawHalf = h * ribbon.thick * (0.45 + 0.75 * e);
                 const centerY = ribbon.base * h;
+                const pad = h * 0.05;
+                const reach = rawAmp + rawHalf;
+                // Encaja la cinta dentro de la franja con margen arriba y
+                // abajo: con energía máxima antes se salía y se cortaba.
+                const fit = reach > 0
+                    ? Math.min(1, (centerY - pad) / reach,
+                        (h - pad - centerY) / reach)
+                    : 1;
+                const scale = Math.max(0.12, fit);
+                const amp = rawAmp * scale;
+                const half = rawHalf * scale;
                 const top = Math.max(0, centerY - amp - half);
                 const bottom = Math.min(h, centerY + amp + half);
 

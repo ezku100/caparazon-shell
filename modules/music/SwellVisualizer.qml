@@ -20,6 +20,9 @@ Item {
 
     property bool active: false
     property bool playing: false
+    // Grosor de la ola: fracción máxima del alto que puede alcanzar la
+    // cresta con los graves a tope (0.72 = la altura de siempre).
+    property real thickness: 0.72
 
     LevelsSource {
         id: feed
@@ -39,11 +42,24 @@ Item {
         property real bass: 0
         property real treble: 0
         property real lastTick: 0
-        // Gradientes cacheados: sólo se rehacen si cambia el tamaño.
+        // Gradientes cacheados: sólo se rehacen si cambia el tamaño o la
+        // paleta activa (si el usuario cambia de estilo de color, Oleaje
+        // debe cambiar de colores al momento, no quedarse con los viejos).
         property var fillGradient: null
         property var edgeGradient: null
         property real gradientWidth: -1
         property real gradientHeight: -1
+        property string gradientPalette: ""
+        readonly property string paletteKey:
+            "" + Theme.m3Primary + "|" + Theme.m3Tertiary
+
+        onPaletteKeyChanged: {
+            canvas.fillGradient = null;
+            canvas.edgeGradient = null;
+            canvas.gradientWidth = -1;
+            canvas.gradientHeight = -1;
+            canvas.requestPaint();
+        }
 
         function mix(a, b, t) {
             return {
@@ -119,7 +135,8 @@ Item {
 
         function gradientFor(ctx, w, h) {
             if (canvas.fillGradient && canvas.gradientWidth === w
-                    && canvas.gradientHeight === h)
+                    && canvas.gradientHeight === h
+                    && canvas.gradientPalette === canvas.paletteKey)
                 return canvas.fillGradient;
 
             const mid = canvas.mix(Theme.m3Primary, Theme.m3Tertiary, 0.5);
@@ -137,6 +154,7 @@ Item {
             canvas.edgeGradient = edge;
             canvas.gradientWidth = w;
             canvas.gradientHeight = h;
+            canvas.gradientPalette = canvas.paletteKey;
             return fill;
         }
 
@@ -149,8 +167,13 @@ Item {
                 return;
 
             const e = canvas.bass;
-            // Amplitud total de cresta: 10% del alto en reposo, ~72% a tope.
-            const span = h * (0.10 + 0.62 * Math.pow(e, 0.85));
+            // Amplitud total de cresta: 10% del alto en reposo, hasta el
+            // grosor elegido con los graves a tope.
+            // Tope en 90 % del alto: la cresta nunca toca el borde.
+            const maxSpan = Math.max(0.10,
+                Math.min(0.90, root.thickness));
+            const span = h * (0.10
+                + (maxSpan - 0.10) * Math.pow(e, 0.85));
 
             // Muestreo de la cresta con x en coma flotante y suavizado
             // binomial (0.25 / 0.5 / 0.25, dos pasadas) para que el borde

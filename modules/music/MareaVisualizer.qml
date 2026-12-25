@@ -19,8 +19,12 @@ Item {
     readonly property real minHeight: Theme.barHeight
     readonly property real maxHeight: Math.round(Theme.barHeight * 1.5)
     // Bandas del espectro que alimentan la energía de graves/agudos de la
-    // ola (el dibujo de Marea usa su propia curva de 64 puntos).
+    // ola (el dibujo de Marea muestrea su propia curva según el ancho).
     readonly property int waveBars: 96
+    // Efecto visual de la ola (lo fija Bar.qml con ShellLayout.mareaEffect):
+    // "ola", "bajamar", "orilla", "halo", "bicolor", "pulso" o
+    // "rompeolas".
+    property string effect: "ola"
 
     readonly property list<MprisPlayer> players: Mpris.players
         && Mpris.players.values ? Mpris.players.values : []
@@ -41,10 +45,12 @@ Item {
         playing: root.playing
         barCount: root.waveBars
         mareaStyle: true
+        mareaEffect: root.effect
         mareaMinHeight: root.minHeight
         mareaMaxHeight: root.maxHeight
         mareaColor: Theme.m3Surface
         mareaEdgeColor: Theme.m3Primary
+        mareaTertiaryColor: Theme.m3Tertiary
         mareaEdgeWidth: 2
         mareaGlowWidth: 4
         mareaGlowOpacity: 0.12
