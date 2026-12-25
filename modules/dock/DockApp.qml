@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
+import "../../components"
 import "../../theme"
 import "../icons"
 
@@ -15,6 +16,7 @@ Item {
     // "right". Coloca el punto de app abierta del lado exterior del icono,
     // hacia el filo del cristal.
     property string placement: "bottom"
+    property bool suppressTooltip: false
 
     readonly property bool atTop: placement === "top"
     readonly property bool atLeft: placement === "left"
@@ -202,6 +204,15 @@ function iconSourceFromCandidates() {
             }
             root.activated(mouse.button === Qt.MiddleButton);
         }
+    }
+
+    IconTooltip {
+        targetItem: root
+        text: root.app && root.app.name ? String(root.app.name) : ""
+        hovered: hover.hovered
+        suppressed: root.suppressTooltip
+        placement: root.placement
+        edgeOffset: 0
     }
 
     HoverHandler {

@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Effects
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
+import "../../components"
 import "../../theme"
 
 // Selector compacto del perfil de energía. La rueda del mouse cambia entre
@@ -131,6 +132,17 @@ Item {
     HoverHandler {
         id: hover
         cursorShape: Qt.PointingHandCursor
+    }
+
+    IconTooltip {
+        targetItem: root
+        text: root.displayProfile === "performance"
+            ? "Energía: Rendimiento"
+            : (root.displayProfile === "power-saver"
+                ? "Energía: Ahorro"
+                : "Energía: Equilibrado")
+        hovered: hover.hovered
+        placement: ShellLayout.effectiveBarPosition
     }
 
     IconImage {

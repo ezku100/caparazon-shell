@@ -3,6 +3,7 @@ import Quickshell.Networking
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
+import "../../components"
 import "../../theme"
 import "../icons"
 
@@ -76,5 +77,14 @@ Item {
             colorization: 1.0
             colorizationColor: root.kind === "off" ? Theme.iconTintMuted : Theme.m3OnPrimary
         }
+    }
+
+    IconTooltip {
+        targetItem: root
+        text: root.kind === "wired"
+            ? "Red: Ethernet"
+            : (root.kind === "wifi" ? "Red: Wi-Fi" : "Red: sin conexión")
+        hovered: hover.hovered
+        placement: ShellLayout.effectiveBarPosition
     }
 }
