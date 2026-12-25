@@ -1,10 +1,12 @@
 """Contrato del visualizador de audio de fondo.
 
-El visualizador ocupa el cuarto inferior del monitor principal y, si está
-activado, también de los secundarios, en una capa layer-shell por encima del
-wallpaper y por debajo de ventanas, barra y dock. Se elige en la categoría
-Diseño del menú secundario (quitar, escamas, mareas, núcleo, pulso, LED,
-aurora o brasas), y comparte el sampler con los demás espectros de la shell.
+El visualizador de fondo vive en una capa layer-shell por encima del
+wallpaper y por debajo de ventanas, barra y dock. Se crea en el monitor
+principal y, si está activado, también en los secundarios. Puede ir abajo
+(por defecto), arriba o a un lado, con un grosor elegible en Diseño, y la
+forma se elige en el mismo selector (quitar, escamas, mareas, núcleo, oleaje,
+LED, aurora, brasas o destellos). Comparte el sampler con los demás espectros
+de la shell.
 """
 
 from __future__ import annotations
@@ -36,17 +38,21 @@ def test_the_background_visualizer_exists() -> None:
     assert VISUALIZER.is_file()
 
 
-def test_the_visualizer_covers_the_bottom_quarter_of_the_screen() -> None:
+def test_the_visualizer_has_configurable_anchors_and_size() -> None:
     visualizer = contents(VISUALIZER)
     shell = contents(SHELL)
 
     assert "PanelWindow {" in visualizer
-    for edge in ("bottom", "left", "right"):
-        assert f"{edge}: true" in visualizer
+    assert "left: root.visualizerPosition !== \"right\"" in visualizer
+    assert "right: root.visualizerPosition !== \"left\"" in visualizer
+    assert "top: root.visualizerPosition !== \"bottom\"" in visualizer
+    assert "bottom: root.visualizerPosition !== \"top\"" in visualizer
     assert "top: true" not in visualizer
-    assert "readonly property real heightFraction: 0.25" in visualizer
-    assert "implicitHeight: Math.round(" in visualizer
-    assert "root.heightFraction" in visualizer
+    assert "readonly property real sizeFraction:" in visualizer
+    assert 'visualizerPosition === "left"' in visualizer
+    assert 'visualizerPosition === "right"' in visualizer
+    assert "implicitWidth: root.vertical ? root.thickness : 0" in visualizer
+    assert "implicitHeight: root.vertical ? 0 : root.thickness" in visualizer
     assert "exclusiveZone: -2" in visualizer
     assert "exclusionMode: ExclusionMode.Ignore" not in visualizer
     assert "focusable: false" in visualizer
@@ -177,6 +183,12 @@ def test_the_settings_persist_the_background_visualizer() -> None:
     assert 'adapter.desktopVisualizerStyle === "aurora"' in settings
     assert 'adapter.desktopVisualizerStyle === "embers"' in settings
     assert 'adapter.desktopVisualizerStyle === "sparkles"' in settings
+    assert 'property string desktopVisualizerPosition: "bottom"' in adapter
+    assert 'property string desktopVisualizerSize: "medium"' in adapter
+    assert "adapter.desktopVisualizerPosition = root.desktopVisualizerPosition" in settings
+    assert "adapter.desktopVisualizerSize = root.desktopVisualizerSize" in settings
+    assert "function setDesktopVisualizerPosition(" in settings
+    assert "function setDesktopVisualizerSize(" in settings
     assert 'value !== "solid"' in settings
     assert 'value !== "swell"' in settings
     assert 'value !== "led"' in settings
@@ -190,6 +202,19 @@ def test_the_settings_persist_the_background_visualizer() -> None:
 def test_design_category_offers_all_background_visualizer_styles() -> None:
     panel = contents(DESIGN_PANEL)
 
+    assert 'text: "Posición"' in panel
+    assert 'text: "Tamaño"' in panel
+    assert 'options: root.positionRows' in panel
+    assert 'options: root.sizeRows' in panel
+    for key in ('key: "bottom"', 'key: "top"', 'key: "left"', 'key: "right"',
+                'key: "small"', 'key: "medium"', 'key: "large"'):
+        assert key in panel
+    for label in ('label: "Abajo"', 'label: "Arriba"',
+                  'label: "Izquierda"', 'label: "Derecha"',
+                  'label: "Pequeño"', 'label: "Mediano"', 'label: "Grande"'):
+        assert label in panel
+    assert "setDesktopVisualizerPosition(" in panel
+    assert "setDesktopVisualizerSize(" in panel
     for key in ('key: "off"', 'key: "bars"', 'key: "waves"', 'key: "solid"',
                 'key: "swell"', 'key: "led"', 'key: "aurora"', 'key: "embers"',
                 'key: "sparkles"'):

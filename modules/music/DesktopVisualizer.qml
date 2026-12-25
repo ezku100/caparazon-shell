@@ -10,12 +10,12 @@ import "SpectrumMath.js" as SpectrumMath
 
   Vive en la capa inferior de layer-shell (Bottom): por encima del wallpaper
   y por debajo de ventanas, barra y dock. Se crea una instancia en el monitor
-  principal y, si está activado, también en los secundarios; cada una ocupa
-  la franja inferior de su pantalla: un cuarto de su alto y todo el ancho.
+  principal y, si está activado, también en los secundarios. Puede ir abajo
+  (por defecto), arriba o a un lado, con un grosor elegible en Diseño.
   Las barras y la onda nacen
-  del borde inferior y se dibujan a todo el ancho mientras hay sonido; en
-  pausa o silencio no se muestran. La forma se elige en Diseño del menú
-  secundario y se apaga desde el mismo selector. Estilos: "bars" (escamas),
+  del borde elegido y se dibujan a todo lo largo mientras hay sonido; en
+  pausa o silencio no se muestran. La forma, el grosor y el lado se eligen
+  en Diseño del menú secundario y se apaga desde el mismo selector. Estilos: "bars" (escamas),
   "waves" (mareas), "swell" (oleaje), "solid" (núcleo), "led" (LED),
   "aurora" (aurora), "embers" (brasas) y "sparkles" (destellos).
 */
@@ -30,13 +30,25 @@ PanelWindow {
     // "bars", "waves", "swell", "solid", "led", "aurora",
     // "embers" o "sparkles".
     property string visualizerStyle: "bars"
+    // "bottom" (abajo, como siempre), "top" (arriba, espejado), "left" o
+    // "right" (a los lados, girado 90°).
+    property string visualizerPosition: "bottom"
+    // "small" (15 %), "medium" (20 %) o "large" (25 %, el tamaño clásico).
+    property string visualizerSize: "medium"
     // Los tres estilos clásicos los pinta Spectrum; los demás, su propio
     // componente. Spectrum se oculta en esos casos.
     readonly property bool spectrumStyle:
         root.visualizerStyle === "bars" || root.visualizerStyle === "waves"
         || root.visualizerStyle === "solid"
-    // Alto del visualizador como fracción de la pantalla: un cuarto.
-    readonly property real heightFraction: 0.25
+    readonly property bool vertical:
+        root.visualizerPosition === "left" || root.visualizerPosition === "right"
+    // Grosor de la franja, como fracción del alto de pantalla.
+    readonly property real sizeFraction:
+        root.visualizerSize === "small" ? 0.15
+        : root.visualizerSize === "large" ? 0.25
+        : 0.20
+    readonly property int thickness: Math.max(80,
+        Math.round((root.screen ? root.screen.height : 1080) * root.sizeFraction))
 
     readonly property list<MprisPlayer> players: Mpris.players
         && Mpris.players.values ? Mpris.players.values : []
@@ -49,17 +61,18 @@ PanelWindow {
         return false;
     }
 
-    // Sólo la franja inferior: un cuarto del alto, a todo el ancho. Queda
-    // anclada abajo para quedar detrás de la barra o el dock que estén
-    // abajo, sin taparlos.
+    // En horizontal ocupa todo el ancho a lo alto elegido; en vertical,
+    // todo el alto a lo ancho elegido del lado elegido. Queda anclado al
+    // borde para quedar detrás de barras y docks sin taparlos.
     visible: root.enabled
     anchors {
-        left: true
-        right: true
-        bottom: true
+        left: root.visualizerPosition !== "right"
+        right: root.visualizerPosition !== "left"
+        top: root.visualizerPosition !== "bottom"
+        bottom: root.visualizerPosition !== "top"
     }
-    implicitHeight: Math.round(
-        (root.screen ? root.screen.height : 1080) * root.heightFraction)
+    implicitWidth: root.vertical ? root.thickness : 0
+    implicitHeight: root.vertical ? 0 : root.thickness
     // Ignora la zona exclusiva de la barra/dock de abajo: si no, la
     // superficie se recorta a la altura del área de trabajo y el
     // visualizador flota encima en vez de nacer del borde físico.
@@ -81,8 +94,38 @@ PanelWindow {
         height: 0
     }
 
+    // Orientación: abajo va tal cual; arriba se voltea en vertical
+    // (crece hacia abajo, como la Marea del modo superior); a los lados
+    // se gira 90° para que los visualizadores crezcan desde el borde.
     Item {
-        id: stage
+        id: orientation
+        anchors.fill: parent
+
+        Item {
+            id: content
+            width: root.vertical ? parent.height : parent.width
+            height: root.vertical ? parent.width : parent.height
+            x: Math.round((parent.width - width) / 2)
+            y: Math.round((parent.height - height) / 2)
+            // Arriba: se invierte en vertical (como la Marea). A los lados:
+            // giro de 90°/270° para que crezca desde el borde.
+            transform: [
+                Rotation {
+                    angle: root.visualizerPosition === "left" ? 90
+                        : root.visualizerPosition === "right" ? 270
+                        : 0
+                    origin.x: content.width / 2
+                    origin.y: content.height / 2
+                },
+                Scale {
+                    yScale: root.visualizerPosition === "top" ? -1 : 1
+                    origin.x: content.width / 2
+                    origin.y: content.height / 2
+                }
+            ]
+
+        Item {
+            id: stage
 
         anchors.fill: parent
         opacity: root.playing ? 1 : 0
@@ -157,6 +200,8 @@ PanelWindow {
             visible: root.visualizerStyle === "embers"
             active: root.enabled && root.visualizerStyle === "embers"
             playing: root.playing
+        }
+        }
         }
     }
 }
