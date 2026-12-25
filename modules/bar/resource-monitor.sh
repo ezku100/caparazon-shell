@@ -9,6 +9,9 @@ prev_rx=
 prev_tx=
 prev_iface=
 power_profile=balanced
+gpu=0
+has_nvidia_smi=0
+command -v nvidia-smi >/dev/null 2>&1 && has_nvidia_smi=1
 tick=0
 
 while true; do
@@ -60,14 +63,29 @@ while true; do
         swap=0
     fi
 
-    # GPU AMD (amdgpu). Si no hay dato, queda en 0.
-    gpu=0
+    # GPU: sysfs (amdgpu) primero; si no existe, nvidia-smi cada 2 s.
+    gpu_sysfs=""
     for f in /sys/class/drm/card*/device/gpu_busy_percent; do
         if [[ -r "$f" ]]; then
-            gpu=$(<"$f")
+            gpu_sysfs="$f"
             break
         fi
     done
+    if [[ -n "$gpu_sysfs" ]]; then
+        gpu=$(<"$gpu_sysfs")
+    elif (( has_nvidia_smi )); then
+        if (( tick % 2 == 1 )); then
+            nvidia_gpu=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null \
+                | head -n 1 | tr -d '[:space:]')
+            if [[ "$nvidia_gpu" =~ ^[0-9]+$ ]]; then
+                gpu=$nvidia_gpu
+            else
+                gpu=0
+            fi
+        fi
+    else
+        gpu=0
+    fi
 
     # Red: interfaz por defecto en cache (evita llamar a ip/awk cada segundo).
     if [[ -z "${iface:-}" || ! -d "/sys/class/net/$iface" ]]; then
