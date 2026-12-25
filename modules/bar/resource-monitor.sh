@@ -100,6 +100,8 @@ while true; do
     fi
 
     net=0
+    rx_rate=0
+    tx_rate=0
     if [[ -n "${iface:-}" ]]; then
         rx=0
         tx=0
@@ -107,14 +109,28 @@ while true; do
         [[ -r "/sys/class/net/$iface/statistics/tx_bytes" ]] && read -r tx < "/sys/class/net/$iface/statistics/tx_bytes"
 
         if [[ "$iface" == "${prev_iface:-}" && -n "${prev_rx:-}" && -n "${prev_tx:-}" ]]; then
-            bytes=$(( (rx - prev_rx) + (tx - prev_tx) ))
-            if (( bytes < 0 )); then
-                bytes=0
-            fi
+            rx_rate=$(( rx - prev_rx ))
+            tx_rate=$(( tx - prev_tx ))
+            (( rx_rate < 0 )) && rx_rate=0
+            (( tx_rate < 0 )) && tx_rate=0
+            bytes=$(( rx_rate + tx_rate ))
 
-            net=$(( bytes * 8 * 100 / (speed * 1000000) ))
-            if (( net > 100 )); then
-                net=100
+            # Escala por tramos para que el tráfico bajo también mueva el anillo:
+            # 0-100 KB/s -> 1-20 %, 100 KB/s-1 MB/s -> 20-45 %,
+            # 1-10 MB/s -> 45-75 %, 10 MB/s-velocidad del enlace -> 75-100 %.
+            if (( bytes <= 0 )); then
+                net=0
+            elif (( bytes <= 102400 )); then
+                net=$(( 1 + bytes * 19 / 102400 ))
+            elif (( bytes <= 1048576 )); then
+                net=$(( 20 + (bytes - 102400) * 25 / 946176 ))
+            elif (( bytes <= 10485760 )); then
+                net=$(( 45 + (bytes - 1048576) * 30 / 9437184 ))
+            else
+                max_bytes=$(( speed * 125000 ))
+                (( max_bytes <= 10485760 )) && max_bytes=125000000
+                net=$(( 75 + (bytes - 10485760) * 25 / (max_bytes - 10485760) ))
+                (( net > 100 )) && net=100
             fi
         fi
 
@@ -150,7 +166,8 @@ while true; do
         esac
     done
 
-    printf '%s %s %s %s %s %s %s\n' \
-        "$cpu" "$ram" "$gpu" "$swap" "$net" "$power_profile" "$temp"
+    printf '%s %s %s %s %s %s %s %s %s\n' \
+        "$cpu" "$ram" "$gpu" "$swap" "$net" "$power_profile" "$temp" \
+        "$rx_rate" "$tx_rate"
     sleep 1
 done

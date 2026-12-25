@@ -47,7 +47,7 @@ Item {
     Grid {
         id: grid
         // Una fila con los anillos activos; uno por fila en vertical.
-        columns: root.vertical ? 1 : 6
+        columns: root.vertical ? 1 : 7
         flow: Grid.LeftToRight
         anchors.verticalCenter: root.vertical ? undefined : parent.verticalCenter
         anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
@@ -104,6 +104,10 @@ Item {
             barAtLeft: root.barAtLeft
             label: "Red"
             value: root.network
+            customTipText: root.resources
+                ? ("Red · ↓ " + root.resources.formatRate(root.resources.networkRxBytes)
+                    + "  ↑ " + root.resources.formatRate(root.resources.networkTxBytes))
+                : ""
             visible: !root.isHidden("network")
             iconSource: root.networkSource
         }
@@ -118,6 +122,19 @@ Item {
             visible: !root.isHidden("temp")
             iconSource: IconResolver.firstOf([
                 "temperature", "thermometer", "indicator-sensors-temperature", "weather-clear"])
+        }
+
+        ResourceRing {
+            tipAbove: root.tipAbove
+            vertical: root.vertical
+            barAtLeft: root.barAtLeft
+            label: "Discos"
+            value: root.resources ? root.resources.diskUsage : 0
+            customTipText: root.resources ? root.resources.disksSummaryTip() : ""
+            visible: !root.isHidden("disks")
+            iconSource: IconResolver.firstOf([
+                "drive-harddisk-root", "drive-multidisk",
+                "drive-harddisk-solidstate", "drive-harddisk"])
         }
     }
 

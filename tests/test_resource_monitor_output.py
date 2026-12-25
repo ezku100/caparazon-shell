@@ -1,4 +1,4 @@
-"""La línea del muestreo lleva los siete valores que la shell consume."""
+"""La línea del muestreo lleva los valores que la shell consume."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ SCRIPT = REPOSITORY_ROOT / "modules" / "bar" / "resource-monitor.sh"
 
 
 def test_the_sampler_emits_seven_fields() -> None:
-    """La primera línea del script tiene siete campos y ninguno es un icono."""
+    """La primera línea entrega los campos de uso, perfil, temperatura y red."""
     bash = shutil.which("bash")
     if bash is None:
         pytest.skip("bash no disponible")
@@ -31,6 +31,8 @@ def test_the_sampler_emits_seven_fields() -> None:
     # Al agotarse el tiempo, TimeoutExpired guarda bytes aunque se pida texto.
     first = stdout.decode().strip().splitlines()[0]
     fields = first.split()
-    assert len(fields) == 7
+    assert len(fields) == 9
     assert fields[5] in {"performance", "balanced", "power-saver"}
     assert fields[6].isdigit()
+    assert fields[7].isdigit()
+    assert fields[8].isdigit()

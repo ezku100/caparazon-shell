@@ -13,7 +13,14 @@ Item {
     property int gpu: 0
     property int swap: 0
     property int network: 0
+    property real networkRxBytes: 0
+    property real networkTxBytes: 0
     property int temperature: 0
+    property int diskUsage: 0
+    property real diskTotalSize: 0
+    property real diskTotalUsed: 0
+    property real diskTotalAvail: 0
+    property var disks: []
     property string powerProfile: "balanced"
     // Modelo de CPU una sola vez al arrancar, para la cabecera del panel.
     property string cpuModel: ""
@@ -31,6 +38,50 @@ Item {
 
     function clamp(value) {
         return Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+    }
+
+    function formatRate(bytesPerSec) {
+        const b = Math.max(0, Number(bytesPerSec) || 0);
+        if (b < 1024)
+            return Math.round(b) + " B/s";
+        if (b < 1024 * 1024) {
+            const kb = b / 1024;
+            return (kb < 100 ? kb.toFixed(1) : Math.round(kb)) + " KB/s";
+        }
+        if (b < 1024 * 1024 * 1024)
+            return (b / (1024 * 1024)).toFixed(1) + " MB/s";
+        return (b / (1024 * 1024 * 1024)).toFixed(2) + " GB/s";
+    }
+
+    function formatBytes(bytes) {
+        const b = Math.max(0, Number(bytes) || 0);
+        if (b < 1024)
+            return Math.round(b) + " B";
+        if (b < 1024 * 1024)
+            return Math.round(b / 1024) + " KB";
+        if (b < 1024 * 1024 * 1024)
+            return Math.round(b / (1024 * 1024)) + " MB";
+        if (b < 1024 * 1024 * 1024 * 1024) {
+            const gb = b / (1024 * 1024 * 1024);
+            return (gb < 10 ? gb.toFixed(1) : Math.round(gb)) + " GB";
+        }
+        return (b / (1024 * 1024 * 1024 * 1024)).toFixed(2) + " TB";
+    }
+
+    function disksSummaryTip() {
+        const list = root.disks || [];
+        if (list.length === 0)
+            return "Discos " + root.diskUsage + "%";
+        const lines = [];
+        for (let i = 0; i < list.length; i++) {
+            const d = list[i];
+            if (!d)
+                continue;
+            lines.push(d.label + "  " + d.percent + "% · "
+                + root.formatBytes(d.used) + " usados · "
+                + root.formatBytes(d.avail) + " libres");
+        }
+        return lines.join("\n");
     }
 
     // "AMD Ryzen 5 5600G with Radeon Graphics" -> "Ryzen 5 5600G".
@@ -150,10 +201,45 @@ Item {
                 root.network = clamp(fields[4]);
                 root.powerProfile = fields[5] || "balanced";
                 root.temperature = Math.max(0, Math.round(Number(fields[6]) || 0));
+                root.networkRxBytes = Math.max(0, Number(fields[7]) || 0);
+                root.networkTxBytes = Math.max(0, Number(fields[8]) || 0);
                 root.pushSample([
                     root.cpu, root.ram, root.gpu,
-                    root.swap, root.network, root.temperature]);
+                    root.swap, root.network, root.temperature,
+                    root.diskUsage, root.networkRxBytes, root.networkTxBytes]);
             }
+        }
+    }
+
+    // Muestreo de discos montados cada 15 s (espacio ocupado y libre).
+    Process {
+        id: disksProbe
+        running: true
+        command: ["python3", Quickshell.shellPath("modules/bar/disks-info.py")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const data = JSON.parse(String(text || "{}"));
+                    root.diskUsage = clamp(data.overallPercent);
+                    root.diskTotalSize = Math.max(0, Number(data.totalSize) || 0);
+                    root.diskTotalUsed = Math.max(0, Number(data.totalUsed) || 0);
+                    root.diskTotalAvail = Math.max(0, Number(data.totalAvail) || 0);
+                    root.disks = Array.isArray(data.disks) ? data.disks : [];
+                } catch (e) {
+                    // Si el parseo falla se conservan las últimas lecturas.
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: disksTimer
+        interval: 15000
+        repeat: true
+        running: true
+        onTriggered: {
+            if (!disksProbe.running)
+                disksProbe.running = true;
         }
     }
 }

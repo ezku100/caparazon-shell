@@ -30,13 +30,17 @@ Item {
     // Unidad del globo de ayuda: los medidores de uso van en %, la
     // temperatura en grados.
     property string unit: "%"
+    // Texto personalizado para el globo (p. ej. bajada y subida de red).
+    property string customTipText: ""
 
     signal wheelUp()
     signal wheelDown()
 
-    readonly property string tipText: root.label !== ""
-        ? root.label + " " + Math.round(root.value) + root.unit
-        : ""
+    readonly property string tipText: root.customTipText !== ""
+        ? root.customTipText
+        : (root.label !== ""
+            ? root.label + " " + Math.round(root.value) + root.unit
+            : "")
 
     readonly property string resolvedIconSource: root.iconSource !== ""
         ? root.iconSource
@@ -143,7 +147,7 @@ Item {
 
             readonly property int bleed: 14
             readonly property int bodyWidth: Math.max(96, tipText.implicitWidth + 28)
-            readonly property int bodyHeight: 36
+            readonly property int bodyHeight: Math.max(36, tipText.implicitHeight + 18)
 
             anchor.item: root
             // Horizontal: el globo nace del borde superior o inferior de la
@@ -219,6 +223,9 @@ Item {
                     font.family: Theme.fontUI
                     font.pixelSize: 13
                     font.weight: Font.Medium
+                    horizontalAlignment: root.tipText.indexOf("\n") >= 0
+                        ? Text.AlignLeft : Text.AlignHCenter
+                    lineHeight: 1.25
                     wrapMode: Text.NoWrap
                     elide: Text.ElideNone
                     textFormat: Text.PlainText
