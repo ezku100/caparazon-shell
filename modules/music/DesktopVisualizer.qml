@@ -14,8 +14,10 @@ import "SpectrumMath.js" as SpectrumMath
   la franja inferior de su pantalla: un cuarto de su alto y todo el ancho.
   Las barras y la onda nacen
   del borde inferior y se dibujan a todo el ancho mientras hay sonido; en
-  pausa o silencio no se muestran. La forma se elige en Configs de Caparazón
-  Shell > Música y se apaga desde el mismo selector.
+  pausa o silencio no se muestran. La forma se elige en Diseño del menú
+  secundario y se apaga desde el mismo selector. Estilos: "bars" (escamas),
+  "waves" (mareas), "swell" (oleaje), "solid" (núcleo), "led" (LED),
+  "aurora" (aurora), "embers" (brasas) y "sparkles" (destellos).
 */
 PanelWindow {
     id: root
@@ -25,8 +27,14 @@ PanelWindow {
     screen: modelData
     // El Variants de shell.qml sólo lo crea mientras está activado.
     property bool enabled: false
-    // "bars", "waves" o "solid".
+    // "bars", "waves", "swell", "solid", "led", "aurora",
+    // "embers" o "sparkles".
     property string visualizerStyle: "bars"
+    // Los tres estilos clásicos los pinta Spectrum; los demás, su propio
+    // componente. Spectrum se oculta en esos casos.
+    readonly property bool spectrumStyle:
+        root.visualizerStyle === "bars" || root.visualizerStyle === "waves"
+        || root.visualizerStyle === "solid"
     // Alto del visualizador como fracción de la pantalla: un cuarto.
     readonly property real heightFraction: 0.25
 
@@ -90,7 +98,8 @@ PanelWindow {
             id: spectrum
 
             anchors.fill: parent
-            active: root.enabled && root.playing
+            visible: root.spectrumStyle
+            active: root.enabled && root.playing && root.spectrumStyle
             playing: root.playing
             waveStyle: root.visualizerStyle === "waves"
             solidStyle: root.visualizerStyle === "solid"
@@ -110,6 +119,44 @@ PanelWindow {
             barRadius: 2
             opacity: root.visualizerStyle === "waves" ? 0.86
                 : root.visualizerStyle === "solid" ? 1.0 : 0.58
+        }
+
+        // ── Estilos ambientales ─────────────────────────────────────
+        // Cada uno gestiona su propio feed (LevelsSource) y sólo corre
+        // mientras está seleccionado.
+        SwellVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "swell"
+            active: root.enabled && root.visualizerStyle === "swell"
+            playing: root.playing
+        }
+
+        LedVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "led"
+            active: root.enabled && root.visualizerStyle === "led"
+            playing: root.playing
+        }
+
+        SparklesVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "sparkles"
+            active: root.enabled && root.visualizerStyle === "sparkles"
+            playing: root.playing
+        }
+
+        AuroraVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "aurora"
+            active: root.enabled && root.visualizerStyle === "aurora"
+            playing: root.playing
+        }
+
+        EmbersVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "embers"
+            active: root.enabled && root.visualizerStyle === "embers"
+            playing: root.playing
         }
     }
 }

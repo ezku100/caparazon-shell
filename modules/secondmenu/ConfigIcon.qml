@@ -170,6 +170,86 @@ Canvas {
                 const h = bars[i];
                 ctx.fillRect(x, 15.4 - h, 1.9, h);
             }
+        } else if (root.kind === "swell") {
+            // Oleaje: silueta de ola rellena.
+            ctx.beginPath();
+            ctx.moveTo(2, 15.4);
+            ctx.lineTo(2, 10.2);
+            ctx.bezierCurveTo(4.6, 5.2, 6.8, 12.6, 9.2, 8.2);
+            ctx.bezierCurveTo(11.6, 4.6, 13.6, 11.8, 16, 7.0);
+            ctx.lineTo(16, 15.4);
+            ctx.closePath();
+            ctx.fill();
+        } else if (root.kind === "sparkles") {
+            // Destellos: una estrella de cuatro puntas con dos motas.
+            ctx.beginPath();
+            ctx.moveTo(8, 2.6);
+            ctx.lineTo(9.35, 7.4);
+            ctx.lineTo(14.2, 8.75);
+            ctx.lineTo(9.35, 10.1);
+            ctx.lineTo(8, 14.9);
+            ctx.lineTo(6.65, 10.1);
+            ctx.lineTo(1.8, 8.75);
+            ctx.lineTo(6.65, 7.4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(14.6, 13.2, 0.9, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (root.kind === "led") {
+            // LED: tres columnas de segmentos, encendidos de abajo arriba.
+            const cols = [1, 3, 2];
+            ctx.lineWidth = 2.1;
+            for (let c = 0; c < 3; ++c) {
+                const x = 4 + c * 5;
+                for (let s = 0; s < 3; ++s) {
+                    const y = 13.2 - s * 4.4;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x, y - 2.2);
+                    if (s < cols[c])
+                        ctx.stroke();
+                    else {
+                        ctx.globalAlpha = 0.3;
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                }
+            }
+        } else if (root.kind === "aurora") {
+            // Aurora: dos cintas onduladas superpuestas.
+            ctx.lineWidth = 1.9;
+            ctx.beginPath();
+            for (let i = 0; i <= 32; ++i) {
+                const x = 2.4 + (i / 32) * 13.2;
+                const y = 6.6 + Math.sin((i / 32) * Math.PI * 2.2) * 2.1;
+                if (i === 0)
+                    ctx.moveTo(x, y);
+                else
+                    ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.beginPath();
+            for (let i = 0; i <= 32; ++i) {
+                const x = 2.4 + (i / 32) * 13.2;
+                const y = 12.2 + Math.sin((i / 32) * Math.PI * 2.2 + 0.9) * 2.1;
+                if (i === 0)
+                    ctx.moveTo(x, y);
+                else
+                    ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        } else if (root.kind === "embers") {
+            // Brasas: puntos que ascienden, cada vez más pequeños.
+            ctx.beginPath();
+            ctx.arc(5.4, 13.2, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(9.2, 9.2, 1.45, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(12.6, 5.4, 0.95, 0, Math.PI * 2);
+            ctx.fill();
         } else if (root.kind === "off") {
             // Silencio: círculo tachado.
             ctx.beginPath();
