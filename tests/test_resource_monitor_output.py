@@ -32,5 +32,6 @@ def test_the_sampler_emits_seven_fields() -> None:
     first = stdout.decode().strip().splitlines()[0]
     fields = first.split()
     assert len(fields) == 7
+    assert fields[2].isdigit()
     assert fields[5] in {"performance", "balanced", "power-saver"}
     assert fields[6].isdigit()
