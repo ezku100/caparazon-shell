@@ -39,7 +39,8 @@ Item {
         { key: "gpu", label: "GPU" },
         { key: "swap", label: "Swap" },
         { key: "network", label: "Red" },
-        { key: "temp", label: "Temp" }
+        { key: "temp", label: "Temp" },
+        { key: "disks", label: "Discos" }
     ]
 
     property bool barMenuOpen: false
@@ -103,17 +104,57 @@ Item {
             index: 5,
             source: IconResolver.firstOf([
                 "temperature", "thermometer", "utilities-system-monitor", "computer"])
+        },
+        {
+            label: "Discos",
+            unit: "%",
+            index: 6,
+            source: IconResolver.firstOf([
+                "drive-harddisk-root", "drive-multidisk",
+                "drive-harddisk-solidstate", "drive-harddisk"])
         }
     ]
 
     readonly property var metric: root.metrics[root.selectedIndex]
+    readonly property bool isNetwork: root.selectedIndex === 4
     readonly property bool isThermal: root.selectedIndex === 5
+    readonly property bool isDisks: root.selectedIndex === 6
+    readonly property real networkRxBytes: root.resources
+        ? root.resources.networkRxBytes : 0
+    readonly property real networkTxBytes: root.resources
+        ? root.resources.networkTxBytes : 0
+    readonly property int diskUsage: root.resources ? root.resources.diskUsage : 0
+    readonly property real diskTotalSize: root.resources ? root.resources.diskTotalSize : 0
+    readonly property real diskTotalUsed: root.resources ? root.resources.diskTotalUsed : 0
+    readonly property real diskTotalAvail: root.resources ? root.resources.diskTotalAvail : 0
+    readonly property var disks: root.resources && root.resources.disks
+        ? root.resources.disks : []
+
+    function formatRate(bytesPerSec) {
+        if (root.resources && typeof root.resources.formatRate === "function")
+            return root.resources.formatRate(bytesPerSec);
+        const b = Math.max(0, Number(bytesPerSec) || 0);
+        if (b < 1024)
+            return Math.round(b) + " B/s";
+        if (b < 1024 * 1024)
+            return (b / 1024).toFixed(1) + " KB/s";
+        return (b / (1024 * 1024)).toFixed(1) + " MB/s";
+    }
+
+    function formatBytes(bytes) {
+        if (root.resources && typeof root.resources.formatBytes === "function")
+            return root.resources.formatBytes(bytes);
+        const b = Math.max(0, Number(bytes) || 0);
+        if (b < 1024 * 1024 * 1024)
+            return Math.round(b / (1024 * 1024)) + " MB";
+        return Math.round(b / (1024 * 1024 * 1024)) + " GB";
+    }
 
     // Todas las series se separan una sola vez por muestra: así cada mini
     // gráfica y el gráfico grande leen el mismo historial.
     readonly property var allSeries: {
         const rows = root.samples || [];
-        const out = [[], [], [], [], [], []];
+        const out = [[], [], [], [], [], [], [], [], []];
         for (let r = 0; r < rows.length; r++) {
             const row = rows[r];
             if (!row)
@@ -121,6 +162,8 @@ Item {
             for (let c = 0; c < out.length; c++) {
                 if (row.length > c)
                     out[c].push(Number(row[c]) || 0);
+                else if (c >= 6)
+                    out[c].push(0);
             }
         }
         return out;
@@ -128,6 +171,34 @@ Item {
 
     // Serie de la métrica elegida: los valores de las muestras.
     readonly property var series: root.allSeries[root.metric.index] || []
+    readonly property var rxSeries: root.allSeries[7] || []
+    readonly property var txSeries: root.allSeries[8] || []
+
+    readonly property real rxMax: {
+        let max = 0;
+        for (let i = 0; i < root.rxSeries.length; i++)
+            max = Math.max(max, root.rxSeries[i]);
+        return max;
+    }
+
+    readonly property real txMax: {
+        let max = 0;
+        for (let i = 0; i < root.txSeries.length; i++)
+            max = Math.max(max, root.txSeries[i]);
+        return max;
+    }
+
+    readonly property real networkAxisMax: {
+        const peak = Math.max(root.rxMax, root.txMax,
+            root.networkRxBytes, root.networkTxBytes);
+        if (peak <= 10240)
+            return 10240;
+        if (peak <= 102400)
+            return Math.ceil(peak / 10240) * 10240;
+        if (peak <= 1048576)
+            return Math.ceil(peak / 102400) * 102400;
+        return Math.ceil(peak / 1048576) * 1048576;
+    }
 
     readonly property real seriesMax: {
         let max = 0;
@@ -159,7 +230,8 @@ Item {
         case 2: return root.gpu;
         case 3: return root.swap;
         case 4: return root.network;
-        default: return root.temperature;
+        case 5: return root.temperature;
+        default: return root.diskUsage;
         }
     }
 
@@ -460,8 +532,14 @@ Item {
 
                         Text {
                             width: parent.width
-                            text: root.cpuModel.length > 0
-                                ? root.cpuModel : "Procesador"
+                            text: root.isDisks
+                                ? (root.formatBytes(root.diskTotalUsed) + " usados  ·  "
+                                    + root.formatBytes(root.diskTotalAvail) + " libres")
+                                : (root.isNetwork
+                                    ? ("↓ " + root.formatRate(root.networkRxBytes)
+                                        + "  ·  ↑ " + root.formatRate(root.networkTxBytes))
+                                    : (root.cpuModel.length > 0
+                                        ? root.cpuModel : "Procesador"))
                             color: Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 10
@@ -540,13 +618,13 @@ Item {
                     id: chartArea
                     anchors.fill: parent
                     anchors.topMargin: 92
-                    anchors.bottomMargin: 28
+                    anchors.bottomMargin: root.isDisks ? 14 : 28
                     anchors.leftMargin: 16
-                    anchors.rightMargin: 46
+                    anchors.rightMargin: root.isDisks ? 16 : (root.isNetwork ? 66 : 46)
 
                     // Cuadrícula por detrás de la curva, con las marcas del eje.
                     Repeater {
-                        model: 5
+                        model: root.isDisks ? 0 : 5
 
                         delegate: Rectangle {
                             required property int index
@@ -559,26 +637,33 @@ Item {
                     }
 
                     // Curva y área bajo la curva en un solo motor de trazado
-                    // que ya usan los anillos de la barra.
+                    // que ya usan los anillos de la barra. En Red se dibujan
+                    // dos series: bajada (primario) y subida (terciario).
                     readonly property string linePath: chartArea.buildPath(false)
                     readonly property string areaPath: chartArea.buildPath(true)
+                    readonly property string rxLinePath:
+                        chartArea.buildSeriesPath(root.rxSeries, 0, root.networkAxisMax, false)
+                    readonly property string rxAreaPath:
+                        chartArea.buildSeriesPath(root.rxSeries, 0, root.networkAxisMax, true)
+                    readonly property string txLinePath:
+                        chartArea.buildSeriesPath(root.txSeries, 0, root.networkAxisMax, false)
+                    readonly property string txAreaPath:
+                        chartArea.buildSeriesPath(root.txSeries, 0, root.networkAxisMax, true)
 
-                    function buildPath(close) {
-                        const data = root.series;
+                    function buildSeriesPath(data, minVal, maxVal, close) {
                         const w = chartArea.width;
                         const h = chartArea.height;
-                        if (data.length < 2 || w <= 0 || h <= 0)
+                        if (!data || data.length < 2 || w <= 0 || h <= 0)
                             return "";
 
-                        const span = Math.max(1, root.axisMax - root.axisMin);
+                        const span = Math.max(1, maxVal - minVal);
                         const step = w / (data.length - 1);
                         let path = "";
 
                         for (let i = 0; i < data.length; i++) {
-                            const value = Math.max(root.axisMin,
-                                Math.min(root.axisMax, data[i]));
+                            const value = Math.max(minVal, Math.min(maxVal, data[i]));
                             const x = i * step;
-                            const y = h - ((value - root.axisMin) / span) * h;
+                            const y = h - ((value - minVal) / span) * h;
                             path += (i === 0 ? "M" : " L") + x.toFixed(2) + ","
                                 + y.toFixed(2);
                         }
@@ -589,8 +674,14 @@ Item {
                         return path;
                     }
 
+                    function buildPath(close) {
+                        return chartArea.buildSeriesPath(
+                            root.series, root.axisMin, root.axisMax, close);
+                    }
+
                     Shape {
                         anchors.fill: parent
+                        visible: !root.isNetwork && !root.isDisks
                         antialiasing: true
                         preferredRendererType: Shape.CurveRenderer
 
@@ -616,6 +707,55 @@ Item {
                         }
                     }
 
+                    Shape {
+                        anchors.fill: parent
+                        visible: root.isNetwork
+                        antialiasing: true
+                        preferredRendererType: Shape.CurveRenderer
+
+                        ShapePath {
+                            fillColor: Qt.alpha(Theme.m3Primary, 0.20)
+                            strokeColor: "transparent"
+
+                            PathSvg {
+                                path: chartArea.rxAreaPath
+                            }
+                        }
+
+                        ShapePath {
+                            fillColor: Qt.alpha(Theme.m3Tertiary, 0.14)
+                            strokeColor: "transparent"
+
+                            PathSvg {
+                                path: chartArea.txAreaPath
+                            }
+                        }
+
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: Theme.m3Primary
+                            strokeWidth: 2
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.RoundJoin
+
+                            PathSvg {
+                                path: chartArea.rxLinePath
+                            }
+                        }
+
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: Theme.m3Tertiary
+                            strokeWidth: 2
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.RoundJoin
+
+                            PathSvg {
+                                path: chartArea.txLinePath
+                            }
+                        }
+                    }
+
                     // Punto de la última muestra.
                     Rectangle {
                         id: lastDot
@@ -623,7 +763,7 @@ Item {
                         height: 7
                         radius: width / 2
                         color: Theme.m3Primary
-                        visible: root.series.length > 1
+                        visible: !root.isNetwork && !root.isDisks && root.series.length > 1
 
                         readonly property real span: Math.max(1,
                             root.axisMax - root.axisMin)
@@ -637,16 +777,165 @@ Item {
                                 - root.axisMin) / span) * chartArea.height
                             - height / 2
                     }
+
+                    Rectangle {
+                        id: rxDot
+                        width: 7
+                        height: 7
+                        radius: width / 2
+                        color: Theme.m3Primary
+                        visible: root.isNetwork && root.rxSeries.length > 1
+
+                        readonly property real value: root.rxSeries.length
+                            ? root.rxSeries[root.rxSeries.length - 1] : 0
+
+                        x: chartArea.width - width / 2
+                        y: chartArea.height
+                            - (Math.min(root.networkAxisMax, value)
+                                / Math.max(1, root.networkAxisMax)) * chartArea.height
+                            - height / 2
+                    }
+
+                    Rectangle {
+                        id: txDot
+                        width: 7
+                        height: 7
+                        radius: width / 2
+                        color: Theme.m3Tertiary
+                        visible: root.isNetwork && root.txSeries.length > 1
+
+                        readonly property real value: root.txSeries.length
+                            ? root.txSeries[root.txSeries.length - 1] : 0
+
+                        x: chartArea.width - width / 2
+                        y: chartArea.height
+                            - (Math.min(root.networkAxisMax, value)
+                                / Math.max(1, root.networkAxisMax)) * chartArea.height
+                            - height / 2
+                    }
+
+                    // Lista de discos con barra de uso, ocupado y libre.
+                    Flickable {
+                        visible: root.isDisks
+                        anchors.fill: parent
+                        clip: true
+                        contentWidth: width
+                        contentHeight: disksCol.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        Column {
+                            id: disksCol
+                            width: parent.width
+                            spacing: 10
+
+                            Repeater {
+                                model: root.disks
+
+                                delegate: Rectangle {
+                                    id: diskRow
+                                    required property var modelData
+                                    readonly property int pct:
+                                        Math.max(0, Math.min(100, Number(modelData.percent) || 0))
+
+                                    width: disksCol.width
+                                    height: 62
+                                    radius: 14
+                                    color: Theme.m3SurfaceContainer
+
+                                    Column {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        anchors.topMargin: 8
+                                        anchors.bottomMargin: 8
+                                        spacing: 5
+
+                                        Item {
+                                            width: parent.width
+                                            height: 16
+
+                                            Text {
+                                                anchors.left: parent.left
+                                                anchors.right: pctLabel.left
+                                                anchors.rightMargin: 8
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: diskRow.modelData.label
+                                                    + "  (" + diskRow.modelData.mount
+                                                    + " · " + diskRow.modelData.fstype + ")"
+                                                color: Theme.text
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 12
+                                                font.weight: Font.DemiBold
+                                                elide: Text.ElideRight
+                                            }
+
+                                            Text {
+                                                id: pctLabel
+                                                anchors.right: parent.right
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: diskRow.pct + "%"
+                                                color: diskRow.pct >= 90
+                                                    ? Theme.m3Error : Theme.m3Primary
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 12
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            width: parent.width
+                                            height: 6
+                                            radius: 3
+                                            color: Theme.hairline
+
+                                            Rectangle {
+                                                width: parent.width * (diskRow.pct / 100)
+                                                height: parent.height
+                                                radius: 3
+                                                color: diskRow.pct >= 90
+                                                    ? Theme.m3Error : Theme.m3Primary
+                                            }
+                                        }
+
+                                        Item {
+                                            width: parent.width
+                                            height: 14
+
+                                            Text {
+                                                anchors.left: parent.left
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "Ocupado: " + root.formatBytes(diskRow.modelData.used)
+                                                    + "  ·  Libre: " + root.formatBytes(diskRow.modelData.avail)
+                                                color: Theme.textDim
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 10
+                                            }
+
+                                            Text {
+                                                anchors.right: parent.right
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "Total: " + root.formatBytes(diskRow.modelData.size)
+                                                color: Theme.textDim
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 10
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // Marcas del eje vertical.
                 Item {
                     id: axisLabels
+                    visible: !root.isDisks
                     anchors.right: parent.right
-                    anchors.rightMargin: 12
+                    anchors.rightMargin: 10
                     anchors.top: chartArea.top
                     anchors.bottom: chartArea.bottom
-                    width: 34
+                    width: root.isNetwork ? 54 : 34
 
                     Repeater {
                         model: 5
@@ -656,9 +945,11 @@ Item {
 
                             anchors.right: parent.right
                             y: (axisLabels.height - implicitHeight) * (1 - index / 4)
-                            text: Math.round(root.axisMin
-                                + (root.axisMax - root.axisMin) * (index / 4))
-                                + root.metric.unit
+                            text: root.isNetwork
+                                ? root.formatRate(root.networkAxisMax * (index / 4))
+                                : (Math.round(root.axisMin
+                                    + (root.axisMax - root.axisMin) * (index / 4))
+                                    + root.metric.unit)
                             color: Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 9
@@ -666,8 +957,58 @@ Item {
                     }
                 }
 
+                // Leyenda bajada / subida en la vista de Red.
+                Row {
+                    visible: root.isNetwork
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 9
+                    spacing: 12
+
+                    Row {
+                        spacing: 5
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 7
+                            height: 7
+                            radius: 3.5
+                            color: Theme.m3Primary
+                        }
+
+                        Text {
+                            text: "Bajada"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 9
+                            font.weight: Font.Medium
+                        }
+                    }
+
+                    Row {
+                        spacing: 5
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 7
+                            height: 7
+                            radius: 3.5
+                            color: Theme.m3Tertiary
+                        }
+
+                        Text {
+                            text: "Subida"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 9
+                            font.weight: Font.Medium
+                        }
+                    }
+                }
+
                 // Marcas de tiempo en el borde inferior.
                 Text {
+                    visible: !root.isDisks
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     anchors.leftMargin: 16
@@ -679,6 +1020,7 @@ Item {
                 }
 
                 Text {
+                    visible: !root.isDisks
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.rightMargin: 16
@@ -698,12 +1040,26 @@ Item {
                 spacing: 8
 
                 Repeater {
-                    model: [
-                        { label: "Actual", value: root.currentValue },
-                        { label: "Máx", value: root.seriesMax },
-                        { label: "Mín", value: root.seriesMin },
-                        { label: "Media", value: root.seriesAvg }
-                    ]
+                    model: root.isDisks
+                        ? [
+                            { label: "Discos", display: String(root.disks.length), accent: Theme.text },
+                            { label: "Ocupado", display: root.formatBytes(root.diskTotalUsed), accent: Theme.m3Primary },
+                            { label: "Libre", display: root.formatBytes(root.diskTotalAvail), accent: Theme.m3Tertiary },
+                            { label: "Total", display: root.formatBytes(root.diskTotalSize), accent: Theme.text }
+                        ]
+                        : (root.isNetwork
+                            ? [
+                                { label: "Bajada", display: root.formatRate(root.networkRxBytes), accent: Theme.m3Primary },
+                                { label: "Subida", display: root.formatRate(root.networkTxBytes), accent: Theme.m3Tertiary },
+                                { label: "Máx ↓", display: root.formatRate(root.rxMax), accent: Theme.text },
+                                { label: "Máx ↑", display: root.formatRate(root.txMax), accent: Theme.text }
+                            ]
+                            : [
+                                { label: "Actual", value: root.currentValue },
+                                { label: "Máx", value: root.seriesMax },
+                                { label: "Mín", value: root.seriesMin },
+                                { label: "Media", value: root.seriesAvg }
+                            ])
 
                     delegate: Rectangle {
                         id: stat
@@ -730,10 +1086,13 @@ Item {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: root.formatValue(stat.modelData.value)
-                                color: Theme.text
+                                text: stat.modelData.display !== undefined
+                                    ? stat.modelData.display
+                                    : root.formatValue(stat.modelData.value)
+                                color: stat.modelData.accent !== undefined
+                                    ? stat.modelData.accent : Theme.text
                                 font.family: Theme.fontUI
-                                font.pixelSize: 17
+                                font.pixelSize: (root.isNetwork || root.isDisks) ? 14 : 17
                                 font.weight: Font.DemiBold
                             }
                         }
