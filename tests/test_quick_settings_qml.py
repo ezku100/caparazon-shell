@@ -864,7 +864,9 @@ def test_the_hero_shows_a_daily_quote() -> None:
         contents.index("id: phraseView"):
         contents.index("id: musicView")
     ]
-    assert "font.pixelSize: 14" in view
+    assert "readonly property real phraseQuoteDefaultSize: 14" in contents
+    assert "property real phraseQuotePixelSize: phraseQuoteDefaultSize" in contents
+    assert "font.pixelSize: root.phraseQuotePixelSize" in view
     assert "maximumLineCount: 4" in view
     assert "height: 124" in contents
     assert "function phraseFor(date)" in phrases
@@ -899,6 +901,42 @@ def test_the_hero_shows_a_daily_quote() -> None:
     assert "reading" not in phrases
     assert "meaning" not in phrases
     assert "themes" not in phrases
+
+
+def test_the_daily_quote_shrinks_only_when_it_does_not_fit() -> None:
+    """La cita conserva los 14 px si cabe; si es demasiado grande se reduce
+    sólo lo necesario para caber en su hueco y no tapar el resto."""
+    contents = PANEL.read_text(encoding="utf-8")
+    view = contents[
+        contents.index("id: phraseView"):
+        contents.index("id: musicView")
+    ]
+
+    assert "function fitPhraseQuote()" in contents
+    assert "readonly property real phraseQuoteDefaultSize: 14" in contents
+    assert "readonly property real phraseQuoteMinSize: 9" in contents
+    # Empieza por el tamaño actual y sólo baja si el texto no cabe o se
+    # truncaría; en cuanto cabe se queda con ese tamaño.
+    assert "for (let size = root.phraseQuoteDefaultSize;" in contents
+    assert "size >= root.phraseQuoteMinSize; size -= 0.25)" in contents
+    assert "measure.implicitHeight <= availableHeight" in contents
+    assert "!measure.truncated" in contents
+    assert "chosen = size;" in contents
+    assert "root.phraseQuotePixelSize = chosen;" in contents
+    assert "root.phraseQuotePixelSize = root.phraseQuoteDefaultSize;" in contents
+    # Medidor invisible con el mismo ajuste que la cita real y reajuste al
+    # cambiar el texto o el ancho del hueco.
+    assert "id: phraseQuoteMeasure" in view
+    assert "id: phraseQuoteSlot" in view
+    assert "onTextChanged: root.fitPhraseQuote()" in view
+    assert "onWidthChanged: root.fitPhraseQuote()" in view
+    assert "onHeightChanged: root.fitPhraseQuote()" in view
+    assert "Component.onCompleted: root.fitPhraseQuote()" in view
+    # La cita real nunca se sale de su hueco aunque llegue al mínimo.
+    assert "font.pixelSize: root.phraseQuotePixelSize" in view
+    assert "anchors.fill: parent" in view
+    assert "verticalAlignment: Text.AlignVCenter" in view
+    assert "clip: true" in view
 
 
 def test_the_phrase_card_swaps_with_music_info_and_controls() -> None:
