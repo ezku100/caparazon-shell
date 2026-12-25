@@ -80,6 +80,42 @@ if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
     fi
 fi
 
+# KWin protege Xwayland con una cookie en $XDG_RUNTIME_DIR/xauth_*. Si el
+# servicio arranca antes de que Plasma importe XAUTHORITY en systemd, las apps
+# X11/Vulkan (Lutris, Proton, juegos) reciben "Authorization required" y el
+# driver NVIDIA calcula otro hash de GLCache, ignorando la caché de shaders.
+find_xauthority() {
+    runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    newest=""
+    for candidate in "$runtime"/xauth_* "$runtime"/.mutter-Xwaylandauth.*; do
+        [ -r "$candidate" ] && [ -s "$candidate" ] || continue
+        if [ -z "$newest" ] || [ "$candidate" -nt "$newest" ]; then
+            newest="$candidate"
+        fi
+    done
+    if [ -n "$newest" ]; then
+        printf '%s\n' "$newest"
+        return 0
+    fi
+    if [ -r "${HOME:-}/.Xauthority" ] && [ -s "${HOME:-}/.Xauthority" ]; then
+        printf '%s\n' "$HOME/.Xauthority"
+        return 0
+    fi
+    return 1
+}
+
+if [ -n "${DISPLAY:-}" ] && [ -z "${XAUTHORITY:-}" ]; then
+    found_xauth="$(find_xauthority || true)"
+    if [ -z "$found_xauth" ] && [ -z "${NIRI_SOCKET:-}" ] && [ -S "/tmp/.X11-unix/X0" ]; then
+        sleep 0.2
+        found_xauth="$(find_xauthority || true)"
+    fi
+    if [ -n "$found_xauth" ]; then
+        XAUTHORITY="$found_xauth"
+        export XAUTHORITY
+    fi
+fi
+
 # El compositor no siempre exporta su entorno al gestor de sesión: niri, por
 # ejemplo, sólo lo deja en la sesión del terminal. Sin XDG_SESSION_TYPE las
 # apps que lanza el menú heredan un entorno sin sesión y Electron cae a la
