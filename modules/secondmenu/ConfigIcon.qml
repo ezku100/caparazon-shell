@@ -170,6 +170,17 @@ Canvas {
                 const h = bars[i];
                 ctx.fillRect(x, 15.4 - h, 1.9, h);
             }
+        } else if (root.kind === "segments") {
+            // Segmentos: columnas de bloques sólidos, Núcleo troceado.
+            const cols = [2, 3, 2];
+            for (let c = 0; c < 3; ++c) {
+                const x = 3.2 + c * 4.5;
+                for (let s = 0; s < 3; ++s) {
+                    if (s >= cols[c])
+                        continue;
+                    ctx.fillRect(x, 15.4 - s * 4.2 - 2.8, 2.6, 2.4);
+                }
+            }
         } else if (root.kind === "swell") {
             // Oleaje: silueta de ola rellena.
             ctx.beginPath();

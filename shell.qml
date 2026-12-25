@@ -50,7 +50,30 @@ ShellRoot {
             enabled: musicSettingsStore.desktopVisualizer
             visualizerStyle: musicSettingsStore.desktopVisualizerStyle
             visualizerPosition: musicSettingsStore.desktopVisualizerPosition
-            visualizerSize: musicSettingsStore.desktopVisualizerSize
+            visualizerHeight: musicSettingsStore.desktopVisualizerHeight
+            barsCount: musicSettingsStore.desktopVisualizerBarsCount
+            solidCount: musicSettingsStore.desktopVisualizerSolidCount
+            ledCount: musicSettingsStore.desktopVisualizerLedCount
+            segmentsCount: musicSettingsStore.desktopVisualizerSegmentsCount
+            barsThickness: musicSettingsStore.desktopVisualizerBarsThickness
+            barsRounding: musicSettingsStore.desktopVisualizerBarsRounding
+            barsOpacity: musicSettingsStore.desktopVisualizerBarsOpacity
+            wavesThickness: musicSettingsStore.desktopVisualizerWavesThickness
+            wavesOpacity: musicSettingsStore.desktopVisualizerWavesOpacity
+            swellThickness: musicSettingsStore.desktopVisualizerSwellThickness
+            swellOpacity: musicSettingsStore.desktopVisualizerSwellOpacity
+            solidThickness: musicSettingsStore.desktopVisualizerSolidThickness
+            solidRounding: musicSettingsStore.desktopVisualizerSolidRounding
+            solidOpacity: musicSettingsStore.desktopVisualizerSolidOpacity
+            segmentsThickness: musicSettingsStore.desktopVisualizerSegmentsThickness
+            segmentsRounding: musicSettingsStore.desktopVisualizerSegmentsRounding
+            segmentsOpacity: musicSettingsStore.desktopVisualizerSegmentsOpacity
+            ledThickness: musicSettingsStore.desktopVisualizerLedThickness
+            ledRounding: musicSettingsStore.desktopVisualizerLedRounding
+            ledOpacity: musicSettingsStore.desktopVisualizerLedOpacity
+            auroraOpacity: musicSettingsStore.desktopVisualizerAuroraOpacity
+            embersOpacity: musicSettingsStore.desktopVisualizerEmbersOpacity
+            sparklesOpacity: musicSettingsStore.desktopVisualizerSparklesOpacity
         }
     }
 

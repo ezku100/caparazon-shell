@@ -273,6 +273,7 @@ PanelWindow {
         sourceComponent: Component {
             MareaVisualizer {
                 anchors.fill: parent
+                effect: ShellLayout.mareaEffect
             }
         }
     }

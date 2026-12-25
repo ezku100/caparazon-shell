@@ -183,22 +183,29 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "property real mareaGlowWidth: 4" in spectrum
     assert "property real mareaGlowOpacity: 0.12" in spectrum
     assert "id: mareaShape" in spectrum
-    assert spectrum.count("preferredRendererType: Shape.CurveRenderer") == 1
+    assert "property string mareaEffect: \"ola\"" in spectrum
+    assert "property string effect: \"ola\"" in visualizer
+    assert "property color mareaTertiaryColor: Theme.m3Tertiary" in spectrum
+    assert "mareaTertiaryColor: Theme.m3Tertiary" in visualizer
+    assert "mareaEffect: root.effect" in visualizer
+    assert "# tres Shapes de Marea (degradado, relleno plano, borde)" not in spectrum
+    assert spectrum.count("preferredRendererType: Shape.CurveRenderer") == 9
     # El relleno es un LinearGradient vertical: fondo del estilo hasta la
     # mitad de la barra y después hacia el color de énfasis.
     assert "fillGradient: LinearGradient" in spectrum
     assert "GradientStop { position: 0; color: root.mareaColor }" in spectrum
     assert "(Theme.barHeight * 0.5) / root.height" in spectrum
+    assert 'root.mareaEffect === "bajamar"' in spectrum
+    assert "Math.min(1, Theme.barHeight / root.height)" in spectrum
     assert "color: root.mareaEdgeColor" in spectrum
     assert 'strokeColor: "transparent"' in spectrum
     assert "mareaEdgeEndColor" not in spectrum
     assert "mareaEdgeEndColor" not in visualizer
 
-    # Una sola ShapePath sólo con el relleno; sin trazo ni brillo. Partir
-    # el trazo en tramos dejaba juntas visibles al moverse; el trazo plano
-    # dejaba píxeles blancos por antialiasing.
+    # Efectos base "ola", "bajamar" y "pulso": relleno con degradado
+    # vertical sin trazo; partir el trazo en tramos dejaba juntas visibles.
     marea_block = spectrum[spectrum.index("id: mareaShape"):]
-    marea_block = marea_block[:marea_block.index("// ── Modo onda")]
+    marea_block = marea_block[:marea_block.index("id: mareaBicolorShape")]
     assert marea_block.count("ShapePath {") == 1
     assert marea_block.count("PathPolyline") == 1
     assert "strokeColor: root.mareaEdgeColor" not in marea_block
@@ -206,25 +213,124 @@ def test_the_marea_visualizer_is_a_top_anchored_filled_wave() -> None:
     assert "capStyle" not in marea_block
     assert "joinStyle" not in marea_block
     assert "mareaGlowOpacity" not in marea_block
+    for key in ('"ola"', '"bajamar"', '"pulso"'):
+        assert f'root.mareaEffect === {key}' in marea_block
+
+    # "Marea bicolor": fondo del estilo y degradado primario -> terciario.
+    assert "id: mareaBicolorShape" in spectrum
+    bicolor_block = spectrum[spectrum.index("id: mareaBicolorShape"):]
+    bicolor_block = bicolor_block[:bicolor_block.index("id: mareaPulseHaloShape")]
+    assert 'visible: root.mareaStyle && root.mareaEffect === "bicolor"' in bicolor_block
+    assert "color: root.mareaEdgeColor" in bicolor_block
+    assert "color: root.mareaTertiaryColor" in bicolor_block
+    assert "path: root.mareaFillPath" in bicolor_block
+
+    # "Pulso de golpe": halo y cresta que crecen con mareaBeat.
+    assert "property real mareaBeat: 0" in spectrum
+    assert "const bassRise = bassTarget - root.mareaBass;" in spectrum
+    assert "if (bassTarget > 0.42 && bassRise > 0.08 && root.mareaBeat < 0.35)" in spectrum
+    assert "root.mareaBeat = 1;" in spectrum
+    assert "root.mareaBeat = Math.max(0, root.mareaBeat - dt * 2.8);" in spectrum
+    assert "const beatAmp = root.mareaEffect === \"pulso\"" in spectrum
+    assert "? 1 + 0.28 * root.mareaBeat : 1;" in spectrum
+    assert "* (0.42 + 0.58 * root.mareaPulse) * beatAmp;" in spectrum
+    assert "id: mareaPulseHaloShape" in spectrum
+    assert "id: mareaPulseEdgeShape" in spectrum
+    pulse_halo = spectrum[spectrum.index("id: mareaPulseHaloShape"):]
+    pulse_halo = pulse_halo[:pulse_halo.index("id: mareaPulseEdgeShape")]
+    assert 'visible: root.mareaStyle && root.mareaEffect === "pulso"' in pulse_halo
+    assert "opacity: 0.16 + 0.60 * root.mareaBeat" in pulse_halo
+    assert "strokeWidth: root.mareaGlowWidth + 5 * root.mareaBeat" in pulse_halo
+    pulse_edge = spectrum[spectrum.index("id: mareaPulseEdgeShape"):]
+    pulse_edge = pulse_edge[:pulse_edge.index("id: mareaSolidShape")]
+    assert "strokeWidth: root.mareaEdgeWidth + 1.8 * root.mareaBeat" in pulse_edge
+    assert "path: root.mareaStrokePath" in pulse_edge
+
+    # "Orilla" y "Orilla con halo": relleno plano sin degradado, trazo de
+    # énfasis y halo suave opcional.
+    assert "id: mareaSolidShape" in spectrum
+    assert "id: mareaHaloShape" in spectrum
+    assert "id: mareaEdgeShape" in spectrum
+    solid_block = spectrum[spectrum.index("id: mareaSolidShape"):]
+    solid_block = solid_block[:solid_block.index("id: mareaHaloShape")]
+    assert "fillColor: root.mareaColor" in solid_block
+    assert "fillGradient" not in solid_block
+    assert "path: root.mareaFillPath" in solid_block
+    assert 'root.mareaEffect === "orilla"' in solid_block
+    assert 'root.mareaEffect === "halo"' in solid_block
+    halo_block = spectrum[spectrum.index("id: mareaHaloShape"):]
+    halo_block = halo_block[:halo_block.index("id: mareaEdgeShape")]
+    assert 'visible: root.mareaStyle && root.mareaEffect === "halo"' in halo_block
+    assert "Math.min(0.55, root.mareaGlowOpacity * 2.5)" in halo_block
+    assert "strokeWidth: root.mareaGlowWidth * 2" in halo_block
+    edge_block = spectrum[spectrum.index("id: mareaEdgeShape"):]
+    edge_block = edge_block[:edge_block.index("Rectangle {")]
+    assert "strokeColor: root.mareaEdgeColor" in edge_block
+    assert "strokeWidth: root.mareaEdgeWidth" in edge_block
+    assert "path: root.mareaStrokePath" in edge_block
+    assert 'root.mareaEffect === "orilla"' in edge_block
+    assert 'root.mareaEffect === "halo"' in edge_block
+
+    # "Rompeolas": barra recta sólida de fondo del estilo y Oleaje en el
+    # espacio restante, con degradado horizontal primario -> terciario.
+    assert "id: mareaStraightBar" in spectrum
+    assert "id: mareaStraightBarEdge" in spectrum
+    assert "id: mareaStraightBarShadow" in spectrum
+    assert "id: mareaDiqueWaveShape" in spectrum
+    assert "id: mareaDiqueEdgeShape" in spectrum
+    bar_block = spectrum[spectrum.index("id: mareaStraightBar"):]
+    bar_block = bar_block[:bar_block.index("id: mareaShape")]
+    assert 'visible: root.mareaStyle && root.mareaEffect === "rompeolas"' in bar_block
+    assert "color: root.mareaColor" in bar_block
+    assert "Math.round(root.mareaMinHeight)" in bar_block
+    # Un filo tenue y una sombra corta separan la barra recta del Oleaje.
+    assert "y: Math.max(0, mareaStraightBar.height - 1)" in bar_block
+    assert "height: 1" in bar_block
+    assert "0.38)" in bar_block
+    assert "y: mareaStraightBar.height" in bar_block
+    assert "Math.min(6, root.height - mareaStraightBar.height)" in bar_block
+    assert "Gradient {" in bar_block
+    assert "Qt.rgba(0, 0, 0, 0.24)" in bar_block
+    assert "Qt.rgba(0, 0, 0, 0)" in bar_block
+    assert "readonly property list<point> mareaDiqueFillPath" in spectrum
+    assert "path.push(Qt.point(-4, barH));" in spectrum
+    assert "Math.max(barH, Math.min(h, curve[i].y))" in spectrum
+    dique_block = spectrum[spectrum.index("id: mareaDiqueWaveShape"):]
+    dique_block = dique_block[:dique_block.index("id: mareaDiqueEdgeShape")]
+    assert "x1: 0; y1: 0" in dique_block
+    assert "x2: root.width; y2: 0" in dique_block
+    assert "color: root.mareaEdgeColor" in dique_block
+    assert "color: root.mareaTertiaryColor" in dique_block
+    assert "path: root.mareaDiqueFillPath" in dique_block
+    dique_edge = spectrum[spectrum.index("id: mareaDiqueEdgeShape"):]
+    dique_edge = dique_edge[:dique_edge.index("// ── Modo onda")]
+    assert 'visible: root.mareaStyle && root.mareaEffect === "rompeolas"' in dique_edge
+    assert "Qt.lighter(root.mareaEdgeColor, 1.30)" in dique_edge
+    assert "path: root.mareaStrokePath" in dique_edge
+
     for chunked in ("mareaChunks", "mareaSegment", "mareaEdgeMix", "mareaBand"):
         assert chunked not in spectrum
     assert "readonly property var mareaPoints" in spectrum
     assert "readonly property list<point> mareaStrokePath" in spectrum
 
-    # 64 puntos de control con cuatro frecuencias para que no se repita y
-    # se vean más ondas. La curva se suaviza con Catmull-Rom (3 tramos por
-    # segmento) para que no se vean esquinas de polilínea; la x se redondea
-    # a píxel entero y la y queda fraccionaria para que la ola se mueva
-    # fluida a 30 fps.
+    # Muestreo denso proporcional al ancho (un punto cada ~4 px) con cuatro
+    # frecuencias para que no se repita y se vean más ondas. Antes 64 puntos
+    # dejaban apenas 3 muestras por ciclo de la frecuencia más alta y el
+    # borde salía facetado; la x queda fraccionaria para que el trazo no
+    # baile entre píxeles enteros.
     assert "function mareaControlPoints()" in spectrum
-    assert "for (let i = 0; i < 64; ++i)" in spectrum
+    assert "Math.max(192, Math.min(640, Math.round(w / 4)))" in spectrum
+    assert "for (let i = 0; i < count; ++i)" in spectrum
+    assert "const t = i / (count - 1);" in spectrum
+    assert "x: -4 + (w + 8) * t," in spectrum
     assert "Math.PI * 4 * t + phase" in spectrum
     assert "Math.PI * 7 * t - phase * 1.31 + 0.9" in spectrum
     assert "Math.PI * 13 * t + phase * 0.73 + 1.7" in spectrum
     assert "Math.PI * 19 * t - phase * 1.9 + 3.4" in spectrum
-    assert "Math.round(-4 + (w + 8) * t)" in spectrum
-    assert "function mareaCurve(pts)" in spectrum
-    assert "const steps = 3;" in spectrum
+    assert "Math.round(-4 + (w + 8) * t)" not in spectrum
+    assert "function mareaCurve(pts)" not in spectrum
+    assert "const steps = 3;" not in spectrum
+    assert "readonly property var mareaPoints: root.mareaControlPoints()" in spectrum
     assert "path.push(Qt.point(-4, -1));" in spectrum
 
     # El relleno se traslapa a los lados y unos píxeles por debajo de la
@@ -267,3 +373,58 @@ def test_the_shared_sampler_restarts_if_it_dies_with_clients() -> None:
     assert "onExited:" in feed
     assert "if (root.clients > 0 && !rearmTimer.running)" in feed
     assert "rearmTimer.restart();" in feed
+
+
+
+def test_marea_mode_has_a_persistent_visual_effect_selector() -> None:
+    layout = contents(LAYOUT)
+    adapter = layout.split("JsonAdapter {", 1)[1]
+    bar = contents(BAR)
+    panel = contents(REPOSITORY_ROOT / "modules" / "secondmenu" / "DesignPanel.qml")
+
+    # El efecto se elige entre los siete nombres temáticos y se guarda en
+    # display.json junto al resto del Modo Marea. Las claves viejas
+    # actual/bajo/borde se migran al leerlas.
+    assert layout.count('property string mareaEffect: "ola"') == 2
+    assert 'property string mareaEffect: "ola"' in adapter
+    assert "function validMareaEffect(value)" in layout
+    assert 'value === "ola" || value === "bajamar"' in layout
+    assert '|| value === "orilla" || value === "bicolor"' in layout
+    assert '|| value === "pulso" || value === "halo"' in layout
+    assert '|| value === "rompeolas"' in layout
+    assert "function canonicalMareaEffect(value)" in layout
+    assert "if (value === \"bajo\")" in layout
+    assert 'return "bajamar";' in layout
+    assert "if (value === \"borde\")" in layout
+    assert 'return "orilla";' in layout
+    assert "function setMareaEffect(value)" in layout
+    assert "onMareaEffectChanged: if (!root.syncing) root.save()" in layout
+    assert '\\"mareaEffect\\":\\"' in layout
+    assert 'root.mareaEffect = root.canonicalMareaEffect(adapter.mareaEffect)' in layout
+
+    # El selector vive en Diseño, junto al visualizador de fondo, y el
+    # visualizador de Modo Marea recibe el efecto elegido. Con siete
+    # opciones usa el desplegable compacto que abre hacia arriba.
+    for key in ('key: "ola"', 'key: "bajamar"', 'key: "orilla"',
+                'key: "halo"', 'key: "bicolor"', 'key: "pulso"',
+                'key: "rompeolas"'):
+        assert key in panel
+    for label in ('label: "Ola"', 'label: "Bajamar"', 'label: "Cresta"',
+                  'label: "Cresta con halo"', 'label: "Marea bicolor"',
+                  'label: "Pulso de golpe"', 'label: "Rompeolas"'):
+        assert label in panel
+    for old in ("Actual", "Degradado bajo", 'label: "Borde"',
+                'label: "Orilla"', 'label: "Orilla con halo"'):
+        assert old not in panel
+    assert 'text: "Efecto Marea"' in panel
+    selector = panel[panel.index('text: "Efecto Marea"'):]
+    selector = selector[:selector.index('// Columna derecha')]
+    assert "DropdownChoice {" in selector
+    assert "compact: true" in selector
+    assert "opensUpward: true" in selector
+    assert "visibleRows: root.mareaEffectRows.length" in selector
+    assert "options: root.mareaEffectRows" in selector
+    assert "value: ShellLayout.mareaEffect" in selector
+    assert "ShellLayout.setMareaEffect(key)" in selector
+    assert "SegmentedChoice {" not in selector
+    assert "effect: ShellLayout.mareaEffect" in bar

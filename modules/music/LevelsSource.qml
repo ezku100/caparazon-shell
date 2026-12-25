@@ -9,7 +9,8 @@ import "SpectrumMath.js" as SpectrumMath
 
   Lee waves.json (lo publica spectrumfeed.py a ~30 fps), suaviza los
   valores con SpectrumMath y los expone en `levels`. Los visualizadores
-  ambientales (Oleaje, LED, Aurora, Brasas y Destellos) la instancian para no duplicar
+  ambientales (Oleaje, Segmentos, LED, Aurora, Brasas y Destellos) la
+  instancian para no duplicar
   el FileView ni el ciclo de vida del sampler. El cliente pide el sampler
   al singleton SpectrumFeed al activarse y lo suelta al desactivarse.
 */

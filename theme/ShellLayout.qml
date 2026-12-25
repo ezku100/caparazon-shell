@@ -34,6 +34,14 @@ Item {
     // desactivarlo; todo se persiste en display.json para que sobreviva a
     // un reinicio de la shell.
     property bool mareaActive: false
+    // Efecto visual de la ola de Modo Marea, con nombres del estilo del
+    // resto de visualizadores: "ola" (degradado vertical de siempre),
+    // "bajamar" (mismo degradado arrancando más abajo), "orilla" (relleno
+    // plano con borde de énfasis), "halo" (orilla con halo suave),
+    // "bicolor" (degradado de acento primario a terciario), "pulso"
+    // (orilla que late con los golpes) y "rompeolas" (barra recta sólida
+    // con Oleaje en el espacio restante).
+    property string mareaEffect: "ola"
     property string savedBarPosition: "top"
     property string savedDockPosition: "bottom"
     property real savedBarWidth: 0.88
@@ -72,6 +80,33 @@ Item {
     function validEdge(value) {
         return value === "top" || value === "bottom"
             || value === "left" || value === "right";
+    }
+
+    function validMareaEffect(value) {
+        return value === "ola" || value === "bajamar"
+            || value === "orilla" || value === "bicolor"
+            || value === "pulso" || value === "halo"
+            || value === "rompeolas";
+    }
+
+    // display.json antiguo guardaba "actual"/"bajo"/"borde": se traducen a
+    // los nombres nuevos sin perder la elección del usuario.
+    function canonicalMareaEffect(value) {
+        if (root.validMareaEffect(value))
+            return value;
+        if (value === "bajo")
+            return "bajamar";
+        if (value === "borde")
+            return "orilla";
+        return "ola";
+    }
+
+    function setMareaEffect(value) {
+        if (!root.validMareaEffect(value))
+            return;
+        if (root.mareaEffect === value)
+            return;
+        root.mareaEffect = value;
     }
 
     function setMareaActive(value) {
@@ -243,6 +278,7 @@ Item {
     onDockPositionChanged: if (!root.syncing) root.save()
     onBarWidthChanged: if (!root.syncing) root.save()
     onMareaActiveChanged: if (!root.syncing) root.save()
+    onMareaEffectChanged: if (!root.syncing) root.save()
 
     function save() {
         if (!root.loaded)
@@ -260,6 +296,7 @@ Item {
                 + ",\"barAnchored\":" + (root.barAnchored ? "true" : "false")
                 + ",\"barWidth\":" + root.barWidth
                 + ",\"mareaActive\":" + (root.mareaActive ? "true" : "false")
+                + ",\"mareaEffect\":\"" + root.mareaEffect + "\""
                 + ",\"savedBarPosition\":\"" + root.savedBarPosition + "\""
                 + ",\"savedDockPosition\":\"" + root.savedDockPosition + "\""
                 + ",\"savedBarWidth\":" + root.savedBarWidth + "}",
@@ -295,6 +332,7 @@ Item {
                 + "\"dockPrimary\":true,\"dockSecondary\":true,"
                 + "\"barPosition\":\"top\",\"dockPosition\":\"bottom\","
                 + "\"barWidth\":0.88,\"mareaActive\":false,"
+                + "\"mareaEffect\":\"ola\","
                 + "\"savedBarPosition\":\"top\",\"savedDockPosition\":\"bottom\","
                 + "\"savedBarWidth\":0.88}' > \"$2\"",
             "bash",
@@ -327,6 +365,7 @@ Item {
             property bool barAnchored: true
             property real barWidth: 0.88
             property bool mareaActive: false
+            property string mareaEffect: "ola"
             property string savedBarPosition: "top"
             property string savedDockPosition: "bottom"
             property real savedBarWidth: 0.88
@@ -363,6 +402,7 @@ Item {
                 ? adapter.savedDockPosition : root.dockPosition;
             root.mareaActive = adapter.mareaActive === true;
             root.pendingMareaActive = root.mareaActive;
+            root.mareaEffect = root.canonicalMareaEffect(adapter.mareaEffect);
             root.syncing = false;
             root.loaded = true;
         }

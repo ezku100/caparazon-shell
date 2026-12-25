@@ -16,8 +16,9 @@ import "SpectrumMath.js" as SpectrumMath
   del borde elegido y se dibujan a todo lo largo mientras hay sonido; en
   pausa o silencio no se muestran. La forma, el grosor y el lado se eligen
   en Diseño del menú secundario y se apaga desde el mismo selector. Estilos: "bars" (escamas),
-  "waves" (mareas), "swell" (oleaje), "solid" (núcleo), "led" (LED),
-  "aurora" (aurora), "embers" (brasas) y "sparkles" (destellos).
+  "waves" (mareas), "swell" (oleaje), "solid" (núcleo), "segments"
+  (segmentos), "led" (LED), "aurora" (aurora), "embers" (brasas) y
+  "sparkles" (destellos).
 */
 PanelWindow {
     id: root
@@ -27,14 +28,54 @@ PanelWindow {
     screen: modelData
     // El Variants de shell.qml sólo lo crea mientras está activado.
     property bool enabled: false
-    // "bars", "waves", "swell", "solid", "led", "aurora",
+    // "bars", "waves", "swell", "solid", "segments", "led", "aurora",
     // "embers" o "sparkles".
     property string visualizerStyle: "bars"
     // "bottom" (abajo, como siempre), "top" (arriba, espejado), "left" o
     // "right" (a los lados, girado 90°).
     property string visualizerPosition: "bottom"
-    // "small" (15 %), "medium" (20 %) o "large" (25 %, el tamaño clásico).
-    property string visualizerSize: "medium"
+    // Altura de la franja como fracción del alto de pantalla (5 %..40 %),
+    // elegida con el deslizador Altura de Diseño > Ajustes.
+    property real visualizerHeight: 0.20
+    // Cantidad de barras/columnas de los estilos de barras.
+    property int barsCount: 96
+    property int solidCount: 128
+    property int ledCount: 56
+    property int segmentsCount: 64
+
+    // Apariencia por estilo (0..1), elegida en Diseño > Ajustes.
+    property real barsThickness: 0.78
+    property real barsRounding: 0.28
+    property real barsOpacity: 0.58
+    property real wavesThickness: 0.90
+    property real wavesOpacity: 0.86
+    property real swellThickness: 0.72
+    property real swellOpacity: 1.0
+    property real solidThickness: 0.70
+    property real solidRounding: 1.0
+    property real solidOpacity: 1.0
+    property real segmentsThickness: 0.70
+    property real segmentsRounding: 1.0
+    property real segmentsOpacity: 1.0
+    property real ledThickness: 0.72
+    property real ledRounding: 0.0
+    property real ledOpacity: 1.0
+    property real auroraOpacity: 1.0
+    property real embersOpacity: 1.0
+    property real sparklesOpacity: 1.0
+
+    // Transparencia del estilo activo.
+    readonly property real styleOpacity:
+        root.visualizerStyle === "bars" ? root.barsOpacity
+        : root.visualizerStyle === "waves" ? root.wavesOpacity
+        : root.visualizerStyle === "swell" ? root.swellOpacity
+        : root.visualizerStyle === "solid" ? root.solidOpacity
+        : root.visualizerStyle === "segments" ? root.segmentsOpacity
+        : root.visualizerStyle === "led" ? root.ledOpacity
+        : root.visualizerStyle === "aurora" ? root.auroraOpacity
+        : root.visualizerStyle === "embers" ? root.embersOpacity
+        : root.visualizerStyle === "sparkles" ? root.sparklesOpacity
+        : 1.0
     // Los tres estilos clásicos los pinta Spectrum; los demás, su propio
     // componente. Spectrum se oculta en esos casos.
     readonly property bool spectrumStyle:
@@ -43,11 +84,9 @@ PanelWindow {
     readonly property bool vertical:
         root.visualizerPosition === "left" || root.visualizerPosition === "right"
     // Grosor de la franja, como fracción del alto de pantalla.
-    readonly property real sizeFraction:
-        root.visualizerSize === "small" ? 0.15
-        : root.visualizerSize === "large" ? 0.25
-        : 0.20
-    readonly property int thickness: Math.max(80,
+    readonly property real sizeFraction: Math.max(0.05,
+        Math.min(0.40, root.visualizerHeight))
+    readonly property int thickness: Math.max(48,
         Math.round((root.screen ? root.screen.height : 1080) * root.sizeFraction))
 
     readonly property list<MprisPlayer> players: Mpris.players
@@ -151,17 +190,28 @@ PanelWindow {
             // el modo compacto; las translúcidas se interpolan para llenar
             // pantallas anchas sin bloques enormes.
             barCount: root.visualizerStyle === "solid"
-                ? SpectrumMath.SOURCE_BARS
+                ? root.solidCount
                 : SpectrumMath.BARS
             detailBars: root.visualizerStyle === "solid"
                 ? 0
-                : Math.max(32, Math.min(128,
-                    Math.round(root.width / 18)))
+                : root.visualizerStyle === "bars"
+                    ? root.barsCount
+                    : Math.max(32, Math.min(128,
+                        Math.round(root.width / 18)))
+            // Deja aire arriba para que los picos no se corten contra el
+            // borde de la franja.
+            barHeightRatio: 0.90
             barInset: 0
             barSpacing: 4
             barRadius: 2
-            opacity: root.visualizerStyle === "waves" ? 0.86
-                : root.visualizerStyle === "solid" ? 1.0 : 0.58
+            barWidthRatio: root.visualizerStyle === "bars"
+                ? root.barsThickness : 0
+            barRounding: root.visualizerStyle === "bars"
+                ? root.barsRounding : -1
+            solidWidthRatio: root.solidThickness
+            solidRounding: root.solidRounding
+            waveAmplitude: Math.min(0.90, root.wavesThickness)
+            opacity: root.styleOpacity
         }
 
         // ── Estilos ambientales ─────────────────────────────────────
@@ -172,6 +222,19 @@ PanelWindow {
             visible: root.visualizerStyle === "swell"
             active: root.enabled && root.visualizerStyle === "swell"
             playing: root.playing
+            thickness: root.swellThickness
+            opacity: root.swellOpacity
+        }
+
+        SegmentsVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "segments"
+            active: root.enabled && root.visualizerStyle === "segments"
+            playing: root.playing
+            thickness: root.segmentsThickness
+            rounding: root.segmentsRounding
+            columns: root.segmentsCount
+            opacity: root.segmentsOpacity
         }
 
         LedVisualizer {
@@ -179,6 +242,10 @@ PanelWindow {
             visible: root.visualizerStyle === "led"
             active: root.enabled && root.visualizerStyle === "led"
             playing: root.playing
+            thickness: root.ledThickness
+            rounding: root.ledRounding
+            columns: root.ledCount
+            opacity: root.ledOpacity
         }
 
         SparklesVisualizer {
@@ -186,6 +253,7 @@ PanelWindow {
             visible: root.visualizerStyle === "sparkles"
             active: root.enabled && root.visualizerStyle === "sparkles"
             playing: root.playing
+            opacity: root.sparklesOpacity
         }
 
         AuroraVisualizer {
@@ -193,6 +261,7 @@ PanelWindow {
             visible: root.visualizerStyle === "aurora"
             active: root.enabled && root.visualizerStyle === "aurora"
             playing: root.playing
+            opacity: root.auroraOpacity
         }
 
         EmbersVisualizer {
@@ -200,6 +269,7 @@ PanelWindow {
             visible: root.visualizerStyle === "embers"
             active: root.enabled && root.visualizerStyle === "embers"
             playing: root.playing
+            opacity: root.embersOpacity
         }
         }
         }
