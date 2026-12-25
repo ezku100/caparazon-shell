@@ -265,8 +265,11 @@ PanelWindow {
 
     readonly property bool dockPinned: pinsAdapter.dockPinned === true
 
-    // Con un menú abierto el dock no se esconde, aunque el ratón salga de él.
-    readonly property bool menuOpen: appMenu.opened || dock.trayMenuState > 0 || secondMenuState.opened
+    // Con un menú abierto o un icono en arrastre el dock no se esconde.
+    property int dragSourceIndex: -1
+    property int dragTargetIndex: -1
+    readonly property bool draggingPinned: dock.dragSourceIndex >= 0
+    readonly property bool menuOpen: appMenu.opened || dock.draggingPinned || dock.trayMenuState > 0 || secondMenuState.opened
 
     // En columna la tarjeta del reproductor se estira al pasar el puntero y
     // vuelve a su sitio al salir: el despliegue va dentro del cristal, así que
@@ -379,6 +382,8 @@ PanelWindow {
 
         onPinRequested: dock.pinApp(appMenu.app)
         onUnpinRequested: dock.unpinApp(appMenu.app)
+        onMovePrevRequested: dock.movePinnedBy(appMenu.app, -1)
+        onMoveNextRequested: dock.movePinnedBy(appMenu.app, 1)
         onNewWindowRequested: dock.launch(appMenu.app, true)
     }
 
@@ -622,12 +627,33 @@ PanelWindow {
                         instanceCount: dock.countFor(modelData)
                         focused: dock.isFocused(modelData)
                         placement: dock.position
+                        pinnedIndex: modelData.pinned === true ? index : -1
+                        pinnedCount: dock.pinnedApps.length
+                        slotShift: modelData.pinned === true
+                            ? dock.shiftForPinned(index) : 0
                         onActivated: function(newInstance) {
                             appMenu.close();
                             dock.launch(modelData, newInstance);
                         }
                         onMenuRequested: function(anchor) {
                             dock.openAppMenu(modelData, anchor);
+                        }
+                        onDragStarted: {
+                            appMenu.close();
+                            dock.dragSourceIndex = index;
+                            dock.dragTargetIndex = index;
+                        }
+                        onDragMoved: function(targetIndex) {
+                            dock.dragTargetIndex = targetIndex;
+                        }
+                        onDragFinished: function(fromIndex, toIndex) {
+                            dock.dragSourceIndex = -1;
+                            dock.dragTargetIndex = -1;
+                            dock.movePinnedApp(fromIndex, toIndex);
+                        }
+                        onDragCanceled: {
+                            dock.dragSourceIndex = -1;
+                            dock.dragTargetIndex = -1;
                         }
                     }
                 }
@@ -666,12 +692,33 @@ PanelWindow {
                         instanceCount: dock.countFor(modelData)
                         focused: dock.isFocused(modelData)
                         placement: dock.position
+                        pinnedIndex: modelData.pinned === true ? index : -1
+                        pinnedCount: dock.pinnedApps.length
+                        slotShift: modelData.pinned === true
+                            ? dock.shiftForPinned(index) : 0
                         onActivated: function(newInstance) {
                             appMenu.close();
                             dock.launch(modelData, newInstance);
                         }
                         onMenuRequested: function(anchor) {
                             dock.openAppMenu(modelData, anchor);
+                        }
+                        onDragStarted: {
+                            appMenu.close();
+                            dock.dragSourceIndex = index;
+                            dock.dragTargetIndex = index;
+                        }
+                        onDragMoved: function(targetIndex) {
+                            dock.dragTargetIndex = targetIndex;
+                        }
+                        onDragFinished: function(fromIndex, toIndex) {
+                            dock.dragSourceIndex = -1;
+                            dock.dragTargetIndex = -1;
+                            dock.movePinnedApp(fromIndex, toIndex);
+                        }
+                        onDragCanceled: {
+                            dock.dragSourceIndex = -1;
+                            dock.dragTargetIndex = -1;
                         }
                     }
                 }
@@ -873,6 +920,49 @@ PanelWindow {
             savePinned(next);
     }
 
+    function pinnedIndexOf(app) {
+        const id = appId(app);
+        if (!id)
+            return -1;
+        for (let i = 0; i < dock.pinnedApps.length; ++i) {
+            if (matchesApp(dock.pinnedApps[i], id))
+                return i;
+        }
+        return -1;
+    }
+
+    function shiftForPinned(index) {
+        const from = dock.dragSourceIndex;
+        const to = dock.dragTargetIndex;
+        if (from < 0 || to < 0 || index === from)
+            return 0;
+        if (from < to && index > from && index <= to)
+            return -1;
+        if (from > to && index >= to && index < from)
+            return 1;
+        return 0;
+    }
+
+    function movePinnedApp(fromIndex, toIndex) {
+        const total = dock.pinnedApps.length;
+        if (fromIndex < 0 || fromIndex >= total)
+            return;
+        const clamped = Math.max(0, Math.min(total - 1, toIndex));
+        if (fromIndex === clamped)
+            return;
+        const next = dock.pinnedApps.slice();
+        const moved = next.splice(fromIndex, 1)[0];
+        next.splice(clamped, 0, moved);
+        savePinned(next);
+    }
+
+    function movePinnedBy(app, delta) {
+        const idx = pinnedIndexOf(app);
+        if (idx < 0)
+            return;
+        movePinnedApp(idx, idx + delta);
+    }
+
     function openAppMenu(app, anchorItem) {
         if (!app || !anchorItem)
             return;
@@ -888,9 +978,12 @@ PanelWindow {
 
         if (appMenu.opened)
             appMenu.close();
+        const idx = pinnedIndexOf(app);
         appMenu.app = app;
         appMenu.entry = desktopEntry(app);
-        appMenu.pinned = isPinned(app);
+        appMenu.pinned = idx >= 0;
+        appMenu.canMovePrev = idx > 0;
+        appMenu.canMoveNext = idx >= 0 && idx < dock.pinnedApps.length - 1;
         appMenu.anchorItem = anchorItem;
         Qt.callLater(function() { appMenu.open(); });
     }

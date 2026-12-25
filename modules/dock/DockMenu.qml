@@ -18,6 +18,8 @@ PopupWindow {
     // DesktopEntry resuelto por Dock.qml; de aquí salen las DesktopAction.
     property var entry: null
     property bool pinned: false
+    property bool canMovePrev: false
+    property bool canMoveNext: false
     property bool opened: false
     property var menuState: null
     // Borde de la pantalla donde está el dock: "bottom", "top", "left" o
@@ -54,6 +56,21 @@ PopupWindow {
             ? { key: "unpin", text: "Desanclar del dock", icon: "non-starred" }
             : { key: "pin", text: "Anclar al dock", icon: "starred" });
 
+        if (root.pinned && root.canMovePrev) {
+            items.push({
+                key: "move-prev",
+                text: root.side ? "Mover arriba" : "Mover a la izquierda",
+                icon: root.side ? "go-up" : "go-previous"
+            });
+        }
+        if (root.pinned && root.canMoveNext) {
+            items.push({
+                key: "move-next",
+                text: root.side ? "Mover abajo" : "Mover a la derecha",
+                icon: root.side ? "go-down" : "go-next"
+            });
+        }
+
         // Acciones estándar del .desktop: New Window, New Private Window,
         // Open Profile Manager, etc. Se muestran para cualquier app que las
         // declare; no hay casos hardcodeados por aplicación.
@@ -86,6 +103,8 @@ PopupWindow {
 
     signal pinRequested()
     signal unpinRequested()
+    signal movePrevRequested()
+    signal moveNextRequested()
     signal newWindowRequested()
 
     function open() {
@@ -128,6 +147,10 @@ PopupWindow {
             root.pinRequested();
         else if (entry.key === "unpin")
             root.unpinRequested();
+        else if (entry.key === "move-prev")
+            root.movePrevRequested();
+        else if (entry.key === "move-next")
+            root.moveNextRequested();
         else if (entry.key === "new")
             root.newWindowRequested();
         else if (entry.action)
