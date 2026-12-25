@@ -49,6 +49,8 @@ ShellRoot {
         delegate: DesktopVisualizer {
             enabled: musicSettingsStore.desktopVisualizer
             visualizerStyle: musicSettingsStore.desktopVisualizerStyle
+            visualizerPosition: musicSettingsStore.desktopVisualizerPosition
+            visualizerSize: musicSettingsStore.desktopVisualizerSize
         }
     }
 

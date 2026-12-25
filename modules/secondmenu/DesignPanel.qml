@@ -106,13 +106,6 @@ Flickable {
         return "";
     }
 
-    function noteFor(rows, key) {
-        for (let i = 0; i < rows.length; ++i) {
-            if (rows[i].key === key)
-                return rows[i].note;
-        }
-        return "";
-    }
 
     function iconFor(rows, key) {
         for (let i = 0; i < rows.length; ++i) {
@@ -129,6 +122,31 @@ Flickable {
             ? " · todos los monitores"
             : " · sólo el principal")
 
+    readonly property string currentPosition: root.musicSettings
+        ? root.musicSettings.desktopVisualizerPosition
+        : "bottom"
+    readonly property string currentSize: root.musicSettings
+        ? root.musicSettings.desktopVisualizerSize
+        : "medium"
+
+    readonly property string geometrySubtitle:
+        root.labelFor(root.positionRows, root.currentPosition)
+        + " · "
+        + root.labelFor(root.sizeRows, root.currentSize)
+
+    readonly property var positionRows: [
+        { key: "bottom", label: "Abajo" },
+        { key: "top", label: "Arriba" },
+        { key: "left", label: "Izquierda" },
+        { key: "right", label: "Derecha" }
+    ]
+    readonly property var sizeRows: [
+        { key: "small", label: "Pequeño" },
+        { key: "medium", label: "Mediano" },
+        { key: "large", label: "Grande" }
+    ]
+
+
     readonly property string screensSubtitle:
         root.screenCount <= 1
             ? "Un monitor detectado"
@@ -139,22 +157,6 @@ Flickable {
     readonly property bool secondaryActive:
         root.visualizerActive && root.showOnSecondary
 
-    function screensSummary() {
-        const detected = root.screenCount <= 1
-            ? "1 monitor detectado"
-            : root.screenCount + " monitores detectados";
-        if (!root.visualizerActive)
-            return "El visualizador está en silencio. Al encenderlo aparecerá en "
-                + (root.showOnSecondary
-                    ? "todos los monitores"
-                    : "el monitor principal")
-                + " (" + detected + ").";
-        if (!root.showOnSecondary)
-            return "El fondo aparece sólo en el monitor principal ("
-                + detected + ").";
-        return "El fondo aparece en todos los monitores ("
-            + detected + ").";
-    }
 
     readonly property real columnGap: 10
     readonly property real rowGap: 8
@@ -264,142 +266,189 @@ Flickable {
                     }
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    text: root.noteFor(root.desktopVisualizerRows,
-                        root.currentDesktopVisualizerMode)
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
             }
 
-            // Dónde se pinta el visualizador de fondo.
-            ConfigCard {
-                id: screensCard
+            // Columna derecha: pantallas y colocación del visualizador,
+            // como las columnas de tarjetas de Configs.
+            Column {
+                id: rightColumn
 
                 width: root.rightColumnWidth
                 height: root.boardHeight
-                title: "Pantallas"
-                subtitle: root.screensSubtitle
-                iconKind: "monitor"
+                spacing: 10
 
-                SettingSwitch {
-                    Layout.fillWidth: true
-                    compact: true
-                    label: "Monitores secundarios"
-                    note: root.showOnSecondary
-                        ? "También en las demás pantallas."
-                        : "Sólo en el monitor principal."
-                    value: root.showOnSecondary
-                    onToggled: {
-                        if (root.musicSettings)
-                            root.musicSettings.setDesktopVisualizerSecondary(
-                                !root.showOnSecondary);
+                ConfigCard {
+                    id: screensCard
+
+                    width: parent.width
+                    height: Math.max(190, Math.round(root.boardHeight * 0.46))
+                    title: "Pantallas"
+                    subtitle: root.screensSubtitle
+                    iconKind: "monitor"
+
+                    SettingSwitch {
+                        Layout.fillWidth: true
+                        compact: true
+                        label: "Monitores secundarios"
+                        note: root.showOnSecondary
+                            ? "También en las demás pantallas."
+                            : "Sólo en el monitor principal."
+                        value: root.showOnSecondary
+                        onToggled: {
+                            if (root.musicSettings)
+                                root.musicSettings.setDesktopVisualizerSecondary(
+                                    !root.showOnSecondary);
+                        }
                     }
-                }
 
-                // Vista previa de los monitores: el principal siempre que el
-                // visualizador esté encendido y el secundario según el
-                // interruptor.
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 94
-                    radius: 14
-                    color: Theme.chipHover
+                    // Vista previa de los monitores: el principal siempre
+                    // que el visualizador esté encendido y el secundario
+                    // según el interruptor.
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 64
+                        radius: 14
+                        color: Theme.chipHover
 
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 8
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 8
 
-                        Column {
-                            spacing: 5
+                            Column {
+                                spacing: 5
 
-                            Rectangle {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: 82
-                                height: 50
-                                radius: 7
-                                color: root.visualizerActive
-                                    ? Theme.m3Primary
-                                    : Theme.chip
-
-                                Behavior on color {
-                                    ColorAnimation { duration: Theme.durFast }
-                                }
-
-                                ConfigIcon {
-                                    anchors.centerIn: parent
-                                    width: 26
-                                    height: 26
-                                    kind: root.iconFor(
-                                        root.desktopVisualizerRows,
-                                        root.currentDesktopVisualizerMode)
+                                Rectangle {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: 82
+                                    height: 50
+                                    radius: 7
                                     color: root.visualizerActive
-                                        ? Theme.m3OnPrimary
-                                        : Theme.textDim
+                                        ? Theme.m3Primary
+                                        : Theme.chip
+
+                                    Behavior on color {
+                                        ColorAnimation { duration: Theme.durFast }
+                                    }
+
+                                    ConfigIcon {
+                                        anchors.centerIn: parent
+                                        width: 26
+                                        height: 26
+                                        kind: root.iconFor(
+                                            root.desktopVisualizerRows,
+                                            root.currentDesktopVisualizerMode)
+                                        color: root.visualizerActive
+                                            ? Theme.m3OnPrimary
+                                            : Theme.textDim
+                                    }
+                                }
+
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: "Principal"
+                                    color: Theme.textDim
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 9
                                 }
                             }
 
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Principal"
-                                color: Theme.textDim
-                                font.family: Theme.fontUI
-                                font.pixelSize: 9
-                            }
-                        }
+                            Column {
+                                visible: root.screenCount > 1
+                                spacing: 5
 
-                        Column {
-                            visible: root.screenCount > 1
-                            spacing: 5
-
-                            Rectangle {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: 68
-                                height: 42
-                                radius: 6
-                                color: root.secondaryActive
-                                    ? Theme.m3Primary
-                                    : Theme.chip
-
-                                Behavior on color {
-                                    ColorAnimation { duration: Theme.durFast }
-                                }
-
-                                ConfigIcon {
-                                    anchors.centerIn: parent
-                                    width: 24
-                                    height: 24
-                                    kind: root.iconFor(
-                                        root.desktopVisualizerRows,
-                                        root.currentDesktopVisualizerMode)
+                                Rectangle {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: 68
+                                    height: 42
+                                    radius: 6
                                     color: root.secondaryActive
-                                        ? Theme.m3OnPrimary
-                                        : Theme.textDim
-                                }
-                            }
+                                        ? Theme.m3Primary
+                                        : Theme.chip
 
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Secundario"
-                                color: Theme.textDim
-                                font.family: Theme.fontUI
-                                font.pixelSize: 9
+                                    Behavior on color {
+                                        ColorAnimation { duration: Theme.durFast }
+                                    }
+
+                                    ConfigIcon {
+                                        anchors.centerIn: parent
+                                        width: 24
+                                        height: 24
+                                        kind: root.iconFor(
+                                            root.desktopVisualizerRows,
+                                            root.currentDesktopVisualizerMode)
+                                        color: root.secondaryActive
+                                            ? Theme.m3OnPrimary
+                                            : Theme.textDim
+                                    }
+                                }
+
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: "Secundario"
+                                    color: Theme.textDim
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 9
+                                }
                             }
                         }
                     }
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    text: root.screensSummary()
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
+                ConfigCard {
+                    id: geometryCard
+
+                    width: parent.width
+                    height: root.boardHeight - screensCard.height - 10
+                    title: "Posición y tamaño"
+                    subtitle: root.geometrySubtitle
+                    iconKind: "layout"
+
+                    Item { Layout.fillHeight: true }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Posición"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+
+                    SegmentedChoice {
+                        Layout.fillWidth: true
+                        compact: true
+                        height: 28
+                        options: root.positionRows
+                        value: root.currentPosition
+                        onPicked: (key) => {
+                            if (root.musicSettings)
+                                root.musicSettings.setDesktopVisualizerPosition(key);
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Tamaño"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+
+                    SegmentedChoice {
+                        Layout.fillWidth: true
+                        compact: true
+                        height: 28
+                        options: root.sizeRows
+                        value: root.currentSize
+                        onPicked: (key) => {
+                            if (root.musicSettings)
+                                root.musicSettings.setDesktopVisualizerSize(key);
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
                 }
             }
         }

@@ -7,7 +7,8 @@ import QtQuick
 
   El fichero es un JSON mínimo:
   {"compact": true, "visualizer": "vinyl", "desktopVisualizer": false,
-   "desktopVisualizerStyle": "bars", "desktopVisualizerSecondary": true}.
+   "desktopVisualizerStyle": "bars", "desktopVisualizerSecondary": true,
+   "desktopVisualizerPosition": "bottom", "desktopVisualizerSize": "medium"}.
   Vive en la caché de Caparazón y se escribe de forma atómica (a un .tmp y
   renombrando), como el resto de estado del repo.
 */
@@ -36,6 +37,14 @@ Item {
     // apaga, sólo aparece en el monitor principal. Se elige en Diseño.
     property bool desktopVisualizerSecondary: true
 
+    // Dónde se pinta el visualizador de fondo: "bottom" (por defecto),
+    // "top", "left" o "right".
+    property string desktopVisualizerPosition: "bottom"
+
+    // Grosor del visualizador: "small" (15 %), "medium" (20 %) o
+    // "large" (25 %, el tamaño clásico).
+    property string desktopVisualizerSize: "medium"
+
     // Estado para el selector de Configs: "off", "bars", "waves", "solid",
     // "swell", "led", "aurora", "embers" o "sparkles".
     readonly property string desktopVisualizerMode:
@@ -50,6 +59,8 @@ Item {
     onDesktopVisualizerChanged: save()
     onDesktopVisualizerStyleChanged: save()
     onDesktopVisualizerSecondaryChanged: save()
+    onDesktopVisualizerPositionChanged: save()
+    onDesktopVisualizerSizeChanged: save()
 
     // Cambia el modo compacto desde el panel. Si el valor no cambia no hace
     // nada, así la carga inicial no reescribe el fichero.
@@ -87,6 +98,27 @@ Item {
         root.desktopVisualizerSecondary = value;
     }
 
+    // Dónde se pinta el visualizador: "bottom", "top", "left" o "right".
+    function setDesktopVisualizerPosition(value) {
+        if (value !== "bottom" && value !== "top"
+            && value !== "left" && value !== "right")
+            return;
+        if (root.desktopVisualizerPosition === value)
+            return;
+
+        root.desktopVisualizerPosition = value;
+    }
+
+    // Grosor del visualizador: "small", "medium" o "large".
+    function setDesktopVisualizerSize(value) {
+        if (value !== "small" && value !== "medium" && value !== "large")
+            return;
+        if (root.desktopVisualizerSize === value)
+            return;
+
+        root.desktopVisualizerSize = value;
+    }
+
     // Cambia la forma del visualizador de fondo: "bars", "waves",
     // "solid", "swell", "led", "aurora", "embers" o "sparkles".
     function setDesktopVisualizerStyle(value) {
@@ -120,6 +152,8 @@ Item {
         adapter.desktopVisualizer = root.desktopVisualizer;
         adapter.desktopVisualizerStyle = root.desktopVisualizerStyle;
         adapter.desktopVisualizerSecondary = root.desktopVisualizerSecondary;
+        adapter.desktopVisualizerPosition = root.desktopVisualizerPosition;
+        adapter.desktopVisualizerSize = root.desktopVisualizerSize;
         file.writeAdapter();
     }
 
@@ -155,6 +189,8 @@ Item {
             property bool desktopVisualizer: false
             property string desktopVisualizerStyle: "bars"
             property bool desktopVisualizerSecondary: true
+            property string desktopVisualizerPosition: "bottom"
+            property string desktopVisualizerSize: "medium"
         }
     }
 
@@ -184,6 +220,15 @@ Item {
             // el visualizador sale también en los secundarios.
             root.desktopVisualizerSecondary =
                 adapter.desktopVisualizerSecondary !== false;
+            root.desktopVisualizerPosition =
+                adapter.desktopVisualizerPosition === "top" ? "top"
+                : adapter.desktopVisualizerPosition === "left" ? "left"
+                : adapter.desktopVisualizerPosition === "right" ? "right"
+                : "bottom";
+            root.desktopVisualizerSize =
+                adapter.desktopVisualizerSize === "small" ? "small"
+                : adapter.desktopVisualizerSize === "large" ? "large"
+                : "medium";
             root.loaded = true;
         }
     }
