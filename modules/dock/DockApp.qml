@@ -15,14 +15,51 @@ Item {
     // "right". Coloca el punto de app abierta del lado exterior del icono,
     // hacia el filo del cristal.
     property string placement: "bottom"
+    // Reordenamiento de apps ancladas: índice actual, total de ancladas y
+    // desplazamiento temporal mientras se arrastra otro icono.
+    property int pinnedIndex: -1
+    property int pinnedCount: 0
+    property int slotShift: 0
+    property int slotPitch: 50
 
     readonly property bool atTop: placement === "top"
     readonly property bool atLeft: placement === "left"
     readonly property bool atRight: placement === "right"
     readonly property bool side: atLeft || atRight
+    readonly property bool canReorder: root.pinnedIndex >= 0 && root.pinnedCount > 1
+
+    property bool dragging: false
+    property bool wasDragged: false
+    property real dragStartAxis: 0
+    property real dragOffset: 0
 
     signal activated(bool newInstance)
     signal menuRequested(var anchorItem)
+    signal dragStarted()
+    signal dragMoved(int targetIndex)
+    signal dragFinished(int fromIndex, int toIndex)
+    signal dragCanceled()
+
+    z: root.dragging ? 10 : 0
+
+    transform: Translate {
+        x: root.side
+            ? 0
+            : (root.dragging ? root.dragOffset : root.slotShift * root.slotPitch)
+        y: root.side
+            ? (root.dragging ? root.dragOffset : root.slotShift * root.slotPitch)
+            : 0
+
+        Behavior on x {
+            enabled: !root.dragging
+            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        }
+
+        Behavior on y {
+            enabled: !root.dragging
+            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        }
+    }
 
     readonly property bool running: root.instanceCount > 0
     readonly property color iconColor: root.running
@@ -56,7 +93,7 @@ function iconSourceFromCandidates() {
         anchors.centerIn: parent
         implicitSize: 24
         transformOrigin: Item.Center
-        scale: hover.hovered ? 1.07 : 1.0
+        scale: root.dragging ? 1.12 : (hover.hovered ? 1.07 : 1.0)
         transform: Translate {
             y: hover.hovered ? -1 : 0
             Behavior on y {
@@ -194,10 +231,62 @@ function iconSourceFromCandidates() {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+        onPressed: function(mouse) {
+            root.wasDragged = false;
+            if (mouse.button !== Qt.LeftButton || !root.canReorder)
+                return;
+            const pt = root.mapToItem(root.parent, mouse.x, mouse.y);
+            root.dragStartAxis = root.side ? pt.y : pt.x;
+            root.dragOffset = 0;
+        }
+        onPositionChanged: function(mouse) {
+            if (!(mouse.buttons & Qt.LeftButton) || !root.canReorder)
+                return;
+            const pt = root.mapToItem(root.parent, mouse.x, mouse.y);
+            const axis = root.side ? pt.y : pt.x;
+            const delta = axis - root.dragStartAxis;
+            if (!root.dragging && Math.abs(delta) < 8)
+                return;
+            if (!root.dragging) {
+                root.dragging = true;
+                hoverWobble.stop();
+                resetTilt.start();
+                root.dragStarted();
+            }
+            const minOffset = -root.pinnedIndex * root.slotPitch;
+            const maxOffset = (root.pinnedCount - 1 - root.pinnedIndex) * root.slotPitch;
+            root.dragOffset = Math.max(minOffset, Math.min(maxOffset, delta));
+            const target = Math.max(0, Math.min(root.pinnedCount - 1,
+                root.pinnedIndex + Math.round(root.dragOffset / root.slotPitch)));
+            root.dragMoved(target);
+        }
+        onReleased: function(mouse) {
+            if (!root.dragging)
+                return;
+            const target = Math.max(0, Math.min(root.pinnedCount - 1,
+                root.pinnedIndex + Math.round(root.dragOffset / root.slotPitch)));
+            const from = root.pinnedIndex;
+            root.dragging = false;
+            root.wasDragged = true;
+            root.dragOffset = 0;
+            root.dragFinished(from, target);
+        }
+        onCanceled: {
+            if (!root.dragging)
+                return;
+            root.dragging = false;
+            root.wasDragged = false;
+            root.dragOffset = 0;
+            root.dragCanceled();
+        }
         onClicked: function(mouse) {
             if (mouse.button === Qt.RightButton) {
                 root.menuRequested(root);
+                return;
+            }
+            if (root.wasDragged) {
+                root.wasDragged = false;
                 return;
             }
             root.activated(mouse.button === Qt.MiddleButton);
@@ -206,10 +295,10 @@ function iconSourceFromCandidates() {
 
     HoverHandler {
         id: hover
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
         onHoveredChanged: {
-            if (hovered) {
+            if (hovered && !root.dragging) {
                 resetTilt.stop();
                 hoverWobble.restart();
             } else {

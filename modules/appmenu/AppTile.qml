@@ -16,6 +16,7 @@ Item {
     // App oculta visible con Ctrl+H: se dibuja atenuada al final de la
     // cuadrícula, pero sigue siendo interactiva para poder recuperar.
     property bool dimmed: false
+    property bool pinned: false
     opacity: root.dimmed ? 0.45 : 1.0
 
     // El puntero está sobre la tarjeta. El menú lo necesita para mover el
@@ -54,6 +55,8 @@ Item {
     signal activated()
     // Clic derecho sobre la tarjeta: el menú pide el menú flotante de la app.
     signal contextRequested()
+    // Clic en el botón rápido de la esquina: ancla o desancla en el dock.
+    signal pinToggled()
 
     // IconResolver.resolved() ya prueba los candidatos de un nombre (exacto,
     // sin -symbolic, minúsculas, dominios invertidos) y resuelve también rutas
@@ -205,6 +208,50 @@ Item {
                 return;
             }
             root.activated();
+        }
+    }
+
+    // Botón rápido en la esquina superior derecha para añadir o quitar del
+    // dock con un solo clic, sin abrir el menú contextual.
+    Rectangle {
+        id: pinBadge
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 8
+        anchors.rightMargin: 8
+        width: 22
+        height: 22
+        radius: 11
+        color: root.pinned
+            ? Theme.m3Primary
+            : (pinHover.hovered ? Theme.m3Primary : Theme.chip)
+        opacity: (root.hovered || root.active || pinHover.hovered)
+            ? 1.0 : (root.pinned ? 0.65 : 0.0)
+        visible: opacity > 0
+
+        Text {
+            anchors.centerIn: parent
+            text: root.pinned ? "★" : "+"
+            color: (root.pinned || pinHover.hovered)
+                ? Theme.m3OnPrimary : Theme.text
+            font.family: Theme.fontUI
+            font.pixelSize: root.pinned ? 11 : 13
+            font.weight: Font.Bold
+        }
+
+        HoverHandler {
+            id: pinHover
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: function(mouse) {
+                mouse.accepted = true;
+                root.pinToggled();
+            }
         }
     }
 }
