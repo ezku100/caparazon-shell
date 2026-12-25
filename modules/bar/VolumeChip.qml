@@ -132,4 +132,16 @@ HoverChip {
                 Math.max(0, Math.min(1.5, root.audioNode.audio.volume + step));
         }
     }
+
+    HoverHandler {
+        id: volHover
+    }
+
+    IconTooltip {
+        targetItem: root
+        text: (root.microphone ? "Micrófono: " : "Volumen: ")
+            + (root.muted ? "silencio" : Math.round(root.level * 100) + " %")
+        hovered: volHover.hovered
+        placement: ShellLayout.effectiveBarPosition
+    }
 }

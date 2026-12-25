@@ -3,6 +3,7 @@ import Quickshell.Bluetooth
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
+import "../../components"
 import "../../theme"
 import "../icons"
 
@@ -68,5 +69,12 @@ Item {
             if (root.adapter)
                 root.adapter.enabled = !root.adapter.enabled;
         }
+    }
+
+    IconTooltip {
+        targetItem: root
+        text: root.active ? "Bluetooth: activo" : "Bluetooth: apagado"
+        hovered: hover.hovered
+        placement: ShellLayout.effectiveBarPosition
     }
 }

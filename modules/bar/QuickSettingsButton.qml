@@ -54,4 +54,11 @@ HoverChip {
         cursorShape: Qt.PointingHandCursor
         onClicked: root.activated()
     }
+
+    IconTooltip {
+        targetItem: root
+        text: "Ajustes rápidos"
+        hovered: gearHover.hovered
+        placement: ShellLayout.effectiveBarPosition
+    }
 }

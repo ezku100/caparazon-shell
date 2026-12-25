@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import "../../components"
 import "../../theme"
 
 // Botón de aplicaciones de la barra. Quickshell 0.3 no expone atajos
@@ -49,5 +50,12 @@ Item {
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
         onClicked: root.activated()
+    }
+
+    IconTooltip {
+        targetItem: root
+        text: "Aplicaciones"
+        hovered: hover.hovered
+        placement: ShellLayout.effectiveBarPosition
     }
 }
