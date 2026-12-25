@@ -3,8 +3,8 @@
 El visualizador ocupa el cuarto inferior del monitor principal y, si está
 activado, también de los secundarios, en una capa layer-shell por encima del
 wallpaper y por debajo de ventanas, barra y dock. Se elige en la categoría
-Diseño del menú secundario entre quitar, barras, ondas o sólidas, y comparte
-el sampler con los demás espectros de la shell.
+Diseño del menú secundario (quitar, escamas, mareas, núcleo, pulso, LED,
+aurora o brasas), y comparte el sampler con los demás espectros de la shell.
 """
 
 from __future__ import annotations
@@ -172,7 +172,17 @@ def test_the_settings_persist_the_background_visualizer() -> None:
     assert "adapter.desktopVisualizer === true" in settings
     assert 'adapter.desktopVisualizerStyle === "waves"' in settings
     assert 'adapter.desktopVisualizerStyle === "solid"' in settings
+    assert 'adapter.desktopVisualizerStyle === "swell"' in settings
+    assert 'adapter.desktopVisualizerStyle === "led"' in settings
+    assert 'adapter.desktopVisualizerStyle === "aurora"' in settings
+    assert 'adapter.desktopVisualizerStyle === "embers"' in settings
+    assert 'adapter.desktopVisualizerStyle === "sparkles"' in settings
     assert 'value !== "solid"' in settings
+    assert 'value !== "swell"' in settings
+    assert 'value !== "led"' in settings
+    assert 'value !== "aurora"' in settings
+    assert 'value !== "embers"' in settings
+    assert 'value !== "sparkles"' in settings
     assert 'desktopVisualizer\\":false' in settings
     assert "desktopVisualizerSecondary\\\":true" in settings
 
@@ -180,13 +190,20 @@ def test_the_settings_persist_the_background_visualizer() -> None:
 def test_design_category_offers_all_background_visualizer_styles() -> None:
     panel = contents(DESIGN_PANEL)
 
-    for key in ('key: "off"', 'key: "bars"', 'key: "waves"', 'key: "solid"'):
+    for key in ('key: "off"', 'key: "bars"', 'key: "waves"', 'key: "solid"',
+                'key: "swell"', 'key: "led"', 'key: "aurora"', 'key: "embers"',
+                'key: "sparkles"'):
         assert key in panel
     for label in (
         'label: "Silencio"',
         'label: "Escamas"',
         'label: "Mareas"',
         'label: "Núcleo"',
+        'label: "Oleaje"',
+        'label: "LED"',
+        'label: "Aurora"',
+        'label: "Brasas"',
+        'label: "Destellos"',
     ):
         assert label in panel
     assert 'title: "Visualizador de fondo"' in panel

@@ -28,14 +28,16 @@ Item {
     // (principal y secundarios). Se apaga o se enciende desde Configs > Diseño.
     property bool desktopVisualizer: false
 
-    // Forma del visualizador de fondo: "bars", "waves" o "solid".
+    // Forma del visualizador de fondo: "bars", "waves", "solid",
+    // "swell", "led", "aurora", "embers" o "sparkles".
     property string desktopVisualizerStyle: "bars"
 
     // Mostrar el visualizador también en los monitores secundarios; si se
     // apaga, sólo aparece en el monitor principal. Se elige en Diseño.
     property bool desktopVisualizerSecondary: true
 
-    // Estado para el selector de Configs: "off", "bars", "waves" o "solid".
+    // Estado para el selector de Configs: "off", "bars", "waves", "solid",
+    // "swell", "led", "aurora", "embers" o "sparkles".
     readonly property string desktopVisualizerMode:
         root.desktopVisualizer ? root.desktopVisualizerStyle : "off"
 
@@ -85,9 +87,10 @@ Item {
         root.desktopVisualizerSecondary = value;
     }
 
-    // Cambia la forma del visualizador de fondo: "bars", "waves" o "solid".
+    // Cambia la forma del visualizador de fondo: "bars", "waves",
+    // "solid", "swell", "led", "aurora", "embers" o "sparkles".
     function setDesktopVisualizerStyle(value) {
-        if (value !== "bars" && value !== "waves" && value !== "solid")
+        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles")
             return;
         if (root.desktopVisualizerStyle === value)
             return;
@@ -95,13 +98,14 @@ Item {
         root.desktopVisualizerStyle = value;
     }
 
-    // Selector de Configs: "off", "bars", "waves" o "solid".
+    // Selector de Configs: "off", "bars", "waves", "solid", "swell",
+    // "led", "aurora", "embers" o "sparkles".
     function setDesktopVisualizerMode(value) {
         if (value === "off") {
             root.setDesktopVisualizer(false);
             return;
         }
-        if (value !== "bars" && value !== "waves" && value !== "solid")
+        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles")
             return;
         root.desktopVisualizerStyle = value;
         root.setDesktopVisualizer(true);
@@ -170,6 +174,11 @@ Item {
             root.desktopVisualizerStyle =
                 adapter.desktopVisualizerStyle === "waves" ? "waves"
                 : adapter.desktopVisualizerStyle === "solid" ? "solid"
+                : adapter.desktopVisualizerStyle === "swell" ? "swell"
+                : adapter.desktopVisualizerStyle === "led" ? "led"
+                : adapter.desktopVisualizerStyle === "aurora" ? "aurora"
+                : adapter.desktopVisualizerStyle === "embers" ? "embers"
+                : adapter.desktopVisualizerStyle === "sparkles" ? "sparkles"
                 : "bars";
             // Ficheros antiguos sin la clave conservan el valor por defecto:
             // el visualizador sale también en los secundarios.

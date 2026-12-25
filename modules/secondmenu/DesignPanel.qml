@@ -8,9 +8,10 @@ import "../../theme"
 
   Reúne en una categoría propia lo que antes vivía en la tarjeta Música de
   Configs de Caparazón Shell: el visualizador de fondo (silencio, escamas,
-  mareas o núcleo) y el interruptor para limitarlo al monitor principal o
-  mostrarlo también en los monitores secundarios. El visualizador del modo
-  compacto (vinilo o cassette) sigue en Configs de Caparazón Shell.
+  mareas, oleaje, núcleo, LED, aurora, brasas o destellos) y el interruptor para
+  limitarlo al monitor principal o mostrarlo también en los monitores
+  secundarios. El visualizador del modo compacto (vinilo o cassette) sigue
+  en Configs de Caparazón Shell.
 
   La instancia de preferencias vive en shell.qml y se comparte con Música y
   las ventanas de fondo. Sigue el lenguaje del resto de categorías: rail
@@ -60,10 +61,40 @@ Flickable {
             note: "Marea suave que rellena el borde inferior."
         },
         {
+            key: "swell",
+            label: "Oleaje",
+            icon: "swell",
+            note: "Ola opaca con degradado, como la Marea del modo superior."
+        },
+        {
             key: "solid",
             label: "Núcleo",
             icon: "solid",
             note: "Barras redondeadas y opacas, como el modo compacto."
+        },
+        {
+            key: "led",
+            label: "LED",
+            icon: "led",
+            note: "Ecualizador de segmentos retro, como un Hi-Fi de los 80."
+        },
+        {
+            key: "aurora",
+            label: "Aurora",
+            icon: "aurora",
+            note: "Cintas de luz que ondean al ritmo de la música."
+        },
+        {
+            key: "embers",
+            label: "Brasas",
+            icon: "embers",
+            note: "Brasas que ascienden, más densas cuanto más suena."
+        },
+        {
+            key: "sparkles",
+            label: "Destellos",
+            icon: "sparkles",
+            note: "Un campo de estrellas que titila al ritmo."
         }
     ]
 
