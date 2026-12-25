@@ -132,6 +132,24 @@ def test_the_hidden_meters_survive_a_restart() -> None:
     assert "property var hidden: []" in contents
     assert "writeAdapter()" in contents
     assert "metersFile.reload()" in contents
+    # La ruta respeta XDG_CONFIG_HOME a través de ThemeStyle.configDir.
+    assert 'import "../../theme"' in contents
+    assert 'ThemeStyle.configDir + "/meters.json"' in contents
+    assert ".config/caparazon-shell" not in contents
+
+
+def test_the_sampler_is_supervised_with_backoff() -> None:
+    """Si el proceso de muestreo muere se relanza sin bucle descontrolado."""
+    contents = RESOURCE_SERVICE.read_text(encoding="utf-8")
+    sampler = contents[contents.index("id: sampler\n"):]
+
+    assert "id: samplerRestart" in contents
+    assert "property int samplerRetryDelay: 1000" in contents
+    assert "repeat: false" in contents
+    assert "onExited:" in sampler
+    assert "samplerRestart.restart()" in sampler
+    assert "Math.min(root.samplerRetryDelay * 2, 30000)" in sampler
+    assert "sampler.running = true" in contents
 
 
 def test_the_service_reads_the_temperature_from_the_sampler() -> None:

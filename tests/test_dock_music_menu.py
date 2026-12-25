@@ -38,10 +38,12 @@ def test_music_widget_emits_activated_signal() -> None:
 
 
 def test_music_widget_has_click_mouse_area() -> None:
-    """El widget de música usa un MouseArea para detectar el clic en la tarjeta."""
+    """El widget de música usa un MouseArea que distingue clic de gesto táctil."""
     contents_widget = contents(MUSIC_WIDGET)
     assert "MouseArea" in contents_widget
-    assert "onClicked: root.activated()" in contents_widget
+    assert "onClicked: function(mouse)" in contents_widget
+    assert "root.activated();" in contents_widget
+    assert "root.swipeHandled" in contents_widget
 
 
 def test_dock_has_second_menu_state_property() -> None:

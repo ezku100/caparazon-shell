@@ -2,46 +2,45 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
-import sys
+import os
+import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from types import ModuleType
-
-    import pytest
+from tests.support.backend import backend_binary
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-CLI = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-wm.py"
-
-
-def _load_cli() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("caparazon_wm_theme", CLI)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+CLI = backend_binary("caparazon-wm")
 
 
 def _state_file(home: Path) -> Path:
     return home / ".cache" / "accent-theme" / "niri-state.json"
 
 
+def _run_status(env_extra: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    env = os.environ.copy()
+    env.pop("XDG_CACHE_HOME", None)
+    env.update(env_extra)
+    return subprocess.run(
+        [str(CLI), "theme", "status"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+        check=False,
+    )
+
+
 def test_theme_status_reports_a_missing_state(tmp_path: Path) -> None:
-    cli = _load_cli()
+    result = _run_status({"HOME": str(tmp_path)})
 
-    payload = json.loads(cli.theme_status({"HOME": str(tmp_path)}))
-
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
     assert payload["status"] == "missing"
     assert payload["source"] is None
 
 
 def test_theme_status_returns_the_published_state(tmp_path: Path) -> None:
-    cli = _load_cli()
     target = _state_file(tmp_path)
     target.parent.mkdir(parents=True)
     _ = target.write_text(
@@ -58,8 +57,10 @@ def test_theme_status_returns_the_published_state(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    payload = json.loads(cli.theme_status({"HOME": str(tmp_path)}))
+    result = _run_status({"HOME": str(tmp_path)})
 
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
     assert payload["source"] == "waywallen"
     assert payload["wallpaperId"] == "66423"
     assert payload["sourceColor"] == "#ec1413"
@@ -67,44 +68,24 @@ def test_theme_status_returns_the_published_state(tmp_path: Path) -> None:
 
 
 def test_theme_status_respects_xdg_cache_home(tmp_path: Path) -> None:
-    cli = _load_cli()
     target = tmp_path / "cache" / "accent-theme" / "niri-state.json"
     target.parent.mkdir(parents=True)
     _ = target.write_text('{"source": "kde", "status": "ok"}', encoding="utf-8")
 
-    payload = json.loads(
-        cli.theme_status(
-            {"HOME": str(tmp_path / "home"), "XDG_CACHE_HOME": str(tmp_path / "cache")}
-        )
+    result = _run_status(
+        {"HOME": str(tmp_path / "home"), "XDG_CACHE_HOME": str(tmp_path / "cache")}
     )
 
-    assert payload["source"] == "kde"
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["source"] == "kde"
 
 
 def test_theme_status_survives_an_invalid_file(tmp_path: Path) -> None:
-    cli = _load_cli()
     target = _state_file(tmp_path)
     target.parent.mkdir(parents=True)
     _ = target.write_text("no-json", encoding="utf-8")
 
-    payload = json.loads(cli.theme_status({"HOME": str(tmp_path)}))
+    result = _run_status({"HOME": str(tmp_path)})
 
-    assert payload["status"] == "invalid"
-
-
-def test_main_dispatches_theme_status(
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    cli = _load_cli()
-    target = _state_file(tmp_path)
-    target.parent.mkdir(parents=True)
-    _ = target.write_text('{"source": "waywallen", "status": "ok"}', encoding="utf-8")
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
-
-    code = cli.main(["theme", "status"])
-
-    assert code == 0
-    assert json.loads(capsys.readouterr().out)["source"] == "waywallen"
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["status"] == "invalid"

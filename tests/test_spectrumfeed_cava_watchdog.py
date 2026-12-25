@@ -1,9 +1,8 @@
-"""Si cava muere, el sampler lo relanza y el espectro sigue publicando.
+"""Si cava muere, el sampler Go lo relanza y el espectro sigue publicando.
 
-Regresión: `ensure_cava` sólo corría al arrancar. Al morir cava, el FIFO
-daba EOF, el bucle giraba sin publicar nada y el dedup impedía que otro
-sampler lo relevara: el espectro se congelaba y sólo se recuperaba al
-cambiar de submenú (lo que mata y vuelve a arrancar el sampler).
+Regresión: el arranque de cava sólo ocurría una vez. Al morir cava, el FIFO
+dejaba de dar datos, el bucle giraba sin publicar nada y el espectro se
+congelaba hasta cambiar de submenú.
 """
 
 from __future__ import annotations
@@ -18,8 +17,7 @@ from pathlib import Path
 
 import pytest
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-SAMPLER = REPOSITORY_ROOT / "modules" / "music" / "spectrumfeed.py"
+from tests.support.backend_helpers import build_backend
 
 FAKE_CAVA = """#!/usr/bin/env python3
 import os, sys, time
@@ -43,11 +41,18 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+@pytest.fixture(scope="module")
+def sampler(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return build_backend(
+        "caparazon-spectrumfeed", tmp_path_factory.mktemp("spectrumfeed-bin")
+    )
+
+
 def pids(pattern: str) -> list[int]:
     result = subprocess.run(
-        ["pgrep", "-f", pattern], capture_output=True, text=True
+        ["pgrep", "-f", pattern], capture_output=True, text=True, check=False
     )
-    return [int(line) for line in result.stdout.split()]
+    return [int(line) for line in result.stdout.split() if line.isdigit()]
 
 
 def wait_for(predicate, timeout: float = 10.0, step: float = 0.1):
@@ -68,7 +73,9 @@ def stop(pattern: str) -> None:
             pass
 
 
-def test_the_sampler_relaunches_cava_when_it_dies(tmp_path: Path) -> None:
+def test_the_sampler_relaunches_cava_when_it_dies(
+    sampler: Path, tmp_path: Path
+) -> None:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     cava = bin_dir / "cava"
@@ -79,7 +86,7 @@ def test_the_sampler_relaunches_cava_when_it_dies(tmp_path: Path) -> None:
     data.mkdir()
     waves = data / "waves.json"
     conf = data / "cava.conf"
-    sampler_pattern = f"spectrumfeed.py {data}"
+    sampler_pattern = f"caparazon-spectrumfeed {data}"
     cava_pattern = f"cava -p {conf}"
     env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}")
 
@@ -89,16 +96,13 @@ def test_the_sampler_relaunches_cava_when_it_dies(tmp_path: Path) -> None:
         except FileNotFoundError:
             return None
 
+    process = subprocess.Popen(  # noqa: S603
+        [str(sampler), str(data)],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     try:
-        subprocess.run(
-            [sys.executable, str(SAMPLER), str(data)],
-            env=env,
-            check=True,
-            timeout=15,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-
         assert wait_for(published), "el sampler no publicó waves.json"
         assert wait_for(lambda: pids(cava_pattern)), "cava no arrancó"
 
@@ -110,5 +114,7 @@ def test_the_sampler_relaunches_cava_when_it_dies(tmp_path: Path) -> None:
         )
         assert pids(cava_pattern), "cava no volvió a correr"
     finally:
+        process.kill()
+        process.wait(timeout=5)
         stop(sampler_pattern)
         stop(cava_pattern)

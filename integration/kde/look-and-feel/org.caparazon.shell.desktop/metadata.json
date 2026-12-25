@@ -1,0 +1,23 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Caparazón Shell"
+            }
+        ],
+        "Category": "",
+        "Description": "Tema global Caparazón: Material 3 oscuro opaco, acento lavanda #d0bcff, superficies sólidas, tema Plasma y decoración Aurorae redondeada basados en Colloid (GPL-3.0).",
+        "Description[es]": "Tema global Caparazón: Material 3 oscuro opaco, acento lavanda #d0bcff, superficies sólidas, tema Plasma y decoración Aurorae redondeada basados en Colloid (GPL-3.0).",
+        "EnabledByDefault": true,
+        "Id": "org.caparazon.shell.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "Caparazón",
+        "Name[es]": "Caparazón",
+        "Version": "1.0.0",
+        "Website": "https://github.com/leriart/caparazon-shell"
+    },
+    "Keywords": "Desktop;Workspace;Appearance;Look and Feel;Logout;Lock;Suspend;Shutdown;Hibernate;",
+    "Keywords[es]": "Escritorio;Espacio de trabajo;Apariencia;Aspecto visual;Cerrar sesion;Bloquear;Suspender;Apagar;Hibernar;",
+    "X-Plasma-APIVersion": "2"
+}

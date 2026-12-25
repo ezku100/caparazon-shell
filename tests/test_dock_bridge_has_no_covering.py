@@ -19,7 +19,7 @@ BRIDGE = (
     / "code"
     / "main.js"
 )
-DAEMON = REPOSITORY_ROOT / "integration" / "bin" / "ezku-desktops-daemon.py"
+DAEMON = REPOSITORY_ROOT / "backend" / "cmd" / "ezku-desktops-daemon" / "main.go"
 SERVICE = REPOSITORY_ROOT / "modules" / "bar" / "ActiveWindowService.qml"
 SHELL = REPOSITORY_ROOT / "shell.qml"
 DOCK = REPOSITORY_ROOT / "modules" / "dock" / "Dock.qml"

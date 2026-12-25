@@ -20,8 +20,9 @@ def test_the_theme_declares_the_auto_hide_tokens() -> None:
     """La franja sensible y la gracia de ocultado salen del tema."""
     contents = THEME.read_text(encoding="utf-8")
 
-    assert "property int dockHotEdge: 6" in contents
+    assert "property int dockHotEdge: 16" in contents
     assert "property int dockHideGrace: 600" in contents
+    assert "property int touchRevealHold: 6000" in contents
 
 
 def test_the_dock_reads_the_pin_from_its_config() -> None:
@@ -91,3 +92,51 @@ def test_the_readme_documents_the_auto_hide_and_the_anchor() -> None:
     assert "oculto" in contents
     assert "anclado" in contents
     assert "configs de caparazón shell" in contents
+
+
+def test_the_mask_uses_the_visible_window_and_covers_the_real_surface() -> None:
+    """La ventana medida incluye sombra/hueco; la máscara mide el plástico real."""
+    contents = DOCK.read_text(encoding="utf-8")
+
+    assert "readonly property int dockWindowThickness:" in contents
+    assert "Theme.dockHeight + Theme.shadowPad + dock.maxFloatingLift" in contents
+    metrics_start = contents.index("readonly property var metrics:")
+    metrics_end = contents.index("// Rectángulo de la superficie visible", metrics_start)
+    metrics = contents[metrics_start:metrics_end]
+    assert "surfaceWidth: dock.dockWindowWidth" in metrics
+    assert "surfaceHeight: dock.dockWindowHeight" in metrics
+    assert "dockLength: dock.dockWidth" in metrics
+    assert "dockThickness: Theme.dockHeight" in metrics
+    assert "hotEdge: Theme.dockHotEdge" in metrics
+    assert "bottomGap: dock.floatingLift" in metrics
+    assert "position: dock.position" in metrics
+
+    # Se parte de maskRect (API de la librería) y se traslada sólo el hueco
+    # flotante o el ancla vertical; oculta deja la franja caliente en el filo.
+    assert "readonly property var smartMaskRect:" in contents
+    assert "DockSmartHide.maskRect(dock.smartState, dock.metrics)" in contents
+    assert "readonly property var maskRect:" in contents
+    assert "const base = dock.smartMaskRect;" in contents
+    assert "x: base.x" in contents
+    assert "x: body.x" in contents
+    assert "y: body.y" in contents
+    assert "readonly property var bodyWindowRect:" in contents
+
+
+def test_the_dock_window_touches_the_screen_edge() -> None:
+    """La isla flotante se separa por dentro; la ventana no deja hueco al filo."""
+    contents = DOCK.read_text(encoding="utf-8")
+
+    assert "top: dock.atTop ? dock.bottomGap : 0" not in contents
+    assert "bottom: dock.atBottom ? dock.bottomGap : 0" not in contents
+    assert "left: dock.atLeft ? dock.bottomGap : 0" not in contents
+    assert "right: dock.atRight ? dock.bottomGap : 0" not in contents
+
+
+def test_the_dock_proximity_and_exclusive_zone_include_the_floating_gap() -> None:
+    """Flotante separado del filo: proximidad y reserva cubren grosor + hueco."""
+    contents = DOCK.read_text(encoding="utf-8")
+
+    assert "dockThickness: Theme.dockHeight + dock.floatingLift" in contents
+    assert "bottomGap: dock.floatingLift" in contents
+    assert "DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)" in contents

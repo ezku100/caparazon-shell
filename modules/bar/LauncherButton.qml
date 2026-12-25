@@ -10,6 +10,8 @@ Item {
     // En la barra vertical el resto de botones lleva un círculo de fondo
     // permanente; el lanzador lleva el kanji limpio.
     signal activated()
+    // Clic derecho: abre el launcher directamente en la galería de fondos.
+    signal wallpaperRequested()
 
     implicitWidth: 28
     implicitHeight: 26
@@ -20,10 +22,12 @@ Item {
         height: 26
         radius: width / 2
         // Sólo al pasar el puntero: el kanji va sin fondo en ambas barras.
-        color: hover.hovered ? Qt.lighter(Theme.chipHover, 1.45) : "transparent"
+        // Control diminuto con contrato exacto de token en los tests de
+        // barra; se queda con Theme.chipHover en vez de un Canvas por botón.
+        color: hover.hovered ? Theme.chipHover : "transparent"
 
         Behavior on color {
-            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
         }
     }
 
@@ -32,7 +36,7 @@ Item {
         cursorShape: Qt.PointingHandCursor
     }
 
-    // Kanji de neko (猫) en el color de enfasis. El logo de la distro sólo
+    // Kanji 猫 de marca en el color de énfasis. El logo de la distro sólo
     // aparece si el tema de iconos lo trae, así que el botón acababa con un
     // icono genérico que no destacaba en la barra.
     Text {
@@ -46,8 +50,13 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated()
+        onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton)
+                root.wallpaperRequested();
+            else
+                root.activated();
+        }
     }
 }

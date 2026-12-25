@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /* Desplegable compacto sin controles de Qt; lista flotante estilo FloatingMenu. */
 Item {
@@ -108,14 +109,15 @@ Item {
         root.scrollRows(angleDeltaY < 0 ? 1 : -1);
     }
 
-    Rectangle {
+    StyledSurface {
         id: button
 
         anchors.fill: parent
         radius: root.compact ? 8 : 10
-        color: Theme.chipHover
-        border.width: root.open ? 1 : 0
-        border.color: root.open ? Theme.m3Primary : "transparent"
+        variant: root.open ? "focus" : "internalbg"
+        showBorder: true
+        borderWidth: 1
+        borderColor: root.open ? Theme.m3Primary : Theme.m3OutlineVariant
 
         Rectangle {
             id: currentSwatch
@@ -174,24 +176,14 @@ Item {
         }
     }
 
-    Rectangle {
+    StyledSurface {
         id: list
 
         visible: opacity > 0
         opacity: root.open ? 1 : 0
+        // Fundido puro, sin escala ni deslizamiento desde el botón.
         Behavior on opacity {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-        }
-        scale: root.open ? 1.0 : 0.96
-        transformOrigin: root.opensUpward ? Item.Bottom : Item.Top
-        Behavior on scale {
-            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-        }
-        transform: Translate {
-            y: root.open ? 0 : (root.opensUpward ? 5 : -5)
-            Behavior on y {
-                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-            }
+            NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
         }
 
         anchors {
@@ -204,9 +196,10 @@ Item {
         }
         height: root.shownRows * root.rowHeight + 16
         radius: Theme.radius + 4
-        color: Theme.chip
-        border.width: 1
-        border.color: Theme.m3Outline
+        variant: "popup"
+        showBorder: true
+        borderWidth: 1
+        borderColor: Theme.m3Outline
         clip: true
         z: 80
 
@@ -230,7 +223,7 @@ Item {
             Repeater {
                 model: root.options
 
-                delegate: Rectangle {
+                delegate: Item {
                     id: optionRow
 
                     required property var modelData
@@ -242,10 +235,14 @@ Item {
 
                     width: parent.width
                     height: root.rowHeight
-                    radius: root.compact ? 7 : 9
-                    color: optionRow.current
-                        ? Theme.m3Primary
-                        : (optionMouse.containsMouse ? Theme.chipHover : "transparent")
+
+                    StyledSurface {
+                        anchors.fill: parent
+                        radius: root.compact ? 7 : 9
+                        variant: optionRow.current ? "primary" : "focus"
+                        showBorder: false
+                        visible: optionRow.current || optionMouse.containsMouse
+                    }
 
                     Rectangle {
                         id: optionSwatch
@@ -275,7 +272,9 @@ Item {
                             rightMargin: root.maxStart > 0 ? 22 : 8
                         }
                         text: optionRow.modelData.label
-                        color: optionRow.current ? Theme.m3OnPrimary : Theme.text
+                        color: optionRow.current
+                            ? Theme.surfaceItemColor("primary")
+                            : Theme.text
                         font.family: Theme.fontUI
                         font.pixelSize: root.compact ? 10 : 11
                         font.weight: optionRow.current ? Font.DemiBold : Font.Normal
@@ -298,7 +297,7 @@ Item {
             }
         }
 
-        Rectangle {
+        StyledSurface {
             id: topHint
 
             visible: root.startIndex > 0
@@ -311,7 +310,8 @@ Item {
             width: 18
             height: 14
             radius: 6
-            color: Theme.chipHover
+            variant: "chip"
+            showBorder: false
             z: 2
 
             Text {
@@ -330,7 +330,7 @@ Item {
             }
         }
 
-        Rectangle {
+        StyledSurface {
             id: bottomHint
 
             visible: root.startIndex < root.maxStart
@@ -343,7 +343,8 @@ Item {
             width: 18
             height: 14
             radius: 6
-            color: Theme.chipHover
+            variant: "chip"
+            showBorder: false
             z: 2
 
             Text {

@@ -54,9 +54,9 @@ Item {
         }
 
         function rgba(color, alpha) {
-            return "rgba(" + Math.round(color.r * 255) + ","
-                + Math.round(color.g * 255) + "," + Math.round(color.b * 255)
-                + "," + Math.max(0, Math.min(1, alpha)).toFixed(3) + ")";
+            const a = Math.max(0, Math.min(1, alpha)).toFixed(3);
+            return `rgba(${Math.round(color.r * 255)}, ${
+                Math.round(color.g * 255)}, ${Math.round(color.b * 255)}, ${a})`;
         }
 
         function mixWhite(color, t) {

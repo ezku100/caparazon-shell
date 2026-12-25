@@ -1,7 +1,9 @@
 [Unit]
-Description=Caparazón (shell de escritorio)
+Description=Caparazón Shell (shell de escritorio)
 After=graphical-session.target
 PartOf=graphical-session.target
+StartLimitIntervalSec=60s
+StartLimitBurst=5
 
 [Service]
 Type=exec
@@ -11,6 +13,8 @@ Environment=QT_QPA_PLATFORMTHEME=kde
 Restart=on-failure
 RestartSec=2
 TimeoutStopSec=10
+Slice=session.slice
 
 [Install]
-WantedBy=default.target
+Alias=caparazon-shell.service
+WantedBy=graphical-session.target

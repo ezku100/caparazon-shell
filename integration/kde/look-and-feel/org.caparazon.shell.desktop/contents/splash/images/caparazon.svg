@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="caparazon-title caparazon-desc">
+  <title id="caparazon-title">Caparazón Shell</title>
+  <desc id="caparazon-desc">Sello de tinta oscura con una concha en espiral blanca, emblema de Caparazón Shell.</desc>
+
+  <!-- Sello de tinta con aro sutil para separarse de fondos claros y oscuros -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#111318"/>
+  <rect x="17" y="17" width="222" height="222" rx="44" fill="none" stroke="#3d4452" stroke-width="2"/>
+
+  <!-- Concha en espiral, dibujo original de Caparazón Shell -->
+  <path fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"
+        d="M128 196C158 196 190 172 190 136C190 96 158 68 124 68C86 68 62 96 62 130C62 162 88 180 114 180C140 180 158 162 158 138C158 114 142 100 122 100C104 100 92 112 92 128C92 142 102 152 116 152C130 152 138 144 138 132C138 122 132 116 124 116C118 116 114 120 114 126"/>
+</svg>

@@ -15,6 +15,8 @@ Item {
     id: root
 
     property var trayMenuState: null
+    // Pantalla de la barra: los menús overlay se dibujan en este monitor.
+    property var barScreen: null
 
     // Plegada o desplegada. El estado se recuerda en
     // ~/.config/caparazon/tray.json, así que sobrevive al reinicio.
@@ -97,8 +99,7 @@ Item {
     // medidores de audio, con baja opacidad para no competir con los iconos.
     readonly property int capsulePad: 6
     readonly property int capsuleHeight: 32
-    readonly property color capsuleColor: Qt.rgba(
-        Theme.m3Primary.r, Theme.m3Primary.g, Theme.m3Primary.b, 0.16)
+    readonly property color capsuleColor: Qt.alpha(Theme.m3Primary, 0.16)
 
     // Plegado: la cápsula se encoge, recorta a los iconos y éstos se funden
     // escalonados empezando por el borde de la flecha. `open` va de 1
@@ -109,7 +110,7 @@ Item {
     Behavior on open {
         NumberAnimation {
             duration: root.foldDuration
-            easing.type: Easing.OutCubic
+            easing.type: Easing.OutQuart
         }
     }
 
@@ -153,7 +154,8 @@ Item {
     // sistema se iban de lado.
     width: root.vertical
         ? 26
-        : (root.collapsed ? 26 : trayRow.implicitWidth + capsulePad * 2)
+        : (root.collapsed ? 26
+            : Math.min(root.maxWidth, trayRow.implicitWidth + capsulePad * 2))
     // En vertical el alto es explícito y animado: la bandeja se abre hacia
     // arriba y los anillos que se apoyan en ella la acompañan en el mismo
     // plazo, sin saltos.
@@ -163,12 +165,15 @@ Item {
     // `shown` lo usa la barra para montar la bandeja solo en la vertical;
     // el conteo de items manda igualmente.
     property bool shown: true
+    // Desplegada no puede crecer sin límite sobre el reloj o los anillos:
+    // si hay muchos iconos se recorta dentro de la cápsula.
+    property int maxWidth: 220
     visible: root.shown && rep.count > 0
 
     Behavior on width {
         NumberAnimation {
             duration: root.foldDuration
-            easing.type: Easing.OutCubic
+            easing.type: Easing.OutQuart
         }
     }
 
@@ -176,7 +181,7 @@ Item {
         enabled: root.vertical
         NumberAnimation {
             duration: root.foldDuration
-            easing.type: Easing.OutCubic
+            easing.type: Easing.OutQuart
         }
     }
 
@@ -198,26 +203,28 @@ Item {
         radius: Math.min(width, height) / 2
         clip: true
         // Plegada usa el acento de los círculos de estado; desplegada,
-        // el tinte translúcido de la cápsula.
+        // el tinte translúcido de la cápsula. Se conservan los tokens
+        // directos: la cápsula anima su recorte y los tests de plegado fijan
+        // estas expresiones; no se añade un Canvas al contenedor.
         color: root.collapsed
             ? (toggleHover.hovered
                 ? Qt.lighter(Theme.m3Primary, 1.08)
                 : Theme.m3Primary)
-            : Qt.rgba(Theme.m3Primary.r, Theme.m3Primary.g,
-                Theme.m3Primary.b, toggleHover.hovered ? 0.22 : 0.16)
+            : Qt.alpha(Theme.m3Primary,
+                toggleHover.hovered ? 0.22 : 0.16)
 
         Behavior on height {
             enabled: !root.vertical
             NumberAnimation {
                 duration: Theme.durFast
-                easing.type: Easing.OutCubic
+                easing.type: Easing.OutQuart
             }
         }
 
         Behavior on color {
             ColorAnimation {
                 duration: root.foldDuration
-                easing.type: Easing.OutCubic
+                easing.type: Easing.OutQuart
             }
         }
     }
@@ -262,7 +269,7 @@ Item {
                     // duración, así el último icono de la fila se va antes.
                     duration: root.foldDuration - 140
                         + (rep.count - 1 - index) * 22
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.OutQuart
                 }
             }
 
@@ -272,7 +279,7 @@ Item {
                     // duración, así el último icono de la fila se va antes.
                     duration: root.foldDuration - 140
                         + (rep.count - 1 - index) * 22
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.OutQuart
                 }
             }
             // La cápsula ya es el fondo del grupo; el hover no debe pintar
@@ -290,7 +297,7 @@ Item {
                 scale: trayHover.hovered ? 1.08 : 1.0
 
                 Behavior on scale {
-                    NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
                 }
 
                 layer.enabled: true
@@ -337,7 +344,7 @@ Item {
                     property: "rotation"
                     to: 0
                     duration: 85
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.OutQuart
                 }
                 PauseAnimation { duration: 240 }
             }
@@ -348,7 +355,7 @@ Item {
                 property: "rotation"
                 to: 0
                 duration: 120
-                easing.type: Easing.OutCubic
+                easing.type: Easing.OutQuart
             }
 
             // Mismo retardo que el tooltip de recursos. El cierre espera un
@@ -410,8 +417,12 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 property bool menuWasOpenOnPress: false
+                property bool longPressHandled: false
 
-                onPressed: menuWasOpenOnPress = trayMenu.opened
+                onPressed: {
+                    menuWasOpenOnPress = trayMenu.opened;
+                    longPressHandled = false;
+                }
 
                 function toggleMenu() {
                     if (trayMenu.opened)
@@ -420,9 +431,26 @@ Item {
                         trayMenu.open();
                 }
 
+                // Pulsación larga en táctil: abre el menú de la bandeja (o
+                // la acción secundaria si el icono no tiene menú).
+                onPressAndHold: {
+                    longPressHandled = true;
+                    const tray = item.modelData;
+                    if (tray.hasMenu) {
+                        if (!trayMenu.opened)
+                            trayMenu.open();
+                    } else {
+                        tray.secondaryActivate();
+                    }
+                }
+
                 onClicked: function (mouse) {
                     if (root.collapsed)
                         return;
+                    if (longPressHandled) {
+                        longPressHandled = false;
+                        return;
+                    }
 
                     const tray = item.modelData;
 
@@ -460,12 +488,11 @@ Item {
                 id: trayMenu
                 menuHandle: item.modelData.menu
                 anchorItem: item
+                barScreen: root.barScreen
                 menuState: root.trayMenuState
                 menusAbove: root.menusAbove
                 vertical: root.vertical
                 barAtLeft: root.barAtLeft
-                anchorEdge: root.menusAbove ? Edges.Bottom : Edges.Top
-                anchorGravity: root.menusAbove ? Edges.Top : Edges.Bottom
 
                 onSubmenuRequested: function (handle, anchor) {
                     if (!handle)
@@ -505,15 +532,10 @@ Item {
                 id: submenu
                 menuHandle: null
                 anchorItem: item
+                barScreen: root.barScreen
                 parentMenu: trayMenu
-                centerAnchor: false
-                grabFocus: false
                 vertical: root.vertical
                 barAtLeft: root.barAtLeft
-                // Se abre a la izquierda y alineado con la fila que lo invoca.
-                anchorEdge: Edges.Left | Edges.Top
-                anchorGravity: Edges.Left | Edges.Bottom
-                anchorAdjustment: PopupAdjustment.SlideY
 
                 onActivated: trayMenu.close()
             }
@@ -590,7 +612,7 @@ Item {
         Behavior on rotation {
             NumberAnimation {
                 duration: root.foldDuration - 80
-                easing.type: Easing.OutCubic
+                easing.type: Easing.OutQuart
             }
         }
 

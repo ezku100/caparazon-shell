@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 /*
@@ -207,7 +208,7 @@ Item {
             Repeater {
                 model: root.metrics
 
-                delegate: Rectangle {
+                delegate: StyledSurface {
                     id: tab
 
                     required property int index
@@ -220,13 +221,10 @@ Item {
                         - metricsColumn.spacing * (root.metrics.length - 1))
                         / root.metrics.length
                     radius: 16
-                    color: tab.selected
-                        ? Theme.m3Primary
-                        : (tabHover.hovered ? Theme.chipHover : Theme.chip)
-
-                    Behavior on color {
-                        ColorAnimation { duration: Theme.durFast }
-                    }
+                    variant: tab.selected
+                        ? "primary"
+                        : (tabHover.hovered ? "focus" : "chip")
+                    showBorder: false
 
                     Column {
                         anchors.left: parent.left
@@ -240,7 +238,7 @@ Item {
                             width: parent.width
                             text: tab.modelData.label
                             color: tab.selected
-                                ? Qt.alpha(Theme.m3OnPrimary, 0.88)
+                                ? Qt.alpha(Theme.surfaceItemColor("primary"), 0.88)
                                 : Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 10
@@ -252,7 +250,9 @@ Item {
                             width: parent.width
                             text: root.formatFor(tab.index,
                                 root.valueFor(tab.index))
-                            color: tab.selected ? Theme.m3OnPrimary : Theme.text
+                            color: tab.selected
+                                ? Theme.surfaceItemColor("primary")
+                                : Theme.text
                             font.family: Theme.fontUI
                             font.pixelSize: 19
                             font.weight: Font.DemiBold
@@ -272,9 +272,11 @@ Item {
 
                         readonly property var values: root.allSeries[tab.index] || []
                         readonly property color lineColor: tab.selected
-                            ? Theme.m3OnPrimary : Theme.m3Primary
+                            ? Theme.surfaceItemColor("primary")
+                            : Theme.m3Primary
                         readonly property color fillColor: tab.selected
-                            ? Theme.m3OnPrimary : Theme.m3Primary
+                            ? Theme.surfaceItemColor("primary")
+                            : Theme.m3Primary
                         readonly property bool thermal: tab.index === 5
 
                         readonly property real lowValue: {
@@ -481,20 +483,17 @@ Item {
                         font.weight: Font.DemiBold
                     }
 
-                    Rectangle {
+                    StyledSurface {
                         id: barButton
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         width: barButtonRow.implicitWidth + 22
                         height: 24
                         radius: 12
-                        color: root.barMenuOpen
-                            ? Theme.chipHover
-                            : (barButtonHover.hovered
-                                ? Theme.chipHover
-                                : Qt.alpha(Theme.chipHover, 0.78))
-                        border.width: 1
-                        border.color: Theme.hairline
+                        variant: root.barMenuOpen
+                            ? "primary"
+                            : (barButtonHover.hovered ? "focus" : "chip")
+                        showBorder: false
 
                         Row {
                             id: barButtonRow
@@ -504,7 +503,9 @@ Item {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "En la barra"
-                                color: Theme.textDim
+                                color: root.barMenuOpen
+                                    ? Theme.surfaceItemColor("primary")
+                                    : Theme.textDim
                                 font.family: Theme.fontUI
                                 font.pixelSize: 9
                                 font.weight: Font.DemiBold
@@ -518,7 +519,8 @@ Item {
                                 layer.effect: MultiEffect {
                                     colorization: 1.0
                                     colorizationColor: root.barMenuOpen
-                                        ? Theme.m3Primary : Theme.iconTintMuted
+                                        ? Theme.surfaceItemColor("primary")
+                                        : Theme.iconTintMuted
                                 }
                             }
                         }
@@ -755,16 +757,15 @@ Item {
             onClicked: root.closeBarMenu()
         }
 
-        Rectangle {
+        StyledSurface {
             id: barMenu
             width: 204
             height: barMenuContent.implicitHeight + 20
             x: Math.max(8, root.width - 16 - width)
             y: 92
             radius: 16
-            color: Theme.chip
-            border.width: 1
-            border.color: Theme.m3Outline
+            variant: "popup"
+            showBorder: true
 
             Column {
                 id: barMenuContent
@@ -789,7 +790,7 @@ Item {
                 Repeater {
                     model: root.barMeters
 
-                    delegate: Rectangle {
+                    delegate: StyledSurface {
                         id: meterToggle
 
                         required property var modelData
@@ -800,8 +801,8 @@ Item {
                         width: parent.width
                         height: 30
                         radius: 10
-                        color: meterToggleHover.hovered
-                            ? Theme.chipHover : "transparent"
+                        variant: meterToggleHover.hovered ? "focus" : "chip"
+                        showBorder: false
 
                         Row {
                             anchors.left: parent.left

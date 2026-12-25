@@ -1,14 +1,14 @@
-"""Contrato del arranque session-aware del tema de iconos.
+"""Contrato del arranque del tema de iconos en KDE Plasma.
 
-En Plasma el tema lo pone KDE y Quickshell no debe forzar ningún override.
-En niri la shell no hereda el entorno del compositor desde systemd, así que
-el launcher debe pedirle el tema al CLI y exportarlo antes de arrancar.
+El tema de iconos y de Qt lo pone KDE y Quickshell no debe forzar ningún
+override; el lanzador limpia cualquier variable heredada de sesiones antiguas.
 """
 
 from __future__ import annotations
 
 import os
 import shutil
+import socket
 import subprocess
 from pathlib import Path
 
@@ -64,10 +64,19 @@ def _run_launcher(
     scale_dir.mkdir(parents=True)
     (scale_dir / "scale.env").write_text("QT_SCALE_FACTOR=0.9\n", encoding="utf-8")
 
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(str(runtime / "wayland-test"))
+    server.close()
+
     env_file = tmp_path / "child.env"
     env = os.environ.copy()
     env["HOME"] = str(home)
     env["XDG_CONFIG_HOME"] = str(home / ".config")
+    env["XDG_RUNTIME_DIR"] = str(runtime)
+    env["WAYLAND_DISPLAY"] = "wayland-test"
+    env["DISPLAY"] = ":99"
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '/usr/bin:/bin')}"
     env["FAKE_COMPOSITOR"] = compositor
     env["FAKE_THEME_JSON"] = theme_json
@@ -122,26 +131,26 @@ def test_kde_launcher_does_not_force_an_icon_theme(tmp_path: Path) -> None:
     assert child["QT_SCALE_FACTOR"] == "0.9"
 
 
-def test_niri_launcher_uses_the_theme_reported_by_the_cli(tmp_path: Path) -> None:
+def test_launcher_clears_stale_icon_theme_overrides(tmp_path: Path) -> None:
     child = _run_launcher(
         tmp_path,
-        compositor="niri",
+        compositor="kwin",
         theme_json='{"current":"ThemeFromCli"}',
         inherited_theme="StaleTheme",
     )
 
-    assert child["QS_ICON_THEME"] == "ThemeFromCli"
-    assert child["CAPARAZON_ICON_THEME"] == "ThemeFromCli"
+    assert "QS_ICON_THEME" not in child
+    assert "CAPARAZON_ICON_THEME" not in child
 
 
 def test_launcher_is_posix_sh_compatible(tmp_path: Path) -> None:
     child = _run_launcher(
         tmp_path,
-        compositor="niri",
+        compositor="kwin",
         theme_json='{"current": "ThemeFromCli"}',
         inherited_theme="StaleTheme",
         runner="sh",
     )
 
-    assert child["QS_ICON_THEME"] == "ThemeFromCli"
-    assert child["CAPARAZON_ICON_THEME"] == "ThemeFromCli"
+    assert "QS_ICON_THEME" not in child
+    assert "CAPARAZON_ICON_THEME" not in child

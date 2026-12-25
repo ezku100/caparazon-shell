@@ -33,8 +33,13 @@ Item {
 
     signal failed(string url)
 
+    // Colores del disco: salen del tema activo y se repintan en caliente.
+    readonly property color discColor: Theme.m3SurfaceContainerLowest
+    readonly property color rimColor: Theme.m3OutlineVariant
+    readonly property color sheenColor: Theme.m3OnSurface
+
     Behavior on out {
-        NumberAnimation { duration: 480; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 480; easing.type: Easing.OutQuart }
     }
 
     width: coverSize * 0.92
@@ -55,25 +60,34 @@ Item {
         anchors.fill: parent
         onWidthChanged: requestPaint()
 
+        // El Canvas no reacciona solo a los bindings: se repinta cuando
+        // cambia cualquier token de color del disco.
+        Connections {
+            target: disc
+            function onDiscColorChanged() { vinylBody.requestPaint() }
+            function onRimColorChanged() { vinylBody.requestPaint() }
+            function onSheenColorChanged() { vinylBody.requestPaint() }
+        }
+
         onPaint: {
             const ctx = getContext("2d");
             ctx.reset();
             const w = width, c = w / 2, r = c - 1;
             const full = 2 * Math.PI;
 
-            ctx.fillStyle = "#141414";
+            ctx.fillStyle = disc.discColor;
             ctx.beginPath();
             ctx.arc(c, c, r, 0, full);
             ctx.fill();
 
             const g = ctx.createConicalGradient(c, c, 0);
-            g.addColorStop(0.00, "rgba(255,255,255,0)");
-            g.addColorStop(0.05, "rgba(255,255,255,0.22)");
-            g.addColorStop(0.13, "rgba(255,255,255,0)");
-            g.addColorStop(0.50, "rgba(255,255,255,0)");
-            g.addColorStop(0.55, "rgba(255,255,255,0.15)");
-            g.addColorStop(0.63, "rgba(255,255,255,0)");
-            g.addColorStop(1.00, "rgba(255,255,255,0)");
+            g.addColorStop(0.00, Qt.alpha(disc.sheenColor, 0));
+            g.addColorStop(0.05, Qt.alpha(disc.sheenColor, 0.22));
+            g.addColorStop(0.13, Qt.alpha(disc.sheenColor, 0));
+            g.addColorStop(0.50, Qt.alpha(disc.sheenColor, 0));
+            g.addColorStop(0.55, Qt.alpha(disc.sheenColor, 0.15));
+            g.addColorStop(0.63, Qt.alpha(disc.sheenColor, 0));
+            g.addColorStop(1.00, Qt.alpha(disc.sheenColor, 0));
             ctx.fillStyle = g;
             ctx.beginPath();
             ctx.arc(c, c, r, 0, full);
@@ -81,14 +95,14 @@ Item {
 
             // Surcos
             ctx.lineWidth = 1;
-            ctx.strokeStyle = "rgba(255,255,255,0.08)";
+            ctx.strokeStyle = Qt.alpha(disc.sheenColor, 0.08);
             for (let k = 0; k < 6; ++k) {
                 ctx.beginPath();
                 ctx.arc(c, c, r * (0.94 - k * 0.075), 0, full);
                 ctx.stroke();
             }
 
-            ctx.strokeStyle = "#2e2e2e";
+            ctx.strokeStyle = disc.rimColor;
             ctx.beginPath();
             ctx.arc(c, c, r, 0, full);
             ctx.stroke();
@@ -122,7 +136,7 @@ Item {
         radius: width / 2
         color: "transparent"
         border.width: 2
-        border.color: "#141414"
+        border.color: disc.discColor
     }
 
     Rectangle {
@@ -132,7 +146,7 @@ Item {
         radius: 4
         color: Theme.surface
         border.width: 1
-        border.color: "#141414"
+        border.color: disc.discColor
     }
 
     // Giro continuo; se detiene sin saltos al pausar

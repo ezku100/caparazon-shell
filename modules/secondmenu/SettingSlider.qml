@@ -1,15 +1,16 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
-  Deslizador de ajustes de niri: etiqueta, valor actual y pista arrastrable.
+  Deslizador de ajustes: etiqueta, valor actual y pista arrastrable.
 
   Mientras se arrastra sólo avisa con `moved` para que la vista previa siga
   el dedo/ratón; al soltar emite `committed` una sola vez, que es cuando el
   panel llama al CLI. Sin controles de Qt: la pista y el asa son rectángulos.
-  En compacto todo cabe en una sola línea horizontal, como en la referencia
-  de Niri configs: etiqueta a la izquierda, pista en medio y valor a la
-  derecha, sobre el fondo de la tarjeta (sin cajas negras).
+  En compacto todo cabe en una sola línea horizontal: etiqueta a la izquierda,
+  pista en medio y valor a la derecha, sobre el fondo de la tarjeta (sin cajas
+  negras).
 */
 Item {
     id: root
@@ -32,7 +33,7 @@ Item {
     readonly property real ratio: root.to > root.from
         ? Math.max(0, Math.min(1, (root.shownValue - root.from) / (root.to - root.from)))
         : 0
-    readonly property real labelWidth: root.compact ? 60 : 72
+    property real labelWidth: root.compact ? 60 : 72
 
     signal moved(real value)
     signal committed(real value)
@@ -59,11 +60,12 @@ Item {
 
     // La fila no compacta conserva la superficie interior; la compacta va
     // directamente sobre la tarjeta, como los deslizadores de la referencia.
-    Rectangle {
+    StyledSurface {
         visible: !root.compact
         anchors.fill: parent
         radius: 10
-        color: Theme.chipHover
+        variant: "internalbg"
+        showBorder: false
     }
 
     Text {
@@ -114,23 +116,23 @@ Item {
 
         // Pista activa y asa en el tono de énfasis del tema, también en
         // compacto; sin borde neutro.
-        Rectangle {
+        StyledSurface {
             width: Math.max(0, Math.min(parent.width, root.ratio * parent.width))
             height: parent.height
             radius: parent.radius
-            color: Theme.m3Primary
+            variant: "primary"
+            showBorder: false
         }
 
-        Rectangle {
+        StyledSurface {
             width: root.compact ? 12 : 14
             height: width
             radius: width / 2
             y: (parent.height - height) / 2
             x: Math.max(0, Math.min(parent.width - width,
                 root.ratio * parent.width - width / 2))
-            color: Theme.m3Primary
-            border.width: 2
-            border.color: Theme.chip
+            variant: "primary"
+            showBorder: false
         }
     }
 

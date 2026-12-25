@@ -9,6 +9,8 @@ THEME_STYLE = REPOSITORY_ROOT / "theme" / "ThemeStyle.qml"
 PALETTE = REPOSITORY_ROOT / "theme" / "MatugenPalette.qml"
 QMLDIR = REPOSITORY_ROOT / "theme" / "qmldir"
 PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "ShellConfigPanel.qml"
+APPEARANCE = REPOSITORY_ROOT / "modules" / "secondmenu" / "AppearancePanel.qml"
+BAR_DOCK = REPOSITORY_ROOT / "modules" / "secondmenu" / "BarDockPanel.qml"
 SECOND_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "SecondMenu.qml"
 
 
@@ -48,15 +50,15 @@ def test_qmldir_registers_the_style_singleton() -> None:
 
 
 def test_the_panel_switches_the_style() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
+    contents = APPEARANCE.read_text(encoding="utf-8")
 
     assert "ThemeStyle.setStyle(" in contents
     assert "ThemeStyle.palettePathFor(" in contents
 
 
 def test_the_panel_offers_the_dock_modes() -> None:
-    """El panel alterna entre dock dinámico y anclado."""
-    contents = PANEL.read_text(encoding="utf-8")
+    """Barra y dock alterna entre dock dinámico y anclado."""
+    contents = BAR_DOCK.read_text(encoding="utf-8")
 
     assert '"dynamic"' in contents
     assert '"anchored"' in contents
@@ -65,7 +67,7 @@ def test_the_panel_offers_the_dock_modes() -> None:
 
 def test_the_panel_reads_the_dock_mode_from_its_config() -> None:
     """El estado del dock vive en dock.json, junto al del estilo."""
-    contents = PANEL.read_text(encoding="utf-8")
+    contents = BAR_DOCK.read_text(encoding="utf-8")
 
     assert "dock.json" in contents
     assert "property bool dockPinned: false" in contents
@@ -73,12 +75,12 @@ def test_the_panel_reads_the_dock_mode_from_its_config() -> None:
 
 
 def test_the_panel_patches_only_the_dock_mode() -> None:
-    """El parche es atómico y conserva el resto de dock.json."""
-    contents = PANEL.read_text(encoding="utf-8")
+    """El panel delega en caparazon-state la escritura atómica de dock.json."""
+    contents = BAR_DOCK.read_text(encoding="utf-8")
 
-    assert '"python3"' in contents
-    assert "os.replace(tmp, path)" in contents
-    assert "data['dockPinned'] = wanted" in contents
+    assert '"python3"' not in contents
+    assert '"caparazon-state", "set", root.dockPath' in contents
+    assert '"dockPinned"' in contents
     assert "writeAdapter" not in contents
 
 
@@ -89,14 +91,14 @@ def test_the_style_fallback_waits_for_the_palettes_to_settle() -> None:
     decidir antes pisaba el estilo guardado (OLED volvía a Material) al
     abrir el panel.
     """
-    contents = PANEL.read_text(encoding="utf-8")
+    contents = APPEARANCE.read_text(encoding="utf-8")
 
     assert "onLoadFailed" in contents
     assert "palettesSettled" in contents
-    assert "if (!root.palettesSettled)" in contents
+    assert "if (!appearancePanel.palettesSettled)" in contents
     assert "availablePalettes.indexOf(ThemeStyle.style)" in contents
     assert contents.count('ThemeStyle.setStyle("material")') == 1
-    assert contents.index("if (!root.palettesSettled)") < contents.index(
+    assert contents.index("if (!appearancePanel.palettesSettled)") < contents.index(
         'ThemeStyle.setStyle("material")'
     )
 
@@ -126,7 +128,7 @@ def test_the_auto_mode_is_saved_with_the_style() -> None:
 
 
 def test_the_panel_offers_the_day_night_mode() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
+    contents = APPEARANCE.read_text(encoding="utf-8")
     control = REPOSITORY_ROOT / "modules" / "secondmenu" / "SegmentedChoice.qml"
 
     assert 'label: "Automático"' in contents
@@ -139,15 +141,15 @@ def test_the_panel_offers_the_day_night_mode() -> None:
 
 
 def test_choosing_a_style_leaves_the_auto_mode() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
+    contents = APPEARANCE.read_text(encoding="utf-8")
 
     assert contents.index("ThemeStyle.setAutoStyle(false)") < contents.index(
-        "ThemeStyle.setStyle(row.modelData.key)"
+        "ThemeStyle.setStyle(paletteCard.modelData.key)"
     )
 
 
 def test_the_fallback_does_not_fight_the_auto_mode() -> None:
-    contents = PANEL.read_text(encoding="utf-8")
+    contents = APPEARANCE.read_text(encoding="utf-8")
 
     assert "if (ThemeStyle.autoStyle)" in contents
 
@@ -167,3 +169,35 @@ def test_the_submenu_grows_with_the_screen() -> None:
     contents = SECOND_MENU.read_text(encoding="utf-8")
 
     assert "* 0.70" in contents
+
+
+def test_the_visual_profile_is_persisted_with_style_and_auto() -> None:
+    """style.json guarda profile sin perder style ni auto."""
+    contents = THEME_STYLE.read_text(encoding="utf-8")
+
+    assert 'property string profile: "caparazon"' in contents
+    assert '\\"profile\\":' in contents
+    assert "onProfileChanged" in contents
+    assert "StyleProfiles.isValidId(adapter.profile)" in contents
+
+
+def test_applying_a_profile_may_update_the_palette_style() -> None:
+    """applyProfile valida y aplica la paleta recomendada salvo caparazon/null."""
+    contents = THEME_STYLE.read_text(encoding="utf-8")
+
+    assert "function setProfile(value)" in contents
+    assert "function applyProfile(value)" in contents
+    assert "StyleProfiles.normalizeId(value)" in contents
+    assert 'normalized !== "caparazon"' in contents
+    assert "root.setStyle(nextStyle)" in contents
+    assert "root.save()" in contents
+
+
+def test_the_visual_profiles_are_registered_outside_the_theme() -> None:
+    """El catálogo de perfiles vive en un JS puro y Theme lo consume."""
+    profiles = REPOSITORY_ROOT / "theme" / "StyleProfiles.js"
+    theme = REPOSITORY_ROOT / "theme" / "Theme.qml"
+
+    assert profiles.is_file()
+    assert 'import "StyleProfiles.js" as StyleProfiles' in theme.read_text(encoding="utf-8")
+    assert "StyleProfiles.resolveSurfaces(" in theme.read_text(encoding="utf-8")

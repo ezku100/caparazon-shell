@@ -6,7 +6,7 @@ import QtQuick
   Letras desde LRCLIB (mismo endpoint que usa el plugin de Noctalia) con una
   mejora opcional a tiempos por palabra vía lrcmux.
 
-  El script imprime una línea JSON por resultado:
+  caparazon-lyrics imprime una línea JSON por resultado:
     1) lo de LRCLIB, en cuanto llega (la letra aparece rápido);
     2) si lrcmux trae marcas <mm:ss.xx> por palabra, esa línea la reemplaza.
   Lo mejor se guarda en ~/.cache/caparazon/lyrics/ para no volver a pedirlo.
@@ -40,33 +40,9 @@ Item {
 
     function start(args) {
         root.status = "loading";
-        proc.command = ["bash", "-c", root.script, "lyrics"].concat(args);
+        proc.command = ["caparazon-lyrics"].concat(args);
         proc.running = true;
     }
-
-    // $1 artista · $2 título · $3 álbum · $4 duración (s)
-    readonly property string script: [
-        'set -o pipefail',
-        'UA="Caparazon (quickshell)"',
-        'dir="$HOME/.cache/caparazon/lyrics"; mkdir -p "$dir"',
-        'key="$(printf "%s|%s" "$1" "$2" | sha1sum | cut -d" " -f1)"',
-        'f="$dir/$key.json"',
-        '[ -s "$f" ] && { cat "$f"; echo; exit 0; }',
-        'get() { curl -fsS --max-time 8 -A "$UA" -G "$@" | tr -d "\\n\\r"; }',
-        // 1) LRCLIB, como el plugin: artista + título + álbum (+ duración)
-        'base="$(get https://lrclib.net/api/get --data-urlencode "artist_name=$1" --data-urlencode "track_name=$2" --data-urlencode "album_name=$3" --data-urlencode "duration=$4" 2>/dev/null \\',
-        '  || get https://lrclib.net/api/get --data-urlencode "artist_name=$1" --data-urlencode "track_name=$2" --data-urlencode "album_name=$3" 2>/dev/null \\',
-        '  || get https://lrclib.net/api/search --data-urlencode "q=$1 $2" 2>/dev/null)"',
-        '[ "$base" = "[]" ] && base=""',
-        'best="$base"',
-        '[ -n "$base" ] && printf "%s\\n" "$base"',
-        // 2) mejora a palabra por palabra (si lrcmux la tiene)
-        'w="$(get https://lrcmux.dev/api/get --data-urlencode "artist_name=$1" --data-urlencode "track_name=$2" --data-urlencode "album_name=$3" --data-urlencode "duration=$4" --data-urlencode "level=word" 2>/dev/null)" || w=""',
-        'if printf "%s" "$w" | grep -Eq "(<|.u003[cC])[0-9]+:[0-9]+"; then best="$w"; printf "%s\\n" "$w"',
-        'elif [ -z "$base" ] && [ -n "$w" ] && [ "$w" != "[]" ]; then best="$w"; printf "%s\\n" "$w"; fi',
-        '[ -n "$best" ] || exit 1',
-        'printf "%s" "$best" > "$f"'
-    ].join("\n")
 
     function pick(obj) {
         // /get devuelve un objeto; /search devuelve una lista.

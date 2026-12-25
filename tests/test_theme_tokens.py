@@ -30,6 +30,13 @@ TOKEN_DECLARED = re.compile(
     re.MULTILINE,
 )
 
+# Theme también expone helpers (p. ej. surfaceItemColor(variant)) que los
+# botones usan como tokens de tinta; la regex anterior sólo veía propiedades.
+FUNCTION_DECLARED = re.compile(
+    r"^\s*function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(",
+    re.MULTILINE,
+)
+
 # El dock usa Theme.text en hover y Theme.textDim en reposo.
 DOCK_TINT = re.compile(
     r"[Hh]over\.hovered\s*\?\s*Theme\.iconTintHover\b\s*:\s*Theme\.iconTintMuted\b"
@@ -50,9 +57,11 @@ def qml_sources() -> list[Path]:
 
 
 def declared_tokens() -> set[str]:
-    """Los tokens que Theme.qml declara de verdad."""
+    """Los tokens y helpers que Theme.qml declara de verdad."""
     contents = THEME.read_text(encoding="utf-8")
-    return set(TOKEN_DECLARED.findall(contents))
+    return set(TOKEN_DECLARED.findall(contents)) | set(
+        FUNCTION_DECLARED.findall(contents)
+    )
 
 
 @pytest.mark.parametrize("path", qml_sources(), ids=lambda path: path.name)

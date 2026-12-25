@@ -38,3 +38,20 @@ def test_power_profile_uses_cli() -> None:
 def test_power_profile_has_no_hardcoded_initial_profile() -> None:
     contents = POWER_PROFILE.read_text(encoding="utf-8")
     assert 'property string profile: "balanced"' not in contents
+
+
+def test_power_profile_and_network_have_working_click_areas() -> None:
+    """Los dos iconos de la captura deben responder al toque/clic."""
+    profile = POWER_PROFILE.read_text(encoding="utf-8")
+    assert "acceptedButtons: Qt.LeftButton | Qt.RightButton" in profile
+    assert "root.cycle(mouse.button === Qt.RightButton ? -1 : 1)" in profile
+    network = (
+        REPOSITORY_ROOT / "modules" / "bar" / "Network.qml"
+    ).read_text(encoding="utf-8")
+    assert "signal activated()" in network
+    assert "onClicked: root.activated()" in network
+    bar = (REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml").read_text(
+        encoding="utf-8"
+    )
+    assert "Network {" in bar
+    assert 'onActivated: bar.openSecondMenu("rapidas")' in bar

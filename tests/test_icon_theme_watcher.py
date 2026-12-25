@@ -74,6 +74,20 @@ def test_the_watcher_also_watches_the_cursor_theme() -> None:
     assert "cursorBaselineKnown" in contents
 
 
+def test_the_watcher_syncs_cursor_changes_without_restarting_the_shell() -> None:
+    """El cursor lo aplica KWin; sólo se propaga, sin relanzar Quickshell."""
+    contents = WATCHER.read_text(encoding="utf-8")
+
+    assert "IconTheme.cursorDecision" in contents
+    assert "requestSync()" in contents
+    assert "restartAfterSync" in contents
+    cursor_block = contents.split("function applyCursor", 1)[1].split(
+        "function scheduleCheck", 1
+    )[0]
+    assert "requestRestart" not in cursor_block
+    assert "cursorDecision" in cursor_block
+
+
 def test_the_watcher_syncs_the_kde_themes_before_restarting() -> None:
     """Los temas de KDE se llevan a niri y a GTK antes de reiniciar."""
     contents = WATCHER.read_text(encoding="utf-8")

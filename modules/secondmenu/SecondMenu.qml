@@ -5,12 +5,16 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 import "../appmenu"
 import "../music"
+import "../wallpaper"
 
-// Menú secundario (calendario). Comparte el chrome del menú de apps pero es
-// independiente: no tiene buscador y sólo expone la categoría Calendario.
+// Menú secundario. Comparte el chrome del menú de apps pero es independiente:
+// no tiene buscador y reúne las categorías del raíl (configs rápidas, barra y
+// dock, calendario, música, fondos, monitor del sistema, escritorio KDE y
+// configs de la shell).
 PanelWindow {
     id: root
 
@@ -73,22 +77,35 @@ PanelWindow {
         Math.max(430, Math.round((screen ? screen.height : 1080) * 0.70)))
     readonly property int railWidth: 60
     readonly property int railInset: 8
+    // Radio de la tarjeta: 24 en caparazon (16 + 8), 22 en Liquid Glass
+    // (14 + 8) y 0 en los perfiles rectos (Dotsquared, Retro).
+    readonly property int cardRadius: Theme.roundness === 0 ? 0 : Theme.roundness + 8
     readonly property string category: menuState ? menuState.category : "calendario"
 
     readonly property var baseCategories: [
-        { key: "rapidas", icon: "preferences-system", label: "Configs rápidas" },
-        { key: "calendario", icon: "notifications", label: "Calendario" },
-        { key: "musica", icon: "audio", label: "Música" },
-        { key: "diseno", icon: "applications-graphics", label: "Diseño" },
-        { key: "sistema", icon: "utilities-system-monitor", label: "Monitor del sistema" },
+        { key: "rapidas", icon: "sliders",
+          theme: ({ icon: "preferences-system" }), label: "Configs rápidas" },
+        { key: "barra-dock", icon: "layout",
+          theme: ({ icon: "preferences-desktop-display" }), label: "Barra y dock" },
+        { key: "calendario", icon: "calendar",
+          theme: ({ icon: "notifications" }), label: "Calendario" },
+        { key: "musica", icon: "music",
+          theme: ({ icon: "audio" }), label: "Música" },
+        { key: "diseno", icon: "palette",
+          theme: ({ icon: "applications-graphics" }), label: "Diseño" },
+        { key: "fondos", icon: "wallpaper",
+          theme: ({ icon: "preferences-desktop-wallpaper" }), label: "Fondos" },
+        { key: "sistema", icon: "monitor",
+          theme: ({ icon: "utilities-system-monitor" }), label: "Monitor del sistema" },
+        { key: "escritorio", icon: "window",
+          theme: ({ icon: "preferences-desktop-theme" }), label: "Escritorio KDE" },
         { key: "configs", glyph: "猫", label: "Configs de Caparazón Shell" }
     ]
 
-    // Los ajustes de niri sólo existen en niri: en Plasma los controla KDE
-    // desde las preferencias del sistema.
     readonly property var niriConfigsCategory: ({
         key: "niri-configs",
-        icon: "preferences-desktop-theme",
+        icon: "window",
+        theme: ({ icon: "preferences-desktop-theme" }),
         label: "Niri configs"
     })
 
@@ -115,10 +132,17 @@ PanelWindow {
 
     // La ventana vive solo mientras el menu esta abierto o cerrando (ver
     // Bar.qml): se mapea solo en la pantalla que lo abrio.
-    visible: (root.opened || root.closing)
+    visible: (root.opened || root.closing
+        || (root.menuState && root.menuState.closing))
         && root.menuState
         && root.menuState.activeScreen === root.menuScreen
     anchors { top: true; left: true; right: true; bottom: true }
+    // En Barra y dock el panel deja pasar el puntero fuera de la tarjeta
+    // para poder arrastrar los módulos de la barra con el editor abierto;
+    // el resto de categorías mantiene el cierre al pulsar fuera.
+    mask: Region {
+        item: root.category === "barra-dock" ? card : root.contentItem
+    }
     exclusionMode: ExclusionMode.Ignore
     aboveWindows: true
     focusable: root.active
@@ -127,6 +151,12 @@ PanelWindow {
     WlrLayershell.keyboardFocus: root.active
         ? WlrKeyboardFocus.Exclusive
         : WlrKeyboardFocus.None
+    // Scope reconocido por KWin: "utility" queda fuera del WindowHeap del
+    // efecto Overview (máscara 0 en WindowFilterModel) sin caer en
+    // Notification, que KWin 6.7 desliza con el efecto slidingnotifications
+    // al mapear y desmapear. La capa Overlay manda en el apilado; en KWin el
+    // namespace es metadato de la capa y en niri no cambia nada.
+    WlrLayershell.namespace: "utility"
 
     onOpenedChanged: {
         if (root.opened) {
@@ -168,32 +198,14 @@ PanelWindow {
         anchors.centerIn: parent
         width: root.cardWidth
         height: root.cardHeight
+        // Aparición y cierre en fundido, sin desplazamiento vertical ni pop
+        // de escala: el menú no debe subir desde abajo.
         opacity: root.active ? 1 : 0
-        scale: root.active ? 1 : 0.92
-        transformOrigin: Item.Center
 
         Behavior on opacity {
             NumberAnimation {
                 duration: root.active ? 200 : root.animClose
-                easing.type: Easing.OutCubic
-            }
-        }
-        Behavior on scale {
-            NumberAnimation {
-                duration: root.active ? root.animOpen : root.animClose
-                easing.type: root.active ? Easing.OutBack : Easing.InCubic
-                easing.overshoot: 1.2
-            }
-        }
-
-        transform: Translate {
-            y: root.active ? 0 : 14
-            Behavior on y {
-                NumberAnimation {
-                    duration: root.active ? root.animOpen : root.animClose
-                    easing.type: root.active ? Easing.OutBack : Easing.InCubic
-                    easing.overshoot: 1.2
-                }
+                easing.type: Easing.OutQuart
             }
         }
 
@@ -208,7 +220,7 @@ PanelWindow {
             anchors.fill: cardSurface
             blurMax: 16
             shadowEnabled: true
-            shadowColor: "black"
+            shadowColor: Theme.shadowColor
             shadowOpacity: 0.38
             shadowBlur: 0.5
             shadowScale: 0.97
@@ -216,13 +228,11 @@ PanelWindow {
             shadowVerticalOffset: 16
         }
 
-        Rectangle {
+        StyledSurface {
             id: cardSurface
             anchors.fill: parent
-            radius: 24
-            color: Theme.surface
-            border.width: 1
-            border.color: Theme.m3OutlineVariant
+            variant: "popup"
+            radius: root.cardRadius
             visible: false
         }
 
@@ -235,7 +245,8 @@ PanelWindow {
         ClippingRectangle {
             id: musicAmbient
             anchors.fill: parent
-            radius: 24
+            // Radio de la tarjeta del perfil (caparazon: radius: 24; rectos: 0).
+            radius: root.cardRadius
             color: "transparent"
             readonly property bool compactAmbient: root.category === "musica"
                 && panelLoader.item && panelLoader.item.compact
@@ -246,7 +257,7 @@ PanelWindow {
             Behavior on opacity {
                 NumberAnimation {
                     duration: root.animOpen
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.OutQuart
                 }
             }
 
@@ -362,7 +373,7 @@ PanelWindow {
         // El borde de la tarjeta queda encima del fondo ambiental.
         Rectangle {
             anchors.fill: parent
-            radius: 24
+            radius: root.cardRadius
             color: "transparent"
             border.width: 1
             border.color: Theme.m3OutlineVariant
@@ -376,14 +387,14 @@ PanelWindow {
             onClicked: {}
         }
 
-        Rectangle {
+        StyledSurface {
             id: rail
             x: root.railInset
             y: root.railInset
             width: root.railWidth - 2 * root.railInset
             height: parent.height - 2 * root.railInset
-            radius: 18
-            color: Theme.chip
+            variant: "rail"
+            radius: Theme.roundness === 0 ? 0 : Theme.radius + 2
 
             Column {
                 anchors {
@@ -397,6 +408,8 @@ PanelWindow {
                     model: root.categories
                     delegate: RailButton {
                         icon: modelData.icon || ""
+                        fallbackIcon: modelData.theme && modelData.theme.icon
+                            ? modelData.theme.icon : ""
                         glyph: modelData.glyph || ""
                         selected: root.category === modelData.key
                         onActivated: {
@@ -414,7 +427,7 @@ PanelWindow {
                                 }
                                 NumberAnimation {
                                     duration: root.active ? root.animOpen : root.animClose
-                                    easing.type: root.active ? Easing.OutQuint : Easing.OutCubic
+                                    easing.type: root.active ? Easing.OutQuart : Easing.OutQuart
                                 }
                             }
                         }
@@ -439,35 +452,33 @@ PanelWindow {
             Loader {
                 id: panelLoader
                 anchors.fill: parent
-                // El panel acompana la tarjeta: fundido con lift propio;
-                // al cambiar de seccion el contenido ya esta asentado.
+                // El panel acompaña a la tarjeta con su propio fundido, sin
+                // deslizarse desde abajo; al cambiar de sección el contenido
+                // ya está asentado.
                 opacity: root.active ? 1 : 0
-                transform: Translate {
-                    y: root.active ? 0 : 16
-                    Behavior on y {
-                        NumberAnimation {
-                            duration: root.active ? root.animOpen : root.animClose
-                            easing.type: root.active ? Easing.OutQuint : Easing.OutCubic
-                        }
-                    }
-                }
                 Behavior on opacity {
                     NumberAnimation {
                         duration: root.active ? root.animOpen : root.animClose
-                        easing.type: root.active ? Easing.OutQuint : Easing.OutCubic
+                        easing.type: root.active ? Easing.OutQuart : Easing.OutQuart
                     }
                 }
                 sourceComponent: {
                     if (root.category === "rapidas")
                         return quickComponent;
+                    if (root.category === "barra-dock")
+                        return barDockComponent;
                     if (root.category === "niri-configs")
                         return niriConfigsComponent;
+                    if (root.category === "escritorio")
+                        return desktopConfigsComponent;
                     if (root.category === "configs")
                         return configComponent;
                     if (root.category === "diseno")
                         return designComponent;
                     if (root.category === "musica")
                         return musicComponent;
+                    if (root.category === "fondos")
+                        return wallpaperComponent;
                     if (root.category === "sistema")
                         return systemComponent;
                     return calendarComponent;
@@ -491,9 +502,32 @@ PanelWindow {
             }
 
             Component {
+                id: barDockComponent
+                BarDockPanel {
+                    anchors.fill: parent
+                    onCloseRequested: root.close()
+                }
+            }
+
+            Component {
+                id: desktopConfigsComponent
+                DesktopConfigsPanel {
+                    anchors.fill: parent
+                }
+            }
+
+            Component {
                 id: niriConfigsComponent
                 NiriConfigsPanel {
                     anchors.fill: parent
+                }
+            }
+
+            Component {
+                id: designComponent
+                DesignPanel {
+                    anchors.fill: parent
+                    musicSettings: root.musicSettings
                 }
             }
 
@@ -513,6 +547,13 @@ PanelWindow {
                 MusicPanel {
                     anchors.fill: parent
                     musicSettings: root.musicSettings
+                }
+            }
+
+            Component {
+                id: wallpaperComponent
+                WallpaperPanel {
+                    anchors.fill: parent
                 }
             }
 
@@ -537,14 +578,10 @@ PanelWindow {
                 ShellConfigPanel {
                     anchors.fill: parent
                     musicSettings: root.musicSettings
-                }
-            }
-
-            Component {
-                id: designComponent
-                DesignPanel {
-                    anchors.fill: parent
-                    musicSettings: root.musicSettings
+                    onOpenBarDockRequested: {
+                        if (root.menuState)
+                            root.menuState.category = "barra-dock";
+                    }
                 }
             }
         }

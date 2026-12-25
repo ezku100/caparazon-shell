@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
   Interruptor compacto para las acciones de Configs.
@@ -9,7 +10,7 @@ import "../../theme"
   dock sin llenar la tarjeta de texto auxiliar.
 */
 
-Rectangle {
+StyledSurface {
     id: root
 
     property string label: ""
@@ -22,7 +23,8 @@ Rectangle {
     implicitHeight: 28
     height: implicitHeight
     radius: 12
-    color: Theme.chip
+    variant: "chip"
+    showBorder: false
     opacity: root.available ? 1 : 0.55
 
     Text {
@@ -41,7 +43,7 @@ Rectangle {
         elide: Text.ElideRight
     }
 
-    Rectangle {
+    StyledSurface {
         id: track
 
         anchors {
@@ -52,14 +54,8 @@ Rectangle {
         width: 30
         height: 18
         radius: 10
-        color: root.value ? Theme.m3Primary : Theme.chipHover
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.durFast
-                easing.type: Easing.OutCubic
-            }
-        }
+        variant: root.value ? "primary" : "internalbg"
+        showBorder: false
 
         Rectangle {
             width: 12
@@ -67,19 +63,21 @@ Rectangle {
             radius: 6
             y: (parent.height - height) / 2
             x: root.value ? parent.width - width - 3 : 3
-            color: root.value ? Theme.m3OnPrimary : Theme.textDim
+            color: root.value
+                ? Theme.surfaceItemColor("primary")
+                : Theme.textDim
 
             Behavior on x {
                 NumberAnimation {
                     duration: Theme.durFast
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.OutQuart
                 }
             }
 
             Behavior on color {
                 ColorAnimation {
                     duration: Theme.durFast
-                    easing.type: Easing.OutCubic
+                    easing.type: Easing.OutQuart
                 }
             }
         }

@@ -47,15 +47,19 @@ def test_the_vertical_chip_declares_its_preferred_size() -> None:
     assert "property real slot: root.vertical && root.active ? 26 : 0" in contents
 
 
-def test_the_chip_enters_with_fade_pop_and_slide() -> None:
-    """Un solo driver (presence) mueve fundido, escala con rebote y desliz."""
+def test_the_chip_enters_with_fade_only() -> None:
+    """El chip aparece en su posición: fundido, sin escala ni deslizamiento."""
     contents = CHIP.read_text(encoding="utf-8")
 
     assert "property real presence: active ? 1 : 0" in contents
     assert "opacity: presence" in contents
-    assert "scale: 0.84 + 0.16 * presence" in contents
-    assert "transform: Translate {" in contents
-    assert "easing.type: root.active ? Easing.OutBack : Easing.InCubic" in contents
+    assert "duration: root.active ? 280 : 150" in contents
+    assert "easing.type: Easing.OutQuart" in contents
+    assert "easing.type: root.active ? Easing.OutBack : Easing.OutQuart" not in contents
+    assert "easing.overshoot" not in contents
+    assert "scale:" not in contents
+    assert "transform: Translate" not in contents
+    assert "Behavior on y" not in contents
 
 
 def test_the_clock_slides_when_the_hole_is_animated() -> None:

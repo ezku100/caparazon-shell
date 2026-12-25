@@ -2,11 +2,12 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 
 // Tile compacto de Configs rápidas: un rectángulo pequeño con el icono, el
 // nombre y el estado. Las que llevan desplegable o slider no caben así y
 // siguen siendo rectangulares y anchas.
-Rectangle {
+StyledSurface {
     id: root
 
     property string iconSource: ""
@@ -20,22 +21,24 @@ Rectangle {
     // Los colores siguen al fondo con animación: sin esto el icono saltaba
     // de golpe mientras el chip se fundía. No son de sólo lectura porque un
     // Behavior asigna el valor que anima.
-    property color iconColor: root.accented ? Theme.m3OnPrimary : Theme.iconTint
-    property color textColor: root.accented ? Theme.m3OnPrimary : Theme.text
+    property color iconColor: root.accented
+        ? Theme.surfaceItemColor("primary") : Theme.iconTint
+    property color textColor: root.accented
+        ? Theme.surfaceItemColor("primary") : Theme.text
     property color stateColor: root.accented
-        ? Qt.alpha(Theme.m3OnPrimary, 0.75)
+        ? Qt.alpha(Theme.surfaceItemColor("primary"), 0.75)
         : Theme.textDim
 
     Behavior on iconColor {
-        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
     }
 
     Behavior on textColor {
-        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
     }
 
     Behavior on stateColor {
-        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutQuart }
     }
 
     signal activated()
@@ -45,15 +48,12 @@ Rectangle {
     implicitWidth: 128
     implicitHeight: 56
     radius: Theme.radius
+    variant: root.accented
+        ? "primary"
+        : (hover.hovered ? "focus" : "chip")
+    showBorder: false
     enabled: root.available
-    color: root.accented
-        ? Theme.m3Primary
-        : (hover.hovered ? Theme.chipHover : Theme.chip)
     opacity: root.available ? 1 : 0.5
-
-    Behavior on color {
-        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-    }
 
     HoverHandler {
         id: hover

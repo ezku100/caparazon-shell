@@ -1,31 +1,17 @@
-"""Contrato del backend KWin de ventanas de caparazon-wm."""
+"""Contrato del backend KWin de ventanas de caparazon-wm (binario Go)."""
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
-import sys
+import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 
-if TYPE_CHECKING:
-    from types import ModuleType
+from tests.support.backend import backend_binary
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-CLI = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-wm.py"
-
-
-def _load_cli() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("caparazon_wm_windows", CLI)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+CLI = backend_binary("caparazon-wm")
 
 
 def _boot_id() -> str:
@@ -55,95 +41,96 @@ def _write_cache(
     return cache
 
 
-def test_windows_state_kwin_accepts_bridge_string_ids(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """El bridge KWin publica IDs como strings, no como objetos."""
-    monkeypatch.setenv("HOME", str(tmp_path))
-    _write_cache(tmp_path, ["kitty", "limusic-app"])
-    cli = _load_cli()
+def _windows(home: Path) -> dict[str, object]:
+    env = os.environ.copy()
+    env["HOME"] = str(home)
+    result = subprocess.run(
+        [str(CLI), "windows"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
 
-    assert cli.windows_state_kwin() == {
+
+def test_windows_accepts_bridge_string_ids(tmp_path: Path) -> None:
+    """El bridge KWin publica IDs como strings, no como objetos."""
+    _write_cache(tmp_path, ["kitty", "limusic-app"])
+
+    assert _windows(tmp_path) == {
         "appId": "kitty",
         "title": "Terminal",
         "appIds": ["kitty", "limusic-app"],
     }
 
 
-def test_windows_state_kwin_keeps_bridge_dict_support(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_windows_keeps_bridge_dict_support(tmp_path: Path) -> None:
     """El formato dict histórico debe seguir funcionando."""
-    monkeypatch.setenv("HOME", str(tmp_path))
     _write_cache(tmp_path, [{"class": "kitty"}, {"appId": "dolphin"}])
-    cli = _load_cli()
 
-    assert cli.windows_state_kwin()["appIds"] == ["kitty", "dolphin"]
+    assert _windows(tmp_path)["appIds"] == ["kitty", "dolphin"]
 
 
-def test_windows_state_kwin_ignores_cache_from_previous_boot(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_windows_ignores_cache_from_previous_boot(tmp_path: Path) -> None:
     """Tras reiniciar, el caché viejo no debe pintar apps fantasma en el dock."""
     if not _boot_id():
         pytest.skip("sin /proc/sys/kernel/random/boot_id")
-    monkeypatch.setenv("HOME", str(tmp_path))
     _write_cache(tmp_path, ["kitty"], boot_id="arranque-anterior")
-    cli = _load_cli()
 
-    assert cli.windows_state_kwin() == {
-        "appId": "",
-        "title": "",
-        "appIds": [],
-    }
+    assert _windows(tmp_path) == {"appId": "", "title": "", "appIds": []}
 
 
-def test_windows_state_kwin_accepts_legacy_cache_from_this_boot(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_windows_accepts_legacy_cache_from_this_boot(tmp_path: Path) -> None:
     """Un demonio anterior (sin bootId) sigue sirviendo si escribió ahora."""
-    monkeypatch.setenv("HOME", str(tmp_path))
     _write_cache(tmp_path, ["kitty"], boot_id="")
-    cli = _load_cli()
 
-    assert cli.windows_state_kwin()["appIds"] == ["kitty"]
+    assert _windows(tmp_path)["appIds"] == ["kitty"]
 
 
-def test_windows_state_kwin_ignores_legacy_cache_from_previous_boot(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_windows_ignores_legacy_cache_from_previous_boot(tmp_path: Path) -> None:
     """Sin bootId, la fecha del archivo delata un caché de antes de arrancar."""
-    monkeypatch.setenv("HOME", str(tmp_path))
     cache = _write_cache(tmp_path, ["kitty"], boot_id="")
-    cli = _load_cli()
-    started = cli.boot_time()
+    started = 0.0
+    try:
+        for line in Path("/proc/stat").read_text(encoding="utf-8").splitlines():
+            if line.startswith("btime "):
+                started = float(line.split()[1])
+                break
+    except OSError:
+        started = 0.0
     if started <= 0:
         pytest.skip("sin btime en /proc/stat")
     old = started - 120
     os.utime(cache, (old, old))
 
-    assert cli.windows_state_kwin() == {
-        "appId": "",
-        "title": "",
-        "appIds": [],
-    }
+    assert _windows(tmp_path) == {"appId": "", "title": "", "appIds": []}
 
 
-def test_windows_cache_signature_changes_with_contents(tmp_path: Path) -> None:
-    """El watcher debe detectar cambios de contenido del caché."""
-    cli = _load_cli()
+def test_watch_windows_emits_when_cache_changes(tmp_path: Path) -> None:
+    """El watcher detecta cambios de contenido del caché y emite JSON."""
     cache = _write_cache(tmp_path, ["kitty"])
-    first = cli.windows_cache_signature(cache)
-
-    _write_cache(tmp_path, ["kitty", "dolphin"])
-    assert cli.windows_cache_signature(cache) != first
-
-
-def test_watch_windows_kwin_uses_cache_not_kwin_journal() -> None:
-    source = CLI.read_text(encoding="utf-8")
-    start = source.index("def watch_windows() -> int:")
-    end = source.index("\ndef ", start + 1)
-    body = source[start:end]
-
-    assert "journalctl" not in body
-    assert "windows_cache_signature" in body
+    env = os.environ.copy()
+    env["HOME"] = str(tmp_path)
+    proc = subprocess.Popen(
+        [str(CLI), "watch-windows"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        env=env,
+    )
+    try:
+        assert proc.stdout is not None
+        first = json.loads(proc.stdout.readline())
+        assert first["appIds"] == ["kitty"]
+        _write_cache(tmp_path, ["kitty", "dolphin"])
+        second = json.loads(proc.stdout.readline())
+        assert second["appIds"] == ["kitty", "dolphin"]
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
+        if proc.stdout is not None:
+            proc.stdout.close()
+        cache.unlink(missing_ok=True)

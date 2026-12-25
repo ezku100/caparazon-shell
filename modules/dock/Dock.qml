@@ -1,13 +1,18 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import "../../theme"
+import "../../components"
 import "../icons"
 import "DockEntries.js" as DockEntries
 import "DockSmartHide.js" as DockSmartHide
+import "DockFit.js" as DockFit
+import "../../theme/BarDockFusion.js" as BarDockFusion
+import "../../theme/TouchGestures.js" as TouchGestures
 
 PanelWindow {
     id: dock
@@ -15,8 +20,12 @@ PanelWindow {
     required property var modelData
     property string activeAppId: ""
     property var windowAppIds: []
-    property var trayMenuState: null
+    // Ventanas normales con su geometría (las publica ActiveWindowService).
+    property var windows: []
+    property var appMenuState: null
     property var secondMenuState: null
+    property var trayMenuState: null
+    property var workspacesService: null
 
     // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
     // segunda barra, pero sirve a todos: el dock lo usa para abrir las apps
@@ -29,6 +38,7 @@ PanelWindow {
     // Abre el menú secundario directamente en la categoría Música (o lo
     // cierra si ya estaba abierto en esa misma categoría).
     function openMusicMenu() {
+        dock.noteTouchActivity();
         if (!dock.secondMenuState)
             return;
         if (dock.secondMenuState.opened
@@ -39,60 +49,48 @@ PanelWindow {
         dock.secondMenuState.open(dock.screen, "musica");
     }
 
+    function openAppsMenu() {
+        if (!dock.appMenuState)
+            return;
+        if (dock.appMenuState.opened) {
+            dock.appMenuState.close();
+            return;
+        }
+        if (dock.secondMenuState && dock.secondMenuState.opened)
+            dock.secondMenuState.close();
+        dock.appMenuState.open(dock.screen, "apps");
+    }
+
+    function openQuickMenu() {
+        if (!dock.secondMenuState)
+            return;
+        if (dock.secondMenuState.opened) {
+            dock.secondMenuState.close();
+            return;
+        }
+        dock.secondMenuState.open(dock.screen, "rapidas");
+    }
+
+    function performSwipe(direction) {
+        const action = TouchGestures.actionForSwipe(direction);
+        if (action === "apps") {
+            dock.openAppsMenu();
+        } else if (action === "quick") {
+            dock.openQuickMenu();
+        } else if (action === "workspace-next" || action === "workspace-prev") {
+            if (dock.workspacesService
+                    && typeof dock.workspacesService.stepWorkspace === "function") {
+                dock.workspacesService.stepWorkspace(
+                    dock.screen ? dock.screen.name : "",
+                    action === "workspace-next" ? 1 : -1);
+            }
+        }
+        return action !== "";
+    }
+
     // Arranque de fábrica. El estado real vive en ~/.config/caparazon/dock.json
     // y esta lista sólo se usa cuando ese archivo todavía no existe.
-    readonly property var defaultPinnedApps: [
-        {
-            key: "zen",
-            name: "Zen Browser",
-            entryId: "app.zen_browser.zen.desktop",
-            icon: "app.zen_browser.zen",
-            matches: ["app.zen_browser.zen", "zen"],
-            command: ["flatpak", "run", "app.zen_browser.zen"],
-            newCommand: ["flatpak", "run", "app.zen_browser.zen", "--blank-window"],
-            pinned: true
-        },
-        {
-            key: "steam",
-            name: "Steam",
-            entryId: "steam.desktop",
-            icon: "steam",
-            matches: ["steam"],
-            command: ["steam"],
-            newCommand: ["steam"],
-            pinned: true
-        },
-        {
-            key: "dolphin",
-            name: "Dolphin",
-            entryId: "org.kde.dolphin.desktop",
-            icon: "org.kde.dolphin",
-            matches: ["org.kde.dolphin", "dolphin"],
-            command: ["dolphin"],
-            newCommand: ["dolphin"],
-            pinned: true
-        },
-        {
-            key: "limusic",
-            name: "limusic",
-            entryId: "limusic.desktop",
-            icon: "limusic-app",
-            matches: ["limusic", "limusic-app"],
-            command: ["limusic-app"],
-            newCommand: ["limusic-app"],
-            pinned: true
-        },
-        {
-            key: "waydroid",
-            name: "Waydroid",
-            entryId: "Waydroid.desktop",
-            icon: "waydroid",
-            matches: ["waydroid"],
-            command: ["waydroid", "first-launch"],
-            newCommand: ["waydroid", "first-launch"],
-            pinned: true
-        }
-    ]
+    readonly property var defaultPinnedApps: DockEntries.defaultPinnedApps()
 
     readonly property string configHome: {
         const xdg = Quickshell.env("XDG_CONFIG_HOME");
@@ -116,6 +114,10 @@ PanelWindow {
             id: pinsAdapter
             property var pinned: dock.defaultPinnedApps
             property bool dockPinned: false
+            property real dockScale: 1.0
+            // Preferencia del recolor de iconos; true si falta la clave.
+            property bool dockRecolor: true
+            property real dockRecolorStrength: 1.0
         }
     }
 
@@ -194,6 +196,33 @@ PanelWindow {
     readonly property int contentLength: dock.vertical
         ? dockColumn.implicitHeight
         : dockRow.implicitWidth
+    // Aire compacto entre el contenido y el borde visible del dock: mismo
+    // criterio que las formas Contenida/Píldora de la barra (8 px). El ancho
+    // visible es siempre contenido escalado + 2 rellenos; ni el aire de la
+    // sombra ni la forma elegida cambian el tamaño del plástico.
+    readonly property int dockPad: 8
+    // El labio clásico del dock (default sin corte) recorta los laterales
+    // del cuerpo con `Theme.radiusTop`; sólo ese modo necesita el margen
+    // extra para que el contenido no se asome. Flotante e integrado usan el
+    // relleno compacto de 8 px sin espacios sobrantes.
+    readonly property bool dockHasLip:
+        Theme.dockVariant === "default" && !Theme.cutCorners
+    readonly property int dockLipClearance:
+        dock.dockHasLip ? Theme.radiusTop : 0
+    readonly property int dockEdgePad: dock.dockPad + dock.dockLipClearance
+    readonly property int maxFloatingLift: 10
+
+    // Escala elegida en Barra y dock (compacto/normal/grande) y ajuste
+    // automático para que el contenido nunca se salga del monitor.
+    readonly property real userScale: DockFit.normalizeScale(pinsAdapter.dockScale)
+    readonly property real availableLength: DockFit.availableLength(
+        dock.screen ? dock.screen.width : 1920,
+        dock.screen ? dock.screen.height : 1080,
+        dock.vertical, Theme.shadowPad)
+    readonly property real contentRoom: Math.max(1,
+        dock.availableLength - 2 * dock.dockEdgePad)
+    readonly property real visualScale: DockFit.visualScale(
+        dock.contentLength, dock.contentRoom, dock.userScale)
 
     // En columna, el contenido sin los botones desplegados: el cristal se
     // calcula con esto para que su borde superior no se mueva al desplegar (si
@@ -201,15 +230,17 @@ PanelWindow {
     readonly property int restContent: dock.vertical
         ? dockColumn.implicitHeight - musicTile.height + musicTile.cardHeight
         : 0
-    readonly property int collapsedLength: Math.max(308,
-        dock.restContent + 2 * Theme.padH + 16)
+    readonly property int collapsedLength: Math.max(
+        2 * dock.dockEdgePad,
+        Math.round(dock.restContent * dock.visualScale) + 2 * dock.dockEdgePad)
 
-    readonly property int targetWidth: Math.max(
-        dock.vertical
-            ? dock.collapsedLength + (dock.contentLength - dock.restContent)
-            : 308,
-        dock.contentLength + 2 * Theme.padH + 16)
-    property int dockWidth: 308
+    readonly property int targetWidth: Math.min(
+        Math.round(dock.availableLength),
+        Math.max(
+            2 * dock.dockEdgePad,
+            Math.round(dock.contentLength * dock.visualScale)
+                + 2 * dock.dockEdgePad))
+    property int dockWidth: 2 * dockEdgePad
 
     // Al cambiar el contenido, el dock se pasa un poco del ancho objetivo
     // y vuelve a su tamaño final con un rebote corto.
@@ -260,10 +291,104 @@ PanelWindow {
     readonly property bool atRight: dock.position === "right"
     readonly property bool vertical: dock.atLeft || dock.atRight
 
+    // Lienzo de la ventana: siempre el mismo grosor para todas las formas.
+    // Incluye el aire de la sombra y el hueco máximo del dock flotante, de
+    // modo que cambiar de forma en caliente no redimensiona la superficie.
+    readonly property int monitorWidth: dock.screen ? dock.screen.width : 1920
+    readonly property int monitorHeight: dock.screen ? dock.screen.height : 1080
+    readonly property int dockWindowThickness:
+        Theme.dockHeight + Theme.shadowPad + dock.maxFloatingLift
+    readonly property int dockWindowWidth:
+        dock.vertical ? dock.dockWindowThickness : dock.monitorWidth
+    readonly property int dockWindowHeight:
+        dock.vertical ? dock.monitorHeight : dock.dockWindowThickness
+
+    // ── Apariencia del perfil visual ─────────────────────────────────────
+    // El cristal clásico (Shape) se conserva para el dock "default" con
+    // superficie sólida (caparazon, ambxst-default, caelestiax...). Los docks
+    // flotantes/integrados y las superficies con degradado o halftone usan
+    // StyledSurface, que comparte la sombra del MultiEffect.
+    readonly property var dockSurfaceStyle: Theme.surfaces && Theme.surfaces.dock
+        ? Theme.surfaces.dock : null
+    readonly property string dockSurfaceKind: dock.dockSurfaceStyle
+        && dock.dockSurfaceStyle.kind
+        ? String(dock.dockSurfaceStyle.kind) : "solid"
+    readonly property bool classicDock:
+        Theme.dockVariant === "default" && dock.dockSurfaceKind === "solid"
+        && !Theme.cutCorners
+    readonly property bool floatingDock: Theme.dockVariant === "floating"
+    // Integrado: pegado al filo, sin labio, con su propia banda (borde y
+    // esquinas del lado de pantalla rectas). Es distinto del default con
+    // labio tanto en perfiles sólidos como con degradado/halftone.
+    readonly property bool integratedDock: Theme.dockVariant === "integrated"
+    // Labio para default con superficies no clásicas (degradado/halftone o
+    // corte): StyledSurface redibuja la silueta cóncava; con cutCorners el
+    // chaflán manda sobre el labio.
+    readonly property bool dockLipSurface:
+        Theme.dockVariant === "default" && !dock.classicDock
+    // El dock flotante se separa del filo lo que pide el perfil, sin encoger
+    // la superficie ni cambiar su largo total: el tamaño lo pone el contenido.
+    readonly property int floatingLift: dock.floatingDock
+        ? Math.max(4, Math.min(dock.maxFloatingLift,
+            Number(Theme.dockStyle.margin) || 4))
+        : 0
+    // El cuerpo visible ya ocupa todo el largo y grosor calculados; el aire
+    // de la sombra queda fuera. Se conservan estas propiedades con 0 para no
+    // recortar la superficie ni descentrar el contenido (contrato de formas).
+    readonly property int dockSurfaceInset: 0
+    readonly property int dockSurfaceInsetY: 0
+    readonly property int dockSurfaceRadius: {
+        if (Theme.roundness === 0)
+            return 0;
+        if (dock.floatingDock)
+            return Math.min(Theme.dockHeight / 2, Theme.radius + 4);
+        if (dock.integratedDock)
+            return Math.min(Theme.radius, 12);
+        return Theme.radius;
+    }
+    // El integrado se pega al filo: su superficie se alarga justo la esquina
+    // que queda fuera de la ventana para que las esquinas del lado de la
+    // pantalla queden rectas y las interiores conserven radio/chaflán.
+    readonly property int dockEdgeOverhang: dock.integratedDock
+        ? (Theme.cutCorners ? Theme.chamfer : dock.dockSurfaceRadius)
+        : 0
+    readonly property int dockSurfaceOverhangLeft:
+        dock.integratedDock && dock.atLeft ? dock.dockEdgeOverhang : 0
+    readonly property int dockSurfaceOverhangRight:
+        dock.integratedDock && dock.atRight ? dock.dockEdgeOverhang : 0
+    readonly property int dockSurfaceOverhangTop:
+        dock.integratedDock && dock.atTop ? dock.dockEdgeOverhang : 0
+    readonly property int dockSurfaceOverhangBottom:
+        dock.integratedDock && dock.atBottom ? dock.dockEdgeOverhang : 0
+    // El integrado lleva siempre al menos el borde fino del perfil; así se
+    // distingue también cuando el chaflán global iguala siluetas redondeadas.
+    readonly property int dockSurfaceBorderWidth: {
+        if (!dock.integratedDock)
+            return -1;
+        const border = dock.dockSurfaceStyle && dock.dockSurfaceStyle.border
+            ? dock.dockSurfaceStyle.border : null;
+        const width = border ? Number(border.width) : 0;
+        return Math.max(1, isFinite(width) ? Math.round(width) : 0);
+    }
+    readonly property color dockBaseColor: {
+        const surface = dock.dockSurfaceStyle;
+        const stops = surface && surface.stops ? surface.stops : null;
+        if (stops && stops.length > 0 && stops[0].color)
+            return stops[0].color;
+        return Theme.surface;
+    }
+
     // El puntero está sobre el dock o sobre su franja sensible.
     property bool pointerOnDock: false
+    // Expuesto como propiedad para las MouseArea de la raíz y de hitArea.
+    property var touchHide: touchHideTimer
 
     readonly property bool dockPinned: pinsAdapter.dockPinned === true
+    readonly property bool recolorEnabled: pinsAdapter.dockRecolor !== false
+    readonly property real recolorStrength: {
+        const value = Number(pinsAdapter.dockRecolorStrength);
+        return isFinite(value) ? Math.max(0.2, Math.min(1.0, value)) : 1.0;
+    }
 
     // Con un menú abierto el dock no se esconde, aunque el ratón salga de él.
     readonly property bool menuOpen: appMenu.opened || dock.trayMenuState > 0 || secondMenuState.opened
@@ -291,25 +416,118 @@ PanelWindow {
     // Al cerrar el menú el ratón ya no está sobre el dock: sin esta pauta
     // quedaba revelado para siempre, así que se rearranca la gracia.
     onMenuOpenChanged: {
+        if (dock.menuOpen) {
+            touchHide.stop();
+            return;
+        }
+        if (!dockHover.hovered && dock.pointerOnDock)
+            touchHide.restart();
         if (!menuOpen && !pointerOnDock)
             hideGrace.restart();
     }
 
-    readonly property string smartState: DockSmartHide.stateFor(dock.dockPinned, dock.pointerOnDock)
+    readonly property string pointerSmartState:
+        DockSmartHide.stateFor(dock.dockPinned, dock.pointerOnDock)
+    readonly property var proximityMetrics: ({
+        position: dock.position,
+        screenName: dock.screen ? dock.screen.name : "",
+        screenWidth: dock.monitorWidth,
+        screenHeight: dock.monitorHeight,
+        dockLength: dock.dockWidth,
+        // El flotante vive separado del filo: cubrir grosor + hueco ajusta la
+        // zona de proximidad a su cuerpo real.
+        dockThickness: Theme.dockHeight + dock.floatingLift,
+        shadowPad: Theme.shadowPad
+    })
+    readonly property bool windowNear:
+        DockSmartHide.anyWindowNear(dock.proximityMetrics, dock.windows, Theme.smartHideMargin)
+            || (dock.windows.length === 0 && dock.windowAppIds.length > 0)
+    readonly property string smartState:
+        DockSmartHide.smartStateFor(dock.dockPinned, dock.pointerOnDock, dock.windowNear)
 
-    // Medidas que usa la librería de estados.
+    // Cuando barra y dock comparten borde, el dock se dibuja dentro de la
+    // barra (misma línea) y esta ventana independiente no se mapea.
+    readonly property bool integratedIntoBar:
+        BarDockFusion.sameEdge(ShellLayout.effectiveBarPosition, dock.position,
+            Theme.dockVariant, ShellLayout.mareaActive)
+        && ShellLayout.barAndDockFused(dock.screen)
+    onIntegratedIntoBarChanged: {
+        if (dock.integratedIntoBar && appMenu.opened)
+            appMenu.close();
+    }
+
+    // Medidas que usa la librería de estados: la ventana completa (grosor fijo
+    // con sombra y hueco) y la superficie visible real (sin shadowPad).
     readonly property var metrics: ({
-        surfaceWidth: dock.width,
-        surfaceHeight: dock.height,
+        surfaceWidth: dock.dockWindowWidth,
+        surfaceHeight: dock.dockWindowHeight,
         // Largo a lo largo del borde y grosor hacia dentro: la librería ya
         // razona en estos términos para los cuatro bordes.
         dockLength: dock.dockWidth,
         dockThickness: Theme.dockHeight,
         shadowPad: Theme.shadowPad,
         hotEdge: Theme.dockHotEdge,
-        bottomGap: dock.bottomGap,
+        // La reserva del anclado incluye el hueco del flotante.
+        bottomGap: dock.floatingLift,
         position: dock.position
     })
+    // Rectángulo de la superficie visible en coordenadas de la ventana.
+    readonly property var bodyWindowRect: ({
+        x: dock.vertical
+            ? (dock.atLeft
+                ? dock.floatingLift
+                : dock.dockWindowWidth - Theme.dockHeight - dock.floatingLift)
+            : Math.round((dock.dockWindowWidth - dock.dockWidth) / 2),
+        y: dock.vertical
+            ? Math.round((dock.dockWindowHeight - dock.collapsedLength) / 2)
+            : (dock.atTop
+                ? dock.floatingLift
+                : dock.dockWindowHeight - Theme.dockHeight - dock.floatingLift),
+        width: dock.vertical ? Theme.dockHeight : dock.dockWidth,
+        height: dock.vertical ? dock.dockWidth : Theme.dockHeight
+    })
+    readonly property var smartMaskRect:
+        DockSmartHide.maskRect(dock.smartState, dock.metrics)
+    // La librería centra el cuerpo pegado al filo y no conoce ni el hueco del
+    // flotante ni el ancla superior de la columna expandida. Se parte de
+    // maskRect y se traslada sólo lo justo para cubrir la superficie real;
+    // oculta, la franja caliente se queda siempre en el filo de la pantalla.
+    readonly property var maskRect: {
+        const base = dock.smartMaskRect;
+        if (dock.smartState === "hidden") {
+            const shiftY = dock.vertical
+                ? dock.bodyWindowRect.y
+                    - Math.round((dock.dockWindowHeight - dock.dockWidth) / 2)
+                : 0;
+            return {
+                x: base.x,
+                y: base.y + shiftY,
+                width: base.width,
+                height: base.height
+            };
+        }
+        const body = dock.bodyWindowRect;
+        // Incluye el puente hasta el filo para que el puntero/gesto no salga
+        // de la máscara al cruzar el hueco de un dock flotante.
+        if (dock.vertical) {
+            return {
+                x: dock.atLeft ? 0 : body.x,
+                y: body.y,
+                width: dock.atLeft
+                    ? body.x + body.width
+                    : dock.dockWindowWidth - body.x,
+                height: base.height
+            };
+        }
+        return {
+            x: body.x,
+            y: dock.atTop ? 0 : body.y,
+            width: base.width,
+            height: dock.atTop
+                ? body.y + body.height
+                : dock.dockWindowHeight - body.y
+        };
+    }
 
     // Horizontal: la ventana cruza toda la pantalla y sólo ocupa el grosor.
     // Vertical: al revés, ocupa el grosor de ancho y cruza toda la altura.
@@ -320,28 +538,74 @@ PanelWindow {
         right: dock.atRight || !dock.vertical
     }
 
-    margins {
-        top: dock.atTop ? dock.bottomGap : 0
-        bottom: dock.atBottom ? dock.bottomGap : 0
-        left: dock.atLeft ? dock.bottomGap : 0
-        right: dock.atRight ? dock.bottomGap : 0
-    }
-
-    implicitWidth: Theme.dockHeight + Theme.shadowPad
-    implicitHeight: Theme.dockHeight + Theme.shadowPad
-    exclusiveZone: DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
+    // La ventana llega al filo real de la pantalla: el hueco de la isla
+    // flotante lo aplica el frame por dentro (floatingLift). Así la franja
+    // sensible del dock oculto queda en el borde de la pantalla y la máscara
+    // no se desplaza ni tapa la ventana contigua.
+    implicitWidth: dock.dockWindowWidth
+    implicitHeight: dock.dockWindowHeight
+    // Igual que la barra: espera a display.json para no reservar una franja
+    // con el estado por defecto si el dock guardado está oculto/anclado.
+    visible: ShellLayout.loaded && !dock.integratedIntoBar
+    exclusiveZone: dock.integratedIntoBar ? 0
+        : DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
     color: "transparent"
+    // Scope reconocido por KWin (scopeToType): como panel Dock evita que
+    // Overview lo trate como ventana Normal y arrastre su miniatura a la
+    // esquina superior izquierda; se oculta a la par que la barra. En niri
+    // es sólo un identificador de capa.
+    WlrLayershell.namespace: "dock"
 
     mask: Region { item: hitArea }
 
 
     Item {
         id: hitArea
-        readonly property var rect: DockSmartHide.maskRect(dock.smartState, dock.metrics)
+        readonly property var rect: dock.maskRect
         x: rect.x
         y: rect.y
         width: rect.width
         height: rect.height
+
+        // Toque en el filo o en el fondo del dock: lo revela y lo mantiene
+        // unos segundos para poder pulsar sus iconos en táctil, donde no
+        // existe hover de ratón.
+        MouseArea {
+            id: revealArea
+            property real pressX: 0
+            property real pressY: 0
+            property bool wasRevealed: false
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            cursorShape: Qt.PointingHandCursor
+            onPressed: function(mouse) {
+                revealArea.pressX = mouse.x;
+                revealArea.pressY = mouse.y;
+                revealArea.wasRevealed = dock.dockPinned
+                    || dock.smartState !== "hidden";
+                dock.touchHide.stop();
+                dock.pointerOnDock = true;
+            }
+            onReleased: function(mouse) {
+                const dir = TouchGestures.direction(revealArea.pressX,
+                    revealArea.pressY, mouse.x, mouse.y,
+                    Theme.touchSwipeThreshold);
+                if (dir) {
+                    if (revealArea.wasRevealed)
+                        dock.performSwipe(dir);
+                    else if (!dock.menuOpen && !dockHover.hovered)
+                        dock.touchHide.restart();
+                    return;
+                }
+                if (!dock.menuOpen && !dockHover.hovered)
+                    dock.touchHide.restart();
+            }
+            onCanceled: {
+                if (!dock.menuOpen && !dockHover.hovered)
+                    dock.touchHide.restart();
+            }
+            onClicked: {}
+        }
     }
 
     // El ratón al borde inferior devuelve el dock y, mientras esté encima,
@@ -350,8 +614,10 @@ PanelWindow {
     // apps y de los botones multimedia se quedan con el hover, y un handler
     // hermano de hitArea dejaría de verlo y escondería el dock en pleno uso.
     HoverHandler {
+        id: dockHover
         onHoveredChanged: {
             if (hovered) {
+                touchHide.stop();
                 hideGrace.stop();
                 dock.pointerOnDock = true;
             } else {
@@ -368,6 +634,24 @@ PanelWindow {
         id: hideGrace
         interval: Theme.dockHideGrace
         onTriggered: if (!dock.menuOpen) dock.pointerOnDock = false
+    }
+
+    // Tras un toque, el dock sigue disponible para pulsar sus apps y se
+    // retira cuando pasa el tiempo (salvo hover o menú abierto).
+    Timer {
+        id: touchHideTimer
+        interval: Theme.touchRevealHold
+        onTriggered: {
+            if (!dock.menuOpen && !dockHover.hovered)
+                dock.pointerOnDock = false;
+        }
+    }
+
+    function noteTouchActivity() {
+        if (dock.menuOpen || dockHover.hovered)
+            return;
+        dock.touchHide.stop();
+        dock.touchHide.restart();
     }
 
     DockMenu {
@@ -409,30 +693,27 @@ PanelWindow {
 
     Item {
         id: frame
-        readonly property int thickness: Theme.dockHeight + Theme.shadowPad
         readonly property int hideOffset:
             DockSmartHide.dockOffset(dock.smartState, dock.metrics)
+                + Math.round((1 - dock.reveal) * dock.dockWindowThickness)
 
-        // Horizontal: centrado a lo ancho y pegado al filo superior o inferior.
-        // Vertical: centrado a lo alto y el grosor crece desde el filo lateral.
+        // La superficie visible mide siempre el contenido escalado más el
+        // relleno compacto, igual para las tres formas. El flotante sólo se
+        // separa del filo (floatingLift) y el ocultado la desliza fuera de
+        // pantalla. En columna el alto crece con el despliegue: el borde
+        // superior se ancla al largo plegado para que la carátula no se mueva.
         x: dock.vertical
             ? (dock.atLeft
-                ? -hideOffset
-                : parent.width - width + hideOffset)
+                ? dock.floatingLift - hideOffset
+                : parent.width - width + hideOffset - dock.floatingLift)
             : Math.round((parent.width - width) / 2)
-        // En columna el alto crece con el despliegue: el borde superior se
-        // ancla al largo plegado para que la carátula no se mueva.
         y: dock.vertical
-            ? Math.round((parent.height
-                - (dock.collapsedLength + 2 * Theme.shadowPad)) / 2)
-            : (dock.atTop ? -hideOffset : parent.height - height + hideOffset)
-        width: dock.vertical
-            ? dock.reveal * thickness
-            : dock.dockWidth + 2 * Theme.shadowPad
-        height: dock.vertical
-            ? dock.dockWidth + 2 * Theme.shadowPad
-            : dock.reveal * thickness
-        clip: true
+            ? Math.round((parent.height - dock.collapsedLength) / 2)
+            : (dock.atTop
+                ? dock.floatingLift - hideOffset
+                : parent.height - height + hideOffset - dock.floatingLift)
+        width: dock.vertical ? Theme.dockHeight : dock.dockWidth
+        height: dock.vertical ? dock.dockWidth : Theme.dockHeight
         opacity: dock.smartState === "hidden" ? 0 : (0.25 + 0.75 * dock.reveal)
 
         Behavior on x {
@@ -449,14 +730,15 @@ PanelWindow {
 
         MultiEffect {
             id: elevation
-            source: glass
-            x: glass.x
-            y: glass.y
-            width: glass.width
-            height: glass.height
+            source: dock.classicDock ? glass : dockSurface
+            x: dock.classicDock ? glass.x : dockSurface.x
+            y: dock.classicDock ? glass.y : dockSurface.y
+            width: dock.classicDock ? glass.width : dockSurface.width
+            height: dock.classicDock ? glass.height : dockSurface.height
 
             blurMax: 32
-            shadowEnabled: true
+            // Los perfiles sin sombra (Frutiger Aqua) la apagan.
+            shadowEnabled: Theme.shadowOpacity > 0
             shadowColor: Theme.shadowColor
             shadowOpacity: Theme.shadowOpacity
             shadowBlur: Theme.shadowBlur
@@ -472,6 +754,9 @@ PanelWindow {
 
         Shape {
             id: glass
+            // El cristal clásico queda para los perfiles de dock "default"
+            // con superficie sólida; el resto usa StyledSurface.
+            visible: dock.classicDock
             // El cristal ocupa el mismo rectángulo que el contenido; el
             // trazado se lleva al borde elegido mapeando sus puntos.
             x: contentClip.x
@@ -518,7 +803,9 @@ PanelWindow {
 
                 strokeWidth: 0
                 strokeColor: "transparent"
-                fillColor: Theme.surface
+                // Superficie del perfil (color base de la parada sólida);
+                // en caparazon coincide con Theme.surface.
+                fillColor: dock.dockBaseColor
 
                 // Borde del filo intacto: el cuerpo se abre hacia el borde.
                 // Solo los dos arcos del filo curvan hacia adentro.
@@ -583,12 +870,34 @@ PanelWindow {
             }
         }
 
+        // Fondo temático para docks flotantes/integrados o con textura
+        // (degradado/halftone). Lo dibuja el MultiEffect como fuente; su
+        // geometría es la del cuerpo visible (sin inset; el integrado alarga
+        // la esquina que cae fuera de la pantalla para rectificar ese filo).
+        StyledSurface {
+            id: dockSurface
+            visible: false
+            variant: "dock"
+            radius: dock.dockSurfaceRadius
+            showBorder: true
+            borderWidth: dock.dockSurfaceBorderWidth
+            lip: dock.dockLipSurface
+            lipSide: dock.position
+            x: glass.x + dock.dockSurfaceInset - dock.dockSurfaceOverhangLeft
+            y: glass.y + dock.dockSurfaceInsetY - dock.dockSurfaceOverhangTop
+            width: Math.max(0, glass.width - 2 * dock.dockSurfaceInset
+                + dock.dockSurfaceOverhangLeft + dock.dockSurfaceOverhangRight)
+            height: Math.max(0, glass.height - 2 * dock.dockSurfaceInsetY
+                + dock.dockSurfaceOverhangTop + dock.dockSurfaceOverhangBottom)
+        }
+
         Item {
             id: contentClip
-            // El cuerpo se pega al filo; el recorte del revelado entra desde
-            // el lado de dentro.
-            x: dock.vertical ? (dock.atLeft ? 0 : parent.width - width) : 0
-            y: dock.vertical ? 0 : (dock.atTop ? 0 : parent.height - height)
+            // El contenido se centra en la superficie visible (no en el aire
+            // de la sombra): los iconos finales quedan a dockPad del borde y no
+            // se recortan con las esquinas.
+            x: 0
+            y: 0
             width: dock.vertical ? Theme.dockHeight : parent.width
             height: dock.vertical ? parent.height : Theme.dockHeight
             clip: true
@@ -596,10 +905,11 @@ PanelWindow {
             Row {
                 id: dockRow
                 visible: !dock.vertical
+                scale: dock.visualScale
+                transformOrigin: Item.Center
                 anchors.verticalCenter: parent.verticalCenter
-                // Centrada en el cristal: el recorte mide dockWidth + el aire
-                // de la sombra, y centrar sobre dockWidth dejaba el margen
-                // izquierdo pegado y el derecho enorme.
+                // Centrada en la superficie visible: el dock mide el
+                // contenido escalado más el relleno compacto por ambos lados.
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 6
 
@@ -614,6 +924,7 @@ PanelWindow {
                 }
 
                 Repeater {
+                    id: dockRowRepeater
                     model: dock.dockApps
 
                     delegate: DockApp {
@@ -622,12 +933,18 @@ PanelWindow {
                         instanceCount: dock.countFor(modelData)
                         focused: dock.isFocused(modelData)
                         placement: dock.position
+                        recolorEnabled: dock.recolorEnabled
+                        recolorStrength: dock.recolorStrength
                         onActivated: function(newInstance) {
                             appMenu.close();
                             dock.launch(modelData, newInstance);
                         }
                         onMenuRequested: function(anchor) {
                             dock.openAppMenu(modelData, anchor);
+                        }
+                        onDragFinished: function(sceneX, sceneY, canceled) {
+                            dock.finishAppDrag(modelData, sceneX, sceneY,
+                                canceled);
                         }
                     }
                 }
@@ -636,13 +953,14 @@ PanelWindow {
             Column {
                 id: dockColumn
                 visible: dock.vertical
+                scale: dock.visualScale
+                transformOrigin: Item.Center
                 anchors.horizontalCenter: parent.horizontalCenter
-                // Centrada en el cristal con el largo plegado (y su aire de
-                // sombra): al desplegar, la carátula se queda donde está y la
-                // tarjeta sólo crece hacia abajo.
+                // Centrada en la superficie visible con el largo plegado: al
+                // desplegar, la carátula se queda donde está y la tarjeta sólo
+                // crece hacia abajo.
                 y: dock.vertical
-                    ? Math.round((dock.collapsedLength + 2 * Theme.shadowPad
-                        - dock.restContent) / 2)
+                    ? Math.round((dock.collapsedLength - dock.restContent) / 2)
                     : 0
                 spacing: 6
 
@@ -658,6 +976,7 @@ PanelWindow {
                 }
 
                 Repeater {
+                    id: dockColumnRepeater
                     model: dock.dockApps
 
                     delegate: DockApp {
@@ -666,12 +985,18 @@ PanelWindow {
                         instanceCount: dock.countFor(modelData)
                         focused: dock.isFocused(modelData)
                         placement: dock.position
+                        recolorEnabled: dock.recolorEnabled
+                        recolorStrength: dock.recolorStrength
                         onActivated: function(newInstance) {
                             appMenu.close();
                             dock.launch(modelData, newInstance);
                         }
                         onMenuRequested: function(anchor) {
                             dock.openAppMenu(modelData, anchor);
+                        }
+                        onDragFinished: function(sceneX, sceneY, canceled) {
+                            dock.finishAppDrag(modelData, sceneX, sceneY,
+                                canceled);
                         }
                     }
                 }
@@ -833,6 +1158,51 @@ PanelWindow {
         pinsFile.writeAdapter();
     }
 
+    // Reordena las apps ancladas al soltar una app arrastrada. Se usa la
+    // posición del puntero frente al centro de cada icono para decidir el
+    // índice de inserción, igual en fila horizontal que en columna.
+    function finishAppDrag(app, sceneX, sceneY, canceled) {
+        if (canceled || !app)
+            return;
+        let sourceIndex = dock.pinnedApps.indexOf(app);
+        if (sourceIndex < 0) {
+            const id = dock.appId(app);
+            for (let i = 0; i < dock.pinnedApps.length; ++i) {
+                if (matchesApp(dock.pinnedApps[i], id)) {
+                    sourceIndex = i;
+                    break;
+                }
+            }
+        }
+        if (sourceIndex < 0)
+            return;
+        const list = dock.pinnedApps.slice();
+        const dragged = list.splice(sourceIndex, 1)[0];
+        const repeater = dock.vertical
+            ? dockColumnRepeater : dockRowRepeater;
+        const container = dock.vertical ? dockColumn : dockRow;
+        const point = container.mapFromItem(null, sceneX, sceneY);
+        const pointer = dock.vertical ? point.y : point.x;
+        let target = 0;
+        for (let i = 0; i < dock.pinnedApps.length; ++i) {
+            if (i === sourceIndex || !repeater)
+                continue;
+            const item = repeater.itemAt(i);
+            if (!item)
+                continue;
+            const center = dock.vertical
+                ? item.y + item.height / 2
+                : item.x + item.width / 2;
+            if (pointer > center)
+                target++;
+        }
+        target = Math.max(0, Math.min(list.length, target));
+        if (target === sourceIndex)
+            return;
+        list.splice(target, 0, dragged);
+        dock.savePinned(list);
+    }
+
     function pinApp(app) {
         if (!app || isPinned(app))
             return;
@@ -876,6 +1246,7 @@ PanelWindow {
     function openAppMenu(app, anchorItem) {
         if (!app || !anchorItem)
             return;
+        dock.noteTouchActivity();
 
         // Segundo clic derecho sobre el mismo icono = cerrar. Si el menú
         // estaba abierto en otra app, se cierra y se abre en la nueva.
@@ -955,6 +1326,7 @@ PanelWindow {
     }
 
     function launch(app, newInstance) {
+        dock.noteTouchActivity();
         // Las apps que ya tienen ventanas se enfocan en vez de duplicarse.
         if (app.pinned === false || (!newInstance && countFor(app) > 0)) {
             activateApp(app);
@@ -986,7 +1358,7 @@ PanelWindow {
     PanelWindow {
         id: menuClickCatcher
         screen: dock.screen
-        visible: appMenu.opened
+        visible: appMenu.opened || appMenu.closing
         anchors {
             top: true
             left: true
@@ -996,6 +1368,10 @@ PanelWindow {
         exclusiveZone: 0
         focusable: false
         color: "transparent"
+        // Superficie modal de la shell, no un panel: KWin la excluye del
+        // WindowHeap de Overview con el scope "utility" y no la hace pasar
+        // por ventana Normal ni por Notification (slidingnotifications).
+        WlrLayershell.namespace: "utility"
 
         mask: Region {
             x: 0

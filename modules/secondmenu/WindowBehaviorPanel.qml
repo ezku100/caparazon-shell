@@ -5,11 +5,11 @@ import QtQuick.Layouts
 import "../../theme"
 
 /*
-  Tarjeta de Comportamiento de Niri configs.
+  Tarjeta de Comportamiento de ventanas de KWin.
 
   Los dos interruptores se aplican al instante con
   `caparazon-wm window-behavior --set`: enfoque al pasar el ratón y
-  centrado de ventanas.
+  centrado de ventanas en kwinrc.
 */
 Item {
     id: root

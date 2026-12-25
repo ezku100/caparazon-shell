@@ -28,55 +28,51 @@ def test_the_proposal_is_adapted_inside_the_existing_category() -> None:
     assert "Flickable {" in contents
     assert "contentHeight: body.implicitHeight" in contents
     assert 'text: "Configs de Caparazón Shell"' not in contents
-    assert "height: root.height" in contents
+    assert "AppearancePanel {" in contents
+    assert "height: Math.max(leftColumn.implicitHeight" in contents
 
 
 def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
+    appearance = (SECOND_MENU / "AppearancePanel.qml").read_text(encoding="utf-8")
     for block in (
-        'title: "Apariencia"',
         'title: "Barra y dock"',
         'title: "Escala"',
         'title: "Música"',
         'title: "Shell"',
+        'title: "Batería"',
     ):
         assert block in contents
+    assert 'title: "Apariencia"' in appearance
+    assert 'title: "Estilo visual"' in appearance or 'label: "Estilo visual"' in appearance
+    assert 'label: "Paleta"' in appearance
+    assert 'label: "Forma"' in appearance
+    assert 'label: "Perfiles"' not in appearance
 
-    assert "ShellLayout.setBarOnPrimary" in contents
-    assert "ShellLayout.setBarOnSecondary" in contents
-    assert "ShellLayout.setDockOnPrimary" in contents
-    assert "ShellLayout.setDockOnSecondary" in contents
-    assert "ThemeStyle.setStyle(row.modelData.key)" in contents
+    assert "openBarDockRequested" in contents
+    bar_dock = (SECOND_MENU / "BarDockPanel.qml").read_text(encoding="utf-8")
+    assert "ShellLayout.setBarOnPrimary" in bar_dock
+    assert "ShellLayout.setBarOnSecondary" in bar_dock
+    assert "ShellLayout.setDockOnPrimary" in bar_dock
+    assert "ShellLayout.setDockOnSecondary" in bar_dock
+    assert "ThemeStyle.setStyle(paletteCard.modelData.key)" in appearance
     assert "root.setScale(scaleChip.modelData.key)" in contents
-    # El visualizador compacto (vinilo/cassette) sigue en Configs; el de
-    # fondo se mudó a la categoría Diseño.
     assert "root.musicSettings.setVisualizer" in contents
-    assert "desktopVisualizer" not in contents
-    assert 'text: "Compacto"' not in contents
-    assert 'label: "Vinilo"' in contents
-    assert 'label: "Cassette"' in contents
-
-
-def test_the_design_category_moves_the_background_visualizer_settings() -> None:
-    design = (SECOND_MENU / "DesignPanel.qml").read_text(encoding="utf-8")
-    panel = PANEL.read_text(encoding="utf-8")
-    menu = (SECOND_MENU / "SecondMenu.qml").read_text(encoding="utf-8")
-
-    assert "root.musicSettings.setDesktopVisualizerMode" in design
-    assert "root.musicSettings.setDesktopVisualizerSecondary" in design
-    assert "setVisualizer" not in design
-    assert 'label: "Diseño"' in menu
-    assert "root.musicSettings.setVisualizer" in panel
 
 
 def test_the_dashboard_uses_theme_tokens_instead_of_the_proposal_palette() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
     assert "Theme.m3Primary" in contents
-    assert "Theme.m3SurfaceContainer" in contents
+    bar_dock = (SECOND_MENU / "BarDockPanel.qml").read_text(encoding="utf-8")
+    assert "Theme.m3SurfaceContainer" in bar_dock
     assert "Theme.textDim" in contents
-    assert "color: Theme.chip" in CARD.read_text(encoding="utf-8")
+    card = CARD.read_text(encoding="utf-8")
+    assert "StyledSurface {" in card
+    assert 'variant: "card"' in card
+    assert "radius: Theme.radiusCard" in card
+    assert "color: Theme.chip" not in card
     for hard_coded_color in ("#9333ea", "#a855f7", "#121214", "#1b1b1f"):
         assert hard_coded_color not in contents
 
@@ -87,9 +83,17 @@ def test_the_new_components_are_small_and_reusable() -> None:
         assert component.stat().st_size < 12_000
 
     icon = ICON.read_text(encoding="utf-8")
-    assert "Canvas" in icon
-    assert 'root.kind === "palette"' in icon
-    assert 'root.kind === "layout"' in icon
+    assert "Canvas" not in icon
+    assert "QtQuick.Controls" not in icon
+    assert 'import "../icons"' in icon
+    assert 'import "../icons/LineIcons.js" as LineIcons' in icon
+    assert "LineIcon {" in icon
+    assert "LineIcons.lineName(root.kind)" in icon
+    assert "property string kind" in icon
+    assert "property color color" in icon
+    assert "implicitWidth: 18" in icon
+    assert "implicitHeight: 18" in icon
+    assert 'return resolved.length > 0 ? resolved : "layout";' in icon
 
     scale = SCALE.read_text(encoding="utf-8")
     assert "required property var options" in scale

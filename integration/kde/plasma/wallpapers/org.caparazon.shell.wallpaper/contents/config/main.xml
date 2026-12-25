@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="Path" type="String">
+      <label>Ruta del fondo de Caparazón Shell</label>
+      <default></default>
+    </entry>
+    <entry name="Transition" type="String">
+      <label>Transición entre fondos (fade, zoom o slide)</label>
+      <default>fade</default>
+    </entry>
+    <entry name="DurationMs" type="int">
+      <label>Duración base de la transición en milisegundos</label>
+      <default>300</default>
+    </entry>
+    <entry name="KenBurns" type="bool">
+      <label>Zoom lento en imágenes fijas</label>
+      <default>false</default>
+    </entry>
+    <entry name="FillMode" type="int">
+      <label>Encaje de la imagen en la pantalla</label>
+      <default>2</default>
+    </entry>
+  </group>
+</kcfg>

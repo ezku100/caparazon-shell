@@ -457,6 +457,24 @@ Notas:
 
 ### 7.5 Instalar Caparazón Shell
 
+#### Instalación automática con curl
+
+Un solo comando detecta la distribución, instala las dependencias con el
+gestor de paquetes correspondiente (Debian/Ubuntu y derivadas, Arch y
+derivadas, Fedora y derivadas, openSUSE, Gentoo, Void, Alpine, NixOS, SteamOS
+y Bazzite) y ejecuta el instalador:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ezku100/caparazon-shell/main/install-curl.sh | bash
+```
+
+En sistemas inmutables (SteamOS y Bazzite) no modifica la raíz del sistema:
+deja el runtime en el espacio de usuario. Se puede instalar sin preguntas
+pasando `-y`: `curl -fsSL .../install-curl.sh | bash -s -- -y`. Para usar otro
+repositorio o rama, define `CAPARAZON_REPO_URL`, `CAPARAZON_BRANCH` y `CAPARAZON_TARBALL_URL`.
+
+#### Instalación desde el clon
+
 Con los requisitos listos, la instalación es un solo comando:
 
 ```bash

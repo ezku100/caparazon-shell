@@ -1,24 +1,26 @@
 [project]
 name = "caparazon-shell"
 version = "0.1.0"
-description = "Shell de escritorio para KDE Plasma con paleta dinamica"
+description = "Caparazón Shell: shell de escritorio Quickshell para KDE Plasma 6 Wayland con paleta dinámica"
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/leriart/caparazon-shell"
+Source = "https://github.com/leriart/caparazon-shell"
 
 [dependency-groups]
 dev = [
     "basedpyright>=1.21",
     "pytest>=8",
-    "python-dateutil>=2.9",
     "ruff>=0.8",
-    "types-python-dateutil>=2.9",
 ]
 
 [tool.basedpyright]
 typeCheckingMode = "all"
 pythonVersion = "3.11"
 pythonPlatform = "Linux"
-include = ["tests", "modules/secondmenu/gcal.py"]
+include = ["tests"]
 exclude = [
     "**/__pycache__",
     "**/.venv",
@@ -33,7 +35,7 @@ reportPrivateUsage = "error"
 target-version = "py311"
 line-length = 88
 src = [".", "tests"]
-include = ["tests/**/*.py", "modules/secondmenu/gcal.py"]
+include = ["tests/**/*.py"]
 extend-exclude = [".venv"]
 
 [tool.ruff.lint]
@@ -52,20 +54,6 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"modules/secondmenu/gcal.py" = [
-    "DTZ001",
-    "DTZ007",
-    "EM101",
-    "EM102",
-    "INP001",
-    "PLC0415",
-    "PLR0913",
-    "S310",
-    "S603",
-    "S607",
-    "T201",
-    "TRY003",
-]
 "tests/**/*.py" = [
     "S101",
     "ARG",

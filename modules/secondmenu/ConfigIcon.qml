@@ -1,268 +1,37 @@
 import QtQuick
+import "../../theme"
+import "../icons"
+import "../icons/LineIcons.js" as LineIcons
 
 /*
-  Icono vectorial compacto para el rediseño de Configs.
+  Icono lineal de las tarjetas de Configs.
 
-  La propuesta exterior usaba Canvas; aquí se conserva ese lenguaje, pero
-  todos los símbolos se dibujan sobre una retícula de 18×18 para mantener
-  el mismo grosor a los 16, 18 o 34 px de los badges.
+  Envuelve LineIcon para que todas las tarjetas compartan la familia SVG
+  lineal-kanji de Caparazón Shell (rejilla de 24 px) y el tinte del tema. Si el
+  kind no existe en el catálogo se cae a "layout".
 */
-
-Canvas {
+Item {
     id: root
 
     property string kind: ""
-    property color color: "#ffffff"
+    // Tinte normal del cromo de la shell; quien lo use puede pasar el color
+    // inverso (m3OnPrimary) si va sobre un relleno de acento.
+    property color color: Theme.iconTint
+
+    readonly property string iconName: {
+        const resolved = LineIcons.lineName(root.kind);
+        return resolved.length > 0 ? resolved : "layout";
+    }
 
     implicitWidth: 18
     implicitHeight: 18
 
-    onKindChanged: requestPaint()
-    onColorChanged: requestPaint()
-
-    onPaint: {
-        const ctx = getContext("2d");
-        ctx.clearRect(0, 0, width, height);
-        ctx.save();
-        ctx.scale(width / 18, height / 18);
-        ctx.strokeStyle = root.color;
-        ctx.fillStyle = root.color;
-        ctx.lineWidth = 1.7;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-
-        if (root.kind === "palette") {
-            ctx.beginPath();
-            ctx.arc(9, 9, 6.8, 0.25, Math.PI * 1.82);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.arc(6.8, 6.8, 1.05, 0, Math.PI * 2);
-            ctx.arc(11.1, 6.8, 1.05, 0, Math.PI * 2);
-            ctx.arc(6.3, 11.2, 1.05, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (root.kind === "layout") {
-            ctx.strokeRect(2.4, 3, 13.2, 10.4);
-            ctx.beginPath();
-            ctx.moveTo(2.4, 6.4);
-            ctx.lineTo(15.6, 6.4);
-            ctx.moveTo(6.2, 15.4);
-            ctx.lineTo(11.8, 15.4);
-            ctx.stroke();
-        } else if (root.kind === "scale") {
-            ctx.beginPath();
-            ctx.moveTo(3, 7.3);
-            ctx.lineTo(3, 3);
-            ctx.lineTo(7.3, 3);
-            ctx.moveTo(3, 3);
-            ctx.lineTo(7.4, 7.4);
-            ctx.moveTo(15, 10.7);
-            ctx.lineTo(15, 15);
-            ctx.lineTo(10.7, 15);
-            ctx.moveTo(15, 15);
-            ctx.lineTo(10.6, 10.6);
-            ctx.stroke();
-        } else if (root.kind === "music") {
-            ctx.beginPath();
-            ctx.moveTo(6.2, 13.2);
-            ctx.lineTo(6.2, 4.1);
-            ctx.lineTo(13.8, 2.7);
-            ctx.lineTo(13.8, 11.7);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.arc(4.6, 13.5, 2.15, 0, Math.PI * 2);
-            ctx.arc(12.2, 12.1, 2.15, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (root.kind === "vinyl") {
-            ctx.beginPath();
-            ctx.arc(9, 9, 6.8, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.arc(9, 9, 2.05, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (root.kind === "cassette") {
-            ctx.strokeRect(2.2, 4.2, 13.6, 9.6);
-            ctx.beginPath();
-            ctx.arc(6.3, 8.8, 2.2, 0, Math.PI * 2);
-            ctx.arc(11.7, 8.8, 2.2, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(5.2, 12.3);
-            ctx.lineTo(12.8, 12.3);
-            ctx.stroke();
-        } else if (root.kind === "sync") {
-            ctx.beginPath();
-            ctx.arc(9, 9, 6.3, 0.35, Math.PI * 1.08);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(12.7, 4.5);
-            ctx.lineTo(13.4, 8.1);
-            ctx.lineTo(9.8, 8.4);
-            ctx.stroke();
-        } else if (root.kind === "monitor") {
-            ctx.strokeRect(2.2, 3, 13.6, 8.8);
-            ctx.beginPath();
-            ctx.moveTo(9, 11.8);
-            ctx.lineTo(9, 14.4);
-            ctx.moveTo(6.4, 14.6);
-            ctx.lineTo(11.6, 14.6);
-            ctx.stroke();
-        } else if (root.kind === "keyboard") {
-            ctx.strokeRect(1.8, 4.4, 14.4, 9.2);
-            ctx.beginPath();
-            ctx.moveTo(4.6, 7.2);
-            ctx.lineTo(5.4, 7.2);
-            ctx.moveTo(8.2, 7.2);
-            ctx.lineTo(9, 7.2);
-            ctx.moveTo(11.8, 7.2);
-            ctx.lineTo(12.6, 7.2);
-            ctx.moveTo(4.4, 10.4);
-            ctx.lineTo(13.6, 10.4);
-            ctx.stroke();
-        } else if (root.kind === "window") {
-            ctx.strokeRect(2.4, 4.4, 9.4, 9.4);
-            ctx.beginPath();
-            ctx.moveTo(6.2, 4.4);
-            ctx.lineTo(6.2, 2.4);
-            ctx.lineTo(15.6, 2.4);
-            ctx.lineTo(15.6, 11.8);
-            ctx.lineTo(13.6, 11.8);
-            ctx.stroke();
-        } else if (root.kind === "behavior") {
-            ctx.beginPath();
-            ctx.moveTo(2.4, 5.6);
-            ctx.lineTo(15.6, 5.6);
-            ctx.moveTo(2.4, 12.4);
-            ctx.lineTo(15.6, 12.4);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.arc(6.4, 5.6, 2, 0, Math.PI * 2);
-            ctx.arc(11.6, 12.4, 2, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (root.kind === "bars") {
-            // Escamas: barras finas de distinta altura que nacen abajo.
-            const bars = [4.5, 9, 6.5, 11.5];
-            ctx.lineWidth = 2.2;
-            for (let i = 0; i < bars.length; ++i) {
-                const x = 4 + i * 3.3;
-                ctx.beginPath();
-                ctx.moveTo(x, 15.2);
-                ctx.lineTo(x, 15.2 - bars[i]);
-                ctx.stroke();
-            }
-        } else if (root.kind === "waves") {
-            // Mareas: una onda suave y continua.
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            for (let i = 0; i <= 36; ++i) {
-                const x = 2.6 + (i / 36) * 12.8;
-                const y = 9.2 + Math.sin((i / 36) * Math.PI * 2.4) * 2.7;
-                if (i === 0)
-                    ctx.moveTo(x, y);
-                else
-                    ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-        } else if (root.kind === "solid") {
-            // Núcleo: barras opacas redondeadas como el modo compacto.
-            const bars = [5, 10.5, 7.5, 12];
-            for (let i = 0; i < bars.length; ++i) {
-                const x = 3.2 + i * 3.1;
-                const h = bars[i];
-                ctx.fillRect(x, 15.4 - h, 1.9, h);
-            }
-        } else if (root.kind === "swell") {
-            // Oleaje: silueta de ola rellena.
-            ctx.beginPath();
-            ctx.moveTo(2, 15.4);
-            ctx.lineTo(2, 10.2);
-            ctx.bezierCurveTo(4.6, 5.2, 6.8, 12.6, 9.2, 8.2);
-            ctx.bezierCurveTo(11.6, 4.6, 13.6, 11.8, 16, 7.0);
-            ctx.lineTo(16, 15.4);
-            ctx.closePath();
-            ctx.fill();
-        } else if (root.kind === "sparkles") {
-            // Destellos: una estrella de cuatro puntas con dos motas.
-            ctx.beginPath();
-            ctx.moveTo(8, 2.6);
-            ctx.lineTo(9.35, 7.4);
-            ctx.lineTo(14.2, 8.75);
-            ctx.lineTo(9.35, 10.1);
-            ctx.lineTo(8, 14.9);
-            ctx.lineTo(6.65, 10.1);
-            ctx.lineTo(1.8, 8.75);
-            ctx.lineTo(6.65, 7.4);
-            ctx.closePath();
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(14.6, 13.2, 0.9, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (root.kind === "led") {
-            // LED: tres columnas de segmentos, encendidos de abajo arriba.
-            const cols = [1, 3, 2];
-            ctx.lineWidth = 2.1;
-            for (let c = 0; c < 3; ++c) {
-                const x = 4 + c * 5;
-                for (let s = 0; s < 3; ++s) {
-                    const y = 13.2 - s * 4.4;
-                    ctx.beginPath();
-                    ctx.moveTo(x, y);
-                    ctx.lineTo(x, y - 2.2);
-                    if (s < cols[c])
-                        ctx.stroke();
-                    else {
-                        ctx.globalAlpha = 0.3;
-                        ctx.stroke();
-                        ctx.globalAlpha = 1;
-                    }
-                }
-            }
-        } else if (root.kind === "aurora") {
-            // Aurora: dos cintas onduladas superpuestas.
-            ctx.lineWidth = 1.9;
-            ctx.beginPath();
-            for (let i = 0; i <= 32; ++i) {
-                const x = 2.4 + (i / 32) * 13.2;
-                const y = 6.6 + Math.sin((i / 32) * Math.PI * 2.2) * 2.1;
-                if (i === 0)
-                    ctx.moveTo(x, y);
-                else
-                    ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-            ctx.beginPath();
-            for (let i = 0; i <= 32; ++i) {
-                const x = 2.4 + (i / 32) * 13.2;
-                const y = 12.2 + Math.sin((i / 32) * Math.PI * 2.2 + 0.9) * 2.1;
-                if (i === 0)
-                    ctx.moveTo(x, y);
-                else
-                    ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-        } else if (root.kind === "embers") {
-            // Brasas: puntos que ascienden, cada vez más pequeños.
-            ctx.beginPath();
-            ctx.arc(5.4, 13.2, 2.1, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(9.2, 9.2, 1.45, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(12.6, 5.4, 0.95, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (root.kind === "off") {
-            // Silencio: círculo tachado.
-            ctx.beginPath();
-            ctx.arc(9, 9, 6.2, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(4.9, 4.9);
-            ctx.lineTo(13.1, 13.1);
-            ctx.stroke();
-        } else {
-            ctx.strokeRect(2.5, 2.5, 13, 13);
-        }
-
-        ctx.restore();
+    LineIcon {
+        anchors.centerIn: parent
+        name: root.iconName
+        size: 18
+        color: root.color
+        width: root.width > 0 ? root.width : 18
+        height: root.height > 0 ? root.height : 18
     }
 }

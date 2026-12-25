@@ -83,7 +83,7 @@ Item {
             from: 0
             to: 1
             duration: cf.duration
-            easing.type: Easing.OutCubic
+            easing.type: Easing.OutQuart
         }
         ScriptAction {
             script: cf.swap()
@@ -102,7 +102,7 @@ Item {
             from: 1
             to: 0
             duration: cf.duration
-            easing.type: Easing.OutCubic
+            easing.type: Easing.OutQuart
         }
         ScriptAction {
             script: cf.front.source = ""

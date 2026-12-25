@@ -1,111 +1,75 @@
-"""Pruebas de la sincronización de los temas de KDE con niri y con GTK."""
+"""Pruebas de la sincronización de los temas de KDE con GTK."""
 
 from __future__ import annotations
 
-import importlib.util
-import sys
+import os
+import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from types import ModuleType
-
-    import pytest
+from tests.support.backend import backend_binary
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-CLI = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-wm.py"
+CLI = backend_binary("caparazon-wm")
 
 
-def _load_cli() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("caparazon_wm_sync", CLI)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+def _run_sync(config_home: Path) -> subprocess.CompletedProcess[str]:
+    env = os.environ.copy()
+    env["XDG_CONFIG_HOME"] = str(config_home)
+    return subprocess.run(
+        [str(CLI), "kde-theme-sync"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+        check=False,
+    )
 
 
-def test_read_kde_themes_returns_icons_and_cursor(tmp_path: Path) -> None:
-    cli = _load_cli()
-    kdeglobals = tmp_path / "kdeglobals"
-    _ = kdeglobals.write_text(
+def test_kde_theme_sync_pushes_icons_and_cursor_to_gtk(tmp_path: Path) -> None:
+    config_home = tmp_path / "config"
+    config_home.mkdir()
+    (config_home / "kdeglobals").write_text(
         "[Icons]\nTheme=Tela-dark\n\n[Cursor]\ntheme=Breeze_Cursor\n",
         encoding="utf-8",
     )
 
-    icons, cursor = cli.read_kde_themes(kdeglobals)
+    result = _run_sync(config_home)
 
-    assert icons == "Tela-dark"
-    assert cursor == "Breeze_Cursor"
+    assert result.returncode == 0, result.stderr
+    for version in ("gtk-3.0", "gtk-4.0"):
+        contents = (config_home / version / "settings.ini").read_text(
+            encoding="utf-8"
+        )
+        assert "gtk-icon-theme-name=Tela-dark" in contents
+        assert "gtk-cursor-theme-name=Breeze_Cursor" in contents
 
 
-def test_read_kde_themes_without_file_is_empty(tmp_path: Path) -> None:
-    cli = _load_cli()
-
-    assert cli.read_kde_themes(tmp_path / "kdeglobals") == ("", "")
-
-
-def test_write_gtk_setting_keeps_the_other_keys(tmp_path: Path) -> None:
-    cli = _load_cli()
-    settings = tmp_path / "settings.ini"
-    _ = settings.write_text(
+def test_kde_theme_sync_keeps_other_gtk_settings(tmp_path: Path) -> None:
+    config_home = tmp_path / "config"
+    gtk3 = config_home / "gtk-3.0"
+    gtk3.mkdir(parents=True)
+    (config_home / "kdeglobals").write_text(
+        "[Icons]\nTheme=Tela-dark\n", encoding="utf-8"
+    )
+    (gtk3 / "settings.ini").write_text(
         "[Settings]\ngtk-theme-name=Adwaita\ngtk-icon-theme-name=Old\n",
         encoding="utf-8",
     )
 
-    cli.write_gtk_setting(settings, "gtk-icon-theme-name", "Tela-dark")
+    result = _run_sync(config_home)
 
-    contents = settings.read_text(encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    contents = (gtk3 / "settings.ini").read_text(encoding="utf-8")
     assert "gtk-theme-name=Adwaita" in contents
     assert "gtk-icon-theme-name=Tela-dark" in contents
     assert "gtk-icon-theme-name=Old" not in contents
 
 
-def test_write_gtk_setting_creates_the_settings_section(tmp_path: Path) -> None:
-    cli = _load_cli()
-    settings = tmp_path / "settings.ini"
-
-    cli.write_gtk_setting(settings, "gtk-cursor-theme-name", "Breeze_Cursor")
-
-    contents = settings.read_text(encoding="utf-8")
-    assert "[Settings]" in contents
-    assert "gtk-cursor-theme-name=Breeze_Cursor" in contents
-
-
-def test_kde_theme_sync_pushes_the_kde_themes_to_niri_and_gtk(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    cli = _load_cli()
+def test_kde_theme_sync_without_kdeglobals_is_a_noop(tmp_path: Path) -> None:
     config_home = tmp_path / "config"
-    _ = config_home.mkdir()
-    _ = (config_home / "kdeglobals").write_text(
-        "[Icons]\nTheme=Tela-dark\n\n[Cursor]\ntheme=Breeze_Cursor\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
-    applied: list[tuple[str, str]] = []
+    config_home.mkdir()
 
-    def fake_icons(name: str) -> Path:
-        applied.append(("icons", name))
-        return tmp_path / "niri-icons"
+    result = _run_sync(config_home)
 
-    def fake_cursor(name: str) -> Path:
-        applied.append(("cursor", name))
-        return tmp_path / "niri-cursor"
-
-    monkeypatch.setattr(cli, "detect_compositor", lambda: "niri")
-    monkeypatch.setattr(cli, "write_icon_theme", fake_icons)
-    monkeypatch.setattr(cli, "write_cursor_theme", fake_cursor)
-    monkeypatch.setattr(cli, "reload_niri_config", lambda: 0)
-
-    code = cli.kde_theme_sync()
-
-    assert code == 0
-    assert applied == [("icons", "Tela-dark"), ("cursor", "Breeze_Cursor")]
-    gtk3 = (config_home / "gtk-3.0" / "settings.ini").read_text(encoding="utf-8")
-    gtk4 = (config_home / "gtk-4.0" / "settings.ini").read_text(encoding="utf-8")
-    for contents in (gtk3, gtk4):
-        assert "gtk-icon-theme-name=Tela-dark" in contents
-        assert "gtk-cursor-theme-name=Breeze_Cursor" in contents
+    assert result.returncode == 0, result.stderr
+    assert not (config_home / "gtk-3.0" / "settings.ini").exists()

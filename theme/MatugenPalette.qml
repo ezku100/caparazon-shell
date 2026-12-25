@@ -30,6 +30,12 @@ Item {
     readonly property color errorContainer: adapter.errorContainer
     readonly property color fgErrorContainer: adapter.fgErrorContainer
 
+    // Fuerza una relectura tras publicar una paleta nueva (p. ej. la extraída
+    // de un wallpaper) aunque el vigilante de archivo no haya reaccionado.
+    function reload() {
+        colorsFile.reload();
+    }
+
     FileView {
         id: colorsFile
         path: root.cacheDir + "/caparazon/" + ThemeStyle.paletteFile

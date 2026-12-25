@@ -1,0 +1,8 @@
+VisualizerView 1.0 VisualizerView.qml
+VisualizerFeed 1.0 VisualizerFeed.qml
+VisualizerMotion 1.0 VisualizerMotion.qml
+VisualizerAuraMotion 1.0 VisualizerAuraMotion.qml
+SpectrumField 1.0 SpectrumField.qml
+AuraField 1.0 AuraField.qml
+VizItem 1.0 VizItem.qml
+VizHexField 1.0 VizHexField.qml

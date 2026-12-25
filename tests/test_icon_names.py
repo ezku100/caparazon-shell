@@ -12,6 +12,15 @@ import pytest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 HARNESS = REPOSITORY_ROOT / "tests" / "support" / "icon_names_harness.js"
+ICON_NAMES = REPOSITORY_ROOT / "modules" / "icons" / "IconNames.js"
+
+NODE_READER = """
+const fs = require("node:fs");
+const vm = require("node:vm");
+const context = vm.createContext({});
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
+process.stdout.write(JSON.stringify(context.candidates(process.argv[2])));
+"""
 
 
 class IconCase(TypedDict):
@@ -52,6 +61,11 @@ def assert_case(cases: dict[str, IconCase], case_id: str) -> None:
 def test_the_exact_name_is_always_tried_first() -> None:
     cases = run_cases()
     assert_case(cases, "exact_name_comes_first")
+
+
+def test_icon_subdirectories_cover_standard_theme_folders() -> None:
+    cases = run_cases()
+    assert_case(cases, "icon_subdirs_cover_standard_folders")
 
 
 def test_symbolic_and_lowercase_variants_are_offered() -> None:
@@ -120,3 +134,53 @@ def test_the_active_theme_wins_over_inherited_ones() -> None:
     assert_case(cases, "inherited_theme_wins_over_hicolor")
     assert_case(cases, "size_ranking_is_kept_inside_the_same_theme")
     assert_case(cases, "icons_outside_the_search_order_have_no_theme_bonus")
+
+
+def run_candidates(name: str) -> list[str]:
+    """Candidatos de un nombre concreto usando el IconNames.js real."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node no disponible")
+    result = subprocess.run(  # noqa: S603
+        [node, "-e", NODE_READER, str(ICON_NAMES), name],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return cast("list[str]", json.loads(result.stdout))
+
+
+def test_youtube_music_never_falls_back_to_the_github_icon() -> None:
+    """com.github.th_ch.youtube_music no debe probar "github" (app de GitHub).
+
+    En ids alojados en GitHub el tramo "github" es la plataforma, no la app;
+    el icono correcto es el de YouTube Music (o su alias con guiones).
+    """
+    names = run_candidates("com.github.th_ch.youtube_music")
+
+    assert names[0] == "com.github.th_ch.youtube_music"
+    # El único candidato que menciona github es el id exacto de la app.
+    assert "github" not in names
+    assert not any(candidate.startswith("github.") for candidate in names)
+    assert names.count("com.github.th_ch.youtube_music") == 1
+    assert "youtube-music" in names
+    assert "youtube_music" in names
+
+
+def test_gaming_return_has_its_steamdeck_alias() -> None:
+    """Modo Gaming usa Icon=gaming-return; Papirus lo llama steamdeck-gaming-return."""
+    names = run_candidates("gaming-return")
+
+    assert names[0] == "gaming-return"
+    assert "steamdeck-gaming-return" in names
+
+
+def test_reverse_dns_vendor_segments_are_not_icon_candidates() -> None:
+    """org.kde.dolphin no debe probar "kde" como si fuese el icono de Dolphin."""
+    names = run_candidates("org.kde.dolphin")
+
+    assert names[0] == "org.kde.dolphin"
+    assert "kde" not in names
+    assert "dolphin" in names

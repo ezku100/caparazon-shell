@@ -70,6 +70,9 @@ def runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]
     monkeypatch.setenv("XDG_DATA_HOME", str(data_home))
     monkeypatch.setenv("GIO_LOG", str(gio_log))
     monkeypatch.setenv("SYSTEMD_RUN_LOG", str(tmp_path / "systemd-run.log"))
+    runtime = tmp_path / "runtime"
+    (runtime / "systemd").mkdir(parents=True)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
     # Que no aparezca el /usr/share/applications real del sistema.
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
 

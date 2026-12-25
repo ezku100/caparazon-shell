@@ -31,6 +31,7 @@ const iconKind = context.iconKind;
 const stem = context.stem;
 const nameFromPath = context.nameFromPath;
 const iconRank = context.iconRank;
+const iconSubdirs = context.iconSubdirs;
 
 function check(ok, detail) {
     return { ok: ok, detail: detail };
@@ -51,6 +52,18 @@ const cases = [
                     names[0] === "media-playback-start-symbolic" &&
                     names.every((n) => n.indexOf("?") === -1),
                 list(names),
+            ),
+    },
+    {
+        id: "icon_subdirs_cover_standard_folders",
+        name: "Las subcarpetas incluyen apps/actions/status/places/mimetypes",
+        run: () => iconSubdirs(),
+        expect: (dirs) =>
+            check(
+                ["apps", "actions", "status", "places", "mimetypes"].every(
+                    (dir) => dirs.indexOf(dir) !== -1,
+                ) && dirs[0] === "apps",
+                list(dirs),
             ),
     },
     {

@@ -6,6 +6,7 @@ import QtQuick.Effects
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
 import "../../theme"
+import "../../components"
 
 // Menú de sesión tipo Android: acciones circulares sin tarjeta ni etiquetas.
 // La capa oscura cubre todas las pantallas; los botones sólo aparecen en la
@@ -33,7 +34,16 @@ PanelWindow {
     // el farewell conserva animDuration, abrir/cerrar usan su propia pareja.
     readonly property int animOpen: 260
     readonly property int animClose: 170
+    // Velo suave: deja lucir el escritorio desenfocado por KWin detrás.
+    readonly property real scrimOpacity: 0.32
+    property real entryBlur: root.active ? 0 : 1
     readonly property int farewellHold: 900
+    Behavior on entryBlur {
+        NumberAnimation {
+            duration: root.active ? root.animOpen : root.animClose
+            easing.type: Easing.OutQuart
+        }
+    }
     readonly property int typeInterval: 70
     readonly property int farewellFontSize: Math.round(Math.min(78, Math.max(44, width * 0.04)))
     property bool farewell: false
@@ -41,10 +51,20 @@ PanelWindow {
     property string farewellMessage: ""
     property string pendingAction: ""
     property int typedChars: 0
+    // Velo y tinta de la despedida: el velo siempre sale oscuro y el texto
+    // claro, con los tokens del tema activo, para conservar contraste en
+    // perfiles claros y oscuros.
+    readonly property color scrimColor: Theme.lightSurface
+        ? Theme.m3OnSurface
+        : Theme.m3SurfaceContainerLowest
+    readonly property color farewellInk: Theme.lightSurface
+        ? Theme.m3SurfaceContainerLowest
+        : Theme.m3OnSurface
     readonly property string farewellFontFamily: "Noto Serif CJK JP"
     readonly property var farewellMessages: ({
         "lock": "あまり遅くならないで",
         "logout": "またね",
+        "suspend": "おやすみ",
         "shutdown": "またあとでね",
         "reboot": "またすぐ会おう"
     })
@@ -133,7 +153,7 @@ PanelWindow {
         scrim.opacity = 0;
         Qt.callLater(function() {
             if (root.opened)
-                scrim.opacity = 0.52;
+                scrim.opacity = root.scrimOpacity;
         });
     }
 
@@ -174,6 +194,8 @@ PanelWindow {
             command = ["loginctl", "lock-session"];
         } else if (key === "logout") {
             command = ["caparazon-wm", "logout"];
+        } else if (key === "suspend") {
+            command = ["systemctl", "suspend"];
         } else if (key === "shutdown") {
             command = ["systemctl", "poweroff"];
         } else if (key === "reboot") {
@@ -188,7 +210,7 @@ PanelWindow {
 
     // La ventana vive solo mientras el menu esta abierto o cerrando (ver
     // Bar.qml): se mapea solo en la pantalla que lo abrio.
-    visible: (opened || closing)
+    visible: (opened || closing || (menuState && menuState.closing))
         && root.menuState
         && root.menuState.activeScreen === root.menuScreen
     anchors { top: true; left: true; right: true; bottom: true }
@@ -203,10 +225,19 @@ PanelWindow {
     color: "transparent"
     // Desenfoque del escritorio detrás del scrim (ext-background-effect-v1).
     // Aquí es deliberado: el scrim a pantalla completa se apoya en el
-    // escritorio desenfocado. En AppMenu y SecondMenu no va.
-    BackgroundEffect.blurRegion: Region { item: root.contentItem }
+    // escritorio desenfocado y semitransparente para que el fondo se note.
+    // En AppMenu y SecondMenu no va.
+    BackgroundEffect.blurRegion: Region {
+        x: 0
+        y: 0
+        width: root.width
+        height: root.height
+    }
     // Por encima de barra, dock y popups.
     WlrLayershell.layer: WlrLayer.Overlay
+    // Scope reconocido por KWin: "utility" queda fuera del WindowHeap de
+    // Overview y evita slidingnotifications, que deslizaría el menú al mapear.
+    WlrLayershell.namespace: "utility"
     // Foco exclusivo para que Escape funcione sin tener que hacer clic dentro.
     WlrLayershell.keyboardFocus: root.active
         ? WlrKeyboardFocus.Exclusive
@@ -222,14 +253,14 @@ PanelWindow {
     Rectangle {
         id: scrim
         anchors.fill: parent
-        color: "#000000"
+        color: root.scrimColor
         opacity: 0
         Behavior on opacity {
             NumberAnimation {
                 duration: root.farewell
                     ? root.animDuration
                     : (root.opened ? root.animOpen : root.animClose)
-                easing.type: Easing.OutCubic
+                easing.type: Easing.OutQuart
             }
         }
     }
@@ -245,35 +276,16 @@ PanelWindow {
         id: content
         anchors.fill: parent
         visible: root.opened || root.closing
+            || (root.menuState && root.menuState.closing)
         enabled: root.active && !root.farewell
         opacity: root.farewell ? 0 : (root.active ? 1 : 0)
-        scale: root.farewell ? 0.92 : (root.active ? 1 : 0.92)
-        transformOrigin: Item.Center
-        transform: Translate {
-            y: root.active ? 0 : 14
-            Behavior on y {
-                NumberAnimation {
-                    duration: root.farewell
-                        ? root.animDuration
-                        : (root.active ? root.animOpen : root.animClose)
-                    easing.type: root.active ? Easing.OutQuint : Easing.OutCubic
-                }
-            }
-        }
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: root.active ? 200 : root.animClose
-                easing.type: Easing.OutCubic
-            }
-        }
-        Behavior on scale {
             NumberAnimation {
                 duration: root.farewell
                     ? root.animDuration
                     : (root.active ? root.animOpen : root.animClose)
-                easing.type: root.active ? Easing.OutBack : Easing.InCubic
-                easing.overshoot: 1.2
+                easing.type: Easing.OutQuart
             }
         }
 
@@ -282,20 +294,30 @@ PanelWindow {
             anchors.centerIn: parent
             spacing: 36
 
+            // Aparición en fundido: el icono se desenfoca y aclara a la vez,
+            // sin desplazamiento vertical desde abajo.
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                blurEnabled: root.entryBlur > 0.01
+                blur: root.entryBlur
+                blurMax: 28
+            }
+
             Repeater {
                 model: [
-                    { key: "lock",     delay: 0 },
-                    { key: "logout",   delay: 55 },
-                    { key: "shutdown", delay: 110 },
-                    { key: "reboot",   delay: 165 }
+                    { key: "lock" },
+                    { key: "logout" },
+                    { key: "suspend" },
+                    { key: "shutdown" },
+                    { key: "reboot" }
                 ]
 
                 delegate: Item {
                     id: action
 
                     required property var modelData
-                    // Sin circulo de fondo el icono es el unico protagonista:
-                    // en reposo se apaga con el mismo tinte que los iconos
+                    // El circulo de fondo sale de las superficies de control
+                    // del perfil (chip en reposo, foco al pasar el ratón).
                     property color iconColor: actionHover.hovered
                         ? Theme.m3Primary
                         : Theme.iconTintMuted
@@ -303,36 +325,22 @@ PanelWindow {
                     Behavior on iconColor {
                         ColorAnimation {
                             duration: Theme.durFast
-                            easing.type: Easing.OutCubic
+                            easing.type: Easing.OutQuart
                         }
                     }
 
                     width: 128
                     height: 128
-                    opacity: root.active ? 1 : 0
                     scale: actionMouse.pressed ? 0.90
                         : actionHover.hovered ? 1.10 : 1
                     transformOrigin: Item.Center
 
                     transform: Translate {
-                        y: (root.active ? 0 : 18)
-                            + (actionHover.hovered && !actionMouse.pressed ? -3 : 0)
+                        y: actionHover.hovered && !actionMouse.pressed ? -3 : 0
                         Behavior on y {
-                            SpringAnimation {
-                                spring: 4.2
-                                damping: 0.42
-                                mass: 1
-                                epsilon: 0.005
-                            }
-                        }
-                    }
-
-                    Behavior on opacity {
-                        SequentialAnimation {
-                            PauseAnimation { duration: action.modelData.delay }
                             NumberAnimation {
-                                duration: root.animDuration
-                                easing.type: Easing.OutCubic
+                                duration: Theme.durFast
+                                easing.type: Easing.OutQuart
                             }
                         }
                     }
@@ -346,10 +354,20 @@ PanelWindow {
                         }
                     }
 
+                    LineIcon {
+                        id: actionLineIcon
+                        anchors.centerIn: parent
+                        name: BarIcons.sessionLineName(modelData.key)
+                        size: 150
+                        color: action.iconColor
+                    }
+
+                    // Respaldo temático si algún día falta el SVG lineal.
                     IconImage {
                         anchors.centerIn: parent
                         implicitSize: 150
                         source: IconResolver.firstOf(BarIcons.sessionNames(modelData.key))
+                        visible: !actionLineIcon.available
                         layer.enabled: true
                         layer.effect: MultiEffect {
                             colorization: 1.0
@@ -380,22 +398,12 @@ PanelWindow {
         id: farewellLayer
         anchors.fill: parent
         visible: root.active
+        // La despedida también aparece en su sitio con un fundido, sin escala
+        // ni deslizamiento vertical.
         opacity: root.farewellVisible ? 1 : 0
-        scale: root.farewellVisible ? 1 : 0.94
-        transformOrigin: Item.Center
 
         Behavior on opacity {
-            NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
-        }
-        Behavior on scale {
-            NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.03 }
-        }
-
-        transform: Translate {
-            y: root.farewellVisible ? 0 : 12
-            Behavior on y {
-                NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
-            }
+            NumberAnimation { duration: 420; easing.type: Easing.OutQuart }
         }
 
         TextMetrics {
@@ -411,7 +419,7 @@ PanelWindow {
             width: farewellMetrics.width
             anchors.verticalCenter: parent.verticalCenter
             text: farewellText.text
-            color: "#FFFFFF"
+            color: root.farewellInk
             font: farewellText.font
             horizontalAlignment: Text.AlignLeft
             wrapMode: Text.NoWrap
@@ -429,7 +437,7 @@ PanelWindow {
             width: farewellMetrics.width
             anchors.verticalCenter: parent.verticalCenter
             text: root.farewellMessage.substring(0, root.typedChars)
-            color: "#FFFFFF"
+            color: root.farewellInk
             font.family: root.farewellFontFamily
             font.pixelSize: root.farewellFontSize
             horizontalAlignment: Text.AlignLeft
@@ -437,7 +445,7 @@ PanelWindow {
             layer.enabled: true
             layer.effect: MultiEffect {
                 shadowEnabled: true
-                shadowColor: "#CCFFFFFF"
+                shadowColor: Qt.alpha(root.farewellInk, 0.8)
                 shadowOpacity: 0.85
                 shadowBlur: 0.9
                 shadowHorizontalOffset: 0

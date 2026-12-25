@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 // Fila con interruptor para opciones de sí/no del panel de configuración.
 Item {
@@ -17,10 +18,11 @@ Item {
     height: implicitHeight
     opacity: root.available ? 1 : 0.55
 
-    Rectangle {
+    StyledSurface {
         anchors.fill: parent
         radius: 14
-        color: Theme.chip
+        variant: "internalbg"
+        showBorder: false
 
         Column {
             anchors {
@@ -52,7 +54,7 @@ Item {
             }
         }
 
-        Rectangle {
+        StyledSurface {
             id: track
 
             anchors {
@@ -63,14 +65,8 @@ Item {
             width: 40
             height: 22
             radius: height / 2
-            color: root.value ? Theme.m3Primary : Theme.chipHover
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Theme.durFast
-                    easing.type: Easing.OutCubic
-                }
-            }
+            variant: root.value ? "primary" : "chip"
+            showBorder: false
 
             Rectangle {
                 width: 16
@@ -78,19 +74,21 @@ Item {
                 radius: width / 2
                 y: (parent.height - height) / 2
                 x: root.value ? parent.width - width - 3 : 3
-                color: root.value ? Theme.m3OnPrimary : Theme.textDim
+                color: root.value
+                    ? Theme.surfaceItemColor("primary")
+                    : Theme.textDim
 
                 Behavior on x {
                     NumberAnimation {
                         duration: Theme.durFast
-                        easing.type: Easing.OutCubic
+                        easing.type: Easing.OutQuart
                     }
                 }
 
                 Behavior on color {
                     ColorAnimation {
                         duration: Theme.durFast
-                        easing.type: Easing.OutCubic
+                        easing.type: Easing.OutQuart
                     }
                 }
             }

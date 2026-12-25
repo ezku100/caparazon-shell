@@ -35,3 +35,15 @@ def test_the_launcher_does_not_resolve_the_distro_logo() -> None:
     assert "distributor-logo" not in contents
     assert "pika-logo-duotone" not in contents
     assert "IconResolver" not in contents
+
+
+def test_the_launcher_right_click_requests_the_wallpaper_gallery() -> None:
+    """Clic izquierdo abre Apps; clic derecho pide la galería de fondos."""
+    contents = LAUNCHER_BUTTON.read_text(encoding="utf-8")
+
+    assert "signal activated()" in contents
+    assert "signal wallpaperRequested()" in contents
+    assert "acceptedButtons: Qt.LeftButton | Qt.RightButton" in contents
+    assert "mouse.button === Qt.RightButton" in contents
+    assert "root.wallpaperRequested();" in contents
+    assert "root.activated();" in contents

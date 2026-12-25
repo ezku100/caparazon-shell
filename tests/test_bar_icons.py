@@ -105,6 +105,7 @@ def test_the_power_profile_uses_theme_icons() -> None:
     """Ahorro, equilibrado y rendimiento tienen su icono de tema."""
     cases = run_cases()
     assert_case(cases, "profile_saver")
+    assert_case(cases, "profile_low_power")
     assert_case(cases, "profile_balanced")
     assert_case(cases, "profile_performance")
 
@@ -132,3 +133,21 @@ def test_the_tables_are_not_shared_with_qml() -> None:
     """El QML recibe copias: no puede modificar la tabla del modulo."""
     cases = run_cases()
     assert_case(cases, "every_chain_is_a_copy")
+    assert_case(cases, "battery_chains_are_copies")
+
+
+def test_the_battery_icon_follows_charge_level_and_state() -> None:
+    """Cargando, conectada y cada tramo de carga piden su icono."""
+    cases = run_cases()
+    assert_case(cases, "battery_charging_levels")
+    assert_case(cases, "battery_discharge_levels")
+    assert_case(cases, "battery_thresholds")
+    assert_case(cases, "battery_charging_wins")
+
+
+def test_the_battery_chains_cover_tela_papirus_and_breeze() -> None:
+    """Ningun estado de bateria queda vacio en los temas instalados."""
+    cases = run_cases()
+    assert_case(cases, "battery_chains_are_not_empty")
+    assert_case(cases, "battery_names_are_known")
+    assert_case(cases, "battery_chains_resolve_in_active_themes")

@@ -40,18 +40,43 @@ def test_the_panel_writes_the_scale_file_and_restarts() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
     assert 'ThemeStyle.configDir + "/scale.env"' in contents
-    assert "QT_SCALE_FACTOR=" in contents
+    assert '"caparazon-state", "scale"' in contents
     assert "function setScale(key)" in contents
-    assert "os.replace(tmp, path)" in contents
+    assert "python3" not in contents
     assert "systemctl --user restart caparazon-shell.service" in contents
     assert "caparazon-shell.service.d/scale.conf" in contents
     assert '"setsid", "sh", "-c"' in contents
+    state_source = (
+        REPOSITORY_ROOT / "backend" / "cmd" / "caparazon-state" / "config.go"
+    ).read_text(encoding="utf-8")
+    assert "QT_SCALE_FACTOR=" in state_source
+    assert "EnvironmentFile=-%h/.config/caparazon/scale.env" in state_source
 
 
-def test_the_scale_sits_before_the_colour_style() -> None:
+def test_the_unified_appearance_sits_above_the_dashboard() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.index('title: "Escala"') < contents.index('title: "Apariencia"')
+    assert contents.index("id: appearanceSection") < contents.index("id: dashboard")
+    assert contents.index("id: dashboard") < contents.index("id: scaleCard")
+    assert "AppearancePanel {" in contents
+
+
+def test_bar_and_dock_wait_for_the_saved_layout_before_mapping() -> None:
+    """Un arranque con escala no debe reservar la franja de la barra anclada.
+
+    display.json carga después de crearse las ventanas; si nacen con el
+    default (anclada) KWin se queda con el hueco superior aunque el usuario
+    tenga la barra dinámica, y las ventanas no llenan la pantalla.
+    """
+    bar = (REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml").read_text(
+        encoding="utf-8"
+    )
+    dock = (REPOSITORY_ROOT / "modules" / "dock" / "Dock.qml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "visible: bar.shown && ShellLayout.loaded" in bar
+    assert "visible: ShellLayout.loaded" in dock
 
 
 def test_the_autostart_uses_the_launcher() -> None:

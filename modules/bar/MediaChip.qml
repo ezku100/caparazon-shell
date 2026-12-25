@@ -3,6 +3,7 @@ import Quickshell.Services.Mpris
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
+import "../../components"
 
 // Aviso efímero al cambiar de canción. Los reproductores MPRIS no mandan
 // una notificación de escritorio por cada track, así que la barra escucha
@@ -12,6 +13,10 @@ Item {
 
     // Vertical: sólo la carátula, con el ancho de la barra.
     property bool vertical: false
+    // La barra limita el ancho para no tapar el reloj ni el resto de chips.
+    property int maxWidth: 320
+    // El editor de barra puede ocultar este módulo.
+    property bool allowed: true
 
     readonly property var players: Mpris.players && Mpris.players.values
         ? Mpris.players.values
@@ -32,34 +37,28 @@ Item {
     property string shownArt: ""
     property bool active: false
 
-    width: active
-        ? (root.vertical ? Theme.barHeight : Math.min(320, content.implicitWidth + 16))
+    width: root.allowed && active && (root.vertical || root.maxWidth >= 96)
+        ? (root.vertical ? Theme.barHeight
+            : Math.min(root.maxWidth, content.implicitWidth + 16))
         : 0
     height: Theme.barHeight
     visible: active || width > 0.5
 
-    // Mismo gesto que el aviso: fundido + "pop" con rebote + desliz de 6 px
-    // desde el filo interior, todo desde un solo driver.
+    // Mismo gesto que el aviso: fundido en su posición, sin pop ni desliz.
     property real presence: active ? 1 : 0
     Behavior on presence {
         NumberAnimation {
             duration: root.active ? 280 : 150
-            easing.type: root.active ? Easing.OutBack : Easing.InCubic
-            easing.overshoot: 1.12
+            easing.type: Easing.OutQuart
         }
     }
     opacity: presence
-    scale: 0.84 + 0.16 * presence
-    transformOrigin: Item.Center
-    transform: Translate {
-        x: (1 - root.presence) * (root.vertical ? -6 : 6)
-    }
 
     // Hueco animado en la columna vertical: la carátula entra y el resto se
     // desliza en vez de dar un salto.
     property real slot: root.vertical && root.active ? 26 : 0
     Behavior on slot {
-        NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 260; easing.type: Easing.OutQuart }
     }
     Layout.preferredWidth: root.vertical
         ? (root.active ? Theme.barHeight : 0)
@@ -67,7 +66,7 @@ Item {
     Layout.preferredHeight: root.vertical ? root.slot : root.height
 
     Behavior on width {
-        NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Theme.dur; easing.type: Easing.OutQuart }
     }
 
     Timer {
@@ -107,14 +106,15 @@ Item {
         function onMetadataChanged() { root.showTrack(); }
     }
 
-    Rectangle {
+    StyledSurface {
         id: pill
         anchors.verticalCenter: parent.verticalCenter
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.vertical ? 26 : root.width
         height: root.vertical ? 26 : 30
         radius: root.vertical ? width / 2 : 10
-        color: Theme.chip
+        variant: "chip"
+        showBorder: false
         clip: true
 
         Row {

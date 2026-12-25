@@ -14,7 +14,10 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 MUSIC = REPOSITORY_ROOT / "modules" / "music"
 LEVELS_SOURCE = MUSIC / "LevelsSource.qml"
-DESKTOP_VISUALIZER = MUSIC / "DesktopVisualizer.qml"
+VIEW = MUSIC / "visualizer" / "VisualizerView.qml"
+VIZ_ITEM = MUSIC / "visualizer" / "VizItem.qml"
+SETTINGS = MUSIC / "MusicSettings.qml"
+CATALOG = MUSIC / "visualizer" / "lib" / "viz.js"
 DESIGN_PANEL = (
     REPOSITORY_ROOT / "modules" / "secondmenu" / "DesignPanel.qml"
 )
@@ -65,7 +68,10 @@ def test_each_ambient_visualizer_paints_only_when_it_has_data() -> None:
 
 
 def test_the_background_visualizer_wires_the_ambient_styles() -> None:
-    visualizer = contents(DESKTOP_VISUALIZER)
+    view = contents(VIEW)
+    item = contents(VIZ_ITEM)
+    settings = contents(SETTINGS)
+    catalog = contents(CATALOG)
 
     for component in (
         "SwellVisualizer",
@@ -74,13 +80,19 @@ def test_the_background_visualizer_wires_the_ambient_styles() -> None:
         "EmbersVisualizer",
         "SparklesVisualizer",
     ):
-        assert component in visualizer
+        assert component in view
 
     for key in ("swell", "led", "aurora", "embers", "sparkles"):
-        assert f'root.visualizerStyle === "{key}"' in visualizer
+        assert f'root.style === "{key}"' in view
+        assert f'"{key}"' in catalog
+        assert f'"{key}"' in settings or "Viz.isAmbient(value)" in settings
 
-    # Los estilos ambientales no deben salir a través de Spectrum.
-    assert "spectrumStyle" in visualizer
+    # Los estilos ambientales no salen por el campo SpectrumField.
+    assert "ambientStyle" in view
+    assert "!root.ambientStyle" in view
+    assert "ambientStage" in view
+    # VizItem conserva la clave ambiental en vez de caer en bars.
+    assert "Viz.isAmbient(item.rawStyle)" in item
 
 
 def test_the_design_panel_offers_the_ambient_styles() -> None:
@@ -90,3 +102,6 @@ def test_the_design_panel_offers_the_ambient_styles() -> None:
         assert f'key: "{key}"' in panel
     for icon in ("swell", "led", "aurora", "embers", "sparkles"):
         assert f'icon: "{icon}"' in panel
+    # El estilo Rayos sigue disponible junto a los ambientales.
+    assert 'key: "lightning"' in panel
+    assert 'label: "Rayos"' in panel

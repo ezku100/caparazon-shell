@@ -57,22 +57,56 @@ def test_app_theme_templates_use_placeholders() -> None:
         assert re.search(r"#[0-9a-fA-F]{6}", text) is None
 
 
-def test_readme_documents_manual_app_theme() -> None:
-    text = (REPOSITORY_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "Tema de aplicaciones en niri" in text
-    assert "Niri configs" in text
-    assert "GTK" in text
-    assert "Qt" in text
+def test_kvantum_tooltip_uses_surface_contrasting_with_its_text() -> None:
+    """El tooltip de Kvantum no debe salir con acento claro y texto claro."""
+    svg = (
+        REPOSITORY_ROOT
+        / "integration"
+        / "theme"
+        / "app-theme"
+        / "templates"
+        / "kvantum.svg.tmpl"
+    ).read_text(encoding="utf-8")
+    cfg = (
+        REPOSITORY_ROOT
+        / "integration"
+        / "theme"
+        / "app-theme"
+        / "templates"
+        / "kvantum.kvconfig.tmpl"
+    ).read_text(encoding="utf-8")
+    tooltip = svg.split('id="tooltip-normal"', 1)[1].split(
+        'id="tooltip-shadow-top"', 1
+    )[0]
+    assert "{{colors.surface_container_high.dark.hex}}" in tooltip
+    assert "{{colors.tertiary" not in tooltip
+    assert "tooltip.text.color={{colors.on_surface.dark.hex}}" in cfg
+
+
+def test_readme_documents_kde_niri_and_the_curl_installer() -> None:
+    for name in ("README.md", "README.en.md"):
+        text = (REPOSITORY_ROOT / name).read_text(encoding="utf-8")
+        lowered = text.lower()
+        assert "kde plasma 6" in lowered, name
+        assert "niri" in lowered, name
+        assert "install-curl.sh" in text, name
+        assert "ezku100/caparazon-shell" in text, name
 
 
 def test_readme_documents_cli_contract() -> None:
     text = (REPOSITORY_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "caparazon-wm app-theme" in text
-    assert "caparazon-wm app-theme --set" in text
+    assert "caparazon-wm windows" in text
+    assert "caparazon-wm monitors" in text
+    assert "caparazon-wm logout" in text
 
 
-def test_readme_documents_the_wallpaper_watcher() -> None:
-    """El vigilante del wallpaper es el motor accent-theme, no app-theme."""
-    text = (REPOSITORY_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "vigilante de wallpaper" in text
-    assert "accent-theme" in text
+def test_readme_documents_the_kde_theme_and_niri_app_theme() -> None:
+    readme = (REPOSITORY_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "Tema de aplicaciones en niri" in readme
+    assert "GTK" in readme and "Qt" in readme
+    theme_doc = (REPOSITORY_ROOT / "docs" / "kde-theme.md").read_text(
+        encoding="utf-8"
+    )
+    assert "caparazon-kde-theme" in theme_doc
+    assert "splash" in theme_doc.lower()
+    assert "paleta" in theme_doc.lower()

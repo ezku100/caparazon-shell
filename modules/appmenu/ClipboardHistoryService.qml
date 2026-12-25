@@ -55,8 +55,7 @@ Item {
         command: [
             "wl-paste",
             "--watch",
-            "python3",
-            Quickshell.shellPath("modules/appmenu/clipboard-watch.py")
+            "caparazon-clipboard"
         ]
         onExited: restartTimer.restart()
     }

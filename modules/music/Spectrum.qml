@@ -8,7 +8,7 @@ import "SpectrumMath.js" as SpectrumMath
 /*
   Espectro de audio del modo compacto de Música.
 
-  Dibuja las barras que publica el sampler (modules/music/spectrumfeed.py) en
+  Dibuja las barras que publica el sampler (caparazon-spectrumfeed) en
   ~/.cache/caparazon/waves.json. El suavizado y el degradado del tema están
   en SpectrumMath.js, que se puede probar con node.
 
@@ -77,9 +77,12 @@ Item {
     // revienta Quickshell 0.3.2 al recargar.
     property list<real> levels: []
 
+    readonly property int silenceTimeout: 4000
+    property bool silenceHidden: false
+
     implicitHeight: 64
 
-    // El sampler (spectrumfeed.py; se detiene con spectrumfeed[.]py) vive en
+    // El sampler (caparazon-spectrumfeed) vive en
     // el singleton SpectrumFeed: varios espectros pueden estar activos a la
     // vez y sólo se para cuando se va el último cliente.
     property bool holdingFeed: false
@@ -144,6 +147,19 @@ Item {
                 root.tickMarea()
         }
     }
+
+    Timer {
+        interval: root.silenceTimeout
+        repeat: false
+        running: root.active && root.symmetric && root.playing
+            && !root.hasActivity && !root.silenceHidden
+        onTriggered: root.silenceHidden = true
+    }
+
+    onHasActivityChanged: if (root.hasActivity)
+        root.silenceHidden = false
+    onPlayingChanged: if (!root.playing)
+        root.silenceHidden = false
 
     // Niveles que se pintan como barras: con detailBars se interpolan los
     // niveles a lo ancho de la pantalla; en el panel bastan los originales.
@@ -531,12 +547,11 @@ Item {
         id: sideBars
         anchors.fill: parent
         visible: root.symmetric
-        // En pausa el visualizador desaparece del todo en vez de quedarse
-        // como una fila de puntos: se funde y deja sólo la carátula.
-        opacity: root.playing ? 1 : 0
+        // En pausa o tras un rato sin sonido se funde y deja sólo la carátula.
+        opacity: root.playing && !root.silenceHidden ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: 260; easing.type: Easing.OutQuart }
         }
 
         // La mitad de barras por lado con el doble de grosor: los pares de

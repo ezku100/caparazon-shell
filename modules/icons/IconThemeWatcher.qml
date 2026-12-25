@@ -42,6 +42,10 @@ Item {
     property bool cursorBaselineKnown: false
     // Evita encolar dos reinicios por el mismo cambio.
     property bool restarting: false
+    // Sincronización de kde-theme-sync en curso y si al terminar toca
+    // reiniciar (cambio de iconos) o sólo propagar (cambio de cursor).
+    property bool syncing: false
+    property bool restartAfterSync: false
 
     // PID de la shell y su argv, para el relanzamiento sin systemd.
     property int selfPid: 0
@@ -55,11 +59,13 @@ Item {
     }
 
     function applyCursor(value) {
-        const decision = IconTheme.themeDecision(currentCursor, value, cursorBaselineKnown);
+        const decision = IconTheme.cursorDecision(currentCursor, value, cursorBaselineKnown);
         currentCursor = decision.theme;
         cursorBaselineKnown = true;
-        if (decision.restart)
-            requestRestart();
+        // El cursor lo pinta KWin/Plasma: no hay que reiniciar la shell,
+        // sólo propagar el tema a GTK/niri con kde-theme-sync.
+        if (decision.sync)
+            requestSync();
     }
 
     function scheduleCheck() {
@@ -75,11 +81,26 @@ Item {
             requestRestart();
     }
 
+    function startSync() {
+        if (syncTheme.running)
+            return;
+        syncing = true;
+        syncTheme.running = true;
+    }
+
     function requestRestart() {
         if (restarting)
             return;
         restarting = true;
-        syncTheme.running = true;
+        restartAfterSync = true;
+        startSync();
+    }
+
+    function requestSync() {
+        if (syncing || restarting)
+            return;
+        restartAfterSync = false;
+        startSync();
     }
 
     // Reinicia la shell según dónde esté corriendo.
@@ -93,7 +114,7 @@ Item {
             Quickshell.execDetached(IconTheme.relaunchCommand(selfPid, selfArgv));
             return;
         }
-        console.warn("Caparazon: el tema de iconos cambio pero no se sabe como "
+        console.warn("Caparazón: el tema de iconos cambio pero no se sabe como "
             + "reiniciar la shell");
     }
 
@@ -192,8 +213,12 @@ Item {
         command: ["caparazon-wm", "kde-theme-sync"]
 
         onExited: {
+            root.syncing = false;
             restartGuard.restart();
-            processState.running = true;
+            if (root.restartAfterSync) {
+                root.restartAfterSync = false;
+                processState.running = true;
+            }
         }
     }
 

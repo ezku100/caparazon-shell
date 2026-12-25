@@ -1,0 +1,23 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Caparazón Shell"
+            }
+        ],
+        "Category": "",
+        "Description": "Variante Perla de Caparazón: papel cálido, tinta oscura y acento lavanda profundo, todo opaco.",
+        "Description[es]": "Variante Perla de Caparazón: papel cálido, tinta oscura y acento lavanda profundo, todo opaco.",
+        "EnabledByDefault": true,
+        "Id": "org.caparazon.shell.perla.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "Caparazón Perla",
+        "Name[es]": "Caparazón Perla",
+        "Version": "1.0.0",
+        "Website": "https://github.com/leriart/caparazon-shell"
+    },
+    "Keywords": "Desktop;Workspace;Appearance;Look and Feel;Logout;Lock;Suspend;Shutdown;Hibernate;",
+    "Keywords[es]": "Escritorio;Espacio de trabajo;Apariencia;Aspecto visual;Cerrar sesion;Bloquear;Suspender;Apagar;Hibernar;",
+    "X-Plasma-APIVersion": "2"
+}

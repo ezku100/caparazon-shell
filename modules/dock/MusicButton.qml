@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Botón compacto para los controles del widget de música.
@@ -18,13 +19,18 @@ Item {
     implicitWidth: 22
     implicitHeight: 24
 
-    Rectangle {
+    StyledSurface {
         anchors.fill: parent
+        variant: "focus"
         radius: 7
-        color: hover.hovered && root.available ? Theme.chipHover : "transparent"
+        showBorder: false
+        opacity: hover.hovered && root.available ? 1 : 0
 
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.durFast
+                easing.type: Easing.OutQuart
+            }
         }
     }
 

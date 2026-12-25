@@ -183,20 +183,17 @@ def test_dropdown_follows_the_quick_settings_floating_menu_style() -> None:
     assert "property bool compact: false" in dropdown
     assert "visible: opacity > 0" in dropdown
     assert "opacity: root.open ? 1 : 0" in dropdown
-    assert "scale: root.open ? 1.0 : 0.96" in dropdown
-    assert "y: root.open ? 0 : (root.opensUpward ? 5 : -5)" in dropdown
     assert "Behavior on opacity" in dropdown
-    assert "Behavior on scale" in dropdown
+    assert "easing.type: Easing.OutQuart" in dropdown
+    assert "scale: root.open" not in dropdown
+    assert "transform: Translate" not in dropdown
     assert "radius: Theme.radius + 4" in dropdown
-    assert "color: Theme.chip" in dropdown
-    assert "border.color: Theme.m3Outline" in dropdown
+    assert 'variant: "popup"' in dropdown
+    assert "borderColor: Theme.m3Outline" in dropdown
     assert "radius: root.compact ? 8 : 10" in dropdown
-    assert "border.width: root.open ? 1 : 0" in dropdown
-    assert (
-        'border.color: root.open ? Theme.m3Primary : "transparent"'
-        in dropdown
-    )
-    assert "Theme.m3OutlineVariant" not in dropdown
+    assert 'variant: root.open ? "focus" : "internalbg"' in dropdown
+    assert "borderColor: root.open ? Theme.m3Primary : Theme.m3OutlineVariant" in dropdown
+    assert 'variant: optionRow.current ? "primary" : "focus"' in dropdown
 
 
 def test_shared_card_exposes_compact_content_spacing() -> None:
@@ -252,7 +249,8 @@ def test_dropdown_supports_swatch_options_and_upward_opening() -> None:
     assert "function swatchFor(key)" in dropdown
     assert "id: currentSwatch" in dropdown
     assert "id: optionSwatch" in dropdown
-    assert "root.opensUpward ? Item.Bottom : Item.Top" in dropdown
+    assert "top: root.opensUpward ? undefined : button.bottom" in dropdown
+    assert "bottom: root.opensUpward ? button.top : undefined" in dropdown
 
 
 def test_window_preview_is_a_theme_gradient_and_sliders_are_inline() -> None:
@@ -283,15 +281,17 @@ def test_window_style_panel_spreads_its_controls_over_the_card_height() -> None:
 
 def test_setting_switch_keeps_the_off_track_visible_without_neutral_border() -> None:
     switch = (SECOND_MENU / "SettingSwitch.qml").read_text(encoding="utf-8")
-    assert "color: root.value ? Theme.m3Primary : Theme.chip" in switch
+    assert 'variant: root.value ? "primary" : "chip"' in switch
     assert "Theme.m3OutlineVariant" not in switch
-    assert "right: track.left" in switch
-    assert "color: Theme.chipHover" in switch
+    assert "right: swatchBox.visible ? swatchBox.left : track.left" in switch
+    assert "Theme.surfaceItemColor(\"primary\")" in switch
+    assert "showBorder: false" in switch
 
     slider = (SECOND_MENU / "SettingSlider.qml").read_text(encoding="utf-8")
     assert "implicitHeight: root.compact ? 23 : 34" in slider
-    assert "color: Theme.chipHover" in slider
-    assert "color: Theme.m3Primary" in slider
+    assert 'variant: "internalbg"' in slider
+    assert 'variant: "primary"' in slider
+    assert "Theme.m3OutlineVariant" in slider
     assert "border.color: Theme.m3Outline" not in slider
 
 

@@ -25,6 +25,7 @@ ICON_FILES = [
     REPOSITORY_ROOT / "modules" / "appmenu" / "AppMenu.qml",
     REPOSITORY_ROOT / "modules" / "appmenu" / "RailButton.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "ActiveWindow.qml",
+    REPOSITORY_ROOT / "modules" / "bar" / "BatteryIndicator.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "BluetoothIndicator.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "Network.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "PowerButton.qml",

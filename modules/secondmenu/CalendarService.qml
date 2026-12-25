@@ -2,7 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-// Eventos de los calendarios iCal vinculados. gcal.py descarga, cachea y
+// Eventos de los calendarios iCal vinculados. caparazon-gcal descarga, cachea y
 // publica un JSON normalizado; aquí sólo se habla con él.
 Item {
     id: root
@@ -15,9 +15,6 @@ Item {
     property bool stale: false
     property string rangeFrom: ""
     property string rangeTo: ""
-
-    readonly property string scriptPath: String(Qt.resolvedUrl("gcal.py"))
-        .replace(/^file:\/\//, "")
 
     function refresh() {
         if (root.rangeFrom.length === 0 || root.rangeTo.length === 0)
@@ -50,7 +47,7 @@ Item {
     Process {
         id: proc
         command: [
-            "python3", root.scriptPath, "events",
+            "caparazon-gcal", "events",
             "--from", root.rangeFrom,
             "--to", root.rangeTo
         ]

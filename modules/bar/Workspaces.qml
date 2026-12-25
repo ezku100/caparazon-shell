@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import "../../theme"
+import "../../components"
 
 // Pager de escritorios virtuales. El estado y el cambio de escritorio
 // pasan por caparazon-wm (kwin o niri); este módulo sólo pinta y delega.
@@ -12,8 +13,10 @@ Grid {
 
     // Vertical: los escritorios se apilan en columna.
     property bool vertical: false
+    // La barra puede plegar el pager cuando no hay hueco.
+    property bool allowed: true
 
-    visible: true
+    visible: root.allowed
     // Todos en una fila en horizontal; uno por fila en vertical. Grid se
     // dimensiona solo, sin atar width a implicitWidth (eso rompía la fila).
     columns: root.vertical ? 1 : Math.max(1, root.desks ? root.desks.length : 0)
@@ -55,18 +58,24 @@ Grid {
                 : modelData.id === root.screenCurrentId
             readonly property bool hasApps: root.occupancyKnown
                 && root.occupiedIds.indexOf(modelData.id) !== -1
-            readonly property color activeColor: root.screenFocused
-                ? Theme.m3Primary
-                : Theme.text
 
             width: 26
             height: 26
 
-            // Mismo círculo de fondo que el resto de iconos de la barra.
-            Rectangle {
+            // Mismo círculo de fondo que el resto de iconos de la barra, con
+            // las superficies de control del perfil.
+            StyledSurface {
                 anchors.fill: parent
+                variant: pill.active && root.screenFocused
+                    ? (pillHover.hovered ? "primaryFocus" : "primary")
+                    : (pillHover.hovered ? "focus" : "chip")
                 radius: width / 2
-                color: Qt.lighter(Theme.chipHover, 1.3)
+                showBorder: false
+            }
+
+            HoverHandler {
+                id: pillHover
+                cursorShape: Qt.PointingHandCursor
             }
 
             // Halo activo: degradado radial dentro del círculo, sin desbordar.
@@ -88,15 +97,15 @@ Grid {
 
                         GradientStop {
                             position: 0.0
-                            color: Qt.rgba(Theme.glowColor.r, Theme.glowColor.g, Theme.glowColor.b, 0.55)
+                            color: Qt.alpha(Theme.glowColor, 0.55)
                         }
                         GradientStop {
                             position: 0.55
-                            color: Qt.rgba(Theme.glowColor.r, Theme.glowColor.g, Theme.glowColor.b, 0.18)
+                            color: Qt.alpha(Theme.glowColor, 0.18)
                         }
                         GradientStop {
                             position: 1.0
-                            color: Qt.rgba(Theme.glowColor.r, Theme.glowColor.g, Theme.glowColor.b, 0.0)
+                            color: Qt.alpha(Theme.glowColor, 0.0)
                         }
                     }
 
@@ -120,9 +129,11 @@ Grid {
                 anchors.centerIn: parent
                 text: root.kanji(pill.modelData.pos + 1)
                 color: pill.active
-                    ? pill.activeColor
+                    ? (root.screenFocused
+                        ? Theme.surfaceItemColor("primary")
+                        : Theme.text)
                     : (root.occupancyKnown && !pill.hasApps
-                        ? Qt.darker(Theme.textDim, 1.6)
+                        ? Theme.m3Outline
                         : Theme.textDim)
                 font.family: Theme.fontJP
                 font.pixelSize: 15

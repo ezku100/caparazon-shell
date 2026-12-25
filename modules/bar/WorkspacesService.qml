@@ -21,6 +21,10 @@ Item {
     // niri pintaría los escritorios que KDE dejó hace días ahí.
     property bool queryOk: false
 
+    // El watcher es un proceso largo: si muere se relanza con backoff suave.
+    property int watcherRetryDelay: 1000
+    property real watcherStartedAt: 0
+
     readonly property var desks: queriedDesks.length > 0
         ? queriedDesks
         : (root.queryOk ? [] : stateAdapter.desktops)
@@ -101,6 +105,37 @@ Item {
             fetch.running = true;
     }
 
+    // Cambia de escritorio con un gesto táctil horizontal o vertical.
+    function stepWorkspace(screenName, step) {
+        const list = root.desksForScreen(screenName);
+        if (!list || list.length < 2)
+            return false;
+        const currentId = root.screenCurrentId(screenName);
+        let index = -1;
+        for (let i = 0; i < list.length; ++i) {
+            const item = list[i];
+            if (item && (item.id === currentId || item.active === true)) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0)
+            index = 0;
+        const count = list.length;
+        let next = (index + (Number(step) || 0)) % count;
+        if (next < 0)
+            next += count;
+        const desk = list[next];
+        if (!desk)
+            return false;
+        const target = (Number(desk.pos) || 0) + 1;
+        Quickshell.execDetached([
+            "caparazon-wm", "workspace-switch",
+            String(target > 0 ? target : next + 1)
+        ]);
+        return true;
+    }
+
     function applyState(doc) {
         if (!doc || typeof doc !== "object")
             return;
@@ -135,6 +170,16 @@ Item {
         }
     }
 
+    Timer {
+        id: watcherRestart
+        interval: root.watcherRetryDelay
+        repeat: false
+        onTriggered: {
+            if (!watcher.running)
+                watcher.running = true;
+        }
+    }
+
     Process {
         id: watcher
         running: true
@@ -147,6 +192,18 @@ Item {
                     root.applyState(JSON.parse(line));
                 } catch (e) { }
             }
+        }
+        onRunningChanged: {
+            if (running)
+                root.watcherStartedAt = Date.now();
+        }
+        onExited: {
+            const lived = Date.now() - root.watcherStartedAt;
+            watcherRestart.interval = lived > 30000 ? 1000 : root.watcherRetryDelay;
+            root.watcherRetryDelay = lived > 30000
+                ? 2000
+                : Math.min(root.watcherRetryDelay * 2, 30000);
+            watcherRestart.restart();
         }
     }
 

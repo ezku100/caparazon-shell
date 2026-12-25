@@ -5,7 +5,8 @@ import "../../theme"
 //
 // El alto y el fundido van de la mano: al abrir, el hueco crece mientras el
 // contenido aparece suave; al cerrar, se desvanece y se recoge. La altura
-// sale de un único progreso para que las dos cosas no se desincronicen.
+// sale de un único progreso para que las dos cosas no se desincronicen. El
+// contenido aparece en su posición: sin desplazamiento vertical.
 Item {
     id: root
 
@@ -29,7 +30,7 @@ Item {
     Behavior on progress {
         NumberAnimation {
             duration: Theme.durFast
-            easing.type: Easing.OutCubic
+            easing.type: Easing.OutQuart
         }
     }
 
@@ -38,8 +39,5 @@ Item {
         width: parent.width
         spacing: 8
         opacity: root.progress
-        transform: Translate {
-            y: (1 - root.progress) * 6
-        }
     }
 }

@@ -26,6 +26,7 @@ Item {
     // altura del anillo (derecha si la barra está a la izquierda y viceversa).
     property bool vertical: false
     property bool barAtLeft: false
+    property var barScreen: null
 
     // Unidad del globo de ayuda: los medidores de uso van en %, la
     // temperatura en grados.
@@ -133,95 +134,71 @@ Item {
         }
     }
 
+    TextMetrics {
+        id: tooltipMetrics
+        font.family: Theme.fontUI
+        font.pixelSize: 13
+        font.weight: Font.Medium
+        text: root.tipText
+    }
+
+    readonly property int tooltipWidth: Math.max(96,
+        Math.ceil(tooltipMetrics.width) + 28)
+
     Loader {
-        active: root.tipVisible && root.tipText !== ""
-        sourceComponent: PopupWindow {
-            id: tip
-            visible: true
-            color: "transparent"
-            grabFocus: false
+        active: root.tipText !== ""
+        sourceComponent: BarPopup {
+            opened: root.tipVisible
+            anchorItem: root
+            barScreen: root.barScreen
+            menusAbove: root.tipAbove
+            vertical: root.vertical
+            barAtLeft: root.barAtLeft
+            cardWidth: root.tooltipWidth
+            cardHeight: 36
 
-            readonly property int bleed: 14
-            readonly property int bodyWidth: Math.max(96, tipText.implicitWidth + 28)
-            readonly property int bodyHeight: 36
-
-            anchor.item: root
-            // Horizontal: el globo nace del borde superior o inferior de la
-            // barra. Vertical: nace del costado interior a la altura del anillo.
-            anchor.edges: root.vertical
-                ? (root.barAtLeft ? Edges.Right : Edges.Left)
-                : (root.tipAbove ? Edges.Bottom : Edges.Top)
-            anchor.gravity: root.vertical
-                ? (root.barAtLeft ? Edges.Right : Edges.Left)
-                : (root.tipAbove ? Edges.Top : Edges.Bottom)
-            anchor.adjustment: root.vertical ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
-            // Punto de anclaje: centro horizontal del anillo en horizontal;
-            // en vertical, el centro vertical del anillo pegado al costado
-            // interior de la barra (con 6 px de aire).
-            anchor.rect.x: root.vertical
-                ? (root.barAtLeft
-                    ? Math.round((Theme.barHeight + root.width) / 2 + 6)
-                    : -Math.round((Theme.barHeight - root.width) / 2 + 6))
-                : Math.round(root.width / 2)
-            // Sin cola: la burbuja flota junto al borde de la barra. Arriba:
-            // el borde inferior de la barra en coordenadas del anillo; abajo:
-            // el superior (espejado). El +6 deja un aire mínimo contra la barra.
-            anchor.rect.y: root.vertical
-                ? Math.round(root.height / 2)
-                : (root.tipAbove
-                    ? -(Theme.barHeight - root.height) / 2 - 6
-                    : Math.round((Theme.barHeight + root.height) / 2 + 6))
-            anchor.rect.width: 1
-            anchor.rect.height: 1
-
-            implicitWidth: bodyWidth + bleed * 2
-            // Aire simétrico: la sombra cabe en ambos bordes.
-            implicitHeight: bodyHeight + bleed * 2
-
-            mask: Region { item: bubble }
-
-            Item {
-                id: body
-                x: tip.bleed
-                y: tip.bleed
-                width: tip.bodyWidth
-                height: tip.bodyHeight
-
-                // Sombra hacia dentro de la pantalla en ambos bordes.
-                MultiEffect {
-                    source: bubble
-                    anchors.fill: bubble
-                    blurMax: 24
-                    shadowEnabled: true
-                    shadowColor: Theme.shadowColor
-                    shadowOpacity: 0.20
-                    shadowBlur: 0.32
-                    shadowHorizontalOffset: root.vertical
-                        ? (root.barAtLeft ? 3 : -3)
-                        : 0
-                    shadowVerticalOffset: root.vertical ? 0 : (root.tipAbove ? -3 : 3)
-                }
-
-                // Globo de texto: burbuja simple sin cola, centrada sobre el
-                // anillo. Se adapta igual a la barra arriba o abajo.
-                Rectangle {
-                    id: bubble
+            contentComponent: Component {
+                Item {
+                    id: body
                     anchors.fill: parent
-                    radius: 16
-                    color: Theme.surface
-                }
 
-                Text {
-                    id: tipText
-                    anchors.centerIn: parent
-                    text: root.tipText
-                    color: Theme.m3OnSurface
-                    font.family: Theme.fontUI
-                    font.pixelSize: 13
-                    font.weight: Font.Medium
-                    wrapMode: Text.NoWrap
-                    elide: Text.ElideNone
-                    textFormat: Text.PlainText
+                    // Sombra hacia dentro de la pantalla en ambos bordes.
+                    MultiEffect {
+                        source: bubble
+                        anchors.fill: bubble
+                        blurMax: 24
+                        shadowEnabled: true
+                        shadowColor: Theme.shadowColor
+                        shadowOpacity: 0.20
+                        shadowBlur: 0.32
+                        shadowHorizontalOffset: root.vertical
+                            ? (root.barAtLeft ? 3 : -3)
+                            : 0
+                        shadowVerticalOffset: root.vertical
+                            ? 0 : (root.tipAbove ? -3 : 3)
+                    }
+
+                    // Globo de texto: burbuja simple sin cola, centrada sobre
+                    // el anillo. Se adapta igual a la barra arriba o abajo.
+                    Rectangle {
+                        id: bubble
+                        anchors.fill: parent
+                        radius: 16
+                        color: Theme.surface
+                    }
+
+                    Text {
+                        id: tipText
+                        anchors.centerIn: parent
+                        text: root.tipText
+                        color: Theme.m3OnSurface
+                        font.family: Theme.fontUI
+                        font.pixelSize: 13
+                        font.weight: Font.Medium
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideNone
+                        textFormat: Text.PlainText
+                    }
                 }
             }
         }

@@ -59,12 +59,16 @@ for name in "$theme" freedesktop ocean oxygen; do
         [ -n "$dir" ] || continue
         for base in "$dir/sounds/$name/stereo" "$dir/sounds/$name"; do
             for ext in oga ogg wav flac; do
-                if [ -f "$base/$event.$ext" ]; then
-                    # Desacoplado: el sonido sigue aunque la shell muera.
-                    setsid mpv --no-video --volume="$volume" --really-quiet \
-                        "$base/$event.$ext" >/dev/null 2>&1 </dev/null &
-                    exit 0
-                fi
+                # Los temas XDG suelen agrupar por categoría
+                # (notification/, action/, alert/...); Ocean los deja planos.
+                for candidate in "$base/$event.$ext" "$base"/*/"$event.$ext"; do
+                    if [ -f "$candidate" ]; then
+                        # Desacoplado: el sonido sigue aunque la shell muera.
+                        setsid mpv --no-video --volume="$volume" --really-quiet \
+                            "$candidate" >/dev/null 2>&1 </dev/null &
+                        exit 0
+                    fi
+                done
             done
         done
     done

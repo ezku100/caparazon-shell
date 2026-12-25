@@ -56,12 +56,10 @@ def test_the_volume_lives_in_the_shared_sound_config() -> None:
     assert 'ThemeStyle.configDir + "/sound.json"' in settings
     assert "notificationVolume" in settings
     assert "property int volume: 100" in settings
-    assert "os.replace(tmp, path)" in settings, (
-        "la escritura debe ser atómica como el resto de preferencias"
+    assert '"caparazon-state", "set", root.settingsPath' in settings, (
+        "la escritura atómica conserva enabled y claves futuras vía backend"
     )
-    assert "data = loaded" in settings, (
-        "el parche debe conservar enabled y claves futuras"
-    )
+    assert "python3" not in settings
     assert "watchChanges: true" in settings
     assert "Math.max(0, Math.min(100, number))" in settings, (
         "el volumen se limita a 0..100"

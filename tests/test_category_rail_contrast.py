@@ -43,11 +43,14 @@ def test_the_category_rail_does_not_use_the_lowest_surface(menu: Path) -> None:
 
 
 @pytest.mark.parametrize("menu", [APP_MENU, SECOND_MENU], ids=lambda path: path.name)
-def test_the_category_rail_is_a_raised_container(menu: Path) -> None:
-    """El raíl se apoya en un tono de superficie por encima de la tarjeta."""
+def test_the_category_rail_uses_the_theme_rail_surface(menu: Path) -> None:
+    """El raíl usa la superficie "rail" del perfil activo."""
+    contents = menu.read_text(encoding="utf-8")
     properties = rail_properties(menu)
 
-    assert "color: Theme.chip" in properties
+    assert re.search(r"StyledSurface\s*\{\s*\n\s*id:\s*rail\b", contents)
+    assert 'variant: "rail"' in properties
+    assert "color: Theme.chip" not in properties
 
 
 @pytest.mark.parametrize("menu", [APP_MENU, SECOND_MENU], ids=lambda path: path.name)
@@ -60,32 +63,35 @@ def test_the_category_rail_has_no_border(menu: Path) -> None:
 
 
 def test_the_selected_category_icon_keeps_the_default_tint() -> None:
-    """La selección no re-tiñe el icono: se queda en su gris de siempre."""
+    """La píldora marca la selección; el icono mantiene la tinta de reposo."""
     contents = RAIL_BUTTON.read_text(encoding="utf-8")
-    tint = re.search(r"colorizationColor:(.*?)\n\s*\}", contents, re.DOTALL)
 
-    assert tint is not None
-    assert "selected" not in tint.group(1)
-    assert "Theme.iconTintMuted" in tint.group(1)
+    assert "hover.hovered ? Theme.iconTintHover : Theme.iconTintMuted" in contents
+    assert "root.selected" not in contents[contents.index("readonly property color iconColor"):contents.index("readonly property color iconColor")+160]
+    assert "colorizationColor: root.iconColor" in contents
+    assert "color: root.iconColor" in contents
 
 
 def test_the_rail_glyph_uses_the_icon_tint() -> None:
-    """El kanji del raíl se tiñe como el icono, no como la selección."""
+    """El kanji del raíl sigue el mismo color que el icono."""
     contents = RAIL_BUTTON.read_text(encoding="utf-8")
     glyph = re.search(r"text:\s*root\.glyph(.*?)\n\s*\}", contents, re.DOTALL)
 
     assert glyph is not None
-    assert "Theme.iconTintMuted" in glyph.group(1)
-    assert "selected" not in glyph.group(1)
+    assert "color: root.iconColor" in glyph.group(1)
+    assert "Theme.iconTintMuted" in contents
 
 
-def test_the_selected_category_pill_keeps_the_accent() -> None:
-    """La píldora de selección sigue siendo la de acento."""
+def test_the_selected_category_pill_uses_the_primary_control_surface() -> None:
+    """La píldora de selección usa la superficie primary del perfil activo."""
     contents = RAIL_BUTTON.read_text(encoding="utf-8")
-    pill = re.search(
-        r"color:\s*(Theme\.\w+)\s*\n\s*opacity:\s*root\.selected",
+    primary = re.search(
+        r'StyledSurface \{[^}]*variant: "primary".*?opacity: root\.selected \? 1 : 0',
         contents,
+        re.DOTALL,
     )
 
-    assert pill is not None
-    assert pill.group(1) == "Theme.m3Primary"
+    assert primary is not None
+    assert "radius: 11" in primary.group(0)
+    assert "showBorder: false" in primary.group(0)
+    assert 'variant: "focus"' in contents

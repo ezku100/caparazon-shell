@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import Quickshell.Widgets
+import "../../theme"
 
 // Cassette para el modo compacto del panel de música.
 //
@@ -34,7 +35,7 @@ Item {
     property real progress: 0          // 0..1
     property string title: ""
     property string artist: ""
-    property color fallbackColor: "#c4167a"
+    property color fallbackColor: Theme.m3Primary
 
     // Señales: el panel padre es quien conoce el reproductor.
     signal togglePlayback()
@@ -55,7 +56,10 @@ Item {
     readonly property color cLight: Qt.hsla(_h, 0.60, 0.84, 1)
     readonly property color cDark: Qt.hsla(_h, 0.55, 0.30, 1)
     readonly property color cDeep: Qt.hsla(_h, 0.50, 0.16, 1)
-    readonly property color tapeColor: "#17110e"
+    // Cinta y borde salen del tema activo para no quedar fijos al cambiar
+    // de paleta o perfil.
+    readonly property color tapeColor: Theme.m3SurfaceContainerLowest
+    readonly property color edgeColor: Qt.alpha(Theme.m3OnSurface, 0.18)
 
     // Ángulo compartido por los dos carretes; se detiene donde está al pausar
     property real spin: 0
@@ -81,6 +85,17 @@ Item {
         property int attempts: 0
 
         property url src: root.artUrl
+
+        // Si no hay carátula (o falló), el color de reserva sigue al tema
+        // aunque cambie la paleta o el perfil en caliente.
+        Connections {
+            target: root
+            function onFallbackColorChanged() {
+                if (root.artUrl.toString() === ""
+                        || !sampler.isImageLoaded(root.artUrl))
+                    root._target = root.fallbackColor;
+            }
+        }
 
         onSrcChanged: {
             sampledSrc = "";
@@ -226,7 +241,7 @@ Item {
         radius: 14 * root.u
         color: root.accent
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.18)
+        border.color: root.edgeColor
 
         // Click en cualquier parte del cuerpo: pausa o reanuda.
         MouseArea {

@@ -4,8 +4,8 @@ El servicio de systemd arranca con un entorno mínimo: no hereda ni DISPLAY ni
 XDG_SESSION_TYPE del compositor. Las apps que el menú lanza heredan ese
 entorno, y Electron, sin XDG_SESSION_TYPE, cae a la plataforma X11 y muere con
 "Missing X server or $DISPLAY". Lo mismo pasa con GTK, que avisa "cannot open
-display". El lanzador ya resuelve a mano WAYLAND_DISPLAY y NIRI_SOCKET por el
-mismo motivo; aquí le toca el tipo de sesión.
+display". El lanzador ya resuelve a mano WAYLAND_DISPLAY por el mismo motivo;
+aquí le toca el tipo de sesión.
 
 Con XDG_SESSION_TYPE=wayland, Electron elige Wayland y arranca. Y si la
 sesión es X11 (KDE), hace falta DISPLAY: sin las dos, tampoco funciona.
@@ -16,6 +16,8 @@ from __future__ import annotations
 import socket
 import subprocess
 from pathlib import Path
+
+import pytest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 LAUNCHER = REPOSITORY_ROOT / "scripts" / "caparazon-shell"
@@ -67,7 +69,6 @@ def test_the_launcher_exports_the_current_desktop(tmp_path: Path) -> None:
     runtime = tmp_path / "runtime"
     runtime.mkdir()
     bind_socket(runtime / "wayland-1")
-    bind_socket(runtime / "niri.wayland-1.123.sock")
 
     bin_dir = stub_quickshell(
         tmp_path, '#!/bin/sh\nprintf "%s\\n" "${XDG_CURRENT_DESKTOP:-}"\n'
@@ -79,7 +80,7 @@ def test_the_launcher_exports_the_current_desktop(tmp_path: Path) -> None:
         "WAYLAND_DISPLAY": "wayland-1",
     }
 
-    assert launch(tmp_path, runtime, environment) == "niri"
+    assert launch(tmp_path, runtime, environment) == "KDE"
 
 
 def test_the_launcher_keeps_the_session_type_from_the_environment(
@@ -134,7 +135,11 @@ def test_the_launcher_exports_display_for_wayland_with_xwayland(tmp_path: Path) 
     bind_socket(runtime / "wayland-1")
 
     # El Xwayland real ya tiene socket en /tmp/.X11-unix/X0; el test corre en
-    # la misma máquina así que -S lo detecta. No hace falta crear uno falso.
+    # la misma máquina así que -S lo detecta. En sandboxes sin X11 (CI, Flatpak
+    # runtime) el socket no existe y no hay DISPLAY que exportar: se salta.
+    x0 = Path("/tmp/.X11-unix/X0")
+    if not x0.exists():
+        pytest.skip("sin socket Xwayland real en esta máquina (sandbox/CI)")
     bin_dir = stub_quickshell(
         tmp_path, '#!/bin/sh\nprintf "%s\\n" "${DISPLAY:-}"\n'
     )
@@ -167,3 +172,27 @@ def test_the_launcher_uses_the_basic_render_loop(tmp_path: Path) -> None:
     }
 
     assert launch(tmp_path, runtime, environment) == "basic"
+
+def test_the_launcher_recovers_xauthority_from_the_session(tmp_path: Path) -> None:
+    """Las apps X11 necesitan XAUTHORITY aunque el servicio no lo herede."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    bind_socket(runtime / "wayland-1")
+
+    bin_dir = stub_quickshell(
+        tmp_path, '#!/bin/sh\nprintf "%s\\n" "${XAUTHORITY:-}"\n'
+    )
+    systemctl = bin_dir / "systemctl"
+    systemctl.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "XAUTHORITY=/run/user/1000/xauth_test"\n',
+        encoding="utf-8",
+    )
+    systemctl.chmod(0o755)
+    environment = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "XDG_RUNTIME_DIR": str(runtime),
+        "WAYLAND_DISPLAY": "wayland-1",
+    }
+
+    assert launch(tmp_path, runtime, environment) == "/run/user/1000/xauth_test"

@@ -35,6 +35,7 @@ const sessionNames = context.sessionNames;
 const powerButtonNames = context.powerButtonNames;
 const volumeNames = context.volumeNames;
 const powerProfileNames = context.powerProfileNames;
+const batteryNames = context.batteryNames;
 
 const THEMES = [
     "tela-dark",
@@ -73,6 +74,63 @@ const AVAILABLE = {
     "battery-low": EVERYWHERE,
 };
 
+// Temas reales de SteamOS y de respaldo (comprobados en disco el
+// 2026-12-23). La tabla anota si el nombre resuelve en el tema, ya sea exacto
+// o mediante la variante -symbolic que prueba IconResolver. hicolor no trae
+// iconos de batería: es la base de herencia, nunca el único tema activo.
+const BATTERY_THEMES = [
+    "Tela-circle-black-dark",
+    "Papirus-Dark",
+    "breeze",
+    "breeze-dark",
+];
+
+const BATTERY_AVAILABLE = {
+    "battery": EVERYWHERE.slice(0, 4),
+    "battery-symbolic": [0, 1],
+    "battery-full": [0, 1, 2, 3],
+    "battery-full-symbolic": [0, 1, 2, 3],
+    "battery-good": [0, 1, 2, 3],
+    "battery-good-symbolic": [0, 1, 2, 3],
+    "battery-medium": [0, 1],
+    "battery-medium-symbolic": [0, 1],
+    "battery-low": [0, 1, 2, 3],
+    "battery-low-symbolic": [0, 1, 2, 3],
+    "battery-caution": [0, 1, 2, 3],
+    "battery-caution-symbolic": [0, 1, 2, 3],
+    "battery-empty": [0, 1, 2, 3],
+    "battery-empty-symbolic": [0, 1, 2, 3],
+    "battery-full-charged": [0, 1, 2, 3],
+    "battery-full-charged-symbolic": [0, 1, 2, 3],
+    "battery-full-charging": [0, 1, 2, 3],
+    "battery-full-charging-symbolic": [0, 1, 2, 3],
+    "battery-good-charging": [0, 1, 2, 3],
+    "battery-good-charging-symbolic": [0, 1, 2, 3],
+    "battery-medium-charging": [0, 1],
+    "battery-medium-charging-symbolic": [0, 1],
+    "battery-low-charging": [0, 1, 2, 3],
+    "battery-low-charging-symbolic": [0, 1, 2, 3],
+    "battery-caution-charging": [0, 1, 2, 3],
+    "battery-caution-charging-symbolic": [0, 1, 2, 3],
+    "battery-empty-charging": [0, 1, 2, 3],
+    "battery-empty-charging-symbolic": [0, 1, 2, 3],
+};
+
+const BATTERY_SCENES = {
+    charging_full: () => batteryNames(99, true, true),
+    charging_good: () => batteryNames(60, true, true),
+    charging_medium: () => batteryNames(40, true, true),
+    charging_low: () => batteryNames(20, true, true),
+    charging_empty: () => batteryNames(5, true, true),
+    plugged: () => batteryNames(100, false, true),
+    full: () => batteryNames(85, false, false),
+    good: () => batteryNames(60, false, false),
+    medium: () => batteryNames(40, false, false),
+    low: () => batteryNames(18, false, false),
+    empty: () => batteryNames(8, false, false),
+    unknown: () => batteryNames(NaN, false, false),
+};
+
 // Todos los estados que la barra puede pedir.
 const SCENES = {
     session_lock: () => sessionNames("lock"),
@@ -89,6 +147,7 @@ const SCENES = {
     microphone_on: () => volumeNames(false, 0.8, true),
     microphone_muted: () => volumeNames(true, 0.8, true),
     profile_saver: () => powerProfileNames("power-saver"),
+    profile_low_power: () => powerProfileNames("low-power"),
     profile_balanced: () => powerProfileNames("balanced"),
     profile_performance: () => powerProfileNames("performance"),
     profile_unknown: () => powerProfileNames("turbo"),
@@ -110,11 +169,12 @@ function first(values) {
     return Array.isArray(values) && values.length > 0 ? values[0] : "";
 }
 
-function chainResolvesInTheme(names, themeIndex) {
+function chainResolvesInTheme(names, themeIndex, table) {
     if (!Array.isArray(names))
         return false;
+    const source = table || AVAILABLE;
     return names.some((name) => {
-        const themes = AVAILABLE[name];
+        const themes = source[name];
         return Array.isArray(themes) && themes.indexOf(themeIndex) !== -1;
     });
 }
@@ -291,6 +351,16 @@ const cases = [
             ),
     },
     {
+        id: "profile_low_power",
+        name: "SteamOS low-power usa el icono de ahorro",
+        run: () => powerProfileNames("low-power"),
+        expect: (value) =>
+            check(
+                sameList(value, powerProfileNames("power-saver")),
+                sameListDetail(value, powerProfileNames("power-saver")),
+            ),
+    },
+    {
         id: "profile_balanced",
         name: "Equilibrado usa el perfil del tema y conserva la alternativa",
         run: () => powerProfileNames("balanced"),
@@ -380,6 +450,157 @@ const cases = [
             return second.join(",");
         },
         expect: (value) => check(value === "system-lock-screen", String(value)),
+    },
+    {
+        id: "battery_charging_levels",
+        name: "Cargando elige el icono de carga segun el nivel",
+        run: () => ({
+            full: first(batteryNames(99, true, true)),
+            good: first(batteryNames(60, true, true)),
+            medium: first(batteryNames(40, true, true)),
+            low: first(batteryNames(20, true, true)),
+            empty: first(batteryNames(5, true, true)),
+        }),
+        expect: (value) =>
+            check(
+                value.full === "battery-full-charging" &&
+                    value.good === "battery-good-charging" &&
+                    value.medium === "battery-medium-charging" &&
+                    value.low === "battery-low-charging" &&
+                    value.empty === "battery-empty-charging",
+                JSON.stringify(value),
+            ),
+    },
+    {
+        id: "battery_discharge_levels",
+        name: "Descargando elige lleno, bueno, medio, bajo y vacio",
+        run: () => ({
+            plugged: first(batteryNames(100, false, true)),
+            full: first(batteryNames(85, false, false)),
+            good: first(batteryNames(60, false, false)),
+            medium: first(batteryNames(40, false, false)),
+            low: first(batteryNames(18, false, false)),
+            empty: first(batteryNames(8, false, false)),
+        }),
+        expect: (value) =>
+            check(
+                value.plugged === "battery-full-charged" &&
+                    value.full === "battery-full" &&
+                    value.good === "battery-good" &&
+                    value.medium === "battery-medium" &&
+                    value.low === "battery-low" &&
+                    value.empty === "battery-empty",
+                JSON.stringify(value),
+            ),
+    },
+    {
+        id: "battery_thresholds",
+        name: "Los umbrales 80, 55, 35 y 15 separan los estados",
+        run: () => ({
+            at80: first(batteryNames(80, false, false)),
+            at79: first(batteryNames(79, false, false)),
+            at55: first(batteryNames(55, false, false)),
+            at54: first(batteryNames(54, false, false)),
+            at35: first(batteryNames(35, false, false)),
+            at34: first(batteryNames(34, false, false)),
+            at15: first(batteryNames(15, false, false)),
+            at14: first(batteryNames(14, false, false)),
+        }),
+        expect: (value) =>
+            check(
+                value.at80 === "battery-full" &&
+                    value.at79 === "battery-good" &&
+                    value.at55 === "battery-good" &&
+                    value.at54 === "battery-medium" &&
+                    value.at35 === "battery-medium" &&
+                    value.at34 === "battery-low" &&
+                    value.at15 === "battery-low" &&
+                    value.at14 === "battery-empty",
+                JSON.stringify(value),
+            ),
+    },
+    {
+        id: "battery_charging_wins",
+        name: "Cargando manda sobre conectada y recorta el porcentaje",
+        run: () => ({
+            charging: first(batteryNames(150, true, true)),
+            plugged: first(batteryNames(100, false, true)),
+            negative: first(batteryNames(-5, false, false)),
+            notNumber: first(batteryNames(undefined, false, false)),
+        }),
+        expect: (value) =>
+            check(
+                value.charging === "battery-full-charging" &&
+                    value.plugged === "battery-full-charged" &&
+                    value.negative === "battery-empty" &&
+                    value.notNumber === "battery-empty",
+                JSON.stringify(value),
+            ),
+    },
+    {
+        id: "battery_chains_are_not_empty",
+        name: "Ningun estado de bateria se queda sin icono",
+        run: () =>
+            Object.keys(BATTERY_SCENES).map(
+                (id) => `${id}=[${String(BATTERY_SCENES[id]())}]`,
+            ),
+        expect: (value) => {
+            const empty = value.filter((item) => item.endsWith("=[]"));
+            return check(
+                empty.length === 0,
+                empty.length === 0 ? "todas con nombres" : empty.join(" "),
+            );
+        },
+    },
+    {
+        id: "battery_names_are_known",
+        name: "Ningun nombre de bateria esta mal escrito",
+        run: () => {
+            const unknown = [];
+            Object.keys(BATTERY_SCENES).forEach((id) => {
+                BATTERY_SCENES[id]().forEach((name) => {
+                    if (!BATTERY_AVAILABLE[name])
+                        unknown.push(`${id}:${name}`);
+                });
+            });
+            return unknown;
+        },
+        expect: (value) =>
+            check(
+                value.length === 0,
+                value.length === 0 ? "todos conocidos" : value.join(" "),
+            ),
+    },
+    {
+        id: "battery_chains_resolve_in_active_themes",
+        name: "Cada estado de bateria resuelve en Tela, Papirus y breeze",
+        run: () => {
+            const broken = [];
+            Object.keys(BATTERY_SCENES).forEach((id) => {
+                const names = BATTERY_SCENES[id]();
+                BATTERY_THEMES.forEach((theme, index) => {
+                    if (!chainResolvesInTheme(names, index, BATTERY_AVAILABLE))
+                        broken.push(`${id}@${theme}`);
+                });
+            });
+            return broken;
+        },
+        expect: (value) =>
+            check(
+                value.length === 0,
+                value.length === 0 ? "resuelve en todos" : value.join(" "),
+            ),
+    },
+    {
+        id: "battery_chains_are_copies",
+        name: "Las cadenas de bateria tambien son copias",
+        run: () => {
+            const first1 = batteryNames(90, false, false);
+            first1.push("mutado");
+            return batteryNames(90, false, false).includes("mutado");
+        },
+        expect: (value) =>
+            check(value === false, value ? "compartida" : "copia"),
     },
 ];
 

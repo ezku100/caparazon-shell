@@ -1,6 +1,7 @@
+#!/usr/bin/env xdg-open
 [Desktop Entry]
-Exec=quickshell -p @SHELL_PATH@ ipc call menu toggle
-Name=Caparazon Menu
+Exec=@BIN_DIR@/caparazon-shell-ipc menu toggle
+Name=Caparazón Menu
 NoDisplay=true
 StartupNotify=false
 Type=Application

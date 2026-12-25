@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Caparazón Shell"
+      }
+    ],
+    "Description": "Imagen fija de respaldo del fondo de Caparazón Shell para Plasma 6",
+    "Description[es]": "Imagen fija de respaldo del fondo de Caparazón Shell para Plasma 6",
+    "EnabledByDefault": true,
+    "Icon": "preferences-desktop-wallpaper",
+    "Id": "org.caparazon.shell.wallpaper",
+    "License": "GPL-3.0-or-later",
+    "Name": "Caparazón Shell",
+    "Name[es]": "Caparazón Shell"
+  },
+  "X-KDE-ParentApp": "org.kde.plasmashell"
+}

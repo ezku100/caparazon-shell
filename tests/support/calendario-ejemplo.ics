@@ -1,6 +1,6 @@
 BEGIN:VCALENDAR
 VERSION:2.0
-PRODID:-//Caparazon//Calendario de pruebas//ES
+PRODID:-//Caparazón//Calendario de pruebas//ES
 CALSCALE:GREGORIAN
 X-WR-TIMEZONE:America/Mexico_City
 BEGIN:VEVENT

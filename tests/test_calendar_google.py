@@ -11,7 +11,6 @@ DAY_EVENTS = REPOSITORY_ROOT / "modules" / "secondmenu" / "DayEvents.qml"
 DIALOG = REPOSITORY_ROOT / "modules" / "secondmenu" / "CalendarLinkDialog.qml"
 CALENDAR_PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "CalendarPanel.qml"
 SECOND_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "SecondMenu.qml"
-INSTALL = REPOSITORY_ROOT / "install.sh"
 
 
 def contents(path: Path) -> str:
@@ -20,9 +19,11 @@ def contents(path: Path) -> str:
 
 
 def test_the_service_invokes_the_script_with_its_range() -> None:
-    """El servicio llama a gcal.py events con --from y --to."""
+    """El servicio llama a caparazon-gcal events con --from y --to."""
     service = contents(SERVICE)
-    assert "gcal.py" in service
+    assert "caparazon-gcal" in service
+    assert "gcal.py" not in service
+    assert "python3" not in service
     assert '"events"' in service
     assert '"--from"' in service
     assert '"--to"' in service
@@ -96,10 +97,13 @@ def test_the_day_list_uses_the_calendar_colour() -> None:
 
 
 def test_the_dialog_pastes_and_saves_the_url() -> None:
-    """El diálogo usa TextInput, wl-paste y gcal.py set-url."""
+    """El diálogo usa TextInput, wl-paste y caparazon-gcal set-url."""
     dialog = contents(DIALOG)
     assert "TextInput" in dialog
     assert "wl-paste" in dialog
+    assert "caparazon-gcal" in dialog
+    assert "gcal.py" not in dialog
+    assert "python3" not in dialog
     assert '"set-url"' in dialog
     assert "xdg-open" in dialog
 
@@ -119,7 +123,7 @@ def test_the_dialog_never_shows_the_full_url() -> None:
 
 
 def test_the_dialog_shows_the_message_of_the_script() -> None:
-    """El error que devuelve gcal.py se muestra tal cual."""
+    """El error que devuelve caparazon-gcal se muestra tal cual."""
     dialog = contents(DIALOG)
     assert "data.error" in dialog
     assert "root.statusText" in dialog
@@ -182,8 +186,14 @@ def test_escape_closes_the_dialog_before_the_menu() -> None:
     assert 'sequence: "Escape"' in contents(DIALOG)
 
 
-def test_the_installer_requires_dateutil() -> None:
-    """Sin python3-dateutil las recurrencias no se expanden."""
-    installer = contents(INSTALL)
-    assert "python3-dateutil" in installer
-    assert "require_calendar_dependencies" in installer
+def test_the_calendar_backend_is_go() -> None:
+    """Las recurrencias viven en caparazon-gcal, sin dateutil de Python."""
+    assert (
+        REPOSITORY_ROOT / "backend" / "cmd" / "caparazon-gcal" / "main.go"
+    ).is_file()
+    assert (
+        REPOSITORY_ROOT / "backend" / "cmd" / "caparazon-gcal" / "ics.go"
+    ).is_file()
+    assert (
+        REPOSITORY_ROOT / "modules" / "secondmenu" / "gcal.py"
+    ).exists() is False

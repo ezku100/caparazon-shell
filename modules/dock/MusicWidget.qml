@@ -4,8 +4,10 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Shapes
 import "../../theme"
+import "../../components"
 import "../music/ArtUrls.js" as ArtUrls
 import "../profile"
+import "../../theme/TouchGestures.js" as TouchGestures
 
 // Widget compacto de reproducción dentro del dock.
 // El cover gira solo mientras el reproductor está reproduciendo.
@@ -20,6 +22,7 @@ Item {
     // Se emite al pulsar la carátula o el título: el dock abre con esto el
     // menú secundario en la categoría Música.
     signal activated()
+    signal swipeRequested(string direction)
 
     readonly property var players: Mpris.players && Mpris.players.values
         ? Mpris.players.values
@@ -30,7 +33,8 @@ Item {
         const list = [];
         for (let i = 0; i < players.length; ++i) {
             const candidate = players[i];
-            if (candidate && (candidate.isPlaying || candidate.trackTitle !== ""))
+            if (candidate && (candidate.isPlaying
+                    || String(candidate.trackTitle || "") !== ""))
                 list.push(candidate);
         }
         return list;
@@ -92,14 +96,14 @@ Item {
     }
 
     // Sin pista ni reproducción activa no mostramos una tarjeta vacía.
-    readonly property bool hasPlayer: player !== null
+    readonly property bool hasPlayer: player !== null && player !== undefined
     // Ponlo en true para ver en la salida de quickshell qué URL de carátula
     // manda cada reproductor y si la imagen falla al cargar.
     readonly property bool debugArt: false
 
     // Carátulas a probar, en orden: la que manda el reproductor y, si es de
     // YouTube o la pestaña lo es, la miniatura del vídeo.
-    readonly property var artCandidates: ArtUrls.artCandidates(player)
+    readonly property var artCandidates: ArtUrls.artCandidates(player) || []
 
     // Posición dentro de artCandidates; avanza cuando una imagen falla.
     property int artIndex: 0
@@ -119,11 +123,16 @@ Item {
     readonly property string trackArtist: player
         ? (player.trackArtist || player.identity || "")
         : ""
-    readonly property bool hasLength: player !== null
+    readonly property bool hasLength: player !== null && player !== undefined
         && player.lengthSupported
-        && player.length > 0
-    readonly property real progress: hasLength
-        ? Math.max(0, Math.min(1, displayPosition / player.length))
+        && Number(player.length) > 0
+    // `player` puede pasar a null entre la evaluación de `hasLength` y la de
+    // este binding: se comprueba el reproductor otra vez para no dividir ni
+    // leer `length` de null (TypeError en el journal de Quickshell).
+    readonly property real progress: hasLength && player
+        && Number(player.length) > 0
+        ? Math.max(0, Math.min(1,
+            (Number(displayPosition) || 0) / Number(player.length)))
         : 0
 
     property real displayPosition: 0
@@ -135,6 +144,10 @@ Item {
     // Lo pone el dock: el puntero está encima (despliega) y la orientación.
     property bool hovering: false
     property bool expanded: false
+    property bool swipeEnabled: false
+    property bool swipeHandled: false
+    property real swipePressX: 0
+    property real swipePressY: 0
 
     // El dock mantiene dos copias del widget, una por orientación, y sólo una
     // se ve. La oculta no debe descargar ni decodificar la carátula: en una
@@ -159,7 +172,7 @@ Item {
     visible: hasPlayer
 
     Behavior on height {
-        NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 240; easing.type: Easing.OutQuart }
     }
 
     function syncPosition() {
@@ -200,7 +213,7 @@ Item {
     Timer {
         interval: 250
         repeat: true
-        running: root.player !== null && root.player.isPlaying
+        running: root.player ? root.player.isPlaying : false
         onTriggered: root.syncPosition()
     }
 
@@ -214,15 +227,16 @@ Item {
         function onPlaybackStateChanged() { root.syncPosition(); }
     }
 
-    Rectangle {
+    StyledSurface {
         id: card
         anchors.left: parent.left
         anchors.right: parent.right
         // En columna la tarjeta abraza sólo la carátula; los controles van
         // sueltos sobre el cristal.
         height: root.compact ? root.cardHeight : parent.height
+        variant: "chip"
         radius: 12
-        color: Theme.chip
+        showBorder: false
     }
 
     Row {
@@ -280,9 +294,8 @@ Item {
                         to: 360
                         duration: 20000
                         loops: Animation.Infinite
-                        running: coverImage.visible
-                            && root.player !== null
-                            && root.player.isPlaying
+                        running: coverImage.visible && root.player
+                            ? root.player.isPlaying : false
                     }
                 }
 
@@ -375,7 +388,7 @@ Item {
 
             MusicButton {
                 icon: "media-skip-backward-symbolic"
-                available: root.player !== null && root.player.canGoPrevious
+                available: root.player ? root.player.canGoPrevious : false
                 onActivated: if (root.player) root.player.previous()
             }
 
@@ -383,13 +396,13 @@ Item {
                 icon: root.player && root.player.isPlaying
                     ? "media-playback-pause-symbolic"
                     : "media-playback-start-symbolic"
-                available: root.player !== null && root.player.canTogglePlaying
+                available: root.player ? root.player.canTogglePlaying : false
                 onActivated: if (root.player) root.player.togglePlaying()
             }
 
             MusicButton {
                 icon: "media-skip-forward-symbolic"
-                available: root.player !== null && root.player.canGoNext
+                available: root.player ? root.player.canGoNext : false
                 onActivated: if (root.player) root.player.next()
             }
         }
@@ -407,12 +420,12 @@ Item {
         opacity: root.expanded ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: 200; easing.type: Easing.OutQuart }
         }
 
         MusicButton {
             icon: "media-skip-backward-symbolic"
-            available: root.player !== null && root.player.canGoPrevious
+            available: root.player ? root.player.canGoPrevious : false
             onActivated: if (root.player) root.player.previous()
         }
 
@@ -420,13 +433,13 @@ Item {
             icon: root.player && root.player.isPlaying
                 ? "media-playback-pause-symbolic"
                 : "media-playback-start-symbolic"
-            available: root.player !== null && root.player.canTogglePlaying
+            available: root.player ? root.player.canTogglePlaying : false
             onActivated: if (root.player) root.player.togglePlaying()
         }
 
         MusicButton {
             icon: "media-skip-forward-symbolic"
-            available: root.player !== null && root.player.canGoNext
+            available: root.player ? root.player.canGoNext : false
             onActivated: if (root.player) root.player.next()
         }
     }
@@ -447,7 +460,31 @@ Item {
             : Math.max(0, row.x + controls.x - row.spacing)
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated()
+        onPressed: function(mouse) {
+            root.swipeHandled = false;
+            const point = root.mapToItem(null, mouse.x, mouse.y);
+            root.swipePressX = point.x;
+            root.swipePressY = point.y;
+        }
+        onReleased: function(mouse) {
+            if (!root.swipeEnabled || mouse.button !== Qt.LeftButton)
+                return;
+            const point = root.mapToItem(null, mouse.x, mouse.y);
+            const dir = TouchGestures.direction(root.swipePressX,
+                root.swipePressY, point.x, point.y,
+                Theme.touchSwipeThreshold);
+            if (dir) {
+                root.swipeHandled = true;
+                root.swipeRequested(dir);
+            }
+        }
+        onClicked: function(mouse) {
+            if (root.swipeHandled) {
+                root.swipeHandled = false;
+                return;
+            }
+            root.activated();
+        }
     }
 
     // Sólo observa: no consume clics ni hover de la carátula.
