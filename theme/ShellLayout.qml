@@ -25,6 +25,8 @@ Item {
     // Barra anclada (siempre visible y reservando franja) o dinámica
     // (oculta hasta que el ratón toca el borde), como el dock.
     property bool barAnchored: true
+    // Formato del reloj en la barra: false = 12 h (AM/PM), true = 24 h.
+    property bool clock24h: false
 
     // ── Modo Marea ───────────────────────────────────────────────────────
     // Barra arriba a todo el ancho, anclada (nunca dinámica) y el
@@ -215,6 +217,13 @@ Item {
         root.barAnchored = value;
     }
 
+    function setClock24h(value) {
+        const target = value === true;
+        if (root.clock24h === target)
+            return;
+        root.clock24h = target;
+    }
+
     function setBarOnPrimary(value) {
         if (root.barOnPrimary === value)
             return;
@@ -275,6 +284,7 @@ Item {
     onDockOnSecondaryChanged: if (!root.syncing) root.save()
     onBarPositionChanged: if (!root.syncing) root.save()
     onBarAnchoredChanged: if (!root.syncing) root.save()
+    onClock24hChanged: if (!root.syncing) root.save()
     onDockPositionChanged: if (!root.syncing) root.save()
     onBarWidthChanged: if (!root.syncing) root.save()
     onMareaActiveChanged: if (!root.syncing) root.save()
@@ -294,6 +304,7 @@ Item {
                 + ",\"barPosition\":\"" + root.barPosition + "\""
                 + ",\"dockPosition\":\"" + root.dockPosition + "\""
                 + ",\"barAnchored\":" + (root.barAnchored ? "true" : "false")
+                + ",\"clock24h\":" + (root.clock24h ? "true" : "false")
                 + ",\"barWidth\":" + root.barWidth
                 + ",\"mareaActive\":" + (root.mareaActive ? "true" : "false")
                 + ",\"mareaEffect\":\"" + root.mareaEffect + "\""
@@ -331,6 +342,7 @@ Item {
                 + "printf '%s\\n' '{\"barPrimary\":true,\"barSecondary\":true,"
                 + "\"dockPrimary\":true,\"dockSecondary\":true,"
                 + "\"barPosition\":\"top\",\"dockPosition\":\"bottom\","
+                + "\"clock24h\":false,"
                 + "\"barWidth\":0.88,\"mareaActive\":false,"
                 + "\"mareaEffect\":\"ola\","
                 + "\"savedBarPosition\":\"top\",\"savedDockPosition\":\"bottom\","
@@ -363,6 +375,7 @@ Item {
             property string dockPosition: "bottom"
             // false = barra dinámica (se oculta y sale al borde).
             property bool barAnchored: true
+            property bool clock24h: false
             property real barWidth: 0.88
             property bool mareaActive: false
             property string mareaEffect: "ola"
@@ -390,6 +403,7 @@ Item {
             root.dockPosition = ["top", "left", "right"].indexOf(adapter.dockPosition) >= 0
                 ? adapter.dockPosition : "bottom";
             root.barAnchored = adapter.barAnchored !== false;
+            root.clock24h = adapter.clock24h === true;
             root.barWidth = (typeof adapter.barWidth === "number"
                 && adapter.barWidth >= 0.4 && adapter.barWidth <= 1.0)
                 ? adapter.barWidth : 0.88;

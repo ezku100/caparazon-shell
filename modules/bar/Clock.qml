@@ -75,6 +75,7 @@ Item {
         : Theme.barHeight
 
     readonly property var clockLocale: Qt.locale("es_MX")
+    readonly property bool use24h: ShellLayout.clock24h
 
     // Qt sólo interpreta "h" como hora de 12 h cuando va junto a "AP"; a
     // solas devuelve 24 h. Calculamos la hora 12 h a mano.
@@ -275,7 +276,9 @@ Item {
             font.family: Theme.fontUI
             font.pixelSize: 15
             font.weight: Font.DemiBold
-            text: root.clockLocale.toString(clock.date, "h:mm AP")
+            text: root.use24h
+                ? root.clockLocale.toString(clock.date, "HH:mm")
+                : root.clockLocale.toString(clock.date, "h:mm AP")
         }
 
         Rectangle {
@@ -341,7 +344,9 @@ Item {
             font.weight: Font.DemiBold
             // Dos dígitos siempre: la columna no cambia de ancho al pasar
             // de las 9 a las 10 y la hora se lee alineada.
-            text: String(root.hour12).padStart(2, "0")
+            text: root.use24h
+                ? root.clockLocale.toString(clock.date, "HH")
+                : String(root.hour12).padStart(2, "0")
         }
 
         Text {
@@ -354,6 +359,7 @@ Item {
         }
 
         Text {
+            visible: !root.use24h
             anchors.horizontalCenter: parent.horizontalCenter
             color: Theme.textDim
             font.family: Theme.fontUI
