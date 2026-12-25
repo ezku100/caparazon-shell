@@ -110,6 +110,41 @@ Item {
 
     readonly property var dailyPhrase: Phrases.phraseFor(clock.date)
 
+    // La cita se pinta a 14 px por defecto. Si con ese tamaño no cabe en su
+    // hueco (muchas líneas o una frase larga), se reduce sólo lo necesario
+    // para que quepa; si cabe, conserva los 14 px actuales.
+    readonly property real phraseQuoteDefaultSize: 14
+    readonly property real phraseQuoteMinSize: 9
+    property real phraseQuotePixelSize: phraseQuoteDefaultSize
+
+    function fitPhraseQuote() {
+        const measure = phraseQuoteMeasure;
+        const slot = phraseQuoteSlot;
+        if (!measure || !slot)
+            return;
+        const availableWidth = slot.width;
+        const availableHeight = slot.height;
+        if (availableWidth <= 0 || availableHeight <= 0) {
+            if (root.phraseQuotePixelSize !== root.phraseQuoteDefaultSize)
+                root.phraseQuotePixelSize = root.phraseQuoteDefaultSize;
+            return;
+        }
+        measure.width = availableWidth;
+        let chosen = root.phraseQuoteMinSize;
+        for (let size = root.phraseQuoteDefaultSize;
+                size >= root.phraseQuoteMinSize; size -= 0.25) {
+            measure.font.pixelSize = size;
+            if (measure.implicitHeight <= availableHeight
+                    && !measure.truncated) {
+                chosen = size;
+                break;
+            }
+        }
+        measure.font.pixelSize = chosen;
+        if (root.phraseQuotePixelSize !== chosen)
+            root.phraseQuotePixelSize = chosen;
+    }
+
     function metricRingText(metric) {
         const rounded = Math.round(Number(metric.value) || 0);
         return rounded + (metric.unit === "°C" ? "°" : "%");
@@ -1852,23 +1887,46 @@ Item {
                                     }
 
                                     Item {
+                                        id: phraseQuoteSlot
                                         width: parent.width
                                         height: 58
 
+                                        onWidthChanged: root.fitPhraseQuote()
+                                        onHeightChanged: root.fitPhraseQuote()
+                                        Component.onCompleted: root.fitPhraseQuote()
+
+                                        // Medidor invisible con el mismo
+                                        // ancho, fuente y ajuste que la cita:
+                                        // sirve para saber si cabe a 14 px.
+                                        Text {
+                                            id: phraseQuoteMeasure
+                                            visible: false
+                                            text: "«" + root.dailyPhrase.quote + "»"
+                                            font.family: Theme.fontUI
+                                            font.weight: Font.Medium
+                                            font.pixelSize: root.phraseQuoteDefaultSize
+                                            lineHeight: 1.0
+                                            wrapMode: Text.WordWrap
+                                            maximumLineCount: 4
+                                            elide: Text.ElideRight
+                                            onTextChanged: root.fitPhraseQuote()
+                                        }
+
                                         Text {
                                             id: phraseQuote
-                                            anchors.centerIn: parent
-                                            width: parent.width
+                                            anchors.fill: parent
                                             horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
                                             text: "«" + root.dailyPhrase.quote + "»"
                                             color: Theme.text
                                             font.family: Theme.fontUI
-                                            font.pixelSize: 14
+                                            font.pixelSize: root.phraseQuotePixelSize
                                             font.weight: Font.Medium
                                             lineHeight: 1.0
                                             wrapMode: Text.WordWrap
                                             maximumLineCount: 4
                                             elide: Text.ElideRight
+                                            clip: true
                                         }
                                     }
 
