@@ -150,6 +150,57 @@ def test_the_launcher_exports_display_for_wayland_with_xwayland(tmp_path: Path) 
     assert launch(tmp_path, runtime, environment) == ":0"
 
 
+def test_the_launcher_exports_xauthority_from_runtime_dir(tmp_path: Path) -> None:
+    """Con Xwayland activo sin XAUTHORITY, exporta la cookie más reciente."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    bind_socket(runtime / "wayland-1")
+
+    old_auth = runtime / "xauth_old"
+    old_auth.write_bytes(b"old-cookie")
+    new_auth = runtime / "xauth_new"
+    new_auth.write_bytes(b"new-cookie")
+    # Asegura orden determinista entre ambas cookies.
+    import os
+    os.utime(old_auth, (1000, 1000))
+    os.utime(new_auth, (2000, 2000))
+
+    bin_dir = stub_quickshell(
+        tmp_path, '#!/bin/sh\nprintf "%s\\n" "${XAUTHORITY:-}"\n'
+    )
+    environment = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "XDG_RUNTIME_DIR": str(runtime),
+        "WAYLAND_DISPLAY": "wayland-1",
+        "DISPLAY": ":0",
+    }
+
+    assert launch(tmp_path, runtime, environment) == str(new_auth)
+
+
+def test_the_launcher_keeps_existing_xauthority(tmp_path: Path) -> None:
+    """Si el entorno ya trae XAUTHORITY, no se sobrescribe."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    bind_socket(runtime / "wayland-1")
+    (runtime / "xauth_other").write_bytes(b"other-cookie")
+
+    bin_dir = stub_quickshell(
+        tmp_path, '#!/bin/sh\nprintf "%s\\n" "${XAUTHORITY:-}"\n'
+    )
+    environment = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "XDG_RUNTIME_DIR": str(runtime),
+        "WAYLAND_DISPLAY": "wayland-1",
+        "DISPLAY": ":0",
+        "XAUTHORITY": "/tmp/custom-xauth",
+    }
+
+    assert launch(tmp_path, runtime, environment) == "/tmp/custom-xauth"
+
+
 def test_the_launcher_uses_the_basic_render_loop(tmp_path: Path) -> None:
     """El bucle básico evita el hilo de render por ventana sin perder OpenGL."""
     runtime = tmp_path / "runtime"
