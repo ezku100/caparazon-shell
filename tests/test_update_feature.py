@@ -206,3 +206,49 @@ def test_installer_registers_the_updater() -> None:
     assert "update.conf" in contents
     for key in ('"repo"', '"branch"', '"shell"'):
         assert key in contents
+
+
+def fake_systemctl(tmp_path: Path, units: str) -> tuple[Path, Path]:
+    """Un systemctl que sólo conoce `units` y apunta lo que le piden."""
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    calls = tmp_path / "systemctl.log"
+    stub = tools / "systemctl"
+    stub.write_text(
+        "#!/bin/bash\n"
+        f'printf "%s\\n" "$*" >> "{calls}"\n'
+        f'for unit in {units}; do [ "${{*: -1}}" = "$unit" ] && exit 0; done\n'
+        "exit 5\n",
+        encoding="utf-8",
+    )
+    stub.chmod(0o755)
+    # Sin quickshell ni pkill reales: la prueba no puede tocar la sesión viva.
+    for name in ("quickshell", "pkill"):
+        other = tools / name
+        other.write_text(
+            f'#!/bin/bash\nprintf "{name} %s\\n" "$*" >> "{calls}"\n', encoding="utf-8"
+        )
+        other.chmod(0o755)
+    return tools, calls
+
+
+def test_update_restarts_the_service_the_installer_creates(tmp_path: Path) -> None:
+    """El instalador ya no usa app-caparazon@autostart: usa caparazon-shell."""
+    _, work = build_clone(tmp_path)
+    tools, calls = fake_systemctl(tmp_path, "caparazon-shell.service")
+    env = os.environ | {
+        "XDG_CACHE_HOME": str(tmp_path / "cache"),
+        "PATH": f"{tools}:{os.environ['PATH']}",
+    }
+
+    result = subprocess.run(
+        ["bash", str(UPDATE_SCRIPT), str(work), str(work), "main"],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+    assert result.returncode == 0
+    log = calls.read_text(encoding="utf-8")
+    assert "restart caparazon-shell.service" in log
+    assert "quickshell" not in log

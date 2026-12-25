@@ -60,6 +60,21 @@ def test_the_dock_stays_while_a_menu_is_open() -> None:
     assert "onMenuOpenChanged" in contents
 
 
+def test_the_dock_stays_while_the_app_menu_is_open() -> None:
+    """El botón del dock abre ese menú: el dock no puede irse mientras tanto.
+
+    Al cerrarlo manda el puntero real, no ``pointerOnDock``: ese sigue en
+    verdadero hasta que vence la gracia, y el dock se quedaba revelado.
+    """
+    contents = DOCK.read_text(encoding="utf-8")
+    menu_open = contents.split("readonly property bool menuOpen:", 1)[1].split("//", 1)[0]
+    closing = contents.split("onMenuOpenChanged: {", 1)[1].split("}", 1)[0]
+
+    assert "dock.appMenuState !== null && dock.appMenuState.opened" in menu_open
+    assert "if (!menuOpen && !dockHover.hovered)" in closing
+    assert "id: dockHover" in contents.split("HoverHandler {", 1)[1][:60]
+
+
 def test_the_hover_detector_is_not_blocked_by_the_app_icons() -> None:
     """El detector de hover vive en la raíz de la ventana.
 

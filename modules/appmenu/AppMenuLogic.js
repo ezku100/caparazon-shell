@@ -186,3 +186,15 @@ function lastUsedLabel(lastUsed, nowSeconds) {
     var days = Math.max(1, Math.floor((now - lastUsed) / 86400));
     return "Usada hace " + days + " días";
 }
+
+// Categoría que hay que enseñar con el puntero sobre `key`, o "" para no
+// tocar nada (también con la opción de Configs apagada). Al salir de la columna se queda la última, para poder ir hasta
+// sus apps. No cambia si el puntero no se ha movido (el menú se abrió debajo),
+// ni con una búsqueda escrita o el menú de una app abierto, que se perderían.
+function railTarget(key, state) {
+    if (!state.enabled || !key || !state.moved || key === state.current)
+        return "";
+    if (state.mode !== "apps" || state.text.length > 0 || state.menuOpen)
+        return "";
+    return key;
+}

@@ -54,6 +54,32 @@ def test_the_bar_uses_the_shared_smart_hide_calculation() -> None:
     assert "BarSmartHide.maskRect(bar.smartState" in contents
 
 
+def test_the_bar_window_waits_for_the_saved_layout() -> None:
+    """La ventana nace ya con el modo, el borde y el ancho guardados.
+
+    Quickshell 0.3.2 no envía un cero si el valor cambia mientras se crea la
+    ventana: una barra dinámica seguía reservando su franja, y las ventanas
+    maximizadas no llegaban al borde.
+    """
+    assert "visible: bar.shown && ShellLayout.ready" in BAR.read_text(encoding="utf-8")
+
+    layout = LAYOUT.read_text(encoding="utf-8")
+    assert "property bool ready: false" in layout
+    start = layout.index("function onLoaded() {")
+    loaded = layout[start : layout.index("function onLoadFailed", start)]
+    # Lo último: antes de mostrar la barra ya están todos los valores.
+    assert loaded.rstrip().endswith("root.ready = true;\n        }")
+
+
+def test_the_bar_still_appears_without_a_readable_layout() -> None:
+    """Si el archivo no se puede leer ni crear, valen los de fábrica."""
+    layout = LAYOUT.read_text(encoding="utf-8")
+    failed = layout[layout.index("function onLoadFailed") :][:400]
+
+    assert "if (!ensureFile.running)" in failed
+    assert "root.ready = true;" in failed
+
+
 def test_the_puck_reveals_the_bar_and_the_grace_hides_it() -> None:
     """El puntero la llama; al salir, una gracia evita cierres en falso."""
     contents = BAR.read_text(encoding="utf-8")

@@ -2,7 +2,7 @@
 Categories=System;
 Comment=Reinicia Caparazon si el contexto grafico se pierde
 Exec=@HOME@/.local/bin/caparazon-guardian.sh
-Hidden=true
+NoDisplay=true
 Icon=video-display
 Name=Caparazon Guardian
 Terminal=false

@@ -59,6 +59,10 @@ while true; do
     elif systemctl --user is-active "$SERVICE" >/dev/null 2>&1; then
         # systemd está levantando la shell: el proceso aún no aparece.
         missing_polls=0
+    elif systemctl --user cat "$SERVICE" >/dev/null 2>&1 \
+        && ! systemctl --user is-failed "$SERVICE" >/dev/null 2>&1; then
+        # `systemctl --user stop`: la detuvo el usuario y así se queda.
+        missing_polls=0
     else
         missing_polls=$((missing_polls + 1))
         if [ "$missing_polls" -ge "$missing_limit" ]; then

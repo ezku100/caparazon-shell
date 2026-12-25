@@ -468,7 +468,9 @@ Flickable {
     // Las alturas se derivan del espacio visible del submenú. Así el tablero
     // completo entra en la tarjeta y no necesita un scroll vertical propio.
     readonly property real appearanceHeight: Math.max(188, root.height * 0.42)
-    readonly property real layoutHeight: Math.max(190,
+    // Con poco alto lógico (1080p a 150 %) manda el mínimo de esta tarjeta, la
+    // que más filas tiene, y entonces el panel sí se desplaza.
+    readonly property real layoutHeight: Math.max(290,
         root.height - root.appearanceHeight - root.dashboardGap)
     readonly property real scaleHeight: Math.max(138, root.height * 0.33)
     // Música cede un poco de alto y Shell pide más: acoge el interruptor de
@@ -517,8 +519,8 @@ Flickable {
             id: dashboard
 
             width: root.width
-            height: root.height
-            implicitHeight: root.height
+            height: Math.max(root.height,
+                root.appearanceHeight + root.dashboardGap + root.layoutHeight)
 
             // La escala se declara primero en el código para conservar el
             // orden de lectura del panel: primero los ajustes que cambian la
@@ -840,94 +842,111 @@ Flickable {
                     Layout.fillHeight: true
                     spacing: 10
 
-                    // Vista previa del escritorio: la barra y el dock en su
-                    // borde; la del elemento elegido se resalta.
-                    Rectangle {
-                        id: desktopPreview
-
+                    ColumnLayout {
                         Layout.preferredWidth: 170
+                        Layout.maximumWidth: 170
                         Layout.fillHeight: true
-                        radius: 14
-                        color: Theme.m3SurfaceContainer
-                        clip: true
+                        spacing: 6
 
+                        // Vista previa del escritorio: la barra y el dock en su
+                        // borde; la del elemento elegido se resalta.
                         Rectangle {
-                            id: previewSurface
+                            id: desktopPreview
 
-                            anchors.fill: parent
-                            anchors.margins: 5
-                            radius: 10
-                            gradient: Gradient {
-                                orientation: Gradient.Horizontal
-                                GradientStop {
-                                    position: 0.0
-                                    color: Theme.m3SurfaceContainerHigh
-                                }
-                                GradientStop {
-                                    position: 1.0
-                                    color: Theme.m3SurfaceContainerHighest
-                                }
-                            }
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 14
+                            color: Theme.m3SurfaceContainer
+                            clip: true
 
                             Rectangle {
-                                id: previewBar
+                                id: previewSurface
 
-                                readonly property bool horizontal:
-                                    ShellLayout.barPosition === "top"
-                                    || ShellLayout.barPosition === "bottom"
+                                anchors.fill: parent
+                                anchors.margins: 5
+                                radius: 10
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop {
+                                        position: 0.0
+                                        color: Theme.m3SurfaceContainerHigh
+                                    }
+                                    GradientStop {
+                                        position: 1.0
+                                        color: Theme.m3SurfaceContainerHighest
+                                    }
+                                }
 
-                                width: previewBar.horizontal
-                                    ? previewSurface.width - 18
-                                    : 12
-                                height: previewBar.horizontal
-                                    ? 12
-                                    : previewSurface.height - 18
-                                x: ShellLayout.barPosition === "left"
-                                    ? 7
-                                    : ShellLayout.barPosition === "right"
-                                        ? previewSurface.width - width - 7
-                                        : (previewSurface.width - width) / 2
-                                y: ShellLayout.barPosition === "top"
-                                    ? 7
-                                    : ShellLayout.barPosition === "bottom"
-                                        ? previewSurface.height - height - 7
-                                        : (previewSurface.height - height) / 2
-                                radius: 4
-                                color: Theme.m3Primary
-                                opacity: root.configuring === "bar" ? 1 : 0.45
+                                Rectangle {
+                                    id: previewBar
 
-                                Behavior on opacity {
-                                    NumberAnimation { duration: Theme.durFast }
+                                    readonly property bool horizontal:
+                                        ShellLayout.barPosition === "top"
+                                        || ShellLayout.barPosition === "bottom"
+
+                                    width: previewBar.horizontal
+                                        ? previewSurface.width - 18
+                                        : 12
+                                    height: previewBar.horizontal
+                                        ? 12
+                                        : previewSurface.height - 18
+                                    x: ShellLayout.barPosition === "left"
+                                        ? 7
+                                        : ShellLayout.barPosition === "right"
+                                            ? previewSurface.width - width - 7
+                                            : (previewSurface.width - width) / 2
+                                    y: ShellLayout.barPosition === "top"
+                                        ? 7
+                                        : ShellLayout.barPosition === "bottom"
+                                            ? previewSurface.height - height - 7
+                                            : (previewSurface.height - height) / 2
+                                    radius: 4
+                                    color: Theme.m3Primary
+                                    opacity: root.configuring === "bar" ? 1 : 0.45
+
+                                    Behavior on opacity {
+                                        NumberAnimation { duration: Theme.durFast }
+                                    }
+                                }
+
+                                Rectangle {
+                                    id: previewDock
+
+                                    readonly property bool horizontal:
+                                        ShellLayout.dockPosition === "top"
+                                        || ShellLayout.dockPosition === "bottom"
+
+                                    width: previewDock.horizontal ? 52 : 10
+                                    height: previewDock.horizontal ? 10 : 52
+                                    x: ShellLayout.dockPosition === "left"
+                                        ? 7
+                                        : ShellLayout.dockPosition === "right"
+                                            ? previewSurface.width - width - 7
+                                            : (previewSurface.width - width) / 2
+                                    y: ShellLayout.dockPosition === "top"
+                                        ? 7
+                                        : ShellLayout.dockPosition === "bottom"
+                                            ? previewSurface.height - height - 7
+                                            : (previewSurface.height - height) / 2
+                                    radius: 5
+                                    color: Theme.m3OnSurface
+                                    opacity: root.configuring === "dock" ? 1 : 0.45
+
+                                    Behavior on opacity {
+                                        NumberAnimation { duration: Theme.durFast }
+                                    }
                                 }
                             }
+                        }
 
-                            Rectangle {
-                                id: previewDock
-
-                                readonly property bool horizontal:
-                                    ShellLayout.dockPosition === "top"
-                                    || ShellLayout.dockPosition === "bottom"
-
-                                width: previewDock.horizontal ? 52 : 10
-                                height: previewDock.horizontal ? 10 : 52
-                                x: ShellLayout.dockPosition === "left"
-                                    ? 7
-                                    : ShellLayout.dockPosition === "right"
-                                        ? previewSurface.width - width - 7
-                                        : (previewSurface.width - width) / 2
-                                y: ShellLayout.dockPosition === "top"
-                                    ? 7
-                                    : ShellLayout.dockPosition === "bottom"
-                                        ? previewSurface.height - height - 7
-                                        : (previewSurface.height - height) / 2
-                                radius: 5
-                                color: Theme.m3OnSurface
-                                opacity: root.configuring === "dock" ? 1 : 0.45
-
-                                Behavior on opacity {
-                                    NumberAnimation { duration: Theme.durFast }
-                                }
-                            }
+                        // Vale para las dos pestañas: el menú se abre desde
+                        // la barra y desde el dock.
+                        CompactToggle {
+                            Layout.fillWidth: true
+                            label: "Categorías sin clic"
+                            description: "En el menú de aplicaciones, basta con pasar el ratón"
+                            value: ShellLayout.appMenuHover
+                            onToggled: ShellLayout.setAppMenuHover(!ShellLayout.appMenuHover)
                         }
                     }
 
@@ -963,7 +982,8 @@ Flickable {
                         }
 
                         Text {
-                            text: "Posición"
+                            text: "Posición" + (ShellLayout.mareaActive && root.configuring === "dock"
+                                ? " (arriba va la barra)" : "")
                             color: Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 11
@@ -984,13 +1004,11 @@ Flickable {
                         }
 
                         // Aviso de las restricciones del Modo Marea mientras
-                        // está activo: la barra va anclada arriba y el
-                        // dock no puede ir arriba.
+                        // está activo: la barra va anclada arriba. Para el
+                        // dock lo dice la etiqueta de «Posición».
                         Text {
-                            visible: ShellLayout.mareaActive
-                            text: root.configuring === "bar"
-                                ? "En Modo Marea la barra va anclada arriba: la opción Dinámica está desactivada hasta desactivar el modo."
-                                : "En Modo Marea el dock no puede ir arriba: ese borde es de la barra."
+                            visible: ShellLayout.mareaActive && root.configuring === "bar"
+                            text: "En Modo Marea la barra va anclada arriba: la opción Dinámica está desactivada hasta desactivar el modo."
                             color: Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 10
@@ -1037,6 +1055,47 @@ Flickable {
                                         ShellLayout.setDockOnSecondary(!ShellLayout.dockOnSecondary);
                                 }
                             }
+                        }
+
+                        // Aspecto del elemento elegido: barra de borde a
+                        // borde, o dock con los colores del tema de KDE.
+                        CompactToggle {
+                            // El Modo Marea ya usa todo el ancho.
+                            visible: root.configuring !== "bar" || !ShellLayout.mareaActive
+                            Layout.fillWidth: true
+                            label: root.configuring === "bar"
+                                ? "Barra completa" : "Iconos originales"
+                            description: root.configuring === "bar"
+                                ? "Barra de borde a borde, sin forma de muesca"
+                                : "Iconos del dock con los colores del tema de KDE"
+                            value: root.configuring === "bar"
+                                ? ShellLayout.barFull : ShellLayout.dockOriginalIcons
+                            onToggled: {
+                                if (root.configuring === "bar")
+                                    ShellLayout.setBarFull(!ShellLayout.barFull);
+                                else
+                                    ShellLayout.setDockOriginalIcons(!ShellLayout.dockOriginalIcons);
+                            }
+                        }
+
+                        CompactToggle {
+                            visible: root.configuring === "dock"
+                            Layout.fillWidth: true
+                            label: "Botón de aplicaciones"
+                            description: "Abre el menú de aplicaciones desde el dock"
+                            value: ShellLayout.dockLauncher
+                            onToggled: ShellLayout.setDockLauncher(!ShellLayout.dockLauncher)
+                        }
+
+                        // Anclada, la barra ya muestra la hora.
+                        CompactToggle {
+                            visible: root.configuring === "bar" && !ShellLayout.mareaActive
+                            Layout.fillWidth: true
+                            label: "Hora siempre visible"
+                            description: "Muesca con la hora mientras la barra está oculta"
+                            value: ShellLayout.barClockNotch
+                            available: !ShellLayout.effectiveBarAnchored
+                            onToggled: ShellLayout.setBarClockNotch(!ShellLayout.barClockNotch)
                         }
                     }
                 }

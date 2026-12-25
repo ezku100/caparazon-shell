@@ -156,10 +156,11 @@ Item {
         : (root.collapsed ? 26 : trayRow.implicitWidth + capsulePad * 2)
     // En vertical el alto es explícito y animado: la bandeja se abre hacia
     // arriba y los anillos que se apoyan en ella la acompañan en el mismo
-    // plazo, sin saltos.
-    height: root.vertical
+    // plazo, sin saltos. `settledHeight` es el alto al que llega la animación.
+    readonly property real settledHeight: root.vertical
         ? (root.collapsed ? 26 : trayRow.implicitHeight + capsulePad * 2)
         : 26
+    height: root.settledHeight
     // `shown` lo usa la barra para montar la bandeja solo en la vertical;
     // el conteo de items manda igualmente.
     property bool shown: true

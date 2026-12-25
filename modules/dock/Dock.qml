@@ -17,6 +17,7 @@ PanelWindow {
     property var windowAppIds: []
     property var trayMenuState: null
     property var secondMenuState: null
+    property var appMenuState: null
 
     // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
     // segunda barra, pero sirve a todos: el dock lo usa para abrir las apps
@@ -37,6 +38,19 @@ PanelWindow {
             return;
         }
         dock.secondMenuState.open(dock.screen, "musica");
+    }
+
+    // Abre el menú de aplicaciones en esta pantalla, o lo cierra si ya estaba
+    // abierto. Al abrirse, el propio estado cierra el menú secundario.
+    function toggleLauncher() {
+        if (!dock.appMenuState)
+            return;
+        appMenu.close();
+        if (dock.appMenuState.opened) {
+            dock.appMenuState.close();
+            return;
+        }
+        dock.appMenuState.open(dock.screen);
     }
 
     // Arranque de fábrica. El estado real vive en ~/.config/caparazon/dock.json
@@ -266,7 +280,9 @@ PanelWindow {
     readonly property bool dockPinned: pinsAdapter.dockPinned === true
 
     // Con un menú abierto el dock no se esconde, aunque el ratón salga de él.
-    readonly property bool menuOpen: appMenu.opened || dock.trayMenuState > 0 || secondMenuState.opened
+    readonly property bool menuOpen: appMenu.opened || dock.trayMenuState > 0
+        || secondMenuState.opened
+        || (dock.appMenuState !== null && dock.appMenuState.opened)
 
     // En columna la tarjeta del reproductor se estira al pasar el puntero y
     // vuelve a su sitio al salir: el despliegue va dentro del cristal, así que
@@ -291,7 +307,7 @@ PanelWindow {
     // Al cerrar el menú el ratón ya no está sobre el dock: sin esta pauta
     // quedaba revelado para siempre, así que se rearranca la gracia.
     onMenuOpenChanged: {
-        if (!menuOpen && !pointerOnDock)
+        if (!menuOpen && !dockHover.hovered)
             hideGrace.restart();
     }
 
@@ -350,6 +366,8 @@ PanelWindow {
     // apps y de los botones multimedia se quedan con el hover, y un handler
     // hermano de hitArea dejaría de verlo y escondería el dock en pleno uso.
     HoverHandler {
+        id: dockHover
+
         onHoveredChanged: {
             if (hovered) {
                 hideGrace.stop();
@@ -613,6 +631,12 @@ PanelWindow {
                     onActivated: dock.openMusicMenu()
                 }
 
+                DockLauncher {
+                    visible: ShellLayout.dockLauncher
+                    y: Math.round((dockRow.height - height) / 2)
+                    onActivated: dock.toggleLauncher()
+                }
+
                 Repeater {
                     model: dock.dockApps
 
@@ -655,6 +679,12 @@ PanelWindow {
                     orientationActive: dock.vertical
                     x: Math.round((dockColumn.width - width) / 2)
                     onActivated: dock.openMusicMenu()
+                }
+
+                DockLauncher {
+                    visible: ShellLayout.dockLauncher
+                    x: Math.round((dockColumn.width - width) / 2)
+                    onActivated: dock.toggleLauncher()
                 }
 
                 Repeater {

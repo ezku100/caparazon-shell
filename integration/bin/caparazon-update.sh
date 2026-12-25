@@ -43,10 +43,13 @@ if [ -x "$repo/install.sh" ]; then
     fi
 fi
 
-if systemctl --user restart app-caparazon@autostart.service 2>/dev/null; then
-    echo "shell reiniciada por systemd"
-    exit 0
-fi
+# El servicio actual primero; el segundo es de instalaciones antiguas.
+for unit in caparazon-shell.service app-caparazon@autostart.service; do
+    if systemctl --user restart "$unit" 2>/dev/null; then
+        echo "shell reiniciada por systemd ($unit)"
+        exit 0
+    fi
+done
 
 if [ -n "$shell" ]; then
     pkill -f "quickshell -p $shell" 2>/dev/null

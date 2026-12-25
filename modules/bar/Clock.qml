@@ -74,6 +74,17 @@ Item {
             : (root.captureMode ? capturePill.implicitHeight : column.implicitHeight))
         : Theme.barHeight
 
+    // Ancho con y sin fecha, sin depender de `compact`: la barra los compara
+    // con el hueco que hay para decidir cuál usar. Un aviso o el modo captura
+    // ocupan lo suyo en los dos casos.
+    readonly property bool clockFace: !root.showingToast && !root.captureMode
+    readonly property real compactWidth: root.clockFace
+        ? timeText.implicitWidth + (root.recording ? 7 + row.spacing : 0)
+        : root.implicitWidth
+    readonly property real wideWidth: root.clockFace
+        ? root.compactWidth + 2 * row.spacing + 1 + dateText.implicitWidth
+        : root.implicitWidth
+
     readonly property var clockLocale: Qt.locale("es_MX")
 
     // Qt sólo interpreta "h" como hora de 12 h cuando va junto a "AP"; a
@@ -270,6 +281,7 @@ Item {
         }
 
         Text {
+            id: timeText
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.text
             font.family: Theme.fontUI
@@ -287,6 +299,7 @@ Item {
         }
 
         Text {
+            id: dateText
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.compact
             color: Theme.textDim
@@ -777,16 +790,16 @@ Item {
                 : (root.tipAbove ? Edges.Top : Edges.Bottom)
             anchor.adjustment: root.vertical
                 ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
-            anchor.rect.x: root.vertical
+            anchor.rect.x: ShellLayout.popupShiftX(optionsButton) + (root.vertical
                 ? (root.barAtLeft
                     ? Math.round((Theme.barHeight + optionsButton.width) / 2 + 6)
                     : -Math.round((Theme.barHeight - optionsButton.width) / 2 + 6))
-                : Math.round(optionsButton.width / 2)
-            anchor.rect.y: root.vertical
+                : Math.round(optionsButton.width / 2))
+            anchor.rect.y: ShellLayout.popupShiftY(optionsButton) + (root.vertical
                 ? Math.round(optionsButton.height / 2)
                 : (root.tipAbove
                     ? -(Theme.barHeight - optionsButton.height) / 2 - 6
-                    : Math.round((Theme.barHeight + optionsButton.height) / 2 + 6))
+                    : Math.round((Theme.barHeight + optionsButton.height) / 2 + 6)))
             anchor.rect.width: 1
             anchor.rect.height: 1
 
@@ -988,16 +1001,16 @@ Item {
                 : (root.tipAbove ? Edges.Top : Edges.Bottom)
             anchor.adjustment: root.vertical
                 ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
-            anchor.rect.x: root.vertical
+            anchor.rect.x: ShellLayout.popupShiftX(root.tipTarget) + (root.vertical
                 ? (root.barAtLeft
                     ? Math.round((Theme.barHeight + root.tipTarget.width) / 2 + 6)
                     : -Math.round((Theme.barHeight - root.tipTarget.width) / 2 + 6))
-                : Math.round(root.tipTarget.width / 2)
-            anchor.rect.y: root.vertical
+                : Math.round(root.tipTarget.width / 2))
+            anchor.rect.y: ShellLayout.popupShiftY(root.tipTarget) + (root.vertical
                 ? Math.round(root.tipTarget.height / 2)
                 : (root.tipAbove
                     ? -(Theme.barHeight - root.tipTarget.height) / 2 - 6
-                    : Math.round((Theme.barHeight + root.tipTarget.height) / 2 + 6))
+                    : Math.round((Theme.barHeight + root.tipTarget.height) / 2 + 6)))
             anchor.rect.width: 1
             anchor.rect.height: 1
 
@@ -1117,7 +1130,7 @@ Item {
 
     Process {
         id: recordStatus
-        command: ["caparazon-wm", "record", "status"]
+        command: ["sh", "-c", "[ -e \"${XDG_CACHE_HOME:-$HOME/.cache}/caparazon/record.json\" ] && exec caparazon-wm record status; echo '{\"recording\": false}'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const raw = String(text || "").trim();
@@ -1135,6 +1148,7 @@ Item {
 
     // El estado de grabación se consulta siempre: así el punto rojo del
     // reloj aparece aunque la grabación se inicie desde Configs rápidas.
+    // Sin grabación no hay record.json y se evita arrancar Python cada 2 s.
     Timer {
         id: recordPoll
         interval: 2000

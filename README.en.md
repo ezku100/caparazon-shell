@@ -219,7 +219,7 @@ Caparazón Shell has **two implementations** inside the same project:
 | Caparazón Shell for KDE Plasma | KWin (Plasma 6, Wayland) | **Primary** |
 | Caparazón Shell for Niri | niri ≥ 26.04 | **Alpha** (in development) |
 
-Reference distributions (APT base):
+Reference distributions:
 
 | Distribution | Base | KDE Plasma | Niri |
 | --- | --- | --- | --- |
@@ -229,6 +229,8 @@ Reference distributions (APT base):
 | Other Debian Sid with Plasma 6 | Debian Sid | Potentially compatible | Potentially compatible |
 | [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Tested | Tested |
 | Other Ubuntu 26.10 with Plasma 6 | Ubuntu 26.10 | Potentially compatible | Potentially compatible |
+| [CachyOS](https://cachyos.org/) | Arch Linux | Tested (Plasma 6.8.4, Qt 6.12.1) | Potentially compatible |
+| Arch Linux and other derivatives with Plasma 6 | Arch Linux | Potentially compatible | Potentially compatible |
 
 - **Tested**: the shell installs and runs on that base as documented in this
   README.
@@ -452,7 +454,43 @@ Notes:
   `universe` is not used by the shell.
 - `kde-spectacle` ships with Kubuntu; add it if your installation is minimal.
 
-### 7.5 Install Caparazón Shell
+### 7.5 Prepare the base: CachyOS and Arch Linux
+
+Tested on CachyOS with KDE Plasma 6.8.4 (Wayland) and NVIDIA. Everything is in
+the official repositories, `quickshell` and `matugen` included, except the
+screen recorder (Flathub):
+
+```bash
+# 1) Everything Caparazón Shell needs on KDE Plasma
+sudo pacman -Syu --needed \
+  quickshell matugen inotify-tools cava wl-clipboard \
+  qt6-tools libkscreen kconfig kservice glib2 dbus \
+  python python-dateutil python-gobject \
+  git curl xdg-utils xdg-user-dirs procps-ng util-linux \
+  ddcutil mpv flatpak power-profiles-daemon \
+  networkmanager bluez pipewire wireplumber \
+  noto-fonts noto-fonts-cjk noto-fonts-emoji
+
+# 2) Screen recorder (Flatpak)
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install -y flathub com.dec05eba.gpu_screen_recorder
+```
+
+Notes:
+
+- Use `-Syu`, not `-Sy`: Arch does not support partial upgrades.
+- The QML modules ship inside `qt6-declarative`, which `quickshell` already
+  pulls in; there are no `qml6-module-*` packages.
+- `power-profiles-daemon` does go with Plasma on CachyOS and Arch: powerdevil
+  uses it for the power profile, and CachyOS ships it by default. The warnings
+  in sections 7.2 and 10 against installing it do not apply here.
+- If Quickshell warns that it was built against another Qt version, the package
+  is behind `qt6-base`. It worked all the same in our tests; if it crashes, wait
+  for the distribution to rebuild it or do it yourself from its PKGBUILD.
+- GPU load is read from amdgpu or, on NVIDIA, from `nvidia-smi`
+  (`nvidia-utils`).
+
+### 7.6 Install Caparazón Shell
 
 With the requirements ready, installation is a single command:
 
@@ -464,8 +502,8 @@ cd caparazon-shell
 
 **What the installer does**:
 
-1. Checks `quickshell` and `python3-dateutil`; if missing, prints the exact
-   `apt` command.
+1. Checks `quickshell` and `python3-dateutil`; if missing, prints the `apt` or
+   `pacman` command for the distribution.
 2. Copies the shell to `~/.config/quickshell/caparazon` (reuses the existing
    copy if startup already points to it).
 3. Installs the `caparazon-shell.service` user service, which starts with the
@@ -474,22 +512,27 @@ cd caparazon-shell
 4. Installs into `~/.local/bin` (`caparazon-wm`, `caparazon-shell-ipc`,
    `caparazon-shell-path`, watchdog, updater, `ezku-desktops` daemon) and the
    KWin script `ezkudesktops`.
-5. Registers the **Meta** global shortcut in `kglobalshortcutsrc` (moves
+5. On Plasma it asks whether to hide Plasma's own panels: they overlap the
+   shell's bar and, while they exist, Plasma keeps the notifications. They are
+   saved in `~/.config/caparazon/plasma-panels/` and come back on uninstall or
+   with `~/.local/bin/caparazon-plasma-panels mostrar`. Without a terminal, as
+   when updating from the shell, they are left alone.
+6. Registers the **Meta** global shortcut and activates it right away (moves
    Plasma's launcher to `Alt+F1`). On niri the shortcuts live in the `binds`
    block.
-6. Clones the [`accent-theme`](https://github.com/ezku100/accent-theme) engine,
+7. Clones the [`accent-theme`](https://github.com/ezku100/accent-theme) engine,
    registers the templates for the five styles, generates the palettes and
    validates that no token is missing. On niri this is skipped and the shell
    uses its fallback palette.
-7. Asks before copying the niri dotfile (only if
+8. Asks before copying the niri dotfile (only if
    `~/.config/niri/config.kdl` does not exist). On Plasma answer `n`.
-8. Installs the automatic updater (`~/.config/caparazon/update.conf`).
+9. Installs the automatic updater (`~/.config/caparazon/update.conf`).
 
 Options:
 
 ```bash
-./install.sh                # installs (asks before copying the niri dotfile)
-./install.sh -y             # installs without asking (accepts the niri dotfile)
+./install.sh                # installs (asks about the niri dotfile and Plasma's panels)
+./install.sh -y             # installs without asking (accepts both)
 CAPARAZON_ASSUME_YES=1 ./install.sh   # equivalent, non-interactive
 ./install.sh desinstalar    # removes everything it installed
 ./install.sh help           # help
@@ -504,16 +547,14 @@ To try it immediately:
 quickshell -p ~/.config/quickshell/caparazon
 ```
 
-On the next login it starts on its own. If you installed with Plasma already
-open, restart KWin (or the session) so it picks up the global shortcut.
+On the next login it starts on its own.
 
-### 7.6 Manual global shortcut on KDE
+### 7.7 Manual global shortcut on KDE
 
 The installer creates
-`~/.local/share/applications/net.local.quickshell-2.desktop` and writes the
-shortcut in `~/.config/kglobalshortcutsrc`, but KWin applies it when the
-session restarts. If the **Meta** key still opens Plasma's launcher or does not
-open the menu:
+`~/.local/share/applications/net.local.quickshell-2.desktop` and asks
+KGlobalAccel to activate the shortcut right away. If the **Meta** key still opens
+Plasma's launcher or does not open the menu:
 
 1. Open **System Settings → Keyboard → Shortcuts**, look for **Caparazon Menu**
    (section **System Services**) and assign **Meta**.
@@ -537,7 +578,7 @@ The command the shortcut launches (useful for testing or creating the
 quickshell -p ~/.config/quickshell/caparazon ipc call menu toggle
 ```
 
-### 7.7 Troubleshooting
+### 7.8 Troubleshooting
 
 - **The shell does not appear after restarting.** Run the repair script from
   the clone; it fixes launcher permissions, rewrites the service pointing to
@@ -576,7 +617,7 @@ readable JSON in `~/.config/caparazon/`:
 
 | File | Content |
 | --- | --- |
-| `display.json` | Bar position (`barPosition`) and dock position (`dockPosition`), which screens show bar and dock, anchored bar |
+| `display.json` | Bar position (`barPosition`) and dock position (`dockPosition`), which screens show bar and dock, anchored bar, full-width bar without the notch shape (`barFull`) and dock with the original theme icons (`dockOriginalIcons`) and with an application menu button (`dockLauncher`), time in view while the bar is hidden (`barClockNotch`), and application menu categories on hover, without a click (`appMenuHover`) |
 | `dock.json` | Pinned dock (`dockPinned`) and pinned apps |
 | `hidden-apps.json` | Apps hidden from the menu (`Ctrl+H` shows them) |
 | `tray.json` | Collapsed or expanded tray |
@@ -689,7 +730,8 @@ To uninstall:
 
 Removes the installed copy, the systemd service, the binaries in
 `~/.local/bin`, the KWin script, the global shortcut and the theme engine
-registration. It does not touch your configuration or the niri dotfile.
+registration. On Plasma it gives back its panels and the **Meta** key to its
+launcher. It does not touch your configuration or the niri dotfile.
 
 ## 10. Caparazón Shell for Niri — Alpha
 

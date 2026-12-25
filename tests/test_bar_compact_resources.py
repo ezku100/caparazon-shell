@@ -5,11 +5,11 @@ BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 MONITOR = REPOSITORY_ROOT / "modules" / "bar" / "ResourceMonitor.qml"
 
 
-def test_the_compact_bar_shows_the_rings_only_with_the_tray_folded() -> None:
-    """En barra compacta los anillos aparecen cuando la bandeja se pliega."""
+def test_the_rings_show_when_they_fit() -> None:
+    """Los anillos dependen del hueco real, que crece al plegar la bandeja."""
     contents = BAR.read_text(encoding="utf-8")
 
-    assert "!bar.compactBar || tray.collapsed" in contents
+    assert "readonly property bool ringsShown: horizontalRoot.fit.rings" in contents
     assert "opacity: ringsShown ? 1 : 0" in contents
 
 

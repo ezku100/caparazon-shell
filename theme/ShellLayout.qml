@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "PopupOffset.js" as PopupOffset
 
 // Dónde vive la shell: qué monitores llevan barra y dock, y en qué borde
 // de la pantalla se anclan ("barra arriba/abajo", "dock abajo/arriba").
@@ -25,6 +26,16 @@ Item {
     // Barra anclada (siempre visible y reservando franja) o dinámica
     // (oculta hasta que el ratón toca el borde), como el dock.
     property bool barAnchored: true
+    // Barra completa: de borde a borde y sin la forma de muesca.
+    property bool barFull: false
+    // Dock con los iconos del tema de KDE en sus colores, sin el tinte.
+    property bool dockOriginalIcons: false
+    // Botón del menú de aplicaciones al principio del dock.
+    property bool dockLauncher: false
+    // Hora discreta en el filo mientras la barra dinámica está oculta.
+    property bool barClockNotch: false
+    // Categorías del menú de aplicaciones al pasar el ratón, sin clic.
+    property bool appMenuHover: false
 
     // ── Modo Marea ───────────────────────────────────────────────────────
     // Barra arriba a todo el ancho, anclada (nunca dinámica) y el
@@ -145,7 +156,24 @@ Item {
         repeat: false
         onTriggered: root.applyMareaSwitch()
     }
+    // Escala de la shell (Configs), la que recibe Qt al arrancar. No cuenta
+    // QT_SCREEN_SCALE_FACTORS ni QT_FONT_DPI, que nada del repo define: con
+    // ellos el globo vuelve a correrse en los monitores que no empiezan en 0.
+    readonly property real shellScale: Number(Quickshell.env("QT_SCALE_FACTOR")) || 1
+
+    // Corrimiento del ancla de un globo sobre `item`: ver PopupOffset.js.
+    function popupShiftX(item) {
+        return item ? PopupOffset.shift(item.Screen.virtualX, root.shellScale) : 0;
+    }
+
+    function popupShiftY(item) {
+        return item ? PopupOffset.shift(item.Screen.virtualY, root.shellScale) : 0;
+    }
+
     property bool loaded: false
+    // Ya se sabe con qué disposición empezar: la guardada o, si no se puede
+    // leer, la de fábrica. La barra no crea su ventana hasta entonces.
+    property bool ready: false
     property bool syncing: false
 
     // Conector principal según KDE; vacío hasta la primera consulta.
@@ -215,6 +243,26 @@ Item {
         root.barAnchored = value;
     }
 
+    function setBarFull(value) {
+        root.barFull = value === true;
+    }
+
+    function setDockOriginalIcons(value) {
+        root.dockOriginalIcons = value === true;
+    }
+
+    function setBarClockNotch(value) {
+        root.barClockNotch = value === true;
+    }
+
+    function setAppMenuHover(value) {
+        root.appMenuHover = value === true;
+    }
+
+    function setDockLauncher(value) {
+        root.dockLauncher = value === true;
+    }
+
     function setBarOnPrimary(value) {
         if (root.barOnPrimary === value)
             return;
@@ -275,6 +323,11 @@ Item {
     onDockOnSecondaryChanged: if (!root.syncing) root.save()
     onBarPositionChanged: if (!root.syncing) root.save()
     onBarAnchoredChanged: if (!root.syncing) root.save()
+    onBarFullChanged: if (!root.syncing) root.save()
+    onDockOriginalIconsChanged: if (!root.syncing) root.save()
+    onDockLauncherChanged: if (!root.syncing) root.save()
+    onBarClockNotchChanged: if (!root.syncing) root.save()
+    onAppMenuHoverChanged: if (!root.syncing) root.save()
     onDockPositionChanged: if (!root.syncing) root.save()
     onBarWidthChanged: if (!root.syncing) root.save()
     onMareaActiveChanged: if (!root.syncing) root.save()
@@ -299,7 +352,13 @@ Item {
                 + ",\"mareaEffect\":\"" + root.mareaEffect + "\""
                 + ",\"savedBarPosition\":\"" + root.savedBarPosition + "\""
                 + ",\"savedDockPosition\":\"" + root.savedDockPosition + "\""
-                + ",\"savedBarWidth\":" + root.savedBarWidth + "}",
+                + ",\"savedBarWidth\":" + root.savedBarWidth
+                + ",\"barFull\":" + (root.barFull ? "true" : "false")
+                + ",\"dockOriginalIcons\":" + (root.dockOriginalIcons ? "true" : "false")
+                + ",\"dockLauncher\":" + (root.dockLauncher ? "true" : "false")
+                + ",\"barClockNotch\":" + (root.barClockNotch ? "true" : "false")
+                + ",\"appMenuHover\":" + (root.appMenuHover ? "true" : "false")
+                + "}",
             root.configPath
         ];
         writer.running = true;
@@ -369,6 +428,11 @@ Item {
             property string savedBarPosition: "top"
             property string savedDockPosition: "bottom"
             property real savedBarWidth: 0.88
+            property bool barFull: false
+            property bool dockOriginalIcons: false
+            property bool dockLauncher: false
+            property bool barClockNotch: false
+            property bool appMenuHover: false
         }
     }
 
@@ -390,6 +454,11 @@ Item {
             root.dockPosition = ["top", "left", "right"].indexOf(adapter.dockPosition) >= 0
                 ? adapter.dockPosition : "bottom";
             root.barAnchored = adapter.barAnchored !== false;
+            root.barFull = adapter.barFull === true;
+            root.dockOriginalIcons = adapter.dockOriginalIcons === true;
+            root.dockLauncher = adapter.dockLauncher === true;
+            root.barClockNotch = adapter.barClockNotch === true;
+            root.appMenuHover = adapter.appMenuHover === true;
             root.barWidth = (typeof adapter.barWidth === "number"
                 && adapter.barWidth >= 0.4 && adapter.barWidth <= 1.0)
                 ? adapter.barWidth : 0.88;
@@ -405,6 +474,14 @@ Item {
             root.mareaEffect = root.canonicalMareaEffect(adapter.mareaEffect);
             root.syncing = false;
             root.loaded = true;
+            root.ready = true;
+        }
+
+        function onLoadFailed(error) {
+            // La primera vez el archivo no existe: lo crea ensureFile y se
+            // vuelve a leer. Si tampoco así, se sigue sin él.
+            if (!ensureFile.running)
+                root.ready = true;
         }
     }
 }

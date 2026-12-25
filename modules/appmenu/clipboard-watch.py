@@ -53,6 +53,11 @@ def save(path, items):
 
 
 def main():
+    # wl-paste avisa así de lo que copia un gestor de contraseñas
+    # (x-kde-passwordManagerHint). Klipper tampoco lo guarda.
+    if os.environ.get("CLIPBOARD_STATE") == "sensitive":
+        return
+
     raw = sys.stdin.buffer.read()
     if not raw or b"\x00" in raw:
         return

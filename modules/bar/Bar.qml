@@ -9,6 +9,7 @@ import "../../components"
 import "../appmenu"
 import "../secondmenu"
 import "../music"
+import "BarFit.js" as BarFit
 import "BarSmartHide.js" as BarSmartHide
 
 // Caparazón — barra superior.
@@ -43,10 +44,11 @@ PanelWindow {
 
     readonly property var activeTrayMenu: trayMenuState ? trayMenuState.active : null
 
-    // En pantallas angostas (por ejemplo el monitor vertical de 1080 px) los
-    // seis anillos no caben entre el reloj y la bandeja sin tapar el reloj.
-    // Se ocultan ahí; la bandeja conserva su sitio y el resto sigue igual.
-    readonly property bool compactBar: bar.screen ? bar.screen.width < 1400 : false
+    // Sin sitio para todo, el reloj pierde la fecha y el nombre de la ventana
+    // se acorta. Lo decide BarFit.js midiendo los grupos, no el ancho de la
+    // pantalla: depende también de la escala y de los iconos de la bandeja.
+    readonly property bool compactBar: horizontalContent.item
+        ? horizontalContent.item.fit.compact : false
 
     function closeTrayMenu() {
         if (!activeTrayMenu)
@@ -94,16 +96,22 @@ PanelWindow {
     // Barra FLOTANTE: no abarca todo el ancho. Márgenes laterales simétricos
     // => queda centrada y pegada al borde elegido (de ahí "nace"). El ancho
     // lo da ShellLayout.effectiveBarWidth (0.88 normal; 1.0 en Modo Marea).
-    readonly property int sideMargin: Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
+    readonly property int sideMargin: bar.full
+        ? Theme.shadowPad
+        : Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
     // Modo Marea: barra a todo el ancho y fondo transparente para que se vea
     // el visualizador que va detrás.
     readonly property bool marea: ShellLayout.mareaActive
+    // Barra completa (opción de Configs): de borde a borde y con las esquinas
+    // rectas, sin la forma de muesca. El Modo Marea ya ocupa todo el ancho.
+    readonly property bool full: ShellLayout.barFull && !bar.marea
 
     // Aire de los extremos en la barra horizontal: el labio del trazo deja
     // la pared visible radiusTop px dentro del frame y el aire de la sombra
     // suma shadowPad; sin descontarlos el lanzador y el botón de apagado
     // quedaban a 2 px del filo.
     readonly property int edgeMargin: Theme.shadowPad + Theme.radiusTop + Theme.padH
+        - (bar.full ? Theme.shadowPad + Theme.radiusTop : 0)
 
     // Borde al que se pega: "top" (por defecto), "bottom", "left" o "right".
     // Todo lo que mira al borde (forma, sombra, entrada) se espeja. En los
@@ -160,7 +168,10 @@ PanelWindow {
     // Acabado SÓLIDO tipo Material 3 (sin blur ni borde): superficie opaca.
     // El alto incluye el aire inferior de la sombra; exclusiveZone reserva
     // sólo la franja de la barra para el resto de ventanas.
-    visible: bar.shown
+    // Espera a la disposición guardada: Quickshell 0.3.2 pierde los valores que
+    // vuelven a cero mientras se crea la ventana, y una barra dinámica se
+    // quedaba con la franja y los márgenes de fábrica.
+    visible: bar.shown && ShellLayout.ready
     // Horizontal: 40 px de alto más el aire de la sombra. Vertical: 40 px de
     // ancho (mismo grosor) y todo el alto del monitor.
     implicitWidth: bar.vertical
@@ -197,6 +208,7 @@ PanelWindow {
                 : Theme.barHeight + Theme.shadowPad,
             barThickness: Theme.barHeight,
             shadowPad: Theme.shadowPad,
+            sidePad: bar.full ? 0 : Theme.shadowPad,
             hotEdge: Theme.barHotEdge
         })
         x: rect.x
@@ -278,6 +290,26 @@ PanelWindow {
         }
     }
 
+    // Hora siempre a la vista con la barra oculta (opción de Configs). Cede
+    // el sitio a la barra a medida que ésta aparece.
+    Loader {
+        id: clockNotch
+        active: ShellLayout.barClockNotch && !bar.anchored
+        x: bar.vertical
+            ? (bar.atLeft ? 0 : parent.width - width)
+            : Math.round((parent.width - width) / 2)
+        y: bar.vertical
+            ? Math.round((parent.height - height) / 2)
+            : (bar.atBottom ? parent.height - height : 0)
+        opacity: 1 - bar.reveal
+
+        sourceComponent: ClockNotch {
+            atBottom: bar.atBottom
+            atLeft: bar.atLeft
+            atRight: bar.atRight
+        }
+    }
+
     Item {
         id: frame
         // Horizontal: ocupa el ancho y crece en alto desde el filo. Vertical:
@@ -327,8 +359,8 @@ PanelWindow {
         // Silueta de la barra: se declara una vez y la usan la sombra y la
         // superficie, así que las dos dibujan exactamente la misma forma.
         component GlassPath: ShapePath {
-            readonly property int rt: Theme.radiusTop
-            readonly property int rb: Theme.radius
+            readonly property int rt: bar.full ? 0 : Theme.radiusTop
+            readonly property int rb: bar.full ? 0 : Theme.radius
             // Largo a lo largo del filo y grosor hacia dentro. Los da la
             // instancia: dentro del componente `parent` no resuelve al Shape.
             required property real len
@@ -477,10 +509,11 @@ PanelWindow {
             // dentro de la pantalla.
             x: bar.vertical
                 ? (bar.atLeft ? 0 : parent.width - width)
-                : (bar.marea ? 0 : Theme.shadowPad)
+                : (bar.marea || bar.full ? 0 : Theme.shadowPad)
             y: bar.vertical ? 0 : (bar.atBottom ? parent.height - height : 0)
             width: bar.vertical
                 ? Theme.barHeight
+                : bar.full ? parent.width
                 : (bar.marea ? parent.width : parent.width - 2 * Theme.shadowPad)
             height: bar.vertical ? parent.height : Theme.barHeight
             // El fondo de la barra desaparece en Modo Marea con fundido.
@@ -511,8 +544,35 @@ PanelWindow {
             active: !bar.vertical
             sourceComponent: Component {
                 Item {
+                    id: horizontalRoot
                     anchors.fill: parent
                     property alias tray: tray
+
+                    // Un chip oculto no ocupa sitio ni separación en la fila.
+                    function chipWidth(chip) {
+                        return chip.visible ? chip.width + centerCluster.spacing : 0;
+                    }
+
+                    readonly property real chipsWidth: chipWidth(updateChip)
+                        + chipWidth(notificationChip) + chipWidth(mediaChip)
+                    readonly property real leftFixed: bar.edgeMargin + launcher.width
+                        + workspaces.anchors.leftMargin + workspaces.width
+                        + activeWindow.anchors.leftMargin
+
+                    // Medidas naturales: ninguna cambia con el resultado, así
+                    // que el reparto no se realimenta.
+                    readonly property var fit: BarFit.layoutFor({
+                        width: horizontalRoot.width,
+                        gap: rightCluster.spacing,
+                        leftWide: leftFixed + activeWindow.wideWidth,
+                        leftCompact: leftFixed + activeWindow.compactWidth,
+                        centerWide: chipsWidth + centerClock.wideWidth,
+                        centerCompact: chipsWidth + centerClock.compactWidth,
+                        right: bar.edgeMargin + rightCluster.width,
+                        rings: resourceMonitor.implicitWidth
+                            + resourceMonitor.anchors.rightMargin
+                    })
+
                     // Centro visible de la franja: los grupos se anclan a un
                     // hermano dentro de este componente (los anchors no
                     // cruzan a los hermanos del Loader).
@@ -552,6 +612,7 @@ PanelWindow {
                         }
 
                         ActiveWindow {
+                            id: activeWindow
                             visible: !bar.vertical && appId !== ""
                             vertical: bar.vertical
                             anchors {
@@ -570,39 +631,50 @@ PanelWindow {
                             visible: !bar.vertical
                             anchors {
                                 horizontalCenter: parent.horizontalCenter
+                                horizontalCenterOffset: horizontalRoot.fit.offset
                                 verticalCenter: barCenterV.verticalCenter
                             }
                             spacing: 8
 
+                            Behavior on anchors.horizontalCenterOffset {
+                                NumberAnimation {
+                                    duration: Theme.durFast
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+
                             UpdateChip {
+                                id: updateChip
                                 onActivated: bar.openSecondMenu("configs")
                             }
                             Clock {
+                                id: centerClock
                                 compact: bar.compactBar
                                 tipAbove: bar.atBottom
                                 barAtLeft: bar.atLeft
                                 onActivated: bar.openSecondMenu()
                             }
                             NotificationChip {
+                                id: notificationChip
                                 server: bar.notificationServer
                                 suppressed: bar.quickState
                                     ? bar.quickState.doNotDisturb : false
                             }
-                            MediaChip {}
+                            MediaChip {
+                                id: mediaChip
+                            }
                         }
 
                         // ── Derecha: recursos + bandeja + red + volumen ───────────
                         // El monitor se ancla por separado para que al cambiar su
                         // contenido no mueva la bandeja.
-                        // En pantallas angostas (barra compacta) los anillos no caben
-                        // junto al reloj, así que aparecen sólo cuando la bandeja está
-                        // plegada: ocupan el hueco que ésta deja libre. Se ven los que
-                        // estén activos en el panel del monitor del sistema.
+                        // Si no caben junto al reloj se ocultan: plegar la bandeja les
+                        // devuelve el hueco. Se ven los que estén activos en el panel
+                        // del monitor del sistema.
                         ResourceMonitor {
                             id: resourceMonitor
 
-                            readonly property bool ringsShown:
-                                !bar.compactBar || tray.collapsed
+                            readonly property bool ringsShown: horizontalRoot.fit.rings
 
                             visible: !bar.vertical && opacity > 0
                             opacity: ringsShown ? 1 : 0
@@ -744,8 +816,29 @@ PanelWindow {
                             anchors {
                                 horizontalCenter: barCenter.horizontalCenter
                                 verticalCenter: parent.verticalCenter
+                                // Sube si la bandeja o los anillos llegan
+                                // hasta el reloj. Cuenta con el alto final de
+                                // la bandeja: con el de la animación, el reloj
+                                // saltaba y volvía al plegarla.
+                                verticalCenterOffset: BarFit.centerOffset(
+                                    parent.height, verticalCenter.spacing,
+                                    verticalTop.y + verticalTop.height,
+                                    verticalCenter.height,
+                                    parent.height - verticalStatusIcons.y
+                                        + trayV.anchors.bottomMargin
+                                        + trayV.settledHeight
+                                        + (resourceMonitorV.ringsShown
+                                            ? resourceMonitorV.anchors.bottomMargin
+                                                + resourceMonitorV.height : 0))
                             }
                             spacing: 8
+
+                            Behavior on anchors.verticalCenterOffset {
+                                NumberAnimation {
+                                    duration: trayV.foldDuration
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
 
                             UpdateChip {
                                 Layout.fillWidth: false

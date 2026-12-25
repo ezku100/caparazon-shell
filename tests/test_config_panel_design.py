@@ -31,6 +31,19 @@ def test_the_proposal_is_adapted_inside_the_existing_category() -> None:
     assert "height: root.height" in contents
 
 
+def test_the_panel_scrolls_when_the_rows_do_not_fit() -> None:
+    """A 1080p y 150 % la última fila de «Barra y dock» quedaba cortada."""
+    contents = PANEL.read_text(encoding="utf-8")
+    dashboard = contents.split("id: dashboard", 1)[1][:400]
+
+    assert "layoutHeight: Math.max(290," in contents
+    assert (
+        "height: Math.max(root.height,\n"
+        "                root.appearanceHeight + root.dashboardGap + root.layoutHeight)"
+    ) in dashboard
+    assert "implicitHeight" not in dashboard
+
+
 def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
