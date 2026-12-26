@@ -29,6 +29,9 @@ float cover(float d) {
 }
 
 void main() {
+    // Salida siempre definida: algunos drivers dejan basura en los huecos
+    // si un return temprano evita escribir fragColor.
+    vec4 acc = vec4(0.0);
     vec2 pc = vec2(v_uv.x * uW, v_uv.y * uH);
     float columns = float(max(8, min(128, uColumns)));
     float colW = uW / columns;
@@ -57,13 +60,17 @@ void main() {
     float gap = max(2.0, segH * 0.24);
     float b = uH - pc.y;              // distancia desde el borde inferior
     int s = int(floor(b / segH));
-    if (s < 0 || float(s) >= rows)
+    if (s < 0 || float(s) >= rows) {
+        fragColor = acc * qt_Opacity;
         return;
+    }
 
     float segBot = float(s) * segH + gap * 0.5;
     float segTop = (float(s) + 1.0) * segH - gap * 0.5;
-    if (b < segBot || b > segTop)
+    if (b < segBot || b > segTop) {
+        fragColor = acc * qt_Opacity;
         return;
+    }
 
     float level = clamp(texture(uData,
         vec2((band + 0.5) / 128.0, 0.25)).r, 0.0, 1.0);
@@ -79,7 +86,6 @@ void main() {
     else if (on > 0.25)
         segA = 0.3 + 0.7 * on;
 
-    vec4 acc = vec4(0.0);
     if (segA > 0.0) {
         float cy = uH - (segBot + segTop) * 0.5;
         float halfH = (segTop - segBot) * 0.5;
