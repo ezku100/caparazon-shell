@@ -83,9 +83,10 @@ void main() {
 
     // Refracción de lente en el filo: cobertura alfa en las cuatro direcciones
     // a cinco radios (1..15 px). Cerca del borde la cobertura baja, lo que da
-    // cuán cerca estamos y hacia dónde queda el interior. El patrón se curva
-    // hacia dentro hasta ~7 px, como si el canto grueso del vidrio doblara la
-    // luz del fondo. Todo con muestras de la máscara, sin leer el escritorio.
+    // cuán cerca estamos y hacia dónde queda el interior. Dentro de esa banda
+    // de 12-16 px el patrón (cáusticas y grano) se desplaza hacia dentro hasta
+    // ~12 px, como si el canto grueso del vidrio doblara la luz del fondo.
+    // Todo con muestras de la máscara, sin leer el escritorio.
     float covL = 0.0;
     float covR = 0.0;
     float covU = 0.0;
@@ -107,7 +108,7 @@ void main() {
     vec2 inward = vec2(covR - covL, covD - covU);
     float inwardLen = length(inward);
     inward = inwardLen > 0.001 ? inward / inwardLen : vec2(0.0);
-    vec2 warped = pixel + inward * (bend * 7.0);
+    vec2 warped = pixel + inward * (bend * 12.0);
     vec2 q = (warped - vec2(0.5 * uW, 0.5 * uH)) / ref;
 
     // Cuerpo neutro y luminoso: el protagonista es el cristal, no un tinte
@@ -149,15 +150,12 @@ void main() {
     tint += vec3(1.0, 0.99, 0.97) * (topHalo * 0.10 + band * 0.08);
     tint *= 0.94 + 0.06 * (1.0 - smoothstep(0.0, 260.0, pixel.y));
 
-    // Grano de vidrio esmerilado: un píxel fino, una niebla de ~16 px y
-    // una bruma más ancha (~44 px). Juntos dan la textura difusa del
-    // desenfoque sin blur real; medidos en píxeles lógicos para que barra,
-    // dock, menú y submenú tengan el mismo grano.
+    // Grano de vidrio esmerilado: sólo el píxel fino. Sin nieblas de baja
+    // frecuencia (las manchas grandes de fbm empañaban el cristal). Medido
+    // en píxeles lógicos para que barra, dock, menú y submenú tengan el
+    // mismo grano.
     float grain = hash21(floor(warped)) - 0.5;
-    float mist = fbm3(warped / 16.0 + vec2(3.7, 1.9)) - 0.5;
-    float frost = fbm3(warped / 44.0 + vec2(11.3, 5.1)) - 0.5;
-    tint += vec3(0.93, 0.96, 1.0)
-        * (grain * 0.045 + mist * 0.060 + frost * 0.040);
+    tint += vec3(0.93, 0.96, 1.0) * (grain * 0.045);
 
     // Filo interior: el vecindario de la máscara da el grosor del borde sin
     // conocer la trayectoria (sirve para barra, dock y tarjetas).
@@ -173,6 +171,15 @@ void main() {
     float farD = alphaAt(v_uv + vec2(0.0, 9.0 * px.y));
     float inner = clamp(1.0 - min(min(farL, farR), min(farU, farD)), 0.0, 1.0) * mask;
 
+    // Esquinas redondeadas: en la diagonal falta máscara sólo donde el
+    // contorno gira; en los tramos rectos los vecinos diagonales son
+    // opacos. Ahí el filo curvo concentra la luz y enciende el destello.
+    float dLU = alphaAt(v_uv - vec2(2.0 * px.x, 2.0 * px.y));
+    float dRU = alphaAt(v_uv + vec2(2.0 * px.x, -2.0 * px.y));
+    float dLD = alphaAt(v_uv - vec2(2.0 * px.x, -2.0 * px.y));
+    float dRD = alphaAt(v_uv + vec2(2.0 * px.x, 2.0 * px.y));
+    float corner = clamp(1.0 - min(min(dLU, dRU), min(dLD, dRD)), 0.0, 1.0);
+
     // El filo superior recibe más luz; el inferior queda un poco más hondo.
     // Sin borde el acento es sólo una insinuación, casi todo blanco. Con el
     // estilo "borde" activo el filo del cristal toma el primario de la
@@ -181,7 +188,7 @@ void main() {
     float topSide = clamp(0.5 - p.y, 0.0, 1.0);
     vec3 rimTint = mix(vec3(1.0, 0.99, 0.97), uTertiary.rgb, 0.18);
     vec3 rimCol = mix(base * 0.55, rimTint, 0.42 + 0.58 * topSide);
-    float rimMix = 0.58;
+    float rimMix = 0.72;
     if (uBorder > 0.5) {
         // Borde de énfasis: el filo es del primario de la paleta en todo el
         // contorno, apenas aclarado por la luz superior, igual que el trazo
@@ -192,6 +199,17 @@ void main() {
         rimMix = 1.0;
     }
     tint = mix(tint, rimCol, rim * rimMix);
+
+    // Brillo especular que abraza todo el contorno: una línea clara continua
+    // alrededor de la forma, más intensa arriba (la luz entra desde arriba)
+    // y con destello en las esquinas redondeadas, como el canto del vidrio
+    // grueso que refleja en cada giro. Con borde de énfasis el destello baja
+    // para no lavar el acento.
+    float shine = 0.12 + 0.24 * topSide + corner * 0.60;
+    if (uBorder > 0.5) {
+        shine *= 0.45;
+    }
+    tint += vec3(1.0, 0.995, 0.98) * rim * shine;
     tint += mix(vec3(1.0), uSecondary.rgb, 0.14) * inner * 0.09;
 
     float alpha = uAlpha + rim * (uBorder > 0.5 ? 0.34 : 0.24)
