@@ -17,8 +17,9 @@ import "SpectrumMath.js" as SpectrumMath
   pausa o silencio no se muestran. La forma, el grosor y el lado se eligen
   en Diseño del menú secundario y se apaga desde el mismo selector. Estilos: "bars" (escamas),
   "waves" (mareas), "swell" (oleaje), "solid" (núcleo), "segments"
-  (segmentos), "led" (LED), "aurora" (aurora), "embers" (brasas) y
-  "sparkles" (destellos).
+  (segmentos), "led" (LED), "aurora" (aurora), "embers" (brasas),
+  "sparkles" (destellos), "rain" (lluvia digital), "scope" (osciloscopio),
+  "lava" (lava/metaballs) y "retrowave" (retrowave).
 */
 PanelWindow {
     id: root
@@ -29,7 +30,7 @@ PanelWindow {
     // El Variants de shell.qml sólo lo crea mientras está activado.
     property bool enabled: false
     // "bars", "waves", "swell", "solid", "segments", "led", "aurora",
-    // "embers" o "sparkles".
+    // "embers", "sparkles", "rain", "scope", "lava" o "retrowave".
     property string visualizerStyle: "bars"
     // "bottom" (abajo, como siempre), "top" (arriba, espejado), "left" o
     // "right" (a los lados, girado 90°).
@@ -64,6 +65,40 @@ PanelWindow {
     property real embersOpacity: 1.0
     property real sparklesOpacity: 1.0
 
+    // Mejoras comunes: sensibilidad/ganancia, ataque y caída de las
+    // envolventes, y color propio o seguir el tema.
+    property real gain: 1.0
+    property real attack: 0.45
+    property real release: 0.35
+    property bool useCustomColor: false
+    property color customColor: "#ff7a5c"
+
+    // LED y Segmentos: filas configurables (4, 8 o 12), picos opcionales
+    // y modo espejo/simétrico.
+    property int ledRows: 8
+    property bool ledPeaks: true
+    property bool ledMirror: false
+    property int segmentsRows: 8
+    property bool segmentsPeaks: false
+    property bool segmentsMirror: false
+
+    // Aurora: grosor/altura de las cintas, nº de cintas y velocidad.
+    property real auroraThickness: 1.0
+    property int auroraRibbons: 3
+    property real auroraSpeed: 1.0
+
+    // Estilos nuevos: sus mandos propios.
+    property real rainDensity: 0.6
+    property real rainSpeed: 1.0
+    property real rainOpacity: 1.0
+    property real scopeThickness: 0.5
+    property real scopeOpacity: 1.0
+    property real lavaScale: 1.0
+    property real lavaSpeed: 1.0
+    property real lavaOpacity: 1.0
+    property real retrowaveSpeed: 1.0
+    property real retrowaveOpacity: 1.0
+
     // Transparencia del estilo activo.
     readonly property real styleOpacity:
         root.visualizerStyle === "bars" ? root.barsOpacity
@@ -75,6 +110,10 @@ PanelWindow {
         : root.visualizerStyle === "aurora" ? root.auroraOpacity
         : root.visualizerStyle === "embers" ? root.embersOpacity
         : root.visualizerStyle === "sparkles" ? root.sparklesOpacity
+        : root.visualizerStyle === "rain" ? root.rainOpacity
+        : root.visualizerStyle === "scope" ? root.scopeOpacity
+        : root.visualizerStyle === "lava" ? root.lavaOpacity
+        : root.visualizerStyle === "retrowave" ? root.retrowaveOpacity
         : 1.0
     // Los tres estilos clásicos los pinta Spectrum; los demás, su propio
     // componente. Spectrum se oculta en esos casos.
@@ -211,6 +250,11 @@ PanelWindow {
             solidWidthRatio: root.solidThickness
             solidRounding: root.solidRounding
             waveAmplitude: Math.min(0.90, root.wavesThickness)
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
             opacity: root.styleOpacity
         }
 
@@ -223,6 +267,11 @@ PanelWindow {
             active: root.enabled && root.visualizerStyle === "swell"
             playing: root.playing
             thickness: root.swellThickness
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
             opacity: root.swellOpacity
         }
 
@@ -234,6 +283,14 @@ PanelWindow {
             thickness: root.segmentsThickness
             rounding: root.segmentsRounding
             columns: root.segmentsCount
+            rows: root.segmentsRows
+            peaks: root.segmentsPeaks
+            mirror: root.segmentsMirror
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
             opacity: root.segmentsOpacity
         }
 
@@ -245,6 +302,14 @@ PanelWindow {
             thickness: root.ledThickness
             rounding: root.ledRounding
             columns: root.ledCount
+            rows: root.ledRows
+            peaks: root.ledPeaks
+            mirror: root.ledMirror
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
             opacity: root.ledOpacity
         }
 
@@ -253,6 +318,11 @@ PanelWindow {
             visible: root.visualizerStyle === "sparkles"
             active: root.enabled && root.visualizerStyle === "sparkles"
             playing: root.playing
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
             opacity: root.sparklesOpacity
         }
 
@@ -261,6 +331,14 @@ PanelWindow {
             visible: root.visualizerStyle === "aurora"
             active: root.enabled && root.visualizerStyle === "aurora"
             playing: root.playing
+            thickness: root.auroraThickness
+            ribbons: root.auroraRibbons
+            speed: root.auroraSpeed
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
             opacity: root.auroraOpacity
         }
 
@@ -269,7 +347,70 @@ PanelWindow {
             visible: root.visualizerStyle === "embers"
             active: root.enabled && root.visualizerStyle === "embers"
             playing: root.playing
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
             opacity: root.embersOpacity
+        }
+
+        RainVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "rain"
+            active: root.enabled && root.visualizerStyle === "rain"
+            playing: root.playing
+            density: root.rainDensity
+            speed: root.rainSpeed
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
+            opacity: root.rainOpacity
+        }
+
+        ScopeVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "scope"
+            active: root.enabled && root.visualizerStyle === "scope"
+            playing: root.playing
+            thickness: root.scopeThickness
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
+            opacity: root.scopeOpacity
+        }
+
+        LavaVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "lava"
+            active: root.enabled && root.visualizerStyle === "lava"
+            playing: root.playing
+            scale: root.lavaScale
+            speed: root.lavaSpeed
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
+            opacity: root.lavaOpacity
+        }
+
+        RetrowaveVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "retrowave"
+            active: root.enabled && root.visualizerStyle === "retrowave"
+            playing: root.playing
+            speed: root.retrowaveSpeed
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
+            opacity: root.retrowaveOpacity
         }
         }
         }

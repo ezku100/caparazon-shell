@@ -493,13 +493,15 @@ PanelWindow {
                 }
             }
 
-            // Sin borde: la silueta la define el contraste de la
-            // superficie contra el fondo (estilo Material 3).
+            // El estilo "borde" añade el filo de énfasis a la silueta actual
+            // sin tocar radios ni trayectoria; "liso" la deja sin borde.
             GlassPath {
                 len: glass.pathLen
                 thick: glass.pathThick
-                strokeWidth: 0
-                strokeColor: "transparent"
+                strokeWidth: ShellLayout.shellAccentBorder
+                    ? Theme.shellOutlineWidth : 0
+                strokeColor: ShellLayout.shellAccentBorder
+                    ? Theme.m3Primary : "transparent"
                 // Superficie Material 3 sólida (token surfaceContainer).
                 fillColor: Theme.surface
             }

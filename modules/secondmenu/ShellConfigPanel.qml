@@ -50,23 +50,29 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     interactive: contentHeight > height
 
-    // Preferencia compartida con MusicPanel y el visualizador de fondo (la
-    // instancia vive en shell.qml). Sólo se usa aquí para el visualizador
-    // del modo compacto; las formas del fondo viven en la categoría Diseño.
-    property var musicSettings: null
-
-    readonly property string currentVisualizer: musicSettings
-        ? musicSettings.visualizer
-        : "vinyl"
-
-    readonly property var visualizerRows: [
+    // Estilos de la shell: "borde" conserva las formas actuales y añade el
+    // filo de énfasis; "liso" deja las superficies como estaban.
+    readonly property var shellStyleRows: [
         {
-            key: "vinyl",
-            label: "Vinilo"
+            key: "borde",
+            label: "Borde"
         },
         {
-            key: "retro",
-            label: "Cassette"
+            key: "liso",
+            label: "Liso"
+        }
+    ]
+
+    readonly property var tintRows: [
+        {
+            key: "dock",
+            label: "Dock",
+            iconKind: "dock"
+        },
+        {
+            key: "menu",
+            label: "Menú",
+            iconKind: "apps"
         }
     ]
 
@@ -471,11 +477,10 @@ Flickable {
     readonly property real layoutHeight: Math.max(190,
         root.height - root.appearanceHeight - root.dashboardGap)
     readonly property real scaleHeight: Math.max(138, root.height * 0.33)
-    // Música cede un poco de alto y Shell pide más: acoge el interruptor de
-    // sonidos de eventos.
-    readonly property real musicHeight: Math.max(134, root.height * 0.32)
-    readonly property real shellHeight: Math.max(148,
-        root.height - root.scaleHeight - root.musicHeight - 2 * root.dashboardGap)
+    // Sin la tarjeta Música, Shell se queda con todo el alto restante de la
+    // columna derecha: estilos, tintes, actualización y sonidos.
+    readonly property real shellHeight: Math.max(224,
+        root.height - root.scaleHeight - root.dashboardGap)
 
     // Qué elemento se está configurando en la tarjeta Barra y dock: "bar" o
     // "dock". El selector del encabezado alterna entre ambos.
@@ -726,98 +731,6 @@ Flickable {
             }
 
             ConfigCard {
-                id: musicCard
-
-                x: root.rightColumnX
-                y: root.scaleHeight + root.dashboardGap
-                width: root.rightColumnWidth
-                height: root.musicHeight
-                title: "Música"
-                iconKind: "music"
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 6
-
-                    // Vinilo / Cassette: una sola fila con los dos botones,
-                    // sin etiqueta extra. El visualizador de fondo y el
-                    // estilo del Modo Marea viven en Diseño.
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumHeight: 26
-                        spacing: 6
-
-                        Repeater {
-                            model: root.visualizerRows
-
-                            delegate: Rectangle {
-                                id: musicOption
-
-                                required property var modelData
-
-                                readonly property bool current:
-                                    root.currentVisualizer === musicOption.modelData.key
-
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: 13
-                                // chipHover como los extras de niri configs: la
-                                // tarjeta ya es chip, un chip igual no se ve.
-                                color: musicOption.current
-                                    ? Theme.m3Primary
-                                    : Theme.chipHover
-
-                                Behavior on color {
-                                    ColorAnimation { duration: Theme.durFast }
-                                }
-
-                                Row {
-                                    anchors.centerIn: parent
-                                    spacing: 5
-
-                                    ConfigIcon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 13
-                                        height: 13
-                                        kind: musicOption.modelData.key === "retro"
-                                            ? "cassette"
-                                            : "vinyl"
-                                        color: musicOption.current
-                                            ? Theme.m3OnPrimary
-                                            : Theme.text
-                                    }
-
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: musicOption.modelData.label
-                                        color: musicOption.current
-                                            ? Theme.m3OnPrimary
-                                            : Theme.text
-                                        font.family: Theme.fontUI
-                                        font.pixelSize: 10
-                                        font.weight: musicOption.current
-                                            ? Font.DemiBold
-                                            : Font.Normal
-                                    }
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (root.musicSettings)
-                                            root.musicSettings.setVisualizer(musicOption.modelData.key);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            ConfigCard {
                 id: layoutCard
 
                 x: 0
@@ -1046,11 +959,11 @@ Flickable {
                 id: shellCard
 
                 x: root.rightColumnX
-                y: root.scaleHeight + root.musicHeight + 2 * root.dashboardGap
+                y: root.scaleHeight + root.dashboardGap
                 width: root.rightColumnWidth
                 height: root.shellHeight
                 title: "Shell"
-                subtitle: "Actualización de la shell"
+                subtitle: "Estilo e iconos"
                 glyph: "猫"
 
                 readonly property bool upToDate:
@@ -1062,6 +975,162 @@ Flickable {
                     && UpdateStatus.repo !== ""
                     && !UpdateStatus.dirty
                     && UpdateStatus.state !== "updating"
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Repeater {
+                        model: root.shellStyleRows
+
+                        delegate: Rectangle {
+                            id: shellStyleChip
+
+                            required property var modelData
+
+                            readonly property bool current:
+                                ShellLayout.shellStyle === shellStyleChip.modelData.key
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 34
+                            radius: 11
+                            color: shellStyleChip.current
+                                ? Theme.m3Primary
+                                : Theme.chipHover
+
+                            Behavior on color {
+                                ColorAnimation { duration: Theme.durFast }
+                            }
+
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: 7
+
+                                // Mini shell: barra, dock y el borde de énfasis
+                                // que distingue al estilo "borde".
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 26
+                                    height: 20
+                                    radius: 5
+                                    color: Theme.surface
+                                    border.width: shellStyleChip.modelData.key === "borde"
+                                        ? Theme.shellOutlineWidth : 0
+                                    border.color: Theme.m3Primary
+
+                                    Rectangle {
+                                        x: 4
+                                        y: 4
+                                        width: parent.width - 8
+                                        height: 3
+                                        radius: 1.5
+                                        color: shellStyleChip.current
+                                            ? Theme.m3OnPrimary : Theme.m3Primary
+                                    }
+
+                                    Rectangle {
+                                        x: 7
+                                        y: parent.height - 7
+                                        width: parent.width - 14
+                                        height: 3
+                                        radius: 1.5
+                                        color: shellStyleChip.current
+                                            ? Theme.m3OnPrimary : Theme.textDim
+                                    }
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: shellStyleChip.modelData.label
+                                    color: shellStyleChip.current
+                                        ? Theme.m3OnPrimary : Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 11
+                                    font.weight: shellStyleChip.current
+                                        ? Font.DemiBold : Font.Normal
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ShellLayout.setShellStyle(shellStyleChip.modelData.key)
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Text {
+                        text: "Tinte"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+
+                    Repeater {
+                        model: root.tintRows
+
+                        delegate: Rectangle {
+                            id: tintChip
+
+                            required property var modelData
+
+                            readonly property bool on:
+                                tintChip.modelData.key === "dock"
+                                    ? ShellLayout.dockIconTint
+                                    : ShellLayout.appMenuIconTint
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            radius: 10
+                            color: tintChip.on ? Theme.m3Primary : Theme.chipHover
+
+                            Behavior on color {
+                                ColorAnimation { duration: Theme.durFast }
+                            }
+
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: 5
+
+                                ConfigIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 13
+                                    height: 13
+                                    kind: tintChip.modelData.iconKind
+                                    color: tintChip.on
+                                        ? Theme.m3OnPrimary : Theme.textDim
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: tintChip.modelData.label
+                                    color: tintChip.on ? Theme.m3OnPrimary : Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 10
+                                    font.weight: tintChip.on
+                                        ? Font.DemiBold : Font.Normal
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (tintChip.modelData.key === "dock")
+                                        ShellLayout.setDockIconTint(!ShellLayout.dockIconTint);
+                                    else
+                                        ShellLayout.setAppMenuIconTint(!ShellLayout.appMenuIconTint);
+                                }
+                            }
+                        }
+                    }
+                }
 
                 RowLayout {
                     Layout.fillWidth: true

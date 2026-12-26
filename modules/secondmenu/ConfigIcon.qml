@@ -261,6 +261,99 @@ Canvas {
             ctx.beginPath();
             ctx.arc(12.6, 5.4, 0.95, 0, Math.PI * 2);
             ctx.fill();
+        } else if (root.kind === "rain") {
+            // Lluvia digital: glifos verticales a distintas alturas.
+            ctx.lineWidth = 1.8;
+            const drops = [
+                [4.2, 2.6, 4.0], [8.4, 5.0, 6.2], [12.6, 3.2, 4.8],
+                [6.2, 12.2, 3.2], [10.8, 13.0, 3.0]
+            ];
+            for (let i = 0; i < drops.length; ++i) {
+                const x = drops[i][0];
+                const y = drops[i][1];
+                const len = drops[i][2];
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x, y + len);
+                ctx.stroke();
+            }
+        } else if (root.kind === "scope") {
+            // Osciloscopio: retícula tenue y trazo de onda.
+            ctx.globalAlpha = 0.35;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(3, 9);
+            ctx.lineTo(15, 9);
+            ctx.moveTo(9, 3);
+            ctx.lineTo(9, 15);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(2.2, 10.6);
+            ctx.bezierCurveTo(4.4, 4.2, 6.8, 13.6, 9.0, 8.2);
+            ctx.bezierCurveTo(11.2, 2.8, 13.4, 12.6, 15.8, 6.6);
+            ctx.stroke();
+        } else if (root.kind === "lava") {
+            // Lava/Metaballs: tres burbujas que se funden.
+            ctx.beginPath();
+            ctx.arc(6.2, 11.2, 3.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(11.6, 9.2, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(9.4, 5.4, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 0.35;
+            ctx.beginPath();
+            ctx.arc(4.6, 15.0, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        } else if (root.kind === "retrowave") {
+            // Retrowave: sol con bandas sobre horizonte y rejilla.
+            ctx.lineWidth = 1.7;
+            ctx.beginPath();
+            ctx.arc(9, 8.4, 4.0, Math.PI, 0);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(5.2, 7.2);
+            ctx.lineTo(12.8, 7.2);
+            ctx.moveTo(5.6, 5.2);
+            ctx.lineTo(12.4, 5.2);
+            ctx.moveTo(2.2, 10.4);
+            ctx.lineTo(15.8, 10.4);
+            ctx.stroke();
+            ctx.globalAlpha = 0.55;
+            ctx.beginPath();
+            ctx.moveTo(7.4, 10.4);
+            ctx.lineTo(3.0, 15.4);
+            ctx.moveTo(10.6, 10.4);
+            ctx.lineTo(15.0, 15.4);
+            ctx.moveTo(9, 10.4);
+            ctx.lineTo(9, 15.4);
+            ctx.moveTo(3.4, 12.4);
+            ctx.lineTo(14.6, 12.4);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        } else if (root.kind === "dock") {
+            // Dock: fila de apps y su línea base.
+            ctx.beginPath();
+            ctx.arc(4.6, 8.6, 1.7, 0, Math.PI * 2);
+            ctx.arc(9, 8.6, 1.7, 0, Math.PI * 2);
+            ctx.arc(13.4, 8.6, 1.7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(2.6, 13.4);
+            ctx.lineTo(15.4, 13.4);
+            ctx.stroke();
+        } else if (root.kind === "apps") {
+            // Menú de apps: cuadrícula de cuatro iconos.
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(2.6, 2.6, 5, 5);
+            ctx.strokeRect(10.4, 2.6, 5, 5);
+            ctx.strokeRect(2.6, 10.4, 5, 5);
+            ctx.strokeRect(10.4, 10.4, 5, 5);
         } else if (root.kind === "off") {
             // Silencio: círculo tachado.
             ctx.beginPath();

@@ -101,7 +101,10 @@ def test_the_spectrum_reads_the_waves_file() -> None:
 
     assert "waves.json" in spectrum
     assert "FileView" in spectrum
-    assert "watchChanges: true" in spectrum
+    # Una lectura por tick: el Timer recarga waves.json él mismo y no hay
+    # vigilante inotify duplicando la lectura a 30 fps.
+    assert "watchChanges: false" in spectrum
+    assert "waves.reload();" in spectrum
 
 
 def test_the_spectrum_reads_the_waves_as_a_list_of_ints() -> None:
@@ -122,7 +125,7 @@ def test_the_spectrum_moves_with_attack_and_release() -> None:
 
     assert "SpectrumMath.ATTACK" in spectrum
     assert "SpectrumMath.RELEASE" in spectrum
-    assert "interval: 33" in spectrum
+    assert "interval: root.mareaStyle ? 50 : 33" in spectrum
 
 
 def test_the_compact_mode_has_discreet_track_buttons() -> None:
@@ -256,18 +259,23 @@ def test_the_panel_puts_the_spectrum_behind_the_album() -> None:
 def test_the_compact_spectrum_has_symmetric_side_bars() -> None:
     """Barras altas a los dos lados, simétricas respecto a la línea central."""
     spectrum = contents(SPECTRUM)
-    side = spectrum.split("id: sideBars", 1)[1]
+    frag = contents(REPOSITORY_ROOT / "modules" / "music" / "spectrum.frag")
 
     assert "property bool symmetric: false" in spectrum
-    assert "readonly property int barsPerSide: Math.max(1, Math.ceil(root.barCount / 2))" in side
-    assert "readonly property int totalBars: barsPerSide * 2" in side
-    assert "readonly property real maxBarHeight: height * 0.86" in side
-    assert "readonly property real centerY: height * 0.5" in side
-    assert "y: sideBars.centerY - height / 2" in side
-    assert "SpectrumMath.sideHeight(level)" in side
-    assert "SpectrumMath.sideOpacity(index, sideBars.totalBars)" in side
-    assert "return (first + second) / 2;" in side
-    assert "visible: !root.waveStyle && !root.symmetric" in spectrum
+    assert "property int uMode: root.mareaStyle ? 3\n            : root.symmetric ? 4" in spectrum
+    assert "property real uCount: root.symmetric ? root.barCount : root.rowBars" in spectrum
+    # El shader dibuja las barras laterales simétricas por píxel.
+    assert "vec4 drawSide(vec2 pc)" in frag
+    assert "float barsPerSide = max(1.0, ceil(n * 0.5));" in frag
+    assert "float total = barsPerSide * 2.0;" in frag
+    assert "float band = (leftSide ? float(i) : float(i) - barsPerSide) * 2.0;" in frag
+    assert "float level = (sampleData(band) + sampleData(band + 1.0)) * 0.5;" in frag
+    assert "float barH = max(4.0, sh * uH * 0.86);" in frag
+    assert "float distanceFromCenter = abs(pos - 0.5) * 2.0;" in frag
+    assert "float op = pow(tt, 1.35);" in frag
+    assert "float a = cov * op;" in frag
+    assert "acc = drawSide(pc);" in frag
+    assert "visible: root.mareaStyle || root.symmetric || root.hasActivity" in spectrum
 
 
 def test_the_compact_album_is_centered_under_the_spectrum() -> None:
@@ -304,13 +312,12 @@ def test_the_compact_cover_stays_centered_with_the_vinyl_out_or_hidden() -> None
 def test_the_compact_spectrum_disappears_on_pause() -> None:
     """En pausa las barras laterales se funden y dejan sola la carátula."""
     spectrum = contents(SPECTRUM)
-    side = spectrum.split("id: sideBars", 1)[1].split(
-        "readonly property int totalBars", 1
-    )[0]
+    effect = spectrum.split("ShaderEffect {", 1)[1]
 
-    assert "opacity: root.playing ? 1 : 0" in side
-    assert "Behavior on opacity" in side
-    assert "duration: 260" in side
+    assert "visible: root.mareaStyle || root.symmetric || root.hasActivity" in effect
+    assert "opacity: root.symmetric ? (root.playing ? 1 : 0) : 1" in effect
+    assert "Behavior on opacity" in effect
+    assert "duration: 260" in effect
 
 
 def test_the_panel_has_the_compact_button() -> None:

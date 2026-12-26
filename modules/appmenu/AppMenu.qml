@@ -1661,8 +1661,10 @@ PanelWindow {
             anchors.fill: parent
             radius: 24
             color: Theme.surface
-            border.width: 1
-            border.color: Theme.m3OutlineVariant
+            border.width: ShellLayout.shellAccentBorder
+                ? Theme.shellOutlineWidth : 1
+            border.color: ShellLayout.shellAccentBorder
+                ? Theme.m3Primary : Theme.m3OutlineVariant
             // La dibuja el MultiEffect; ocultarla evita dibujarla dos veces
             // y que quede un halo en las esquinas.
             visible: false
@@ -2448,6 +2450,12 @@ PanelWindow {
                                     anchors.verticalCenter: parent.verticalCenter
                                     implicitSize: 30
                                     source: root.entryIcon(modelData)
+                                    layer.enabled: ShellLayout.appMenuIconTint
+                                    layer.effect: MultiEffect {
+                                        colorization: 1.0
+                                        colorizationColor: appListRow.selectedRow
+                                            ? Theme.iconTint : Theme.iconTintMuted
+                                    }
                                 }
 
                                 Column {
@@ -2554,6 +2562,11 @@ PanelWindow {
                                             anchors.centerIn: parent
                                             implicitSize: 50
                                             source: root.entryIcon(appDetail.entry)
+                                            layer.enabled: ShellLayout.appMenuIconTint
+                                            layer.effect: MultiEffect {
+                                                colorization: 1.0
+                                                colorizationColor: Theme.iconTint
+                                            }
                                         }
                                     }
 
@@ -3054,11 +3067,17 @@ PanelWindow {
                                         anchors.centerIn: parent
                                         implicitSize: spotlightRow.isBest ? 34 : 24
                                         source: root.spotlightIconSource(modelData)
-                                        layer.enabled: spotlightRow.isBest
-                                            && modelData.kind !== "app"
+                                        layer.enabled: modelData.kind === "app"
+                                            ? ShellLayout.appMenuIconTint
+                                            : (spotlightRow.isBest
+                                                && modelData.kind !== "emoji")
                                         layer.effect: MultiEffect {
                                             colorization: 1.0
-                                            colorizationColor: Theme.m3OnPrimary
+                                            colorizationColor: modelData.kind === "app"
+                                                ? (spotlightRow.isBest
+                                                    ? Theme.m3OnPrimary
+                                                    : Theme.iconTintMuted)
+                                                : Theme.m3OnPrimary
                                         }
                                     }
                                 }
@@ -3314,6 +3333,11 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     implicitSize: 30
                                     source: root.entryIcon(root.tileMenuEntry)
+                                    layer.enabled: ShellLayout.appMenuIconTint
+                                    layer.effect: MultiEffect {
+                                        colorization: 1.0
+                                        colorizationColor: Theme.iconTint
+                                    }
                                 }
                             }
 

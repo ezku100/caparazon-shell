@@ -26,6 +26,17 @@ Item {
     // (oculta hasta que el ratón toca el borde), como el dock.
     property bool barAnchored: true
 
+    // ── Estilos visuales de la shell ─────────────────────────────────────
+    // "borde": las formas actuales con un pequeño borde de énfasis en la
+    // barra, el dock, el menú de apps y el submenú. "liso": esas mismas
+    // formas sin el borde de énfasis.
+    property string shellStyle: "borde"
+    readonly property bool shellAccentBorder: root.shellStyle === "borde"
+
+    // Tintado de los iconos de apps en el dock y en el menú de apps.
+    property bool dockIconTint: true
+    property bool appMenuIconTint: false
+
     // ── Modo Marea ───────────────────────────────────────────────────────
     // Barra arriba a todo el ancho, anclada (nunca dinámica) y el
     // visualizador Marea como fondo de la barra. El dock sigue siendo del
@@ -80,6 +91,32 @@ Item {
     function validEdge(value) {
         return value === "top" || value === "bottom"
             || value === "left" || value === "right";
+    }
+
+    function validShellStyle(value) {
+        return value === "borde" || value === "liso";
+    }
+
+    function setShellStyle(value) {
+        if (!root.validShellStyle(value))
+            return;
+        if (root.shellStyle === value)
+            return;
+        root.shellStyle = value;
+    }
+
+    function setDockIconTint(value) {
+        const wanted = value === true;
+        if (root.dockIconTint === wanted)
+            return;
+        root.dockIconTint = wanted;
+    }
+
+    function setAppMenuIconTint(value) {
+        const wanted = value === true;
+        if (root.appMenuIconTint === wanted)
+            return;
+        root.appMenuIconTint = wanted;
     }
 
     function validMareaEffect(value) {
@@ -279,6 +316,9 @@ Item {
     onBarWidthChanged: if (!root.syncing) root.save()
     onMareaActiveChanged: if (!root.syncing) root.save()
     onMareaEffectChanged: if (!root.syncing) root.save()
+    onShellStyleChanged: if (!root.syncing) root.save()
+    onDockIconTintChanged: if (!root.syncing) root.save()
+    onAppMenuIconTintChanged: if (!root.syncing) root.save()
 
     function save() {
         if (!root.loaded)
@@ -299,7 +339,11 @@ Item {
                 + ",\"mareaEffect\":\"" + root.mareaEffect + "\""
                 + ",\"savedBarPosition\":\"" + root.savedBarPosition + "\""
                 + ",\"savedDockPosition\":\"" + root.savedDockPosition + "\""
-                + ",\"savedBarWidth\":" + root.savedBarWidth + "}",
+                + ",\"savedBarWidth\":" + root.savedBarWidth
+                + ",\"shellStyle\":\"" + root.shellStyle + "\""
+                + ",\"dockIconTint\":" + (root.dockIconTint ? "true" : "false")
+                + ",\"appMenuIconTint\":" + (root.appMenuIconTint ? "true" : "false")
+                + "}",
             root.configPath
         ];
         writer.running = true;
@@ -334,7 +378,8 @@ Item {
                 + "\"barWidth\":0.88,\"mareaActive\":false,"
                 + "\"mareaEffect\":\"ola\","
                 + "\"savedBarPosition\":\"top\",\"savedDockPosition\":\"bottom\","
-                + "\"savedBarWidth\":0.88}' > \"$2\"",
+                + "\"savedBarWidth\":0.88,\"shellStyle\":\"borde\","
+                + "\"dockIconTint\":true,\"appMenuIconTint\":false}' > \"$2\"",
             "bash",
             root.configDir,
             root.configPath
@@ -369,6 +414,9 @@ Item {
             property string savedBarPosition: "top"
             property string savedDockPosition: "bottom"
             property real savedBarWidth: 0.88
+            property string shellStyle: "borde"
+            property bool dockIconTint: true
+            property bool appMenuIconTint: false
         }
     }
 
@@ -403,6 +451,10 @@ Item {
             root.mareaActive = adapter.mareaActive === true;
             root.pendingMareaActive = root.mareaActive;
             root.mareaEffect = root.canonicalMareaEffect(adapter.mareaEffect);
+            root.shellStyle = root.validShellStyle(adapter.shellStyle)
+                ? adapter.shellStyle : "borde";
+            root.dockIconTint = adapter.dockIconTint !== false;
+            root.appMenuIconTint = adapter.appMenuIconTint === true;
             root.syncing = false;
             root.loaded = true;
         }

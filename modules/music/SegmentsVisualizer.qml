@@ -3,15 +3,17 @@ import "../../theme"
 import "SpectrumMath.js" as SpectrumMath
 
 /*
-  Segmentos — Núcleo troceado en segmentos horizontales.
+  Segmentos en GPU — Núcleo troceado en segmentos horizontales.
 
-  Toma la base de Núcleo: columnas que nacen del borde inferior, crecen
-  con `sideHeight` a partir de los niveles ya suavizados por LevelsSource
-  (mismo ataque/caída que Núcleo), color de primario a terciario a lo
-  ancho, grosor y redondeo configurables. Cada columna sigue siendo una
-  barra continua que sólo sube y baja; unos huecos horizontales la parten
-  en ocho segmentos y el segmento superior se recorta a la altura real.
-  Sin peak hold, sin segmentos fantasma, sin degradado por fila ni glow.
+  La CPU sólo pasa los niveles suavizados por LevelsSource (y los picos si
+  están activados) en una textura minúscula de 128×1 o 128×2; el shader
+  dibuja por píxel las columnas, la altura continua de cada barra
+  (sideHeight), las filas configurables (4, 8 o 12) con sus huecos, el
+  redondeo, el color de primario a terciario a lo ancho, el pico opcional
+  y el modo espejo.
+
+  Mejoras comunes: sensibilidad/ganancia, ataque/caída, color propio o
+  del tema y Timer pausado cuando el visualizador no se ve.
 */
 Item {
     id: root
@@ -23,118 +25,135 @@ Item {
     property real thickness: 0.70
     property real rounding: 1.0
     property int columns: 64
+    // Filas configurables: 4, 8 o 12.
+    property int rows: 8
+    // Pico opcional y modo espejo/simétrico.
+    property bool peaks: false
+    property bool mirror: false
+
+    // Mejoras comunes.
+    property real gain: 1.0
+    property real attack: 0.45
+    property real release: 0.35
+    property bool useCustomColor: false
+    property color customColor: "#ff7a5c"
 
     readonly property int columnCount: Math.max(8,
         Math.min(128, Math.round(root.columns)))
+    readonly property int rowCount: Math.max(4, Math.min(12,
+        Math.round(root.rows)))
+
+    VisualizerPalette {
+        id: palette
+        useCustom: root.useCustomColor
+        customColor: root.customColor
+    }
 
     LevelsSource {
         id: feed
         active: root.active
         playing: root.playing
         bars: root.columnCount
+        gain: root.gain
+        attack: root.attack
+        release: root.release
     }
 
-    Canvas {
-        id: canvas
+    // Picos (peak hold) sólo se calculan cuando el estilo los enciende.
+    property var peakLevels: []
+    property real lastPeakTick: 0
 
+    function clamp01(v) {
+        return Math.max(0, Math.min(1, v || 0));
+    }
+
+    onPeaksChanged: {
+        root.peakLevels = [];
+        root.lastPeakTick = 0;
+    }
+    onActiveChanged: {
+        if (!root.active) {
+            root.peakLevels = [];
+            root.lastPeakTick = 0;
+        }
+    }
+    onColumnCountChanged: {
+        root.peakLevels = [];
+        root.lastPeakTick = 0;
+    }
+
+    Timer {
+        interval: 33
+        repeat: true
+        running: root.active && root.visible && root.peaks
+        onTriggered: root.tickPeaks()
+    }
+
+    Connections {
+        target: feed
+        function onLevelsChanged() {
+            if (root.peaks)
+                root.tickPeaks();
+        }
+    }
+
+    function tickPeaks() {
+        const now = Date.now() / 1000;
+        const dt = root.lastPeakTick > 0
+            ? Math.min(0.1, Math.max(0.004, now - root.lastPeakTick))
+            : 0.033;
+        root.lastPeakTick = now;
+        const columns = root.columnCount;
+        const lv = feed.levels;
+        const peaks = root.peakLevels.length === columns
+            ? root.peakLevels.slice()
+            : new Array(columns).fill(0);
+        for (let i = 0; i < columns; ++i) {
+            const level = i < lv.length ? root.clamp01(lv[i]) : 0;
+            peaks[i] = Math.max(level, peaks[i] - dt * 0.42);
+        }
+        root.peakLevels = peaks;
+    }
+
+    readonly property var texLevels: {
+        const packed = new Array(128);
+        const lv = feed.levels;
+        for (let i = 0; i < 128; ++i)
+            packed[i] = i < lv.length ? root.clamp01(lv[i]) : 0;
+        return packed;
+    }
+    readonly property var texPeaks: {
+        const packed = new Array(128);
+        const pk = root.peakLevels;
+        for (let i = 0; i < 128; ++i)
+            packed[i] = i < pk.length ? root.clamp01(pk[i]) : 0;
+        return packed;
+    }
+
+    LevelsTexture {
+        id: dataTexture
+        active: root.active
+        levels: root.texLevels
+        peaks: root.texPeaks
+        rows: root.peaks ? 2 : 1
+    }
+
+    ShaderEffect {
         anchors.fill: parent
-        renderStrategy: Canvas.Threaded
-        renderTarget: Canvas.FramebufferObject
 
-        function rgba(color) {
-            return "rgba(" + Math.round(color.r * 255) + ","
-                + Math.round(color.g * 255) + "," + Math.round(color.b * 255)
-                + ",1)";
-        }
+        property var uData: dataTexture.texture
+        property int uColumns: root.columnCount
+        property real uThickness: root.thickness
+        property real uRounding: root.rounding
+        property real uW: Math.max(1, width)
+        property real uH: Math.max(1, height)
+        property int uRows: root.rowCount
+        property int uPeaks: root.peaks ? 1 : 0
+        property int uMirror: root.mirror ? 1 : 0
+        property color uPrimary: palette.primary
+        property color uTertiary: palette.tertiary
 
-        function clamp01(v) {
-            return Math.max(0, Math.min(1, v || 0));
-        }
-
-        function fillSegment(ctx, x, y, w, h, radius) {
-            const r = Math.max(0, Math.min(radius, w / 2, h / 2));
-            if (r <= 0.01) {
-                ctx.fillRect(x, y, w, h);
-                return;
-            }
-            ctx.beginPath();
-            ctx.moveTo(x + r, y);
-            ctx.lineTo(x + w - r, y);
-            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-            ctx.lineTo(x + w, y + h - r);
-            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-            ctx.lineTo(x + r, y + h);
-            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-            ctx.lineTo(x, y + r);
-            ctx.quadraticCurveTo(x, y, x + r, y);
-            ctx.closePath();
-            ctx.fill();
-        }
-
-        Connections {
-            target: feed
-            function onLevelsChanged() {
-                canvas.requestPaint();
-            }
-        }
-
-        onPaint: {
-            const ctx = getContext("2d");
-            const w = width;
-            const h = height;
-            ctx.clearRect(0, 0, w, h);
-            if (w <= 0 || h <= 0)
-                return;
-
-            const columns = root.columnCount;
-            const rows = 8;
-            const levels = feed.levels;
-
-            // Mismo margen superior que Núcleo (14 %) para que las columnas
-            // más altas no se corten contra el borde de la franja.
-            const maxH = h * 0.86;
-            // Cortes finos entre segmentos: la columna debe leerse como una
-            // barra partida, no como una rejilla de bloques sueltos.
-            const gap = Math.max(1.5, maxH / rows * 0.14);
-            const segH = (maxH - gap * (rows - 1)) / rows;
-            const colW = w / columns;
-            const segW = Math.max(2, Math.min(colW,
-                colW * Math.max(0.1, Math.min(1, root.thickness))));
-            const xPad = (colW - segW) / 2;
-            const round = Math.max(0, Math.min(1, root.rounding));
-
-            for (let i = 0; i < columns; ++i) {
-                const level = canvas.clamp01(levels[i]);
-                if (level <= 0.01)
-                    continue;
-
-                // Altura continua igual que Núcleo: la barra sube y baja
-                // sin cuantizarse a filas. Los huecos sólo la cortan.
-                const barH = Math.max(segW * 0.5,
-                    SpectrumMath.sideHeight(level) * maxH);
-                const barTop = h - barH;
-                const x = i * colW + xPad;
-                // Un solo color por columna, como el degradado horizontal
-                // de Núcleo; los segmentos no cambian de tono por fila.
-                ctx.fillStyle = canvas.rgba(SpectrumMath.mixColor(
-                    Theme.m3Primary, Theme.m3Tertiary, i, columns));
-
-                for (let s = 0; s < rows; ++s) {
-                    // Fila s desde abajo: la primera nace pegada al borde
-                    // inferior (como Núcleo) y los cortes van entre filas.
-                    const rowBottom = h - s * (segH + gap);
-                    const rowTop = rowBottom - segH;
-                    if (rowBottom <= barTop)
-                        break;
-                    const y = Math.max(rowTop, barTop);
-                    const segmentHeight = rowBottom - y;
-                    if (segmentHeight <= 0.05)
-                        continue;
-                    const radius = round * Math.min(segW, segH) * 0.5;
-                    canvas.fillSegment(ctx, x, y, segW, segmentHeight,
-                        radius);
-                }
-            }
-        }
+        vertexShader: "segments.vert.qsb"
+        fragmentShader: "segments.frag.qsb"
     }
 }
