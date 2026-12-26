@@ -115,6 +115,7 @@ _STYLE_PALETTE_FILES = {
     "perla": "colors-perla.json",
     "ghost": "colors-ghost.json",
     "mamba-negra": "colors-mamba-negra.json",
+    "liquid-glass": "colors-liquid-glass.json",
 }
 
 _BASE_PALETTE = {
@@ -836,6 +837,7 @@ def test_app_theme_set_preserves_shell_and_kde_files(tmp_path: Path) -> None:
         home / ".cache" / "caparazon" / "colors-perla.json",
         home / ".cache" / "caparazon" / "colors-ghost.json",
         home / ".cache" / "caparazon" / "colors-mamba-negra.json",
+        home / ".cache" / "caparazon" / "colors-liquid-glass.json",
         home / ".config" / "kdeglobals",
         home / ".config" / "accent-theme" / "matugen.toml",
     ]

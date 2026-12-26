@@ -30,7 +30,7 @@ try {
 
 const { next, label } = context;
 
-const ALL = ["material", "oled", "perla", "ghost", "mamba-negra"];
+const ALL = ["material", "oled", "perla", "ghost", "mamba-negra", "liquid-glass"];
 
 const cases = [
     {
@@ -59,8 +59,14 @@ const cases = [
     },
     {
         id: "next-of-mamba-negra",
-        detail: "de mamba negra se vuelve a material",
+        detail: "de mamba negra se pasa a liquid glass",
         run: () => next("mamba-negra", ALL),
+        expected: "liquid-glass",
+    },
+    {
+        id: "next-of-liquid-glass",
+        detail: "de liquid glass se vuelve a material",
+        run: () => next("liquid-glass", ALL),
         expected: "material",
     },
     {
@@ -98,6 +104,12 @@ const cases = [
         detail: "mamba negra se muestra con su nombre",
         run: () => label("mamba-negra"),
         expected: "Mamba Negra",
+    },
+    {
+        id: "label-liquid-glass",
+        detail: "liquid glass se muestra con su nombre",
+        run: () => label("liquid-glass"),
+        expected: "Liquid Glass",
     },
     {
         id: "label-unknown",

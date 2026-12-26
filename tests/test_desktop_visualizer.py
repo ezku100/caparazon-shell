@@ -280,17 +280,23 @@ def test_two_visualizers_can_run_at_once_with_their_own_config() -> None:
                    "setDesktopVisualizer2Position(", "setDesktopVisualizer2Height(",
                    "setDesktopVisualizer2BarCount(", "setDesktopVisualizer2Appearance("):
         assert setter in panel, setter
-    # La vista previa muestra los dos visualizadores por monitor.
-    assert "root.slotStyle(1)" in panel
-    assert "root.slotStyle(2)" in panel
+    # Rediseño compacto: sin vista previa de monitores ni tarjeta Posición;
+    # la posición vive dentro de Ajustes y Pantallas sólo lleva el interruptor.
+    assert "root.slotStyle" not in panel
+    assert 'title: "Posición"' not in panel
+    assert "geometryCard" not in panel
+    style_card = panel[panel.index("id: styleCard"):]
+    assert 'text: "Posición"' in style_card
+    assert "options: root.positionRows" in style_card
+    assert "setDesktopVisualizer2Position(" in style_card
 
 
 def test_design_category_offers_all_background_visualizer_styles() -> None:
     panel = contents(DESIGN_PANEL)
 
-    assert 'title: "Posición"' in panel
-    # El rótulo interior duplicaba el título de la tarjeta: fuera.
-    assert 'text: "Posición"' not in panel
+    # Los 14 estilos entran completos en una cuadrícula de 4 columnas.
+    assert "columns: 4" in panel
+    assert panel.count("ConfigCard {") == 3
     # El tamaño fijo ya no vive en el panel: la altura se ajusta con el
     # deslizador Altura de la tarjeta Ajustes.
     assert 'text: "Tamaño"' not in panel
@@ -339,6 +345,10 @@ def test_design_category_has_secondary_monitor_switch() -> None:
     assert "root.musicSettings.setDesktopVisualizerSecondary(" in panel
     assert "!root.showOnSecondary" in panel
     assert "root.screenCount" in panel
+    # La tarjeta Pantallas se queda en el interruptor (sin la vista previa
+    # grande de monitores) para liberar alto para Ajustes.
+    assert "Vista previa de los monitores" not in panel
+    assert 'text: "Principal"' not in panel
 
 
 def test_the_design_category_lives_in_the_submenu() -> None:

@@ -1,0 +1,4 @@
+name = "caparazon-shell-liquid-glass"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-liquid-glass/quickshell-liquid-glass.json"
+output_path = "~/.cache/caparazon/colors-liquid-glass.json"
+saturation = 1.2

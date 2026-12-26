@@ -542,6 +542,22 @@ def test_levels_texture_is_the_shared_data_texture() -> None:
         assert "property var uData: dataTexture.texture" in body
 
 
+def test_retrowave_has_no_opaque_background_and_scope_trace_is_continuous() -> None:
+    retro = contents(MUSIC / "retrowave.frag")
+    scope = contents(MUSIC / "scope.frag")
+
+    # Retrowave parte de transparente y compone alfa premultiplicado: no
+    # pinta cielo/suelo opacos que tapen el wallpaper.
+    assert "vec4 acc = vec4(0.0);" in retro
+    assert "fragColor = acc * qt_Opacity;" in retro
+    assert "fragColor = vec4(col, 1.0)" not in retro
+    assert "skyTop" not in retro
+
+    # El osciloscopio no desplaza la onda con fract(): sin salto interior.
+    assert "float t = clamp(v_uv.x, 0.0, 1.0);" in scope
+    assert "fract(v_uv.x + uPhase)" not in scope
+
+
 def test_new_styles_are_shader_visualizers_with_own_controls() -> None:
     expected = {
         "rain": ("RainVisualizer.qml", "rain.frag", ("density", "speed", "uDensity")),

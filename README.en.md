@@ -123,7 +123,7 @@ A second panel with tabs (click on the clock or shortcut) that includes:
   [`accent-theme`](https://github.com/ezku100/accent-theme) engine, and reloads
   live.
 - Five ready-to-use color styles: **Material**, **OLED**, **Perla** (light),
-  **Ghost** and **Mamba Negra**; switch them live from Configs.
+  **Ghost**, **Mamba Negra** and **Liquid Glass**; switch them live from Configs.
 - Coherent icon tinting based on each style's surface.
 
 ### Notifications and sound
@@ -478,7 +478,7 @@ cd caparazon-shell
    Plasma's launcher to `Alt+F1`). On niri the shortcuts live in the `binds`
    block.
 6. Clones the [`accent-theme`](https://github.com/ezku100/accent-theme) engine,
-   registers the templates for the five styles, generates the palettes and
+   registers the templates for the six styles, generates the palettes and
    validates that no token is missing. On niri this is skipped and the shell
    uses its fallback palette.
 7. Asks before copying the niri dotfile (only if
@@ -580,7 +580,7 @@ readable JSON in `~/.config/caparazon/`:
 | `dock.json` | Pinned dock (`dockPinned`) and pinned apps |
 | `hidden-apps.json` | Apps hidden from the menu (`Ctrl+H` shows them) |
 | `tray.json` | Collapsed or expanded tray |
-| `style.json` | Active color style (Material, OLED, Perla, Ghost, Mamba Negra) |
+| `style.json` | Active color style (Material, OLED, Perla, Ghost, Mamba Negra, Liquid Glass) |
 | `scale.env` | Interface scale (`QT_SCALE_FACTOR`, chosen with the scale selector) |
 | `sound.json` | Event sounds switch and notification volume |
 | `calendar.json` | Connected Google calendars (iCal addresses; permissions 600) |

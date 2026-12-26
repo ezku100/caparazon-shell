@@ -4,8 +4,8 @@ import Quickshell.Io
 import QtQuick
 
 /*
-  Estilo de color activo de la shell: material, oled, perla, ghost o
-  mamba negra.
+  Estilo de color activo de la shell: material, oled, perla, ghost,
+  mamba negra o liquid glass.
 
   Se guarda en ~/.config/caparazon/style.json como
   {"style":"oled","auto":false} y se escribe de forma atómica (a un .tmp y
@@ -20,7 +20,8 @@ Item {
     visible: false
 
     readonly property var styles: [
-        "material", "oled", "perla", "ghost", "mamba-negra"
+        "material", "oled", "perla", "ghost", "mamba-negra",
+        "liquid-glass"
     ]
     readonly property string configDir: Quickshell.env("HOME") + "/.config/caparazon"
     readonly property string configPath: configDir + "/style.json"
@@ -44,6 +45,8 @@ Item {
             return "colors-ghost.json";
         if (root.style === "mamba-negra")
             return "colors-mamba-negra.json";
+        if (root.style === "liquid-glass")
+            return "colors-liquid-glass.json";
         return "colors.json";
     }
 
@@ -56,6 +59,8 @@ Item {
             return root.paletteCacheDir + "/colors-ghost.json";
         if (name === "mamba-negra")
             return root.paletteCacheDir + "/colors-mamba-negra.json";
+        if (name === "liquid-glass")
+            return root.paletteCacheDir + "/colors-liquid-glass.json";
         return root.paletteCacheDir + "/colors.json";
     }
 

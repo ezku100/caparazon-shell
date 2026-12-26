@@ -116,3 +116,38 @@ def test_the_shell_card_offers_styles_and_tint_chips() -> None:
     assert 'label: "Dock"' in panel
     assert 'label: "Menú"' in panel
     assert 'text: "Tinte"' in panel
+
+
+def test_liquid_glass_style_replaces_bar_dock_and_cards() -> None:
+    for path in (BAR, DOCK, APP_MENU, SECOND_MENU):
+        contents = path.read_text(encoding="utf-8")
+        assert "layer.enabled: Theme.liquidGlass" in contents
+        assert "layer.effect: LiquidGlass {" in contents
+        assert "Theme.liquidGlass" in contents
+    for path in (APP_MENU, SECOND_MENU):
+        block = path.read_text(encoding="utf-8")
+        block = block[block.index("id: cardSurface"):]
+        assert "visible: Theme.liquidGlass" in block
+
+
+def test_liquid_glass_inner_cards_are_slightly_translucent() -> None:
+    theme = contents(THEME)
+
+    assert "readonly property real glassCardAlpha: liquidGlass ? 0.72 : 1.0" in theme
+    assert "readonly property real glassCardHoverAlpha: liquidGlass ? 0.84 : 1.0" in theme
+    cards = theme[theme.index("readonly property color chip:"):]
+    cards = cards[:cards.index("readonly property color hairline")]
+    assert "glassCardAlpha)" in cards
+    assert "glassCardHoverAlpha)" in cards
+    # La superficie de la silueta sigue opaca: es la máscara alfa del shader.
+    assert "readonly property color surface:  m3SurfaceContainer" in theme
+
+
+def test_liquid_glass_keeps_the_shell_accent_border_visible() -> None:
+    shader = contents(REPOSITORY_ROOT / "components" / "liquidglass.frag")
+    glass = contents(REPOSITORY_ROOT / "components" / "LiquidGlass.qml")
+
+    assert "property real borderStrength: ShellLayout.shellAccentBorder ? 1.0 : 0.0" in glass
+    assert "property real uBorder: borderStrength" in glass
+    assert "if (uBorder > 0.5)" in shader
+    assert "rimCol = mix(uPrimary.rgb, vec3(1.0, 0.99, 0.97)," in shader

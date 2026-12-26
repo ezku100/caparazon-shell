@@ -125,7 +125,7 @@ Un segundo panel con pestañas (clic en el reloj o atajo) que incluye:
   [`accent-theme`](https://github.com/ezku100/accent-theme), y se recarga en
   caliente.
 - Cinco estilos de color listos para usar: **Material**, **OLED**, **Perla**
-  (claro), **Ghost** y **Mamba Negra**; se cambian en vivo desde Configs.
+  (claro), **Ghost**, **Mamba Negra** y **Liquid Glass**; se cambian en vivo desde Configs.
 - Tintado coherente de iconos según la superficie de cada estilo.
 
 ### Notificaciones y sonido
@@ -480,7 +480,7 @@ cd caparazon-shell
 5. Registra el atajo global **Meta** en `kglobalshortcutsrc` (mueve el
    lanzador de Plasma a `Alt+F1`). En niri los atajos van en el bloque `binds`.
 6. Clona el motor [`accent-theme`](https://github.com/ezku100/accent-theme),
-   registra las plantillas de los cinco estilos, genera las paletas y valida
+   registra las plantillas de los seis estilos, genera las paletas y valida
    que no falte ningún token. En niri se salta y la shell usa su paleta de
    reserva.
 7. Pregunta antes de copiar el dotfile de niri (solo si
@@ -581,7 +581,7 @@ legibles en `~/.config/caparazon/`:
 | `dock.json` | Dock anclado (`dockPinned`) y apps ancladas |
 | `hidden-apps.json` | Apps ocultas del menú (`Ctrl+H` las muestra) |
 | `tray.json` | Bandeja plegada o desplegada |
-| `style.json` | Estilo de color activo (Material, OLED, Perla, Ghost, Mamba Negra) |
+| `style.json` | Estilo de color activo (Material, OLED, Perla, Ghost, Mamba Negra, Liquid Glass) |
 | `scale.env` | Escala de la interfaz (`QT_SCALE_FACTOR`, elegida con el selector de escala) |
 | `sound.json` | Interruptor de sonidos de evento y volumen de las notificaciones |
 | `calendar.json` | Calendarios de Google conectados (direcciones iCal; permisos 600) |

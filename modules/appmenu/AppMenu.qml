@@ -5,6 +5,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 import "EmojiData.js" as EmojiData
 import "InputMode.js" as InputMode
@@ -1639,21 +1640,41 @@ PanelWindow {
             anchors.fill: parent
         }
 
-        MultiEffect {
-            id: cardFx
-            source: cardSurface
-            anchors.fill: cardSurface
-            // Sombra amplia y suave: el desenfoque grande evita el borde duro,
-            // el desplazamiento vertical la "levanta" y la escala algo menor
-            // que 1 impide que asome como un marco alrededor de la tarjeta.
-            blurMax: 16
-            shadowEnabled: true
-            shadowColor: "black"
-            shadowOpacity: 0.38
-            shadowBlur: 0.5
-            shadowScale: 0.97
-            shadowHorizontalOffset: 0
-            shadowVerticalOffset: 16
+        RectangularShadow {
+            anchors.fill: parent
+            visible: Theme.liquidGlass
+            radius: 24
+            blur: 32
+            offset: Qt.vector2d(0, 16)
+            color: Qt.rgba(0, 0, 0, 0.38)
+        }
+
+        // En Liquid Glass el MultiEffect se destruye: si apunta a la misma
+        // tarjeta que lleva el shader, comparte su textura y la encoge con
+        // shadowScale (la tarjeta dejaría de cubrir su tamaño real).
+        Loader {
+            active: !Theme.liquidGlass
+            anchors.fill: parent
+
+            sourceComponent: Component {
+                MultiEffect {
+                    id: cardFx
+                    source: cardSurface
+                    anchors.fill: parent
+                    // Sombra amplia y suave: el desenfoque grande evita el
+                    // borde duro, el desplazamiento vertical la "levanta" y
+                    // la escala algo menor que 1 impide que asome como un
+                    // marco alrededor de la tarjeta.
+                    blurMax: 16
+                    shadowEnabled: true
+                    shadowColor: "black"
+                    shadowOpacity: 0.38
+                    shadowBlur: 0.5
+                    shadowScale: 0.97
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 16
+                }
+            }
         }
 
         Rectangle {
@@ -1665,9 +1686,16 @@ PanelWindow {
                 ? Theme.shellOutlineWidth : 1
             border.color: ShellLayout.shellAccentBorder
                 ? Theme.m3Primary : Theme.m3OutlineVariant
-            // La dibuja el MultiEffect; ocultarla evita dibujarla dos veces
-            // y que quede un halo en las esquinas.
-            visible: false
+            // Normal: la dibuja el MultiEffect con su sombra. Liquid Glass:
+            // esta capa hace de máscara del shader y la sombra la pone
+            // RectangularShadow.
+            visible: Theme.liquidGlass
+            layer.enabled: Theme.liquidGlass
+            layer.effect: LiquidGlass {
+                uW: cardSurface.width
+                uH: cardSurface.height
+                glassAlpha: 0.68
+            }
         }
 
         // Evita que un clic en el fondo de la tarjeta cierre el menú.

@@ -431,9 +431,13 @@ PanelWindow {
         // (blurMax 32 y el desenfoque activo). Con el desenfoque apagado el
         // efecto dejaba su búfer de textura sin inicializar y al
         // reposicionar la barra aparecían bandas de color al final.
-        MultiEffect {
+        //
+        // Un MultiEffect que referencia la silueta comparte su textura y la
+        // encoge (shadowScale): en Liquid Glass no hay sombra (dejaba un
+        // halo oscuro alrededor) y el Loader ni siquiera instancia el efecto.
+        Loader {
             id: elevation
-            source: glass
+            active: !Theme.liquidGlass
             x: glass.x
             y: glass.y
             width: glass.width
@@ -448,21 +452,28 @@ PanelWindow {
                 }
             }
 
-            blurMax: 32
-            shadowEnabled: true
-            shadowColor: Theme.shadowColor
-            shadowOpacity: Theme.shadowOpacity
-            shadowBlur: Theme.shadowBlur
-            // La sombra cae hacia dentro de la pantalla: hacia abajo cuando
-            // la barra está arriba, hacia arriba cuando está abajo y hacia el
-            // interior cuando está en un lateral.
-            shadowHorizontalOffset: bar.atLeft
-                ? Theme.shadowOffsetY
-                : (bar.atRight ? -Theme.shadowOffsetY : 0)
-            shadowVerticalOffset: bar.vertical
-                ? 0
-                : (bar.atBottom ? -Theme.shadowOffsetY : Theme.shadowOffsetY)
+            sourceComponent: Component {
+                MultiEffect {
+                    anchors.fill: parent
+                    source: glass
+                    blurMax: 32
+                    shadowEnabled: true
+                    shadowColor: Theme.shadowColor
+                    shadowOpacity: Theme.shadowOpacity
+                    shadowBlur: Theme.shadowBlur
+                    // La sombra cae hacia dentro de la pantalla: hacia abajo
+                    // cuando la barra está arriba, hacia arriba cuando está
+                    // abajo y hacia el interior cuando está en un lateral.
+                    shadowHorizontalOffset: bar.atLeft
+                        ? Theme.shadowOffsetY
+                        : (bar.atRight ? -Theme.shadowOffsetY : 0)
+                    shadowVerticalOffset: bar.vertical
+                        ? 0
+                        : (bar.atBottom ? -Theme.shadowOffsetY : Theme.shadowOffsetY)
+                }
+            }
         }
+
 
         Shape {
             id: glass
@@ -485,6 +496,13 @@ PanelWindow {
             height: bar.vertical ? parent.height : Theme.barHeight
             // El fondo de la barra desaparece en Modo Marea con fundido.
             opacity: bar.marea ? 0 : 1
+            // En Liquid Glass la propia capa pinta el cristal, sin sombra
+            // exterior que asome alrededor.
+            layer.enabled: Theme.liquidGlass
+            layer.effect: LiquidGlass {
+                uW: glass.width
+                uH: glass.height
+            }
 
             Behavior on opacity {
                 NumberAnimation {

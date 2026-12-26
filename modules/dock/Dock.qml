@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import "../../theme"
+import "../../components"
 import "../icons"
 import "DockEntries.js" as DockEntries
 import "DockSmartHide.js" as DockSmartHide
@@ -447,31 +448,50 @@ PanelWindow {
             NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
         }
 
-        MultiEffect {
+        // Igual que en la barra: el MultiEffect que apunta a la silueta
+        // comparte su textura y la reduce; en Liquid Glass no hay sombra
+        // exterior (dejaba un halo oscuro) y este Loader ni siquiera
+        // instancia el efecto.
+        Loader {
             id: elevation
-            source: glass
+            active: !Theme.liquidGlass
             x: glass.x
             y: glass.y
             width: glass.width
             height: glass.height
 
-            blurMax: 32
-            shadowEnabled: true
-            shadowColor: Theme.shadowColor
-            shadowOpacity: Theme.shadowOpacity
-            shadowBlur: Theme.shadowBlur
-            // La sombra cae siempre hacia dentro: hacia arriba con el dock
-            // abajo, hacia abajo arriba y hacia dentro en los laterales.
-            shadowHorizontalOffset: dock.atLeft
-                ? Theme.shadowOffsetY
-                : (dock.atRight ? -Theme.shadowOffsetY : 0)
-            shadowVerticalOffset: dock.atTop
-                ? Theme.shadowOffsetY
-                : (dock.atBottom ? -Theme.shadowOffsetY : 0)
+            sourceComponent: Component {
+                MultiEffect {
+                    anchors.fill: parent
+                    source: glass
+                    blurMax: 32
+                    shadowEnabled: true
+                    shadowColor: Theme.shadowColor
+                    shadowOpacity: Theme.shadowOpacity
+                    shadowBlur: Theme.shadowBlur
+                    // La sombra cae siempre hacia dentro: hacia arriba con el
+                    // dock abajo, hacia abajo arriba y hacia dentro en los
+                    // laterales.
+                    shadowHorizontalOffset: dock.atLeft
+                        ? Theme.shadowOffsetY
+                        : (dock.atRight ? -Theme.shadowOffsetY : 0)
+                    shadowVerticalOffset: dock.atTop
+                        ? Theme.shadowOffsetY
+                        : (dock.atBottom ? -Theme.shadowOffsetY : 0)
+                }
+            }
         }
+
 
         Shape {
             id: glass
+            // En Liquid Glass la propia capa pinta el cristal, sin sombra
+            // exterior que asome alrededor.
+            layer.enabled: Theme.liquidGlass
+            layer.effect: LiquidGlass {
+                uW: glass.width
+                uH: glass.height
+            }
             // El cristal ocupa el mismo rectángulo que el contenido; el
             // trazado se lleva al borde elegido mapeando sus puntos.
             x: contentClip.x

@@ -47,8 +47,10 @@ void main() {
     vec4 acc = vec4(gridCol * gridA, gridA);
 
     // Trazo principal: la onda suavizada, centrada y con la energía de
-    // los graves controlando la amplitud.
-    float t = fract(v_uv.x + uPhase);
+    // los graves controlando la amplitud. El muestreo recorre todo el
+    // ancho sin fract(): así el trazo llega de borde a borde sin cortes
+    // interiores; la fase sólo anima un leve brillo de barrido.
+    float t = clamp(v_uv.x, 0.0, 1.0);
     float v = smoothData(t);
     float amp = 0.32 + 0.40 * clamp(uEnergy, 0.0, 1.0);
     float yc = 0.5 + (v - 0.5) * amp;
@@ -60,6 +62,7 @@ void main() {
 
     vec3 traceCol = mix(uPrimary.rgb, uSecondary.rgb,
         smoothstep(0.0, 1.0, t));
+    traceCol *= 0.92 + 0.08 * sin(uPhase * 6.28318 + t * 6.28318);
     vec3 coreCol = mix(traceCol, uTertiary.rgb, 0.40);
     coreCol = mix(coreCol, vec3(1.0), 0.35);
 

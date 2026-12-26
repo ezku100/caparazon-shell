@@ -15,12 +15,14 @@ import "../../theme"
 
   Se conservan todas las funciones del panel anterior:
 
-  - las cinco paletas se generan con accent-theme y el acento de KDE;
+  - las seis paletas se generan con accent-theme y el acento de KDE;
     Material usa los roles oscuros tal cual, OLED parte de ellos y sube la
     saturación, Perla usa los roles claros, Ghost parte de Perla con
-    superficies blancas puras pero con los acentos de OLED, y Mamba Negra
-    parte de OLED sin el boost de saturación. El panel sólo cambia ThemeStyle; MatugenPalette lee la
-    paleta elegida y el resto de la interfaz se repinta sola.
+    superficies blancas puras pero con los acentos de OLED, Mamba Negra
+    parte de OLED sin el boost de saturación y Liquid Glass toma los roles
+    del wallpaper para teñir su cristal. El panel sólo cambia ThemeStyle;
+    MatugenPalette lee la paleta elegida y el resto de la interfaz se
+    repinta sola.
 
   - el modo del dock (dinámico o anclado) vive en la clave "dockPinned" de
     dock.json, el mismo archivo que lee el dock; se parchea con python3 para
@@ -101,6 +103,11 @@ Flickable {
             key: "mamba-negra",
             label: "Mamba Negra",
             note: "Negro OLED con el acento saturado de Perla."
+        },
+        {
+            key: "liquid-glass",
+            label: "Liquid Glass",
+            note: "Cristal líquido con los colores del wallpaper."
         }
     ]
 
@@ -116,6 +123,8 @@ Flickable {
             list.push("ghost");
         if (mambaNegraFile.loaded)
             list.push("mamba-negra");
+        if (liquidGlassFile.loaded)
+            list.push("liquid-glass");
         return list;
     }
 
@@ -126,6 +135,7 @@ Flickable {
     property bool perlaFailed: false
     property bool ghostFailed: false
     property bool mambaNegraFailed: false
+    property bool liquidGlassFailed: false
 
     readonly property bool palettesSettled:
         (materialFile.loaded || root.materialFailed)
@@ -133,6 +143,7 @@ Flickable {
             && (perlaFile.loaded || root.perlaFailed)
             && (ghostFile.loaded || root.ghostFailed)
             && (mambaNegraFile.loaded || root.mambaNegraFailed)
+            && (liquidGlassFile.loaded || root.liquidGlassFailed)
 
     // La tarjeta de cada estilo enseña las muestras de su propia paleta. Se
     // resuelve con una función para que el Repeater no se reconstruya cada
@@ -146,10 +157,12 @@ Flickable {
             return ghostAdapter;
         if (key === "mamba-negra")
             return mambaNegraAdapter;
+        if (key === "liquid-glass")
+            return liquidGlassAdapter;
         return materialAdapter;
     }
 
-    // El regreso a Material sólo puede decidirse cuando las cinco paletas
+    // El regreso a Material sólo puede decidirse cuando las seis paletas
     // están resueltas: durante la carga una paleta ausente se ve igual que
     // una pendiente y pisaría el estilo guardado al abrir el panel.
     function reconcileActiveStyle() {
@@ -620,8 +633,9 @@ Flickable {
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 5
+                    columns: 3
                     columnSpacing: 6
+                    rowSpacing: 6
 
                     Repeater {
                         model: root.styleRows
@@ -1426,6 +1440,29 @@ Flickable {
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
+        }
+    }
+
+    FileView {
+        id: liquidGlassFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("liquid-glass")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.liquidGlassFailed = true
+
+        JsonAdapter {
+            id: liquidGlassAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
         }
     }
 }

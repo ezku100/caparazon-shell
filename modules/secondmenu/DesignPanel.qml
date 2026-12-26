@@ -7,17 +7,18 @@ import "../../theme"
   Diseño — visualizadores de fondo del escritorio.
 
   Reúne en una categoría propia lo que antes vivía en la tarjeta Música de
-  Configs de Caparazón Shell: el visualizador de fondo (silencio, escamas,
-  mareas, oleaje, núcleo, segmentos, LED, aurora, brasas o destellos) y el
-  interruptor para
-  limitarlo al monitor principal o mostrarlo también en los monitores
-  secundarios. El visualizador del modo compacto (vinilo o cassette) sigue
-  en Configs de Caparazón Shell.
+  Configs de Caparazón Shell: la forma del visualizador de fondo (silencio,
+  escamas, mareas, oleaje, núcleo, segmentos, LED, aurora, brasas,
+  destellos, lluvia digital, osciloscopio, lava o retrowave), su posición y
+  apariencia, y el interruptor para limitarlo al monitor principal o
+  mostrarlo también en los monitores secundarios. El visualizador del modo
+  compacto (vinilo o cassette) sigue en Configs de Caparazón Shell.
 
   La instancia de preferencias vive en shell.qml y se comparte con Música y
   las ventanas de fondo. Sigue el lenguaje del resto de categorías: rail
-  global, tablero de tarjetas ConfigCard y tokens del tema; el tablero cabe
-  en el alto visible y el Flickable sólo aparece si la ventana es muy baja.
+  global, tablero de tarjetas ConfigCard y tokens del tema; los 14 estilos
+  caben completos en la tarjeta izquierda y el Flickable de la categoría
+  sólo aparece si la ventana es muy baja.
 */
 Flickable {
     id: root
@@ -60,23 +61,6 @@ Flickable {
         return root.editingSecond
             ? s.desktopVisualizer2Secondary
             : s.desktopVisualizerSecondary;
-    }
-
-    // Estado de cada slot, para la vista previa de monitores con los dos.
-    readonly property bool firstActive:
-        root.musicSettings ? root.musicSettings.desktopVisualizer : false
-    readonly property bool secondActive:
-        root.musicSettings ? root.musicSettings.desktopVisualizer2 : false
-    readonly property bool firstOnSecondary: root.musicSettings
-        ? root.musicSettings.desktopVisualizerSecondary : false
-    readonly property bool secondOnSecondary: root.musicSettings
-        ? root.musicSettings.desktopVisualizer2Secondary : false
-
-    function slotStyle(slot) {
-        const s = root.musicSettings;
-        if (!s)
-            return "off";
-        return slot === 2 ? s.desktopVisualizer2Style : s.desktopVisualizerStyle;
     }
 
     readonly property int screenCount: ShellLayout.screens.length
@@ -215,8 +199,6 @@ Flickable {
             ? s.desktopVisualizer2Position
             : s.desktopVisualizerPosition;
     }
-    readonly property string geometrySubtitle:
-        root.labelFor(root.positionRows, root.currentPosition)
 
     readonly property var positionRows: [
         { key: "bottom", label: "Abajo" },
@@ -523,8 +505,6 @@ Flickable {
 
     readonly property bool visualizerActive:
         root.currentDesktopVisualizerMode !== "off"
-    readonly property bool secondaryActive:
-        root.visualizerActive && root.showOnSecondary
 
 
     // Selector 1 / 2 que va en el encabezado de la tarjeta del
@@ -546,8 +526,10 @@ Flickable {
     readonly property real rightColumnWidth: Math.max(180,
         width - columnGap - leftColumnWidth)
 
-    // El alto del tablero lo manda el submenú; si la ventana es muy baja se
-    // conserva un mínimo legible y el Flickable de la categoría aparece.
+    // Alto del tablero: el submenú marca el espacio visible; un mínimo
+    // legible deja que el Flickable exterior aparezca sólo en ventanas muy
+    // bajas. La tarjeta de estilos ocupa toda la columna izquierda para que
+    // los 14 visualizadores entren completos.
     readonly property real boardHeight: Math.max(512, root.height)
 
     Column {
@@ -575,12 +557,14 @@ Flickable {
                 headerAction: slotSegmented
                 headerActionWidth: 96
 
+                // Cuatro columnas: 4+4+4+2 entran de sobra en el alto de la
+                // columna izquierda sin recortar la última fila.
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 2
-                    columnSpacing: 8
-                    rowSpacing: 8
+                    columns: 4
+                    columnSpacing: 6
+                    rowSpacing: 6
 
                     Repeater {
                         model: root.desktopVisualizerRows
@@ -596,7 +580,7 @@ Flickable {
 
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 72
+                            Layout.minimumHeight: 58
                             radius: 14
                             color: styleOption.current
                                 ? Theme.m3Primary
@@ -608,13 +592,13 @@ Flickable {
 
                             Column {
                                 anchors.centerIn: parent
-                                spacing: 5
+                                spacing: 4
 
                                 ConfigIcon {
                                     anchors.horizontalCenter:
                                         parent.horizontalCenter
-                                    width: 26
-                                    height: 26
+                                    width: 24
+                                    height: 24
                                     kind: styleOption.modelData.icon
                                     color: styleOption.current
                                         ? Theme.m3OnPrimary
@@ -624,15 +608,18 @@ Flickable {
                                 Text {
                                     anchors.horizontalCenter:
                                         parent.horizontalCenter
+                                    width: parent.parent.width - 8
+                                    horizontalAlignment: Text.AlignHCenter
                                     text: styleOption.modelData.label
                                     color: styleOption.current
                                         ? Theme.m3OnPrimary
                                         : Theme.text
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                     font.weight: styleOption.current
                                         ? Font.DemiBold
                                         : Font.Normal
+                                    elide: Text.ElideRight
                                 }
                             }
 
@@ -682,21 +669,22 @@ Flickable {
                 }
             }
 
-            // Columna derecha: pantallas, colocación y ajustes del estilo
-            // activo, como las columnas de tarjetas de Configs.
+            // Columna derecha: pantallas (sólo el interruptor, sin vista
+            // previa que gastaba alto) y ajustes del visualizador elegido,
+            // con la posición integrada arriba.
             Column {
                 id: rightColumn
 
                 width: root.rightColumnWidth
                 height: root.boardHeight
-                spacing: 8
+                spacing: root.rowGap
 
                 ConfigCard {
                     id: screensCard
 
                     width: parent.width
-                    height: 178
-                    contentSpacing: 6
+                    height: 106
+                    contentSpacing: 0
                     title: "Pantallas"
                     subtitle: root.screensSubtitle
                     iconKind: "monitor"
@@ -720,180 +708,54 @@ Flickable {
                                     !root.showOnSecondary);
                         }
                     }
-
-                    // Vista previa de los monitores: el principal siempre
-                    // que el visualizador esté encendido y el secundario
-                    // según el interruptor.
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumHeight: 64
-                        radius: 14
-                        color: Theme.chipHover
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 8
-
-                            Column {
-                                spacing: 5
-
-                                Rectangle {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    width: 82
-                                    height: 50
-                                    radius: 7
-                                    color: root.firstActive || root.secondActive
-                                        ? Theme.m3Primary
-                                        : Theme.chip
-
-                                    Behavior on color {
-                                        ColorAnimation { duration: Theme.durFast }
-                                    }
-
-                                    Row {
-                                        anchors.centerIn: parent
-                                        spacing: 5
-
-                                        ConfigIcon {
-                                            width: 22
-                                            height: 22
-                                            kind: root.iconFor(
-                                                root.desktopVisualizerRows,
-                                                root.slotStyle(1))
-                                            color: root.firstActive
-                                                ? Theme.m3OnPrimary
-                                                : Theme.textDim
-                                        }
-
-                                        ConfigIcon {
-                                            width: 22
-                                            height: 22
-                                            kind: root.iconFor(
-                                                root.desktopVisualizerRows,
-                                                root.slotStyle(2))
-                                            color: root.secondActive
-                                                ? Theme.m3OnPrimary
-                                                : Theme.textDim
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Principal"
-                                    color: Theme.textDim
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 9
-                                }
-                            }
-
-                            Column {
-                                visible: root.screenCount > 1
-                                spacing: 5
-
-                                Rectangle {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    width: 68
-                                    height: 42
-                                    radius: 6
-                                    readonly property bool lit:
-                                        (root.firstActive && root.firstOnSecondary)
-                                        || (root.secondActive
-                                            && root.secondOnSecondary)
-                                    color: lit ? Theme.m3Primary : Theme.chip
-
-                                    Behavior on color {
-                                        ColorAnimation { duration: Theme.durFast }
-                                    }
-
-                                    Row {
-                                        anchors.centerIn: parent
-                                        spacing: 4
-
-                                        ConfigIcon {
-                                            width: 20
-                                            height: 20
-                                            kind: root.iconFor(
-                                                root.desktopVisualizerRows,
-                                                root.slotStyle(1))
-                                            color: root.firstActive
-                                                && root.firstOnSecondary
-                                                ? Theme.m3OnPrimary
-                                                : Theme.textDim
-                                        }
-
-                                        ConfigIcon {
-                                            width: 20
-                                            height: 20
-                                            kind: root.iconFor(
-                                                root.desktopVisualizerRows,
-                                                root.slotStyle(2))
-                                            color: root.secondActive
-                                                && root.secondOnSecondary
-                                                ? Theme.m3OnPrimary
-                                                : Theme.textDim
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Secundario"
-                                    color: Theme.textDim
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 9
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ConfigCard {
-                    id: geometryCard
-
-                    width: parent.width
-                    height: 104
-                    contentSpacing: 6
-                    title: "Posición"
-                    subtitle: root.configuring + " · " + root.geometrySubtitle
-                    iconKind: "layout"
-
-                    // Sin rótulo interior: el título ya dice "Posición" y el
-                    // subtítulo enseña la del visualizador elegido.
-                    SegmentedChoice {
-                        Layout.fillWidth: true
-                        compact: true
-                        height: 26
-                        options: root.positionRows
-                        value: root.currentPosition
-                        onPicked: (key) => {
-                            if (!root.musicSettings)
-                                return;
-                            if (root.editingSecond)
-                                root.musicSettings.setDesktopVisualizer2Position(key);
-                            else
-                                root.musicSettings.setDesktopVisualizerPosition(key);
-                        }
-                    }
                 }
 
                 ConfigCard {
                     id: styleCard
 
-                    visible: root.visualizerActive
                     width: parent.width
                     height: Math.max(0, root.boardHeight
-                        - screensCard.height - geometryCard.height
-                        - 2 * rightColumn.spacing)
-                    contentSpacing: 3
+                        - screensCard.height - root.rowGap)
+                    contentSpacing: 4
                     title: "Ajustes"
                     subtitle: root.labelFor(root.desktopVisualizerRows,
                         root.currentDesktopVisualizerMode)
                     iconKind: root.iconFor(root.desktopVisualizerRows,
                         root.currentDesktopVisualizerMode)
 
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Text {
+                            Layout.preferredWidth: 52
+                            text: "Posición"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+
+                        SegmentedChoice {
+                            Layout.fillWidth: true
+                            compact: true
+                            height: 24
+                            options: root.positionRows
+                            value: root.currentPosition
+                            onPicked: (key) => {
+                                if (!root.musicSettings)
+                                    return;
+                                if (root.editingSecond)
+                                    root.musicSettings.setDesktopVisualizer2Position(key);
+                                else
+                                    root.musicSettings.setDesktopVisualizerPosition(key);
+                            }
+                        }
+                    }
+
                     Flickable {
+                        visible: root.visualizerActive
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true

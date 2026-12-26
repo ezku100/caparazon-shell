@@ -12,7 +12,7 @@ PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "ShellConfigPanel.qml"
 SECOND_MENU = REPOSITORY_ROOT / "modules" / "secondmenu" / "SecondMenu.qml"
 
 
-def test_theme_style_knows_the_five_styles() -> None:
+def test_theme_style_knows_the_six_styles() -> None:
     contents = THEME_STYLE.read_text(encoding="utf-8")
 
     for name in (
@@ -21,10 +21,12 @@ def test_theme_style_knows_the_five_styles() -> None:
         "perla",
         "ghost",
         "mamba-negra",
+        "liquid-glass",
         "colors-oled.json",
         "colors-perla.json",
         "colors-ghost.json",
         "colors-mamba-negra.json",
+        "colors-liquid-glass.json",
     ):
         assert name in contents
 
@@ -83,7 +85,7 @@ def test_the_panel_patches_only_the_dock_mode() -> None:
 
 
 def test_the_style_fallback_waits_for_the_palettes_to_settle() -> None:
-    """El regreso a Material espera a que las cinco paletas se resuelvan.
+    """El regreso a Material espera a que las seis paletas se resuelvan.
 
     Durante la carga una paleta pendiente se ve igual que una ausente:
     decidir antes pisaba el estilo guardado (OLED volvía a Material) al
@@ -167,3 +169,14 @@ def test_the_submenu_grows_with_the_screen() -> None:
     contents = SECOND_MENU.read_text(encoding="utf-8")
 
     assert "* 0.70" in contents
+
+
+def test_the_panel_offers_liquid_glass_and_theme_exposes_it() -> None:
+    panel = PANEL.read_text(encoding="utf-8")
+    theme = (REPOSITORY_ROOT / "theme" / "Theme.qml").read_text(encoding="utf-8")
+
+    assert 'key: "liquid-glass"' in panel
+    assert 'label: "Liquid Glass"' in panel
+    assert 'ThemeStyle.palettePathFor("liquid-glass")' in panel
+    assert "liquidGlassFile" in panel
+    assert 'readonly property bool liquidGlass: ThemeStyle.style === "liquid-glass"' in theme

@@ -102,7 +102,8 @@ Item {
         width: 380
         height: Math.min(520, Math.max(320, contentColumn.implicitHeight + 32))
         radius: 20
-        color: Theme.m3SurfaceContainerHigh
+        // Mismo chip que las tarjetas interiores: translúcido en Liquid Glass.
+        color: Theme.chip
         border.width: 1
         border.color: Theme.m3OutlineVariant
         visible: root.opened
