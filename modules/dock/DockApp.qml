@@ -67,7 +67,7 @@ function iconSourceFromCandidates() {
 
         layer.enabled: true
         layer.effect: MultiEffect {
-            colorization: 1.0
+            colorization: ShellLayout.dockIconTint ? 1.0 : 0.0
             colorizationColor: root.iconColor
             shadowEnabled: hover.hovered || shadowOpacity > 0.01
             shadowColor: Theme.glowColor

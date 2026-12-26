@@ -35,7 +35,7 @@ Item {
 
         layer.enabled: true
         layer.effect: MultiEffect {
-            colorization: 1.0
+            colorization: ShellLayout.dockIconTint ? 1.0 : 0.0
             colorizationColor: root.available
                 ? (hover.hovered ? Theme.iconTintHover : Theme.iconTintMuted)
                 : Theme.iconTintMuted

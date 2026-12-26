@@ -221,8 +221,10 @@ PanelWindow {
             anchors.fill: parent
             radius: 24
             color: Theme.surface
-            border.width: 1
-            border.color: Theme.m3OutlineVariant
+            border.width: ShellLayout.shellAccentBorder
+                ? Theme.shellOutlineWidth : 1
+            border.color: ShellLayout.shellAccentBorder
+                ? Theme.m3Primary : Theme.m3OutlineVariant
             visible: false
         }
 
@@ -536,7 +538,6 @@ PanelWindow {
                 id: configComponent
                 ShellConfigPanel {
                     anchors.fill: parent
-                    musicSettings: root.musicSettings
                 }
             }
 

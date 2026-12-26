@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Widgets
 import QtQuick
+import QtQuick.Effects
 import "../../theme"
 import "../icons"
 
@@ -109,6 +110,12 @@ Item {
             implicitSize: 42
             source: root.iconSource
             transformOrigin: Item.Center
+            layer.enabled: ShellLayout.appMenuIconTint
+            layer.effect: MultiEffect {
+                colorization: 1.0
+                colorizationColor: root.active
+                    ? Theme.iconTint : Theme.iconTintMuted
+            }
         }
     }
 

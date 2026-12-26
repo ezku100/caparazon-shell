@@ -516,8 +516,12 @@ PanelWindow {
                         ? PathArc.Counterclockwise : PathArc.Clockwise;
                 }
 
-                strokeWidth: 0
-                strokeColor: "transparent"
+                // El estilo "borde" añade el filo de énfasis a la silueta
+                // actual; "liso" conserva el cristal sin borde.
+                strokeWidth: ShellLayout.shellAccentBorder
+                    ? Theme.shellOutlineWidth : 0
+                strokeColor: ShellLayout.shellAccentBorder
+                    ? Theme.m3Primary : "transparent"
                 fillColor: Theme.surface
 
                 // Borde del filo intacto: el cuerpo se abre hacia el borde.

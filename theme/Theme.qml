@@ -73,6 +73,8 @@ QtObject {
     // superficie: se aplica con MultiEffect detrás de la barra.
     readonly property color shadowColor:   "#000000"
     readonly property real  shadowOpacity: 0.30
+    // Borde fino de los estilos de la shell (barra, dock, menú y submenú).
+    readonly property real  shellOutlineWidth: 1.5
     readonly property real  shadowBlur:    0.45   // 0..1 (MultiEffect)
     readonly property int   shadowOffsetY: 2
     // Aire extra de la ventana para que la sombra no se recorte. No se ve:

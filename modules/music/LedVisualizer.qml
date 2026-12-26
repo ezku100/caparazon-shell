@@ -3,187 +3,163 @@ import "../../theme"
 import "SpectrumMath.js" as SpectrumMath
 
 /*
-  LED — ecualizador de segmentos retro, como un Hi-Fi de los 80.
+  LED en GPU — ecualizador de segmentos retro, como un Hi-Fi de los 80.
 
-  Columnas de segmentos que se encienden de abajo arriba según el nivel
-  de cada banda; el color sube de primario a terciario hacia arriba y
-  queda un segmento de pico (peak hold) que decae despacio. Los segmentos
-  apagados se pintan al 6 % para que la rejilla se intuya en silencio.
+  La CPU sólo actualiza los niveles suavizados y los picos (peak hold)
+  de cada columna; el dibujo entero (filas configurables de 4, 8 o 12,
+  huecos, redondeo, color por fila, picos opcionales y modo espejo) lo
+  hace el shader por píxel. Los datos viajan en una textura 128×2
+  (niveles y picos) compartida como formato con Segmentos.
+
+  Mejoras comunes: sensibilidad/ganancia, ataque/caída, color propio o
+  del tema y Timer pausado cuando el visualizador no se ve.
 */
 Item {
     id: root
 
     property bool active: false
     property bool playing: false
-    // Grosor de cada columna (fracción del paso) y redondeo de los
-    // segmentos (0 = rectos, 1 = cápsula). La transparencia va en opacity.
+    // Grosor de cada columna (fracción del paso), redondeo de los
+    // segmentos (0 = rectos, 1 = cápsula) y nº de columnas (8..128).
     property real thickness: 0.72
     property real rounding: 0.0
-    // Número de columnas del ecualizador (8..128).
     property int columns: 56
+    // Filas del ecualizador: 4, 8 o 12.
+    property int rows: 8
+    // Marcador de pico encima de la columna.
+    property bool peaks: true
+    // Espejo: mismas bandas a ambos lados del centro.
+    property bool mirror: false
+
+    // Mejoras comunes.
+    property real gain: 1.0
+    property real attack: 0.45
+    property real release: 0.35
+    property bool useCustomColor: false
+    property color customColor: "#ff7a5c"
+
+    readonly property int columnCount: Math.max(8, Math.min(128,
+        Math.round(root.columns)))
+    readonly property int rowCount: Math.max(4, Math.min(12,
+        Math.round(root.rows)))
+
+    VisualizerPalette {
+        id: palette
+        useCustom: root.useCustomColor
+        customColor: root.customColor
+    }
 
     LevelsSource {
         id: feed
         active: root.active
         playing: root.playing
         bars: 64
+        gain: root.gain
+        attack: root.attack
+        release: root.release
     }
 
-    Canvas {
-        id: canvas
+    // Pico por columna (peak hold con caída lenta) y nivel suavizado
+    // por columna para que no salte a trompicones.
+    property var peaksData: []
+    property var smoothLevels: []
+    property real lastTick: 0
 
+    readonly property var texLevels: {
+        const src = root.smoothLevels;
+        const packed = new Array(128);
+        for (let i = 0; i < 128; ++i)
+            packed[i] = i < src.length ? root.clamp01(src[i]) : 0;
+        return packed;
+    }
+    readonly property var texPeaks: {
+        const src = root.peaksData;
+        const packed = new Array(128);
+        for (let i = 0; i < 128; ++i)
+            packed[i] = i < src.length ? root.clamp01(src[i]) : 0;
+        return packed;
+    }
+
+    function clamp01(v) {
+        return Math.max(0, Math.min(1, v || 0));
+    }
+
+    onActiveChanged: {
+        if (!root.active) {
+            root.peaksData = [];
+            root.smoothLevels = [];
+        }
+    }
+    onColumnCountChanged: {
+        root.peaksData = [];
+        root.smoothLevels = [];
+    }
+
+    Connections {
+        target: feed
+        function onLevelsChanged() {
+            root.tick();
+        }
+    }
+
+    // Bucle propio a 30 fps: pausado si el visualizador no se ve.
+    Timer {
+        interval: 33
+        repeat: true
+        running: root.active && root.visible
+        onTriggered: root.tick()
+    }
+
+    function tick() {
+        const now = Date.now() / 1000;
+        const dt = root.lastTick > 0
+            ? Math.min(0.1, Math.max(0.004, now - root.lastTick))
+            : 0.033;
+        root.lastTick = now;
+
+        const columns = root.columnCount;
+        const levels = SpectrumMath.resampleLevels(feed.levels, columns);
+        const peaks = root.peaksData.length === columns
+            ? root.peaksData.slice()
+            : new Array(columns).fill(0);
+        const smooth = root.smoothLevels.length === columns
+            ? root.smoothLevels.slice()
+            : new Array(columns).fill(0);
+        for (let i = 0; i < columns; ++i) {
+            const level = root.clamp01(levels[i]);
+            smooth[i] += (level - smooth[i]) * 0.42;
+            peaks[i] = Math.max(smooth[i], peaks[i] - dt * 0.42);
+        }
+        root.peaksData = peaks;
+        root.smoothLevels = smooth;
+    }
+
+    // Textura de datos 128×2: fila 0 niveles, fila 1 picos. Componente
+    // compartido con Segmentos y el resto de visualizadores GPU.
+    LevelsTexture {
+        id: dataTexture
+        active: root.active
+        levels: root.texLevels
+        peaks: root.texPeaks
+        rows: 2
+    }
+
+    ShaderEffect {
         anchors.fill: parent
-        renderStrategy: Canvas.Threaded
-        renderTarget: Canvas.FramebufferObject
 
-        // Pico por columna (peak hold con caída lenta) y nivel suavizado
-        // por columna para que no salte a trompicones.
-        property var peaks: []
-        property var smoothLevels: []
-        property real lastTick: 0
+        property var uData: dataTexture.texture
+        property int uColumns: root.columnCount
+        property real uThickness: root.thickness
+        property real uRounding: root.rounding
+        property real uW: Math.max(1, width)
+        property real uH: Math.max(1, height)
+        property int uRows: root.rowCount
+        property int uPeaks: root.peaks ? 1 : 0
+        property int uMirror: root.mirror ? 1 : 0
+        property color uPrimary: palette.primary
+        property color uTertiary: palette.tertiary
 
-        function mix(a, b, t) {
-            return {
-                r: a.r + (b.r - a.r) * t,
-                g: a.g + (b.g - a.g) * t,
-                b: a.b + (b.b - a.b) * t
-            };
-        }
-
-        function rgba(color, alpha) {
-            return "rgba(" + Math.round(color.r * 255) + ","
-                + Math.round(color.g * 255) + "," + Math.round(color.b * 255)
-                + "," + Math.max(0, Math.min(1, alpha)).toFixed(3) + ")";
-        }
-
-        function clamp01(v) {
-            return Math.max(0, Math.min(1, v || 0));
-        }
-
-        function fillSegment(ctx, x, y, w, h, radius) {
-            const r = Math.max(0, Math.min(radius, w / 2, h / 2));
-            if (r <= 0.01) {
-                ctx.fillRect(x, y, w, h);
-                return;
-            }
-            ctx.beginPath();
-            ctx.moveTo(x + r, y);
-            ctx.lineTo(x + w - r, y);
-            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-            ctx.lineTo(x + w, y + h - r);
-            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-            ctx.lineTo(x + r, y + h);
-            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-            ctx.lineTo(x, y + r);
-            ctx.quadraticCurveTo(x, y, x + r, y);
-            ctx.closePath();
-            ctx.fill();
-        }
-
-        Connections {
-            target: feed
-            function onLevelsChanged() {
-                canvas.tick();
-            }
-        }
-
-        function tick() {
-            const now = Date.now() / 1000;
-            const dt = canvas.lastTick > 0
-                ? Math.min(0.1, Math.max(0.008, now - canvas.lastTick))
-                : 0.033;
-            canvas.lastTick = now;
-
-            const columns = canvas.columnCount();
-            const levels = SpectrumMath.resampleLevels(feed.levels, columns);
-            const peaks = canvas.peaks.length === columns
-                ? canvas.peaks.slice()
-                : new Array(columns).fill(0);
-            const smooth = canvas.smoothLevels.length === columns
-                ? canvas.smoothLevels.slice()
-                : new Array(columns).fill(0);
-            for (let i = 0; i < columns; ++i) {
-                const level = canvas.clamp01(levels[i]);
-                smooth[i] += (level - smooth[i]) * 0.42;
-                peaks[i] = Math.max(smooth[i], peaks[i] - dt * 0.42);
-            }
-            canvas.peaks = peaks;
-            canvas.smoothLevels = smooth;
-            canvas.requestPaint();
-        }
-
-        function columnCount() {
-            return Math.max(8, Math.min(128, Math.round(root.columns)));
-        }
-
-        onPaint: {
-            const ctx = getContext("2d");
-            const w = width;
-            const h = height;
-            ctx.clearRect(0, 0, w, h);
-            if (w <= 0 || h <= 0)
-                return;
-
-            const columns = canvas.columnCount();
-            const rows = 8;
-            const levels = canvas.smoothLevels.length === columns
-                ? canvas.smoothLevels
-                : SpectrumMath.resampleLevels(feed.levels, columns);
-            const peaks = canvas.peaks.length === columns
-                ? canvas.peaks
-                : new Array(columns).fill(0);
-
-            // Margen superior para que la fila más alta no se corte.
-            const usableH = h * 0.88;
-            const segH = usableH / rows;
-            const gap = Math.max(2, segH * 0.24);
-            const colW = w / columns;
-            const segW = Math.max(2, Math.min(colW,
-                colW * Math.max(0.1, Math.min(1, root.thickness))));
-            const xPad = (colW - segW) / 2;
-            const round = Math.max(0, Math.min(1, root.rounding));
-
-            for (let i = 0; i < columns; ++i) {
-                const level = canvas.clamp01(levels[i]);
-                const lit = level * rows;
-                const x = i * colW + xPad;
-
-                for (let s = 0; s < rows; ++s) {
-                    const y = h - (s + 1) * segH + gap / 2;
-                    const segHReal = segH - gap;
-                    const on = lit - s;
-
-                    if (on >= 1) {
-                        const color = canvas.mix(Theme.m3Primary, Theme.m3Tertiary,
-                            rows <= 1 ? 0 : s / (rows - 1));
-                        const radius = round * Math.min(segW, segHReal) * 0.5;
-                        ctx.fillStyle = canvas.rgba(color, 1);
-                        canvas.fillSegment(ctx, x, y, segW, segHReal,
-                            radius);
-                    } else if (on > 0.25) {
-                        const color = canvas.mix(Theme.m3Primary, Theme.m3Tertiary,
-                            rows <= 1 ? 0 : s / (rows - 1));
-                        const alpha = 0.3 + 0.7 * on;
-                        const radius = round * Math.min(segW, segHReal) * 0.5;
-                        ctx.fillStyle = canvas.rgba(color, alpha);
-                        canvas.fillSegment(ctx, x, y, segW, segHReal,
-                            radius);
-                    }
-                    // Los segmentos apagados no se pintan: la rejilla
-                    // fantasma rompía la integración con el wallpaper.
-                }
-
-                // Segmento de pico (peak hold), un escalón por encima.
-                const peakRow = Math.floor(canvas.clamp01(peaks[i]) * rows - 0.001);
-                if (peaks[i] > 0.06 && peakRow >= 0 && peakRow < rows) {
-                    const py = h - (peakRow + 1) * segH + gap / 2;
-                    const peakH = Math.max(1.5, segH * 0.18);
-                    ctx.fillStyle = canvas.rgba(canvas.mix(Theme.m3Tertiary,
-                        { r: 1, g: 1, b: 1 }, 0.45), 0.95);
-                    canvas.fillSegment(ctx, x, py, segW, peakH,
-                        round * Math.min(segW, peakH) * 0.5);
-                }
-            }
-        }
+        vertexShader: "led.vert.qsb"
+        fragmentShader: "led.frag.qsb"
     }
 }
