@@ -180,15 +180,22 @@ void main() {
     float dRD = alphaAt(v_uv + vec2(2.0 * px.x, 2.0 * px.y));
     float corner = clamp(1.0 - min(min(dLU, dRU), min(dLD, dRD)), 0.0, 1.0);
 
-    // El filo superior recibe más luz; el inferior queda un poco más hondo.
-    // Sin borde el acento es sólo una insinuación, casi todo blanco. Con el
-    // estilo "borde" activo el filo del cristal toma el primario de la
-    // paleta para que el borde de énfasis siga presente también en Liquid
-    // Glass (el trazo original queda debajo del shader como máscara).
+    // El filo superior recibe más luz; el inferior queda un poco más hondo,
+    // pero el contorno entero lleva su línea: el canto ilumina en todo el
+    // perímetro, no sólo donde gira. Con el estilo "borde" activo el filo
+    // del cristal toma el primario de la paleta para que el borde de énfasis
+    // siga presente también en Liquid Glass (el trazo original queda debajo
+    // del shader como máscara).
     float topSide = clamp(0.5 - p.y, 0.0, 1.0);
-    vec3 rimTint = mix(vec3(1.0, 0.99, 0.97), uTertiary.rgb, 0.18);
-    vec3 rimCol = mix(base * 0.55, rimTint, 0.42 + 0.58 * topSide);
-    float rimMix = 0.72;
+
+    // La luz del canto no es blanca pura: sale de la paleta (primario y
+    // terciario mezclados y llevados casi a blanco) para que el destello
+    // acompañe la estética del estilo en vez de romperla.
+    vec3 accentLight = mix(uPrimary.rgb, uTertiary.rgb, 0.5);
+    vec3 shineCol = mix(vec3(1.0), accentLight, 0.32);
+
+    vec3 rimCol = mix(base, shineCol, 0.40 + 0.45 * topSide);
+    float rimMix = 0.80;
     if (uBorder > 0.5) {
         // Borde de énfasis: el filo es del primario de la paleta en todo el
         // contorno, apenas aclarado por la luz superior, igual que el trazo
@@ -200,16 +207,16 @@ void main() {
     }
     tint = mix(tint, rimCol, rim * rimMix);
 
-    // Brillo especular que abraza todo el contorno: una línea clara continua
-    // alrededor de la forma, más intensa arriba (la luz entra desde arriba)
-    // y con destello en las esquinas redondeadas, como el canto del vidrio
-    // grueso que refleja en cada giro. Con borde de énfasis el destello baja
-    // para no lavar el acento.
-    float shine = 0.12 + 0.24 * topSide + corner * 0.60;
+    // Brillo especular continuo en todo el contorno: visible en cualquier
+    // tramo recto, algo más fuerte arriba (la luz entra desde arriba) y con
+    // remate suave en las esquinas redondeadas, donde el canto curvo
+    // concentra el reflejo. Con borde de énfasis el destello baja para no
+    // lavar el acento.
+    float shine = 0.24 + 0.18 * topSide + corner * 0.40;
     if (uBorder > 0.5) {
         shine *= 0.45;
     }
-    tint += vec3(1.0, 0.995, 0.98) * rim * shine;
+    tint += shineCol * rim * shine;
     tint += mix(vec3(1.0), uSecondary.rgb, 0.14) * inner * 0.09;
 
     float alpha = uAlpha + rim * (uBorder > 0.5 ? 0.34 : 0.24)
