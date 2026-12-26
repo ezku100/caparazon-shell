@@ -6,12 +6,15 @@ import "../theme"
 
   Se usa como `layer.effect` de la silueta que se quiera vestir: la forma
   original (Shape o Rectangle) hace de máscara alfa y este ShaderEffect
-  sustituye su relleno por vidrio translúcido con brillos, cáusticas suaves
-  y filo interior. Los colores salen de la paleta activa, así que el estilo
-  Liquid Glass sigue el wallpaper igual que el resto de estilos.
+  sustituye su relleno por una superficie de vidrio: velo translúcido,
+  bisel iluminado con luz arriba a la izquierda, sombra interior en el lado
+  opuesto, filo fino, dispersión de color y un reflejo que cruza la pieza.
+  Los colores salen de la paleta activa, así que el estilo Liquid Glass
+  sigue el wallpaper igual que el resto de estilos.
 
-  No hay blur real del escritorio (Wayland no expone los píxeles de detrás):
-  el efecto se construye con tinte, luz y ruido animado a 25 fps.
+  No hay blur real del escritorio (Wayland no expone los píxeles de detrás)
+  ni ruido grande animado que lea como neblina: es toda luz sobre
+  transparencia, con un grano fino como única textura.
 */
 ShaderEffect {
     id: root
@@ -22,8 +25,16 @@ ShaderEffect {
     // Controlado por quien lo instancia.
     property bool active: true
     property real speed: 1.0
-    // Opacidad del cuerpo de vidrio (el filo y las cáusticas suman un poco).
+    // Opacidad del velo de vidrio (el filo y los brillos suman un poco).
     property real glassAlpha: 0.62
+    // Ancho del chaflán (bisel) en px.
+    property real bevel: 12
+    // Brillo de los bordes (0..1).
+    property real rim: 0.7
+    // Brillo suave de la parte de arriba (0..1).
+    property real gloss: 1.0
+    // Intensidad del reflejo que cruza la pieza (0 lo apaga).
+    property real shimmer: 1.0
     property real borderStrength: ShellLayout.shellAccentBorder ? 1.0 : 0.0
 
     property real uW: Math.max(1, width)
@@ -35,6 +46,10 @@ ShaderEffect {
     property color uPrimary: Theme.m3Primary
     property color uSecondary: Theme.m3Secondary
     property color uTertiary: Theme.m3Tertiary
+    property real uBevel: bevel
+    property real uRim: rim
+    property real uGloss: gloss
+    property real uShimmer: shimmer
 
     vertexShader: Qt.resolvedUrl("liquidglass.vert.qsb")
     fragmentShader: Qt.resolvedUrl("liquidglass.frag.qsb")
