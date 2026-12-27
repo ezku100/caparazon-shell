@@ -27,9 +27,9 @@ Rectangle {
     // Cristal interior: bisel algo más fino que el exterior, brillo
     // contenido, velo alto y tinte de énfasis muy marcado.
     property real bevel: 6
-    property real rim: 0.5
-    property real veil: 0.78
-    property real tint: 0.88
+    property real rim: 0.34
+    property real veil: 0.90
+    property real tint: 0.32
     property real glassAlpha: 0.97
 
     readonly property bool glass: Theme.liquidGlass
@@ -53,9 +53,12 @@ Rectangle {
         uH: root.height
         glassAlpha: root.glassAlpha
         bevel: root.bevel
-        rim: root.rim + ((root.hovered || root.active) ? 0.12 : 0.0)
-        veil: root.veil + (root.hovered ? 0.08 : 0.0)
-            + (root.active ? 0.16 : 0.0) + root.lift
+        // Activo = acento claro (el texto/icono de quien lo usa ya pasa a
+        // onPrimary); inactivo = vidrio oscuro teñido de acento.
+        accentFill: root.active ? 1.0 : 0.0
+        rim: root.rim + ((root.hovered || root.active) ? 0.08 : 0.0)
+        veil: root.veil + (root.hovered ? 0.03 : 0.0)
+            + (root.active ? 0.02 : 0.0) + root.lift
         tint: root.tint
     }
 }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 
 // Botón de aplicaciones de la barra. Quickshell 0.3 no expone atajos
 // globales, así que el menú se abre desde aquí.
@@ -14,16 +15,20 @@ Item {
     implicitWidth: 28
     implicitHeight: 26
 
-    Rectangle {
+    GlassCard {
         anchors.centerIn: parent
         width: 26
         height: 26
         radius: width / 2
         // Sólo al pasar el puntero: el kanji va sin fondo en ambas barras.
-        color: hover.hovered ? Qt.lighter(Theme.chipHover, 1.45) : "transparent"
+        fill: Theme.chipHover
+        hovered: hover.hovered
+        opacity: hover.hovered ? 1 : 0
+        visible: opacity > 0
+        bevel: 5
 
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
         }
     }
 

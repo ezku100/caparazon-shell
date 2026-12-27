@@ -2,6 +2,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 
 // Lista de dispositivos de audio que se despliega bajo un slider de Configs
 // rápidas. Recibe los nodos ya filtrados (sin monitores ni streams) y avisa
@@ -25,7 +26,7 @@ Item {
         Repeater {
             model: root.devices
 
-            delegate: Rectangle {
+            delegate: Item {
                 id: row
 
                 required property var modelData
@@ -34,8 +35,16 @@ Item {
 
                 width: list.width
                 height: 32
-                radius: Theme.radius
-                color: hover.hovered ? Theme.chipHover : "transparent"
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: Theme.radius
+                    fill: Theme.chipHover
+                    hovered: hover.hovered
+                    opacity: hover.hovered ? 1 : 0
+                    visible: opacity > 0
+                    bevel: 4
+                }
 
                 HoverHandler {
                     id: hover

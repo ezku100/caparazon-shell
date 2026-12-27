@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 import "./BluetoothDevice.js" as BluetoothDevice
 
@@ -40,17 +41,23 @@ Item {
                 font.pixelSize: 11
             }
 
-            Rectangle {
+            Item {
                 id: scanButton
                 anchors.right: parent.right
                 anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
                 width: scanText.implicitWidth + 20
                 height: 22
-                radius: Theme.radius
-                color: scanHover.hovered ? Theme.chipHover : Theme.chip
                 opacity: root.discovering ? 0.5 : 1
                 enabled: !root.discovering
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: Theme.radius
+                    fill: Theme.chip
+                    hovered: scanHover.hovered
+                    bevel: 4
+                }
 
                 Text {
                     id: scanText
@@ -78,7 +85,7 @@ Item {
         Repeater {
             model: root.devices
 
-            delegate: Rectangle {
+            delegate: Item {
                 id: row
 
                 required property var modelData
@@ -90,8 +97,16 @@ Item {
 
                 width: column.width
                 height: 34
-                radius: Theme.radius
-                color: rowHover.hovered ? Theme.chipHover : "transparent"
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: Theme.radius
+                    fill: Theme.chipHover
+                    hovered: rowHover.hovered
+                    opacity: rowHover.hovered ? 1 : 0
+                    visible: opacity > 0
+                    bevel: 4
+                }
 
                 HoverHandler {
                     id: rowHover

@@ -2160,7 +2160,6 @@ Item {
                             fill: root.recording
                                 ? Qt.alpha(Theme.m3ErrorContainer, 0.88)
                                 : Qt.alpha(Theme.chip, 0.86)
-                            active: root.recording
                             hovered: recordHover.hovered
 
                             HoverHandler {

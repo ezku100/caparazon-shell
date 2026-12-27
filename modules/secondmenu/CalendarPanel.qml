@@ -267,15 +267,19 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 3
 
-                        Rectangle {
+                        Item {
                             id: todayButton
                             anchors.verticalCenter: parent.verticalCenter
                             width: 44
                             height: 24
-                            radius: 12
-                            color: todayHover.hovered
-                                ? Theme.chipHover
-                                : Qt.alpha(Theme.chipHover, 0.7)
+
+                            GlassCard {
+                                anchors.fill: parent
+                                radius: 12
+                                fill: Theme.chipHover
+                                hovered: todayHover.hovered
+                                bevel: 4
+                            }
 
                             Text {
                                 anchors.centerIn: parent
@@ -432,30 +436,29 @@ Item {
                                         width: weekRow.width / 7
                                         height: weekRow.height
 
-                                        Rectangle {
+                                        GlassCard {
                                             id: cellBackground
                                             anchors.fill: parent
                                             anchors.margins: 2
                                             radius: 10
-                                            color: cellItem.selected
-                                                ? Theme.m3Primary
-                                                : (cellItem.today
-                                                    ? Qt.alpha(Theme.m3Primary, 0.18)
-                                                    : (cellHover.hovered
-                                                        && cellItem.cell.current
-                                                        ? Theme.chipHover
-                                                        : Qt.alpha(Theme.chipHover, 0.55)))
-                                            border.width: cellItem.today
-                                                && !cellItem.selected ? 1 : 0
+                                            fill: Theme.chipHover
+                                            active: cellItem.selected
+                                            hovered: cellHover.hovered
+                                                && cellItem.cell.current
+                                            opacity: cellItem.cell.current ? 1 : 0.4
+                                            bevel: 4
+                                        }
+
+                                        // Hoy sin seleccionar: filo de acento.
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            anchors.margins: 2
+                                            radius: 10
+                                            visible: cellItem.today && !cellItem.selected
+                                            color: "transparent"
+                                            border.width: 1
                                             border.color: Theme.m3Primary
                                             opacity: cellItem.cell.current ? 1 : 0.4
-
-                                            Behavior on color {
-                                                ColorAnimation {
-                                                    duration: Theme.durFast
-                                                    easing.type: Easing.OutCubic
-                                                }
-                                            }
                                         }
 
                                         HoverHandler {
@@ -626,7 +629,7 @@ Item {
                     }
                 }
 
-                Rectangle {
+                Item {
                     id: weatherPill
                     anchors.right: parent.right
                     anchors.top: parent.top
@@ -634,8 +637,14 @@ Item {
                     visible: weather.ready
                     width: weatherPillRow.width + 20
                     height: 30
-                    radius: 15
-                    color: Theme.m3Primary
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: 15
+                        fill: Theme.chipHover
+                        active: true
+                        bevel: 4
+                    }
 
                     Row {
                         id: weatherPillRow
@@ -690,12 +699,13 @@ Item {
                             width: (switchRow.width - 4) / 2
                             height: switchRow.height
 
-                            Rectangle {
+                            GlassCard {
                                 anchors.fill: parent
                                 radius: 12
-                                color: viewButton.active
-                                    ? Theme.m3Primary
-                                    : (viewHover.hovered ? Theme.chipHover : Theme.chip)
+                                fill: Theme.chip
+                                active: viewButton.active
+                                hovered: viewHover.hovered
+                                bevel: 4
                             }
 
                             Text {

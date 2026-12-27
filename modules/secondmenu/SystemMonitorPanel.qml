@@ -221,12 +221,15 @@ Item {
                         - metricsColumn.spacing * (root.metrics.length - 1))
                         / root.metrics.length
                     radius: 16
-                    color: tab.selected
-                        ? Theme.m3Primary
-                        : (tabHover.hovered ? Theme.chipHover : Theme.chip)
+                    color: "transparent"
 
-                    Behavior on color {
-                        ColorAnimation { duration: Theme.durFast }
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: tab.radius
+                        fill: Theme.chip
+                        active: tab.selected
+                        hovered: tabHover.hovered
+                        bevel: 5
                     }
 
                     Column {

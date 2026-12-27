@@ -197,26 +197,24 @@ Item {
             : (root.collapsed ? 26 : root.capsuleHeight)
         radius: Math.min(width, height) / 2
         clip: true
-        // Plegada usa el acento de los círculos de estado; desplegada,
-        // el tinte translúcido de la cápsula.
-        color: root.collapsed
-            ? (toggleHover.hovered
-                ? Qt.lighter(Theme.m3Primary, 1.08)
-                : Theme.m3Primary)
-            : Qt.rgba(Theme.m3Primary.r, Theme.m3Primary.g,
-                Theme.m3Primary.b, toggleHover.hovered ? 0.22 : 0.16)
+        // El fondo de cristal vive dentro: la cápsula sólo recorta la fila
+        // de iconos. Plegada usa el acento claro; desplegada, vidrio oscuro
+        // teñido con el acento.
+        color: "transparent"
+
+        GlassCard {
+            anchors.fill: parent
+            radius: capsule.radius
+            fill: Theme.chip
+            active: root.collapsed
+            hovered: toggleHover.hovered
+            bevel: 5
+        }
 
         Behavior on height {
             enabled: !root.vertical
             NumberAnimation {
                 duration: Theme.durFast
-                easing.type: Easing.OutCubic
-            }
-        }
-
-        Behavior on color {
-            ColorAnimation {
-                duration: root.foldDuration
                 easing.type: Easing.OutCubic
             }
         }

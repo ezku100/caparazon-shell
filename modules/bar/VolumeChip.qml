@@ -36,6 +36,22 @@ HoverChip {
 
     // El chip conserva su tamaño (28×26) para no desplazar nada.
     radius: 13
+    color: "transparent"
+
+    // El hover del chip base se sustituye por una pieza de cristal.
+    GlassCard {
+        anchors.fill: parent
+        radius: root.radius
+        fill: Theme.chipHover
+        hovered: root.hovered
+        opacity: root.hovered ? 1 : 0
+        visible: opacity > 0
+        bevel: 5
+
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        }
+    }
 
     PwObjectTracker {
         objects: root.audioNode ? [root.audioNode] : []

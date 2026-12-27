@@ -402,13 +402,16 @@ Item {
             : active ? Theme.m3Primary
             : Theme.text
 
-        Rectangle {
+        GlassCard {
             anchors.fill: parent
             radius: width / 2
-            color: btn.filled ? Theme.m3Primary
-                : (hover.hovered && btn.available ? Theme.chipHover
-                    : (btn.subtleBackground ? Theme.chip : "transparent"))
+            visible: btn.filled || (hover.hovered && btn.available)
+                || btn.subtleBackground
             opacity: btn.filled && !btn.available ? 0.4 : 1
+            fill: btn.subtleBackground ? Theme.chip : Theme.chipHover
+            active: btn.filled
+            hovered: hover.hovered && btn.available
+            bevel: 5
         }
 
         Canvas {

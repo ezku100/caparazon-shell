@@ -30,10 +30,11 @@ ShaderEffect {
     // Ancho del chaflán (bisel) en px.
     property real bevel: 6
     // Brillo de los bordes (0..1).
-    property real rim: 0.5
+    property real rim: 0.34
     // Opacidad del velo del cuerpo: 0 deja el interior transparente y el
-    // cristal es sólo luz de borde.
-    property real veil: 0.05
+    // cristal es sólo luz de borde. 0.80 mantiene el texto legible incluso
+    // sobre fondos claros.
+    property real veil: 0.80
     // Brillo suave de la parte de arriba (0..1).
     property real gloss: 1.0
     // Intensidad del reflejo que cruza la pieza: 0 deja el shader estático.
@@ -48,9 +49,11 @@ ShaderEffect {
     property real thickness: 0.35
     property real corner: 0.6
     // Tinte de énfasis del vidrio (0 = neutro, 1 = color de acento pleno).
-    property real tint: 0.5
+    property real tint: 0.18
     // Amplitud del grano fino del vidrio.
-    property real grain: 0.075
+    property real grain: 0.028
+    // Pieza activa: velo de acento claro (para texto/icono onPrimary).
+    property real accentFill: 0.0
     property real borderStrength: ShellLayout.shellAccentBorder ? 1.0 : 0.0
 
     property real uW: Math.max(1, width)
@@ -58,7 +61,7 @@ ShaderEffect {
     property real uTime: 0
     property real uBorder: borderStrength
     property real uAlpha: glassAlpha
-    property color uSurface: Theme.m3SurfaceContainerHigh
+    property color uSurface: Theme.m3Surface
     property color uPrimary: Theme.m3Primary
     property color uSecondary: Theme.m3Secondary
     property color uTertiary: Theme.m3Tertiary
@@ -75,6 +78,7 @@ ShaderEffect {
     property real uCorner: corner
     property real uTint: tint
     property real uGrain: grain
+    property real uAccentFill: accentFill
 
     vertexShader: Qt.resolvedUrl("liquidglass.vert.qsb")
     fragmentShader: Qt.resolvedUrl("liquidglass.frag.qsb")

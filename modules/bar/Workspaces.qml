@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import "../../theme"
+import "../../components"
 
 // Pager de escritorios virtuales. El estado y el cambio de escritorio
 // pasan por caparazon-wm (kwin o niri); este módulo sólo pinta y delega.
@@ -62,56 +63,14 @@ Grid {
             width: 26
             height: 26
 
-            // Mismo círculo de fondo que el resto de iconos de la barra.
-            Rectangle {
+            // Mismo círculo de cristal que el resto de iconos de la barra;
+            // el escritorio activo se enciende con el acento claro.
+            GlassCard {
                 anchors.fill: parent
                 radius: width / 2
-                color: Qt.lighter(Theme.chipHover, 1.3)
-            }
-
-            // Halo activo: degradado radial dentro del círculo, sin desbordar.
-            Shape {
-                anchors.fill: parent
-                visible: pill.active && root.screenFocused
-                antialiasing: true
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    strokeColor: "transparent"
-                    fillGradient: RadialGradient {
-                        centerX: 13
-                        centerY: 13
-                        centerRadius: 0
-                        focalX: 13
-                        focalY: 13
-                        focalRadius: 13
-
-                        GradientStop {
-                            position: 0.0
-                            color: Qt.rgba(Theme.glowColor.r, Theme.glowColor.g, Theme.glowColor.b, 0.55)
-                        }
-                        GradientStop {
-                            position: 0.55
-                            color: Qt.rgba(Theme.glowColor.r, Theme.glowColor.g, Theme.glowColor.b, 0.18)
-                        }
-                        GradientStop {
-                            position: 1.0
-                            color: Qt.rgba(Theme.glowColor.r, Theme.glowColor.g, Theme.glowColor.b, 0.0)
-                        }
-                    }
-
-                    startX: 13
-                    startY: 0
-
-                    PathAngleArc {
-                        centerX: 13
-                        centerY: 13
-                        radiusX: 13
-                        radiusY: 13
-                        startAngle: 0
-                        sweepAngle: 360
-                    }
-                }
+                fill: Theme.chipHover
+                active: pill.active && root.screenFocused
+                bevel: 5
             }
 
             // Número nítido.
@@ -119,8 +78,8 @@ Grid {
                 id: num
                 anchors.centerIn: parent
                 text: root.kanji(pill.modelData.pos + 1)
-                color: pill.active
-                    ? pill.activeColor
+                color: pill.active && root.screenFocused
+                    ? Theme.m3OnPrimary
                     : (root.occupancyKnown && !pill.hasApps
                         ? Qt.darker(Theme.textDim, 1.6)
                         : Theme.textDim)

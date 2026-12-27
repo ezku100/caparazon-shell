@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Icono dentro de un anillo de progreso o de un círculo de fondo.
@@ -47,13 +48,14 @@ Item {
     implicitWidth: 28
     implicitHeight: 28
 
-    Rectangle {
+    // Círculo de cristal, igual que el resto de iconos de la barra.
+    GlassCard {
         anchors.centerIn: parent
         width: root.width - 2
         height: root.height - 2
-        visible: root.filledBackground
         radius: width / 2
-        color: root.backgroundColor
+        fill: root.filledBackground ? root.backgroundColor : Theme.chipHover
+        bevel: 5
     }
 
     Shape {

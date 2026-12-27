@@ -91,15 +91,22 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
 
-                Rectangle {
+                Item {
                     id: volumeButton
                     visible: root.showVolumeControl
                     width: 22
                     height: 22
-                    radius: 11
-                    color: root.volumeOpen
-                        ? Theme.m3Primary
-                        : (volumeHover.hovered ? Theme.chipHover : "transparent")
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: 11
+                        fill: Theme.chipHover
+                        active: root.volumeOpen
+                        hovered: volumeHover.hovered
+                        opacity: root.volumeOpen || volumeHover.hovered ? 1 : 0
+                        visible: opacity > 0
+                        bevel: 3
+                    }
 
                     IconImage {
                         anchors.centerIn: parent
@@ -129,13 +136,18 @@ Item {
                     }
                 }
 
-                Rectangle {
+                Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.count > 0
                     width: 22
                     height: 22
-                    radius: 11
-                    color: Theme.chipHover
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: 11
+                        fill: Theme.chipHover
+                        bevel: 3
+                    }
 
                     Text {
                         anchors.centerIn: parent
@@ -199,22 +211,18 @@ Item {
                 anchors.fill: parent
                 spacing: 8
 
-                Rectangle {
+                Item {
                     id: dndButton
                     width: (parent.width - parent.spacing) / 2
                     height: parent.height
-                    radius: 12
-                    color: root.doNotDisturb
-                        ? Theme.m3Primary
-                        : (dndHover.hovered
-                            ? Theme.chipHover
-                            : Qt.alpha(Theme.chipHover, 0.72))
 
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Theme.durFast
-                            easing.type: Easing.OutCubic
-                        }
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: 12
+                        fill: Theme.chipHover
+                        active: root.doNotDisturb
+                        hovered: dndHover.hovered
+                        bevel: 4
                     }
 
                     Row {
@@ -257,14 +265,18 @@ Item {
                     }
                 }
 
-                Rectangle {
+                Item {
                     id: clearButton
                     width: (parent.width - parent.spacing) / 2
                     height: parent.height
-                    radius: 12
-                    color: clearHover.hovered
-                        ? Theme.chipHover
-                        : Qt.alpha(Theme.chipHover, 0.72)
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: 12
+                        fill: Theme.chipHover
+                        hovered: clearHover.hovered
+                        bevel: 4
+                    }
 
                     Row {
                         anchors.centerIn: parent
@@ -311,7 +323,7 @@ Item {
             }
         }
 
-        Rectangle {
+        Item {
             id: expandRow
             anchors.left: parent.left
             anchors.right: parent.right
@@ -319,10 +331,14 @@ Item {
             anchors.bottomMargin: 8
             visible: root.hasMore
             height: root.hasMore ? 28 : 0
-            radius: 12
-            color: expandHover.hovered
-                ? Theme.chipHover
-                : Qt.alpha(Theme.chipHover, 0.72)
+
+            GlassCard {
+                anchors.fill: parent
+                radius: 12
+                fill: Theme.chipHover
+                hovered: expandHover.hovered
+                bevel: 4
+            }
 
             Text {
                 anchors.centerIn: parent
@@ -381,18 +397,13 @@ Item {
                     width: list.width
                     height: 60
 
-                    Rectangle {
+                    GlassCard {
                         anchors.fill: parent
                         radius: 12
-                        color: entryHover.hovered && entryItem.desktopEntryId.length > 0
-                            ? Theme.chipHover : Qt.alpha(Theme.chipHover, 0.72)
-
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Theme.durFast
-                                easing.type: Easing.OutCubic
-                            }
-                        }
+                        fill: Theme.chipHover
+                        hovered: entryHover.hovered
+                            && entryItem.desktopEntryId.length > 0
+                        bevel: 4
                     }
 
                     Rectangle {

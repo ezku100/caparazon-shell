@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
   Interruptor compacto para las acciones de Configs.
@@ -22,8 +23,15 @@ Rectangle {
     implicitHeight: 28
     height: implicitHeight
     radius: 12
-    color: Theme.chip
+    color: "transparent"
     opacity: root.available ? 1 : 0.55
+
+    GlassCard {
+        anchors.fill: parent
+        radius: root.radius
+        fill: Theme.chip
+        bevel: 4
+    }
 
     Text {
         anchors {

@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
   Entrada numérica compacta con flechas arriba/abajo.
@@ -23,7 +24,14 @@ Rectangle {
     implicitHeight: root.compact ? 24 : 30
     implicitWidth: root.compact ? 48 : 108
     radius: root.compact ? 8 : 10
-    color: Theme.chipHover
+    color: "transparent"
+
+    GlassCard {
+        anchors.fill: parent
+        radius: root.radius
+        fill: Theme.chipHover
+        bevel: 4
+    }
     opacity: root.available ? 1 : 0.55
 
     function updateText() {
@@ -108,13 +116,14 @@ Rectangle {
         }
         width: root.compact ? 13 : 16
 
-        Rectangle {
+        GlassCard {
             visible: root.compact
             anchors.fill: parent
             anchors.topMargin: 3
             anchors.bottomMargin: 3
             radius: 4
-            color: Theme.chip
+            fill: Theme.chip
+            bevel: 3
         }
 
         Text {

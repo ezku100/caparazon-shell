@@ -4,6 +4,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Indicador de Bluetooth. Sólo ocupa espacio cuando BlueZ reconoce al menos
@@ -27,22 +28,15 @@ Item {
     visible: root.available
 
     // Mismo círculo de fondo que el selector de perfil de energía.
-    Rectangle {
+    GlassCard {
         anchors.centerIn: parent
         width: 26
         height: 26
         radius: width / 2
-        color: root.active
-            ? (hover.hovered
-                ? Qt.lighter(Theme.m3Primary, 1.08)
-                : Theme.m3Primary)
-            : (hover.hovered
-                ? Qt.lighter(Theme.chipHover, 1.45)
-                : Qt.lighter(Theme.chipHover, 1.3))
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-        }
+        fill: Theme.chipHover
+        active: root.active
+        hovered: hover.hovered
+        bevel: 5
     }
 
     HoverHandler {

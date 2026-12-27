@@ -6,6 +6,7 @@ import QtQuick.Effects
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
 import "../../theme"
+import "../../components"
 
 // Selector compacto del perfil de energía. La rueda del mouse cambia entre
 // ahorro, equilibrado y rendimiento sin abrir ningún menú.
@@ -111,21 +112,16 @@ Item {
             query.running = true;
     }
 
-    // Mismo círculo de fondo que el resto de indicadores de estado.
-    Rectangle {
+    // Mismo círculo de cristal que el resto de indicadores de estado.
+    GlassCard {
         anchors.centerIn: parent
         width: 26
         height: 26
         radius: width / 2
-        color: hover.hovered
-            ? (root.tone > 0
-                ? Qt.lighter(root.fillColor, 1.08)
-                : Qt.lighter(Theme.chipHover, 1.45))
-            : root.fillColor
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
-        }
+        fill: Theme.chipHover
+        active: root.tone >= 0.5
+        hovered: hover.hovered
+        bevel: 5
     }
 
     HoverHandler {

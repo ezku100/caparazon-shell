@@ -4,6 +4,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Indicador de red (NetworkManager vía Quickshell.Networking).
@@ -44,22 +45,15 @@ Item {
         : IconResolver.firstOf(["network-wireless-disconnected", "network-wireless-offline", "network-wireless"])
 
     // Mismo círculo de fondo que el selector de perfil de energía.
-    Rectangle {
+    GlassCard {
         anchors.centerIn: parent
         width: 26
         height: 26
         radius: width / 2
-        color: root.kind === "off"
-            ? (hover.hovered
-                ? Qt.lighter(Theme.chipHover, 1.45)
-                : Qt.lighter(Theme.chipHover, 1.3))
-            : (hover.hovered
-                ? Qt.lighter(Theme.m3Primary, 1.08)
-                : Theme.m3Primary)
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-        }
+        fill: Theme.chipHover
+        active: root.kind !== "off"
+        hovered: hover.hovered
+        bevel: 5
     }
 
     HoverHandler {

@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Botón en píldora del panel de detalle del menú de apps. La acción principal
@@ -20,21 +21,13 @@ Item {
     implicitHeight: 34
     opacity: root.enabled ? 1 : 0.45
 
-    Rectangle {
+    GlassCard {
         anchors.fill: parent
         radius: height / 2
-        color: root.primary ? Theme.m3Primary : Theme.chip
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        radius: height / 2
-        color: Theme.chipHover
-        opacity: !root.primary && root.enabled && hover.hovered ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-        }
+        fill: root.primary ? Theme.m3Primary : Theme.chip
+        active: root.primary
+        hovered: !root.primary && root.enabled && hover.hovered
+        bevel: 5
     }
 
     Row {

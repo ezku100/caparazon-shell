@@ -1904,11 +1904,14 @@ PanelWindow {
                         NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
                     }
 
-                    Rectangle {
+                    GlassCard {
                         anchors.fill: parent
                         radius: 13
-                        color: Theme.chipHover
+                        fill: Theme.chipHover
+                        hovered: true
                         opacity: clearHover.hovered ? 1 : 0
+                        visible: opacity > 0
+                        bevel: 4
                     }
 
                     Text {
@@ -2048,19 +2051,13 @@ PanelWindow {
                                 radius: 19
                                 color: "transparent"
 
-                                Rectangle {
+                                GlassCard {
                                     anchors.fill: parent
                                     radius: 19
-                                    color: Theme.m3Primary
-                                    opacity: root.mode === modelData.key ? 1 : 0
-                                }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: 19
-                                    color: Theme.chipHover
-                                    opacity: root.mode !== modelData.key
-                                        && modeTabHover.hovered ? 1 : 0
+                                    fill: Theme.chipHover
+                                    active: root.mode === modelData.key
+                                    hovered: modeTabHover.hovered
+                                    bevel: 5
                                 }
 
                                 Row {
@@ -2137,18 +2134,13 @@ PanelWindow {
                             radius: 13
                             color: "transparent"
 
-                            Rectangle {
+                            GlassCard {
                                 anchors.fill: parent
                                 radius: 13
-                                color: Theme.m3Primary
-                                opacity: scopeChip.active ? 1 : 0
-                            }
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: 13
-                                color: Theme.chipHover
-                                opacity: !scopeChip.active && scopeHover.hovered ? 1 : 0
+                                fill: Theme.chipHover
+                                active: scopeChip.active
+                                hovered: scopeHover.hovered
+                                bevel: 4
                             }
 
                             Text {
@@ -2410,11 +2402,16 @@ PanelWindow {
                                     radius: 8
                                     color: "transparent"
 
-                                    Rectangle {
+                                    GlassCard {
                                         anchors.fill: parent
                                         radius: 8
-                                        color: Theme.m3Primary
-                                        opacity: letterButton.activeLetter ? 1 : 0
+                                        fill: Theme.chipHover
+                                        active: letterButton.activeLetter
+                                        hovered: letterHover.hovered
+                                        opacity: letterButton.activeLetter
+                                            || letterHover.hovered ? 1 : 0
+                                        visible: opacity > 0
+                                        bevel: 3
                                     }
 
                                     Text {
@@ -2473,12 +2470,15 @@ PanelWindow {
                             radius: 12
                             color: "transparent"
 
-                            Rectangle {
+                            GlassCard {
                                 anchors.fill: parent
                                 radius: 12
-                                color: Theme.chipHover
+                                fill: Theme.chipHover
+                                hovered: true
                                 opacity: appListRow.selectedRow || listRowHover.hovered
                                     ? 1 : 0
+                                visible: opacity > 0
+                                bevel: 5
                             }
 
                             Row {
@@ -2696,11 +2696,14 @@ PanelWindow {
                                             radius: 12
                                             color: "transparent"
 
-                                            Rectangle {
+                                            GlassCard {
                                                 anchors.fill: parent
                                                 radius: 12
-                                                color: Theme.chipHover
+                                                fill: Theme.chipHover
+                                                hovered: true
                                                 opacity: quickActionHover.hovered ? 1 : 0
+                                                visible: opacity > 0
+                                                bevel: 5
                                             }
 
                                             Row {
@@ -2787,14 +2790,15 @@ PanelWindow {
                         width: emojiGrid.cellWidth
                         height: emojiGrid.cellHeight
 
-                        Rectangle {
+                        GlassCard {
                             anchors.fill: parent
                             anchors.margins: 3
                             radius: 12
-                            // Se anima la opacidad, no el color: "transparent"
-                            // es negro con alfa 0 y el fundido ennegrecía el chip.
-                            color: Theme.chipHover
+                            fill: Theme.chipHover
+                            hovered: true
                             opacity: emojiHover.hovered ? 1 : 0
+                            visible: opacity > 0
+                            bevel: 4
 
                             Behavior on opacity {
                                 NumberAnimation {
@@ -2860,11 +2864,14 @@ PanelWindow {
                             height: 26
                             visible: root.clipboardItems.length > 0
 
-                            Rectangle {
+                            GlassCard {
                                 anchors.fill: parent
                                 radius: 13
-                                color: Theme.chipHover
+                                fill: Theme.chipHover
+                                hovered: true
                                 opacity: clearHistoryHover.hovered ? 1 : 0
+                                visible: opacity > 0
+                                bevel: 4
                             }
 
                             Text {
@@ -2921,11 +2928,14 @@ PanelWindow {
                             // Dos capas: el chip se enciende con el hover y el
                             // contenido vive fuera de él para no heredar su
                             // opacidad (igual que los emojis y el raíl).
-                            Rectangle {
+                            GlassCard {
                                 anchors.fill: parent
                                 radius: 12
-                                color: Theme.chipHover
+                                fill: Theme.chipHover
+                                hovered: true
                                 opacity: clipHover.hovered ? 1 : 0
+                                visible: opacity > 0
+                                bevel: 5
 
                                 Behavior on opacity {
                                     NumberAnimation {
@@ -3228,12 +3238,13 @@ PanelWindow {
                             delegate: Row {
                                 spacing: 5
 
-                                Rectangle {
+                                GlassCard {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 20
                                     height: 18
                                     radius: 5
-                                    color: Theme.chip
+                                    fill: Theme.chip
+                                    bevel: 3
 
                                     Text {
                                         anchors.centerIn: parent

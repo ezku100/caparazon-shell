@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Aviso de actualización. Vive en el grupo central, a la izquierda del
@@ -38,19 +39,13 @@ Item {
         width: 26
         height: 26
 
-        Rectangle {
+        GlassCard {
             anchors.fill: parent
             radius: width / 2
-            color: hover.hovered
-                ? Qt.lighter(Theme.m3Primary, 1.08)
-                : Theme.m3Primary
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Theme.durFast
-                    easing.type: Easing.OutCubic
-                }
-            }
+            fill: Theme.m3Primary
+            active: true
+            hovered: hover.hovered
+            bevel: 5
         }
 
         IconImage {

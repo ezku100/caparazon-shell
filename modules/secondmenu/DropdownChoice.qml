@@ -114,9 +114,23 @@ Item {
 
         anchors.fill: parent
         radius: root.compact ? 8 : 10
-        color: Theme.chipHover
-        border.width: root.open ? 1 : 0
-        border.color: root.open ? Theme.m3Primary : "transparent"
+        color: "transparent"
+
+        GlassCard {
+            anchors.fill: parent
+            radius: button.radius
+            fill: Theme.chipHover
+            hovered: root.open
+            bevel: 4
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: button.radius
+            color: "transparent"
+            border.width: root.open ? 1 : 0
+            border.color: root.open ? Theme.m3Primary : "transparent"
+        }
 
         Rectangle {
             id: currentSwatch
@@ -312,7 +326,7 @@ Item {
             }
         }
 
-        Rectangle {
+        Item {
             id: topHint
 
             visible: root.startIndex > 0
@@ -324,9 +338,14 @@ Item {
             }
             width: 18
             height: 14
-            radius: 6
-            color: Theme.chipHover
             z: 2
+
+            GlassCard {
+                anchors.fill: parent
+                radius: 6
+                fill: Theme.chipHover
+                bevel: 3
+            }
 
             Text {
                 anchors.centerIn: parent
@@ -344,7 +363,7 @@ Item {
             }
         }
 
-        Rectangle {
+        Item {
             id: bottomHint
 
             visible: root.startIndex < root.maxStart
@@ -356,9 +375,14 @@ Item {
             }
             width: 18
             height: 14
-            radius: 6
-            color: Theme.chipHover
             z: 2
+
+            GlassCard {
+                anchors.fill: parent
+                radius: 6
+                fill: Theme.chipHover
+                bevel: 3
+            }
 
             Text {
                 anchors.centerIn: parent

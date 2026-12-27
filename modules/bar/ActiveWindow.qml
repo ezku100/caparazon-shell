@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Ventana activa, alimentada por ActiveWindowService.
@@ -82,11 +83,12 @@ Item {
             width: 26
             height: 26
 
-            // Mismo fondo circular que el indicador de perfil de energía.
-            Rectangle {
+            // Mismo fondo circular de cristal que el resto de la barra.
+            GlassCard {
                 anchors.fill: parent
                 radius: width / 2
-                color: Qt.lighter(Theme.chipHover, 1.3)
+                fill: Theme.chipHover
+                bevel: 5
             }
 
             IconImage {

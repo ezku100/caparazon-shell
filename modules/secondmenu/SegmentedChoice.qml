@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
   Control segmentado: elige una opción entre dos o más en una sola fila.
@@ -23,7 +24,7 @@ Row {
     Repeater {
         model: control.options
 
-        delegate: Rectangle {
+        delegate: Item {
             id: segment
 
             required property var modelData
@@ -39,17 +40,15 @@ Row {
 
             width: slot
             height: control.height
-            radius: control.compact ? 9 : 12
             opacity: segment.optionDisabled ? 0.35 : 1
-            // Superficie interior chipHover, como las filas de las tarjetas
-            // de niri: sobre una tarjeta chip, un segmento chip sería
-            // invisible y la palabra quedaría flotando sin fondo.
-            color: segment.current
-                ? Theme.m3Primary
-                : Theme.chipHover
-
-            Behavior on color {
-                ColorAnimation { duration: Theme.durFast }
+            // Segmento de cristal: el activo usa el acento claro (su texto
+            // ya es onPrimary) y el resto vidrio oscuro teñido.
+            GlassCard {
+                anchors.fill: parent
+                radius: control.compact ? 9 : 12
+                fill: Theme.chipHover
+                active: segment.current
+                bevel: 5
             }
 
             Text {

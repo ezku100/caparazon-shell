@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
   Fila con etiqueta, nota y interruptor para las tarjetas de niri.
@@ -26,7 +27,14 @@ Rectangle {
     implicitHeight: root.compact ? (root.note.length > 0 ? 30 : 24) : 46
     height: implicitHeight
     radius: root.compact ? 8 : 11
-    color: Theme.chipHover
+    color: "transparent"
+
+    GlassCard {
+        anchors.fill: parent
+        radius: root.radius
+        fill: Theme.chipHover
+        bevel: 4
+    }
     opacity: root.available ? 1 : 0.55
 
     Column {

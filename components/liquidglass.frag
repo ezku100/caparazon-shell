@@ -48,6 +48,7 @@ layout(std140, binding = 0) uniform buf {
     float uCorner;    // brillo de curvatura en esquinas (0..1)
     float uTint;      // tinte de énfasis en el vidrio (0 = neutro, 1 = acento pleno)
     float uGrain;     // amplitud del grano fino del vidrio
+    float uAccentFill; // pieza activa: velo de acento claro (texto oscuro)
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -180,17 +181,19 @@ void main() {
     float hi = max(nl, 0.0);
     float lo = max(-nl, 0.0);
 
-    // Tinte de énfasis: el acento de la paleta tiñe velo, bisel, brillos,
-    // especularidad y grano. Con uTint bajo el cristal sigue casi neutro;
-    // las tarjetas interiores suben uTint para tener el color actual.
+    // Tinte de énfasis: el acento de la paleta tiñe el cuerpo del vidrio de
+    // forma contenida (el texto claro debe seguir legible incluso sobre
+    // fondos claros) y el bisel/los brillos sólo muy poquito. Las piezas
+    // activas (uAccentFill) pasan al acento claro con letra oscura.
     float tintK = clamp(uTint, 0.0, 1.0);
+    float fillK = clamp(uAccentFill, 0.0, 1.0);
     vec3 accent = clamp(uPrimary.rgb, 0.0, 1.0);
-    // El bisel y los brillos sólo se tiñen un poquito de acento (hasta 22 %),
-    // aunque la tarjeta interior vaya muy teñida en su velo.
-    vec3 lightCol = mix(vec3(0.94, 0.97, 1.0), accent,
-                        min(tintK * 0.22, 0.22));
-    vec3 coolCol = mix(vec3(0.86, 0.92, 1.0), accent,
-                       min(tintK * 0.18, 0.18));
+    // Luz de paleta (gris perla cálido, nunca blanco puro) con un toque de
+    // acento: el bisel y los brillos acompañan sin encandilar.
+    vec3 baseLight = mix(uSurface.rgb, vec3(0.80, 0.84, 0.90), 0.72);
+    vec3 lightCol = mix(baseLight, accent, min(tintK * 0.30, 0.30));
+    vec3 coolCol = mix(mix(baseLight, vec3(0.74, 0.82, 0.94), 0.35),
+                       accent, min(tintK * 0.20, 0.20));
 
     // Volumen 3D: el chaflán se inclina hacia fuera en el filo y se aplana
     // hacia dentro; la normal resultante (con z) recibe luz y especular.
@@ -209,10 +212,15 @@ void main() {
     float fillD = max(dot(N, Lf), 0.0);
     float spec = pow(max(dot(N, H3), 0.0), 30.0) * prof;
 
-    // Velo translúcido adaptado a la paleta (premultiplicado). Con uVeil
-    // en 0 el cuerpo queda transparente: el cristal es sólo luz de borde.
-    vec3 baseVeil = mix(uSurface.rgb, vec3(0.93, 0.96, 1.0), 0.30);
-    vec3 veilCol = mix(baseVeil, accent, tintK * 0.88);
+    // Velo oscuro adaptado a la paleta (premultiplicado): base de superficie
+    // casi negra con una pizca de acento para conservar la identidad de la
+    // paleta sin perder contraste. Con uAccentFill la pieza activa usa el
+    // acento claro (su texto/icono ya cambia a onPrimary). Con uVeil en 0 el
+    // cuerpo queda transparente: el cristal es sólo luz de borde.
+    vec3 baseVeil = mix(uSurface.rgb, vec3(0.95, 0.97, 1.0), 0.04);
+    vec3 darkVeil = mix(baseVeil, accent, tintK * 0.45);
+    vec3 lightVeil = mix(accent, vec3(0.90, 0.93, 0.97), 0.22);
+    vec3 veilCol = mix(darkVeil, lightVeil, fillK);
     float veilA = clamp(uVeil, 0.0, 1.0);
     vec4 col = vec4(veilCol * veilA, veilA);
 
@@ -230,40 +238,39 @@ void main() {
     col = over(vec4(0.0, 0.0, 0.0, sa), col);
 
     // Luz difusa del bisel en TODO el contorno, según la normal 3D.
-    float ha = uRim * (0.34 + 0.40 * ndl + 0.20 * lo) * profDir;
+    float ha = uRim * (0.22 + 0.26 * ndl + 0.12 * lo) * profDir;
     col = over(vec4(lightCol * ha, ha), col);
 
     // Luz de relleno desde abajo-derecha (fría, tomada de la paleta).
-    float fa = clamp(uFill, 0.0, 1.0) * 0.30 * fillD * prof;
+    float fa = clamp(uFill, 0.0, 1.0) * 0.20 * fillD * prof;
     vec3 fillCol = mix(mix(uTertiary.rgb, accent, tintK * 0.50), coolCol, 0.45);
     col = over(vec4(fillCol * fa, fa), col);
 
     // Luz transmitida del lado opuesto (la que atraviesa el vidrio).
-    float ga = uRim * 0.28 * lo * pow(profDir, 1.5);
+    float ga = uRim * 0.14 * lo * pow(profDir, 1.5);
     col = over(vec4(lightCol * ga, ga), col);
 
     // Luz acumulada interior (cáustica falsa): banda suave justo dentro del
     // lado en sombra, donde se concentra la luz refractada.
     float cBand = exp(-pow((dEdge - bevelPx * 0.58) / max(1.0, bevelPx * 0.34), 2.0));
-    float ca = clamp(uCaustic, 0.0, 1.5) * 0.34 * cBand * (0.20 + 0.80 * lo)
+    float ca = clamp(uCaustic, 0.0, 1.5) * 0.22 * cBand * (0.20 + 0.80 * lo)
         * smoothstep(0.0, 0.15, prof);
     vec3 cCol = mix(mix(mix(uSecondary.rgb, uTertiary.rgb, 0.40),
                         accent, tintK * 0.60), coolCol, 0.35);
     col = over(vec4(cCol * ca, ca), col);
 
     // Brillo especular 3D del chaflán: lado que mira a la luz y esquinas.
-    float specA = uRim * 0.52 * spec * (0.55 + 0.45 * hi);
-    vec3 specCol = mix(vec3(0.93, 0.96, 1.0), accent,
-                       min(tintK * 0.18, 0.18));
-    specCol = mix(specCol, uSecondary.rgb, 0.12);
+    float specA = uRim * 0.28 * spec * (0.55 + 0.45 * hi);
+    vec3 specCol = mix(baseLight, accent, min(tintK * 0.24, 0.24));
+    specCol = mix(specCol, uSecondary.rgb, 0.10);
     col = over(vec4(specCol * specA, specA), col);
 
     // Brillo de curvatura en las esquinas.
-    float cornerA = uRim * clamp(uCorner, 0.0, 1.0) * 0.50
+    float cornerA = uRim * clamp(uCorner, 0.0, 1.0) * 0.24
         * cornerness * smoothstep(0.0, 0.25, prof) * (0.40 + 0.60 * hi);
-    vec3 cornerCol = mix(mix(vec3(0.90, 0.95, 1.0), accent,
-                             0.14 + 0.22 * tintK),
-                         uTertiary.rgb, 0.20);
+    vec3 cornerCol = mix(mix(baseLight, accent,
+                             0.10 + 0.16 * tintK),
+                         uTertiary.rgb, 0.14);
     col = over(vec4(cornerCol * cornerA, cornerA), col);
 
     // Filo fino que abraza TODA la silueta: el déficit de cobertura a 2 px
@@ -274,20 +281,22 @@ void main() {
     float nearU = maskAt(v_uv - vec2(0.0, 2.0 * px.y));
     float nearD = maskAt(v_uv + vec2(0.0, 2.0 * px.y));
     float rimBand = clamp(1.0 - min(min(nearL, nearR), min(nearU, nearD)), 0.0, 1.0) * mask;
-    float la = uRim * (0.70 + 0.30 * hi) * rimBand;
+    float la = uRim * (0.38 + 0.18 * hi) * rimBand;
     col = over(vec4(lightCol * la, la), col);
 
     // Dispersión de color: dos bandas finas, una rojiza y otra azulada.
     float w = bevelPx * 0.12 + 0.5;
     float r1 = exp(-pow((dEdge - bevelPx * 0.30) / w, 2.0));
     float b1 = exp(-pow((dEdge - bevelPx * 0.42) / w, 2.0));
-    float da = 0.11 * uRim * (0.3 + 0.7 * max(hi, lo)) * smoothstep(0.0, 0.15, prof);
+    float da = 0.08 * uRim * (0.3 + 0.7 * max(hi, lo)) * smoothstep(0.0, 0.15, prof);
     vec3 disp = vec3(1.0, 0.35, 0.55) * r1 + vec3(0.35, 0.60, 1.0) * b1;
     disp = mix(disp, accent, tintK * 0.35);
     col = over(vec4(disp * da, da * max(r1, b1)), col);
 
-    // Brillo suave en la parte de arriba.
-    float sheen = uGloss * 0.10 * (1.0 - smoothstep(0.0, 0.55, v_uv.y));
+    // Brillo suave en la parte de arriba. Se recorta cuando el velo ya es
+    // opaco para no levantar el fondo y comer contraste al texto.
+    float sheen = uGloss * 0.05 * (1.0 - 0.35 * veilA)
+        * (1.0 - smoothstep(0.0, 0.55, v_uv.y));
     col = over(vec4(lightCol * sheen, sheen), col);
 
     // Reflejo diagonal que cruza la pieza. Con shimmer en 0 no hay nada
@@ -301,8 +310,7 @@ void main() {
     // alfa: con el cuerpo transparente no flota sobre el escritorio.
     vec2 warped = pixel - n * (prof * bevelPx * 0.4);
     float grain = hash21(floor(warped)) - 0.5;
-    vec3 grainCol = mix(vec3(0.93, 0.96, 1.0), accent,
-                        min(tintK * 0.20, 0.20));
+    vec3 grainCol = mix(baseLight, accent, min(tintK * 0.15, 0.15));
     col.rgb += grainCol * (grain * clamp(uGrain, 0.0, 0.5) * col.a);
 
     // Borde de énfasis (legado): el filo toma el primario de la paleta.

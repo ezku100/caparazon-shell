@@ -2,6 +2,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 import "./WifiNetworks.js" as WifiNetworks
 
@@ -42,14 +43,22 @@ Column {
     Repeater {
         model: root.networks
 
-        delegate: Rectangle {
+        delegate: Item {
             id: row
             required property var modelData
 
             width: parent.width
             height: 38
-            radius: Theme.radius
-            color: rowHover.hovered ? Theme.chipHover : "transparent"
+
+            GlassCard {
+                anchors.fill: parent
+                radius: Theme.radius
+                fill: Theme.chipHover
+                hovered: rowHover.hovered
+                opacity: rowHover.hovered ? 1 : 0
+                visible: opacity > 0
+                bevel: 4
+            }
 
             readonly property bool isConnected: row.modelData.connected === true
 

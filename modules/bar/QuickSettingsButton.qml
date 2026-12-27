@@ -19,18 +19,14 @@ HoverChip {
     // El fondo permanente es el círculo; el hover del HoverChip queda apagado.
     color: "transparent"
 
-    Rectangle {
+    GlassCard {
         anchors.centerIn: parent
         width: 26
         height: 26
         radius: width / 2
-        color: gearHover.hovered
-            ? Qt.lighter(Theme.chipHover, 1.45)
-            : Qt.lighter(Theme.chipHover, 1.3)
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-        }
+        fill: Theme.chipHover
+        hovered: gearHover.hovered
+        bevel: 5
     }
 
     HoverHandler {

@@ -20,18 +20,14 @@ HoverChip {
     color: "transparent"
 
     // Mismo círculo de fondo que el selector de perfil de energía.
-    Rectangle {
+    GlassCard {
         anchors.centerIn: parent
         width: 26
         height: 26
         radius: width / 2
-        color: powerHover.hovered
-            ? Qt.lighter(Theme.chipHover, 1.45)
-            : Qt.lighter(Theme.chipHover, 1.3)
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-        }
+        fill: Theme.chipHover
+        hovered: powerHover.hovered
+        bevel: 5
     }
 
     HoverHandler {
