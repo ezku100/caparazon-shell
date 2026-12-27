@@ -46,8 +46,13 @@ if [ -x "$repo/install.sh" ]; then
     fi
 fi
 
-if systemctl --user restart app-caparazon@autostart.service 2>/dev/null; then
-    echo "shell reiniciada por systemd"
+# La unit actual la crea install.sh (caparazon-shell.service) y, antes de
+# este punto, desactiva la vieja de autostart (app-caparazon@autostart):
+# reiniciar con el nombre viejo siempre falla y el relanzonqueo manual de
+# abajo compite con el Restart=on-failure del servicio (dos quickshell a
+# la vez). El manual solo queda para instalaciones sin servicio.
+if systemctl --user restart caparazon-shell.service 2>/dev/null; then
+    echo "shell reiniciada por systemd (caparazon-shell.service)"
     exit 0
 fi
 

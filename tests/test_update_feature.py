@@ -225,6 +225,17 @@ def test_panel_offers_a_manual_check() -> None:
     assert "UpdateStatus.loaded" in contents
 
 
+def test_the_updater_restarts_the_current_service() -> None:
+    """El actualizador reinicia la unit que crea install.sh, no la vieja
+    de autostart: con el nombre viejo el restart siempre falla y el
+    relanzonqueo manual compite con el Restart=on-failure del servicio
+    (dos quickshell a la vez)."""
+    contents = UPDATE_SCRIPT.read_text(encoding="utf-8")
+
+    assert "systemctl --user restart caparazon-shell.service" in contents
+    assert "app-caparazon@autostart.service" not in contents
+
+
 def test_installer_registers_the_updater() -> None:
     contents = INSTALLER.read_text(encoding="utf-8")
 
