@@ -436,6 +436,14 @@ APPEARANCE = {
     "desktopVisualizerAuroraOpacity": ("1.0", "auroraOpacity"),
     "desktopVisualizerEmbersOpacity": ("1.0", "embersOpacity"),
     "desktopVisualizerSparklesOpacity": ("1.0", "sparklesOpacity"),
+    "desktopVisualizerGlassSwellThickness": ("0.72", "glassSwellThickness"),
+    "desktopVisualizerGlassSwellOpacity": ("1.0", "glassSwellOpacity"),
+    "desktopVisualizerGlassSolidThickness": ("0.70", "glassSolidThickness"),
+    "desktopVisualizerGlassSolidRounding": ("1.0", "glassSolidRounding"),
+    "desktopVisualizerGlassSolidOpacity": ("1.0", "glassSolidOpacity"),
+    "desktopVisualizerGlassSegmentsThickness": ("0.70", "glassSegmentsThickness"),
+    "desktopVisualizerGlassSegmentsRounding": ("1.0", "glassSegmentsRounding"),
+    "desktopVisualizerGlassSegmentsOpacity": ("1.0", "glassSegmentsOpacity"),
 }
 
 
@@ -746,3 +754,102 @@ def test_aurora_settings_for_thickness_ribbons_and_speed() -> None:
     assert 'knob === "auroraThickness"' in settings
     assert 'knob === "auroraRibbons"' in settings
     assert 'knob === "auroraSpeed"' in settings
+
+
+def test_the_glass_visualizers_persist_their_own_knobs() -> None:
+    settings = contents(SETTINGS)
+    adapter = settings.split("JsonAdapter {", 1)[1]
+    shell = contents(SHELL)
+    visualizer = contents(VISUALIZER)
+    panel = contents(DESIGN_PANEL)
+
+    for slot in ("", "2"):
+        prefix = f"desktopVisualizer{slot}"
+        upper = prefix[0].upper() + prefix[1:]
+        # Cantidad de columnas.
+        for suffix, default in (("GlassSolidCount", "128"),
+                                ("GlassSegmentsCount", "64")):
+            name = f"{prefix}{suffix}"
+            assert f"property int {name}: {default}" in settings, name
+            assert f"property int {name}: {default}" in adapter, name
+            assert f"adapter.{name} = root.{name}" in settings, name
+            assert f"on{upper}{suffix}Changed: save()" in settings, name
+            assert f"root.{name} = root.savedCount(" in settings, name
+        # Filas, picos y espejo de Segmentos Cristal.
+        name = f"{prefix}GlassSegmentsRows"
+        assert f"property int {name}: 8" in settings, name
+        assert f"property int {name}: 8" in adapter, name
+        assert f"adapter.{name} = root.{name}" in settings, name
+        assert f"on{upper}GlassSegmentsRowsChanged: save()" in settings, name
+        assert f"root.{name} = root.savedCount(" in settings, name
+        for suffix in ("GlassSegmentsPeaks", "GlassSegmentsMirror"):
+            name = f"{prefix}{suffix}"
+            assert f"property bool {name}: false" in settings, name
+            assert f"property bool {name}: false" in adapter, name
+            assert f"adapter.{name} = root.{name}" in settings, name
+            assert f"on{upper}{suffix}Changed: save()" in settings, name
+            assert f"adapter.{name} === true" in settings, name
+        # Estilos nuevos reconocidos por los setters y al cargar.
+        for style in ("glassSwell", "glassSolid", "glassSegments"):
+            assert f'adapter.{prefix}Style === "{style}" ? "{style}"' in settings
+            assert f'value !== "{style}"' in settings
+        # Visualizador y shell: mandos propios de cada ranura.
+        assert f"glassSolidCount: musicSettingsStore.{prefix}GlassSolidCount" in shell
+        assert f"glassSegmentsCount: musicSettingsStore.{prefix}GlassSegmentsCount" in shell
+        for knob in ("GlassSwellThickness", "GlassSwellOpacity",
+                     "GlassSolidThickness", "GlassSolidRounding",
+                     "GlassSolidOpacity", "GlassSegmentsThickness",
+                     "GlassSegmentsRounding", "GlassSegmentsOpacity",
+                     "GlassSegmentsRows", "GlassSegmentsPeaks",
+                     "GlassSegmentsMirror"):
+            shell_line = knob[0].lower() + knob[1:]
+            assert (f"{shell_line}: musicSettingsStore."
+                    f"{prefix}{knob}") in shell, (prefix, knob)
+
+    # Propiedades y uniformes en DesktopVisualizer.
+    assert "readonly property real styleOpacity:" in visualizer
+    for line in (
+        ': root.visualizerStyle === "glassSwell" ? root.glassSwellOpacity',
+        ': root.visualizerStyle === "glassSolid" ? root.glassSolidOpacity',
+        ': root.visualizerStyle === "glassSegments" ? root.glassSegmentsOpacity',
+        "property int glassSolidCount: 128",
+        "property int glassSegmentsCount: 64",
+        "property int glassSegmentsRows: 8",
+        "property bool glassSegmentsPeaks: false",
+        "property bool glassSegmentsMirror: false",
+        "property real glassSwellThickness: 0.72",
+        "property real glassSolidThickness: 0.70",
+        "property real glassSolidRounding: 1.0",
+        "property real glassSegmentsThickness: 0.70",
+        "property real glassSegmentsRounding: 1.0",
+    ):
+        assert line in visualizer, line
+
+    # Setter de cantidad y knobs de apariencia para ambos ranuras.
+    assert "knob === \"glassSolidCount\"" in settings
+    assert "knob === \"glassSegmentsCount\"" in settings
+    assert settings.count("knob === \"glassSolidCount\"") == 2
+    assert settings.count("knob === \"glassSegmentsCount\"") == 2
+    for key in ("glassSwellThickness", "glassSwellOpacity",
+                "glassSolidThickness", "glassSolidRounding",
+                "glassSolidOpacity", "glassSegmentsThickness",
+                "glassSegmentsRounding", "glassSegmentsOpacity",
+                "glassSegmentsRows", "glassSegmentsPeaks",
+                "glassSegmentsMirror"):
+        assert f'knob === "{key}"' in settings, key
+        assert f'"{key}"' in panel, key
+    for suffix in ("GlassSegmentsPeaks", "GlassSegmentsMirror"):
+        assert f'suffix === "{suffix}"' in settings, suffix
+    assert settings.count('suffix === "GlassSolidCount"') == 2
+    assert settings.count('suffix === "GlassSegmentsCount"') == 2
+    assert settings.count('suffix === "GlassSegmentsRows"') == 2
+
+    # Diseño enruta las cantidades de cristal al setter de columnas y ofrece
+    # los tres estilos en la cuadrícula.
+    assert 'row.key === "glassSolidCount"' in panel
+    assert 'row.key === "glassSegmentsCount"' in panel
+    assert 'count("glassSolidCount"' in panel
+    assert 'count("glassSegmentsCount"' in panel
+    assert 'count("glassSegmentsRows"' in panel
+    for style in ("glassSwell", "glassSolid", "glassSegments"):
+        assert f'if (style === "{style}")' in panel

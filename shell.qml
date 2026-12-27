@@ -67,6 +67,8 @@ ShellRoot {
             solidCount: musicSettingsStore.desktopVisualizer2SolidCount
             ledCount: musicSettingsStore.desktopVisualizer2LedCount
             segmentsCount: musicSettingsStore.desktopVisualizer2SegmentsCount
+            glassSolidCount: musicSettingsStore.desktopVisualizer2GlassSolidCount
+            glassSegmentsCount: musicSettingsStore.desktopVisualizer2GlassSegmentsCount
             barsThickness: musicSettingsStore.desktopVisualizer2BarsThickness
             barsRounding: musicSettingsStore.desktopVisualizer2BarsRounding
             barsOpacity: musicSettingsStore.desktopVisualizer2BarsOpacity
@@ -80,6 +82,14 @@ ShellRoot {
             segmentsThickness: musicSettingsStore.desktopVisualizer2SegmentsThickness
             segmentsRounding: musicSettingsStore.desktopVisualizer2SegmentsRounding
             segmentsOpacity: musicSettingsStore.desktopVisualizer2SegmentsOpacity
+            glassSwellThickness: musicSettingsStore.desktopVisualizer2GlassSwellThickness
+            glassSwellOpacity: musicSettingsStore.desktopVisualizer2GlassSwellOpacity
+            glassSolidThickness: musicSettingsStore.desktopVisualizer2GlassSolidThickness
+            glassSolidRounding: musicSettingsStore.desktopVisualizer2GlassSolidRounding
+            glassSolidOpacity: musicSettingsStore.desktopVisualizer2GlassSolidOpacity
+            glassSegmentsThickness: musicSettingsStore.desktopVisualizer2GlassSegmentsThickness
+            glassSegmentsRounding: musicSettingsStore.desktopVisualizer2GlassSegmentsRounding
+            glassSegmentsOpacity: musicSettingsStore.desktopVisualizer2GlassSegmentsOpacity
             ledThickness: musicSettingsStore.desktopVisualizer2LedThickness
             ledRounding: musicSettingsStore.desktopVisualizer2LedRounding
             ledOpacity: musicSettingsStore.desktopVisualizer2LedOpacity
@@ -97,6 +107,9 @@ ShellRoot {
             segmentsRows: musicSettingsStore.desktopVisualizer2SegmentsRows
             segmentsPeaks: musicSettingsStore.desktopVisualizer2SegmentsPeaks
             segmentsMirror: musicSettingsStore.desktopVisualizer2SegmentsMirror
+            glassSegmentsRows: musicSettingsStore.desktopVisualizer2GlassSegmentsRows
+            glassSegmentsPeaks: musicSettingsStore.desktopVisualizer2GlassSegmentsPeaks
+            glassSegmentsMirror: musicSettingsStore.desktopVisualizer2GlassSegmentsMirror
             auroraThickness: musicSettingsStore.desktopVisualizer2AuroraThickness
             auroraRibbons: musicSettingsStore.desktopVisualizer2AuroraRibbons
             auroraSpeed: musicSettingsStore.desktopVisualizer2AuroraSpeed
@@ -124,6 +137,8 @@ ShellRoot {
             solidCount: musicSettingsStore.desktopVisualizerSolidCount
             ledCount: musicSettingsStore.desktopVisualizerLedCount
             segmentsCount: musicSettingsStore.desktopVisualizerSegmentsCount
+            glassSolidCount: musicSettingsStore.desktopVisualizerGlassSolidCount
+            glassSegmentsCount: musicSettingsStore.desktopVisualizerGlassSegmentsCount
             barsThickness: musicSettingsStore.desktopVisualizerBarsThickness
             barsRounding: musicSettingsStore.desktopVisualizerBarsRounding
             barsOpacity: musicSettingsStore.desktopVisualizerBarsOpacity
@@ -137,6 +152,14 @@ ShellRoot {
             segmentsThickness: musicSettingsStore.desktopVisualizerSegmentsThickness
             segmentsRounding: musicSettingsStore.desktopVisualizerSegmentsRounding
             segmentsOpacity: musicSettingsStore.desktopVisualizerSegmentsOpacity
+            glassSwellThickness: musicSettingsStore.desktopVisualizerGlassSwellThickness
+            glassSwellOpacity: musicSettingsStore.desktopVisualizerGlassSwellOpacity
+            glassSolidThickness: musicSettingsStore.desktopVisualizerGlassSolidThickness
+            glassSolidRounding: musicSettingsStore.desktopVisualizerGlassSolidRounding
+            glassSolidOpacity: musicSettingsStore.desktopVisualizerGlassSolidOpacity
+            glassSegmentsThickness: musicSettingsStore.desktopVisualizerGlassSegmentsThickness
+            glassSegmentsRounding: musicSettingsStore.desktopVisualizerGlassSegmentsRounding
+            glassSegmentsOpacity: musicSettingsStore.desktopVisualizerGlassSegmentsOpacity
             ledThickness: musicSettingsStore.desktopVisualizerLedThickness
             ledRounding: musicSettingsStore.desktopVisualizerLedRounding
             ledOpacity: musicSettingsStore.desktopVisualizerLedOpacity
@@ -154,6 +177,9 @@ ShellRoot {
             segmentsRows: musicSettingsStore.desktopVisualizerSegmentsRows
             segmentsPeaks: musicSettingsStore.desktopVisualizerSegmentsPeaks
             segmentsMirror: musicSettingsStore.desktopVisualizerSegmentsMirror
+            glassSegmentsRows: musicSettingsStore.desktopVisualizerGlassSegmentsRows
+            glassSegmentsPeaks: musicSettingsStore.desktopVisualizerGlassSegmentsPeaks
+            glassSegmentsMirror: musicSettingsStore.desktopVisualizerGlassSegmentsMirror
             auroraThickness: musicSettingsStore.desktopVisualizerAuroraThickness
             auroraRibbons: musicSettingsStore.desktopVisualizerAuroraRibbons
             auroraSpeed: musicSettingsStore.desktopVisualizerAuroraSpeed

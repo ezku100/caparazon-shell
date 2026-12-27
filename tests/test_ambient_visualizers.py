@@ -613,3 +613,223 @@ def test_led_and_segments_share_rows_peaks_and_mirror_settings() -> None:
     for key in ("ledRows", "ledPeaks", "ledMirror",
                 "segmentsRows", "segmentsPeaks", "segmentsMirror"):
         assert f'"{key}"' in panel, key
+
+
+GLASS = {
+    "glassSwell": MUSIC / "GlassSwellVisualizer.qml",
+    "glassSolid": MUSIC / "GlassSolidVisualizer.qml",
+    "glassSegments": MUSIC / "GlassSegmentsVisualizer.qml",
+}
+
+GLASS_SHADERS = {
+    "glassSwell": ("glassswell.vert", "glassswell.frag"),
+    "glassSolid": ("glasssolid.vert", "glasssolid.frag"),
+    "glassSegments": ("glasssegments.vert", "glasssegments.frag"),
+}
+
+
+def test_glass_visualizers_are_gpu_only_and_share_the_levels_source() -> None:
+    """Las tres variantes de cristal pasan por LevelsSource y pintan en GPU."""
+    for key, path in GLASS.items():
+        body = contents(path)
+        assert "LevelsSource {" in body, key
+        assert "waves.json" not in body, key
+        assert "SpectrumFeed" not in body, key
+        assert "property bool active: false" in body, key
+        assert "property bool playing: false" in body, key
+        assert "Canvas {" not in body, key
+        assert "onLevelsChanged" in body if key != "glassSolid" else True
+        assert "requestPaint" not in body, key
+        assert "ShaderEffect {" in body, key
+        assert "fragmentShader:" in body, key
+        # La paleta efectiva aporta el tono base del entorno (la luz perla
+        # del vidrio sale de la paleta).
+        assert "VisualizerPalette {" in body, key
+        assert "useCustom: root.useCustomColor" in body, key
+        assert "customColor: root.customColor" in body, key
+        assert "property color uSurface: palette.surface" in body, key
+        assert "property color uPrimary: palette.primary" in body, key
+        assert "property color uTertiary: palette.tertiary" in body, key
+
+    palette = contents(MUSIC / "VisualizerPalette.qml")
+    assert "property color surface: Theme.m3SurfaceContainer" in palette
+
+
+def test_glass_visualizers_ship_compiled_shaders_with_glass_cues() -> None:
+    for key, (vert, frag) in GLASS_SHADERS.items():
+        qml = contents(GLASS[key])
+        for name in (vert, frag):
+            source = MUSIC / name
+            binary = MUSIC / (name + ".qsb")
+            assert source.is_file(), name
+            assert binary.is_file(), binary.name
+            assert binary.stat().st_size > 64, binary.name
+            assert f'"{name}.qsb"' in qml, (key, name)
+
+        vert_body = contents(MUSIC / vert)
+        assert "#version 440" in vert_body
+        assert "qt_Matrix" in vert_body
+        assert "qt_Opacity" in vert_body
+        assert "uSurface" in vert_body
+        assert "uPrimary" in vert_body
+
+        frag_body = contents(MUSIC / frag)
+        assert "#version 440" in frag_body
+        assert "layout(location = 0) out vec4 fragColor;" in frag_body
+        # Mismo lenguaje de cristal: bisel 3D, especular, filo perla,
+        # cáustica/dispersión, grano estático y paleta + surface.
+        assert "uPrimary" in frag_body
+        assert "uSecondary" in frag_body
+        assert "uTertiary" in frag_body
+        assert "uSurface" in frag_body
+        assert "vec4 over(vec4 s, vec4 d)" in frag_body
+        assert "hash21" in frag_body
+        assert "bevel" in frag_body
+        assert "spec" in frag_body
+        assert "rim" in frag_body
+        assert "pearl" in frag_body
+        assert "qt_Opacity" in frag_body
+
+
+def test_glass_solid_is_the_static_nucleo_geometry_in_glass() -> None:
+    body = contents(GLASS["glassSolid"])
+    frag = contents(MUSIC / "glasssolid.frag")
+    visualizer = contents(DESKTOP_VISUALIZER)
+
+    assert "property real thickness: 0.70" in body
+    assert "property real rounding: 1.0" in body
+    assert "property int columns: 128" in body
+    assert "Math.max(8," in body
+    assert "Math.min(128, Math.round(root.columns)))" in body
+    assert "rows: 1" in body
+    assert "LevelsTexture {" in body
+    # Estático: sin Timer ni fase; sólo la textura de niveles por columna.
+    assert "Timer {" not in body
+    assert "property real uPhase" not in body
+    assert "uPhase" not in frag
+    assert "property int uColumns: root.columnCount" in body
+    assert "property real uThickness: root.thickness" in body
+    assert "property real uRounding: root.rounding" in body
+    assert "property var uData: dataTexture.texture" in body
+    # Misma geometría de Núcleo que spectrum.frag, por pieza de vidrio.
+    assert "float pitch = uW / columns;" in frag
+    assert "float sh = clamp(pow(level, 0.70) * 1.12, 0.0, 1.0);" in frag
+    assert "float visibleH = max(segW * 0.5, sh * uH * 0.86);" in frag
+    assert "float radius = segW * 0.5 * clamp(uRounding, 0.0, 1.0);" in frag
+    assert "texture(uData," in frag
+    assert "vec4 over(vec4 s, vec4 d)" in frag
+
+    assert "GlassSolidVisualizer {" in visualizer
+    assert 'root.visualizerStyle === "glassSolid"' in visualizer
+    assert "columns: root.glassSolidCount" in visualizer
+    assert "thickness: root.glassSolidThickness" in visualizer
+    assert "rounding: root.glassSolidRounding" in visualizer
+    assert "opacity: root.glassSolidOpacity" in visualizer
+
+
+def test_glass_swell_keeps_the_harmonics_and_animates_phase() -> None:
+    body = contents(GLASS["glassSwell"])
+    frag = contents(MUSIC / "glassswell.frag")
+    visualizer = contents(DESKTOP_VISUALIZER)
+
+    assert "property real thickness: 0.72" in body
+    assert "property real uSpan: 0.10" in body
+    assert "(Math.max(0.10, Math.min(0.90, root.thickness)) - 0.10)" in body
+    assert "Math.pow(root.bass, 0.85)" in body
+    assert "Timer {" in body
+    assert "interval: 16" in body
+    assert "running: root.active && root.visible" in body
+    assert "onTriggered: root.tick()" in body
+    assert "function onLevelsChanged()" in body
+    assert "root.phase += dt * (1.0 + root.treble * 2.4);" in body
+    assert "property real uPixelH: Math.max(1, height)" in body
+    assert "property real uPhase: root.phase" in body
+    assert "property real uSpan: 0.10" in body
+    # Los cuatro armónicos, el plegado tanh y la cresta a lo Oleaje.
+    assert "0.36 * sin(a1)" in frag
+    assert "0.26 * sin(a2)" in frag
+    assert "0.14 * sin(a3)" in frag
+    assert "0.07 * sin(a4)" in frag
+    assert "tanh_(" in frag
+    assert "float crest = 1.0 - uSpan * (0.5 + 0.5 * th);" in frag
+    assert "fragColor = col * cov * qt_Opacity;" in frag
+
+    assert "GlassSwellVisualizer {" in visualizer
+    assert 'root.visualizerStyle === "glassSwell"' in visualizer
+    assert "thickness: root.glassSwellThickness" in visualizer
+    assert "opacity: root.glassSwellOpacity" in visualizer
+
+
+def test_glass_segments_keeps_blocks_peaks_and_mirror() -> None:
+    body = contents(GLASS["glassSegments"])
+    frag = contents(MUSIC / "glasssegments.frag")
+    visualizer = contents(DESKTOP_VISUALIZER)
+    panel = contents(DESIGN_PANEL)
+
+    assert "property real thickness: 0.70" in body
+    assert "property real rounding: 1.0" in body
+    assert "property int columns: 64" in body
+    assert "property int rows: 8" in body
+    assert "property bool peaks: false" in body
+    assert "property bool mirror: false" in body
+    assert "Math.max(8," in body
+    assert "Math.min(128, Math.round(root.columns)))" in body
+    assert "Math.max(4, Math.min(12," in body
+    assert "Math.round(root.rows))" in body
+    assert "Timer {" in body
+    assert "interval: 33" in body
+    assert "running: root.active && root.visible && root.peaks" in body
+    assert "onTriggered: root.tickPeaks()" in body
+    assert "function onLevelsChanged()" in body
+    assert "rows: root.peaks ? 2 : 1" in body
+    assert "peaks: root.texPeaks" in body
+    assert "property var uData: dataTexture.texture" in body
+    assert "property int uRows: root.rowCount" in body
+    assert "property int uPeaks: root.peaks ? 1 : 0" in body
+    assert "property int uMirror: root.mirror ? 1 : 0" in body
+    # Mismo troceado en filas que Segmentos, con picos y espejo.
+    assert "float rows = float(clamp(uRows, 4, 12));" in frag
+    assert "float maxH = uH * 0.86;" in frag
+    assert "float gap = max(1.5, maxH / rows * 0.14);" in frag
+    assert "float segH = (maxH - gap * (rows - 1.0)) / rows;" in frag
+    assert "float stride = segH + gap;" in frag
+    assert "texture(uData," in frag
+    assert "float band = float(ci);" in frag
+    assert "if (uMirror != 0)" in frag
+    assert "if (uPeaks != 0 && peak > 0.03)" in frag
+
+    assert "GlassSegmentsVisualizer {" in visualizer
+    assert 'root.visualizerStyle === "glassSegments"' in visualizer
+    assert "columns: root.glassSegmentsCount" in visualizer
+    assert "rows: root.glassSegmentsRows" in visualizer
+    assert "peaks: root.glassSegmentsPeaks" in visualizer
+    assert "mirror: root.glassSegmentsMirror" in visualizer
+    assert "thickness: root.glassSegmentsThickness" in visualizer
+    assert "rounding: root.glassSegmentsRounding" in visualizer
+    assert "opacity: root.glassSegmentsOpacity" in visualizer
+    for knob in ("glassSegmentsCount", "glassSegmentsRows",
+                 "glassSegmentsThickness", "glassSegmentsRounding",
+                 "glassSegmentsOpacity", "glassSegmentsPeaks",
+                 "glassSegmentsMirror"):
+        assert f'"{knob}"' in panel, knob
+
+
+def test_the_design_panel_offers_the_glass_styles() -> None:
+    panel = contents(DESIGN_PANEL)
+    icon = contents(REPOSITORY_ROOT / "modules" / "secondmenu" / "ConfigIcon.qml")
+
+    for key, label in (
+        ("glassSolid", "Núcleo Cristal"),
+        ("glassSwell", "Oleaje Cristal"),
+        ("glassSegments", "Segmentos Cristal"),
+    ):
+        assert f'key: "{key}"' in panel, key
+        assert f'icon: "{key}"' in panel, key
+        assert f'label: "{label}"' in panel, label
+        assert f'root.kind === "{key}"' in icon, key
+    for knob in ("glassSwellThickness", "glassSwellOpacity",
+                 "glassSolidCount", "glassSolidThickness",
+                 "glassSolidRounding", "glassSolidOpacity",
+                 "glassSegmentsCount", "glassSegmentsThickness",
+                 "glassSegmentsRounding", "glassSegmentsOpacity"):
+        assert f'"{knob}"' in panel, knob

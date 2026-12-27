@@ -109,6 +109,19 @@ Item {
     property real desktopVisualizerLavaOpacity: 1.0
     property real desktopVisualizerRetrowaveSpeed: 1.0
     property real desktopVisualizerRetrowaveOpacity: 1.0
+    property int desktopVisualizerGlassSolidCount: 128
+    property int desktopVisualizerGlassSegmentsCount: 64
+    property real desktopVisualizerGlassSwellThickness: 0.72
+    property real desktopVisualizerGlassSwellOpacity: 1.0
+    property real desktopVisualizerGlassSolidThickness: 0.70
+    property real desktopVisualizerGlassSolidRounding: 1.0
+    property real desktopVisualizerGlassSolidOpacity: 1.0
+    property real desktopVisualizerGlassSegmentsThickness: 0.70
+    property real desktopVisualizerGlassSegmentsRounding: 1.0
+    property real desktopVisualizerGlassSegmentsOpacity: 1.0
+    property int desktopVisualizerGlassSegmentsRows: 8
+    property bool desktopVisualizerGlassSegmentsPeaks: false
+    property bool desktopVisualizerGlassSegmentsMirror: false
 
     // ── Segundo visualizador de fondo ────────────────────────────────
     // Puede sonar a la vez que el primero con estilo, posición, altura y
@@ -167,6 +180,19 @@ Item {
     property real desktopVisualizer2LavaOpacity: 1.0
     property real desktopVisualizer2RetrowaveSpeed: 1.0
     property real desktopVisualizer2RetrowaveOpacity: 1.0
+    property int desktopVisualizer2GlassSolidCount: 128
+    property int desktopVisualizer2GlassSegmentsCount: 64
+    property real desktopVisualizer2GlassSwellThickness: 0.72
+    property real desktopVisualizer2GlassSwellOpacity: 1.0
+    property real desktopVisualizer2GlassSolidThickness: 0.70
+    property real desktopVisualizer2GlassSolidRounding: 1.0
+    property real desktopVisualizer2GlassSolidOpacity: 1.0
+    property real desktopVisualizer2GlassSegmentsThickness: 0.70
+    property real desktopVisualizer2GlassSegmentsRounding: 1.0
+    property real desktopVisualizer2GlassSegmentsOpacity: 1.0
+    property int desktopVisualizer2GlassSegmentsRows: 8
+    property bool desktopVisualizer2GlassSegmentsPeaks: false
+    property bool desktopVisualizer2GlassSegmentsMirror: false
 
     // Estado para el selector de Configs: "off", "bars", "waves", "solid",
     // "segments", "swell", "led", "aurora", "embers" o "sparkles".
@@ -236,6 +262,19 @@ Item {
     onDesktopVisualizerLavaOpacityChanged: save()
     onDesktopVisualizerRetrowaveSpeedChanged: save()
     onDesktopVisualizerRetrowaveOpacityChanged: save()
+    onDesktopVisualizerGlassSolidCountChanged: save()
+    onDesktopVisualizerGlassSegmentsCountChanged: save()
+    onDesktopVisualizerGlassSwellThicknessChanged: save()
+    onDesktopVisualizerGlassSwellOpacityChanged: save()
+    onDesktopVisualizerGlassSolidThicknessChanged: save()
+    onDesktopVisualizerGlassSolidRoundingChanged: save()
+    onDesktopVisualizerGlassSolidOpacityChanged: save()
+    onDesktopVisualizerGlassSegmentsThicknessChanged: save()
+    onDesktopVisualizerGlassSegmentsRoundingChanged: save()
+    onDesktopVisualizerGlassSegmentsOpacityChanged: save()
+    onDesktopVisualizerGlassSegmentsRowsChanged: save()
+    onDesktopVisualizerGlassSegmentsPeaksChanged: save()
+    onDesktopVisualizerGlassSegmentsMirrorChanged: save()
     onDesktopVisualizer2Changed: save()
     onDesktopVisualizer2StyleChanged: save()
     onDesktopVisualizer2SecondaryChanged: save()
@@ -288,6 +327,19 @@ Item {
     onDesktopVisualizer2LavaOpacityChanged: save()
     onDesktopVisualizer2RetrowaveSpeedChanged: save()
     onDesktopVisualizer2RetrowaveOpacityChanged: save()
+    onDesktopVisualizer2GlassSolidCountChanged: save()
+    onDesktopVisualizer2GlassSegmentsCountChanged: save()
+    onDesktopVisualizer2GlassSwellThicknessChanged: save()
+    onDesktopVisualizer2GlassSwellOpacityChanged: save()
+    onDesktopVisualizer2GlassSolidThicknessChanged: save()
+    onDesktopVisualizer2GlassSolidRoundingChanged: save()
+    onDesktopVisualizer2GlassSolidOpacityChanged: save()
+    onDesktopVisualizer2GlassSegmentsThicknessChanged: save()
+    onDesktopVisualizer2GlassSegmentsRoundingChanged: save()
+    onDesktopVisualizer2GlassSegmentsOpacityChanged: save()
+    onDesktopVisualizer2GlassSegmentsRowsChanged: save()
+    onDesktopVisualizer2GlassSegmentsPeaksChanged: save()
+    onDesktopVisualizer2GlassSegmentsMirrorChanged: save()
 
     // Cambia el modo compacto desde el panel. Si el valor no cambia no hace
     // nada, así la carga inicial no reescribe el fichero.
@@ -377,6 +429,12 @@ Item {
         } else if (knob === "segmentsCount") {
             if (root.desktopVisualizerSegmentsCount !== clamped)
                 root.desktopVisualizerSegmentsCount = clamped;
+        } else if (knob === "glassSolidCount") {
+            if (root.desktopVisualizerGlassSolidCount !== clamped)
+                root.desktopVisualizerGlassSolidCount = clamped;
+        } else if (knob === "glassSegmentsCount") {
+            if (root.desktopVisualizerGlassSegmentsCount !== clamped)
+                root.desktopVisualizerGlassSegmentsCount = clamped;
         }
     }
 
@@ -392,6 +450,71 @@ Item {
     // dinámico por cadena) para que QML emita su señal y save() se entere.
     function writeVisualizerValue(prefix, suffix, v) {
         if (prefix === "desktopVisualizer2") {
+            if (suffix === "GlassSolidCount") {
+                if (root.desktopVisualizer2GlassSolidCount !== v)
+                    root.desktopVisualizer2GlassSolidCount = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsCount") {
+                if (root.desktopVisualizer2GlassSegmentsCount !== v)
+                    root.desktopVisualizer2GlassSegmentsCount = v;
+                return;
+            }
+            if (suffix === "GlassSwellThickness") {
+                if (root.desktopVisualizer2GlassSwellThickness !== v)
+                    root.desktopVisualizer2GlassSwellThickness = v;
+                return;
+            }
+            if (suffix === "GlassSwellOpacity") {
+                if (root.desktopVisualizer2GlassSwellOpacity !== v)
+                    root.desktopVisualizer2GlassSwellOpacity = v;
+                return;
+            }
+            if (suffix === "GlassSolidThickness") {
+                if (root.desktopVisualizer2GlassSolidThickness !== v)
+                    root.desktopVisualizer2GlassSolidThickness = v;
+                return;
+            }
+            if (suffix === "GlassSolidRounding") {
+                if (root.desktopVisualizer2GlassSolidRounding !== v)
+                    root.desktopVisualizer2GlassSolidRounding = v;
+                return;
+            }
+            if (suffix === "GlassSolidOpacity") {
+                if (root.desktopVisualizer2GlassSolidOpacity !== v)
+                    root.desktopVisualizer2GlassSolidOpacity = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsThickness") {
+                if (root.desktopVisualizer2GlassSegmentsThickness !== v)
+                    root.desktopVisualizer2GlassSegmentsThickness = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsRounding") {
+                if (root.desktopVisualizer2GlassSegmentsRounding !== v)
+                    root.desktopVisualizer2GlassSegmentsRounding = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsOpacity") {
+                if (root.desktopVisualizer2GlassSegmentsOpacity !== v)
+                    root.desktopVisualizer2GlassSegmentsOpacity = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsRows") {
+                if (root.desktopVisualizer2GlassSegmentsRows !== v)
+                    root.desktopVisualizer2GlassSegmentsRows = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsPeaks") {
+                if (root.desktopVisualizer2GlassSegmentsPeaks !== v)
+                    root.desktopVisualizer2GlassSegmentsPeaks = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsMirror") {
+                if (root.desktopVisualizer2GlassSegmentsMirror !== v)
+                    root.desktopVisualizer2GlassSegmentsMirror = v;
+                return;
+            }
             if (suffix === "Attack") {
                 if (root.desktopVisualizer2Attack !== v)
                     root.desktopVisualizer2Attack = v;
@@ -609,6 +732,71 @@ Item {
             }
         }
         if (prefix === "desktopVisualizer") {
+            if (suffix === "GlassSolidCount") {
+                if (root.desktopVisualizerGlassSolidCount !== v)
+                    root.desktopVisualizerGlassSolidCount = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsCount") {
+                if (root.desktopVisualizerGlassSegmentsCount !== v)
+                    root.desktopVisualizerGlassSegmentsCount = v;
+                return;
+            }
+            if (suffix === "GlassSwellThickness") {
+                if (root.desktopVisualizerGlassSwellThickness !== v)
+                    root.desktopVisualizerGlassSwellThickness = v;
+                return;
+            }
+            if (suffix === "GlassSwellOpacity") {
+                if (root.desktopVisualizerGlassSwellOpacity !== v)
+                    root.desktopVisualizerGlassSwellOpacity = v;
+                return;
+            }
+            if (suffix === "GlassSolidThickness") {
+                if (root.desktopVisualizerGlassSolidThickness !== v)
+                    root.desktopVisualizerGlassSolidThickness = v;
+                return;
+            }
+            if (suffix === "GlassSolidRounding") {
+                if (root.desktopVisualizerGlassSolidRounding !== v)
+                    root.desktopVisualizerGlassSolidRounding = v;
+                return;
+            }
+            if (suffix === "GlassSolidOpacity") {
+                if (root.desktopVisualizerGlassSolidOpacity !== v)
+                    root.desktopVisualizerGlassSolidOpacity = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsThickness") {
+                if (root.desktopVisualizerGlassSegmentsThickness !== v)
+                    root.desktopVisualizerGlassSegmentsThickness = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsRounding") {
+                if (root.desktopVisualizerGlassSegmentsRounding !== v)
+                    root.desktopVisualizerGlassSegmentsRounding = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsOpacity") {
+                if (root.desktopVisualizerGlassSegmentsOpacity !== v)
+                    root.desktopVisualizerGlassSegmentsOpacity = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsRows") {
+                if (root.desktopVisualizerGlassSegmentsRows !== v)
+                    root.desktopVisualizerGlassSegmentsRows = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsPeaks") {
+                if (root.desktopVisualizerGlassSegmentsPeaks !== v)
+                    root.desktopVisualizerGlassSegmentsPeaks = v;
+                return;
+            }
+            if (suffix === "GlassSegmentsMirror") {
+                if (root.desktopVisualizerGlassSegmentsMirror !== v)
+                    root.desktopVisualizerGlassSegmentsMirror = v;
+                return;
+            }
             if (suffix === "Attack") {
                 if (root.desktopVisualizerAttack !== v)
                     root.desktopVisualizerAttack = v;
@@ -871,6 +1059,14 @@ Item {
             setValue("SegmentsMirror", toggle());
             return;
         }
+        if (knob === "glassSegmentsPeaks") {
+            setValue("GlassSegmentsPeaks", toggle());
+            return;
+        }
+        if (knob === "glassSegmentsMirror") {
+            setValue("GlassSegmentsMirror", toggle());
+            return;
+        }
 
         if (knob === "barsThickness") {
             const v = unit(0);
@@ -974,6 +1170,33 @@ Item {
         } else if (knob === "retrowaveOpacity") {
             const v = unit(0.05, 1.0);
             if (isFinite(v)) setValue("RetrowaveOpacity", v);
+        } else if (knob === "glassSwellThickness") {
+            const v = unit(0.15, 0.90);
+            if (isFinite(v)) setValue("GlassSwellThickness", v);
+        } else if (knob === "glassSwellOpacity") {
+            const v = unit(0.05, 1.0);
+            if (isFinite(v)) setValue("GlassSwellOpacity", v);
+        } else if (knob === "glassSolidThickness") {
+            const v = unit(0.15, 1.0);
+            if (isFinite(v)) setValue("GlassSolidThickness", v);
+        } else if (knob === "glassSolidRounding") {
+            const v = unit(0);
+            if (isFinite(v)) setValue("GlassSolidRounding", v);
+        } else if (knob === "glassSolidOpacity") {
+            const v = unit(0.05, 1.0);
+            if (isFinite(v)) setValue("GlassSolidOpacity", v);
+        } else if (knob === "glassSegmentsThickness") {
+            const v = unit(0.15, 1.0);
+            if (isFinite(v)) setValue("GlassSegmentsThickness", v);
+        } else if (knob === "glassSegmentsRounding") {
+            const v = unit(0);
+            if (isFinite(v)) setValue("GlassSegmentsRounding", v);
+        } else if (knob === "glassSegmentsOpacity") {
+            const v = unit(0.05, 1.0);
+            if (isFinite(v)) setValue("GlassSegmentsOpacity", v);
+        } else if (knob === "glassSegmentsRows") {
+            const n = numeric();
+            if (isFinite(n)) setValue("GlassSegmentsRows", Math.max(4, Math.min(12, Math.round(n))));
         } else if (knob === "gain") {
             const v = unit(0.5, 2.0);
             if (isFinite(v)) setValue("Gain", v);
@@ -1013,7 +1236,7 @@ Item {
     // Cambia la forma del visualizador de fondo: "bars", "waves",
     // "solid", "segments", "swell", "led", "aurora", "embers" o "sparkles".
     function setDesktopVisualizerStyle(value) {
-        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave")
+        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave" && value !== "glassSwell" && value !== "glassSolid" && value !== "glassSegments")
             return;
         if (root.desktopVisualizerStyle === value)
             return;
@@ -1028,7 +1251,7 @@ Item {
             root.setDesktopVisualizer(false);
             return;
         }
-        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave")
+        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave" && value !== "glassSwell" && value !== "glassSolid" && value !== "glassSegments")
             return;
         root.desktopVisualizerStyle = value;
         root.setDesktopVisualizer(true);
@@ -1087,6 +1310,12 @@ Item {
         } else if (knob === "segmentsCount") {
             if (root.desktopVisualizer2SegmentsCount !== clamped)
                 root.desktopVisualizer2SegmentsCount = clamped;
+        } else if (knob === "glassSolidCount") {
+            if (root.desktopVisualizer2GlassSolidCount !== clamped)
+                root.desktopVisualizer2GlassSolidCount = clamped;
+        } else if (knob === "glassSegmentsCount") {
+            if (root.desktopVisualizer2GlassSegmentsCount !== clamped)
+                root.desktopVisualizer2GlassSegmentsCount = clamped;
         }
     }
 
@@ -1095,7 +1324,7 @@ Item {
     }
 
     function setDesktopVisualizer2Style(value) {
-        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave")
+        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave" && value !== "glassSwell" && value !== "glassSolid" && value !== "glassSegments")
             return;
         if (root.desktopVisualizer2Style === value)
             return;
@@ -1109,7 +1338,7 @@ Item {
             root.setDesktopVisualizer2(false);
             return;
         }
-        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave")
+        if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave" && value !== "glassSwell" && value !== "glassSolid" && value !== "glassSegments")
             return;
         root.desktopVisualizer2Style = value;
         root.setDesktopVisualizer2(true);
@@ -1174,6 +1403,19 @@ Item {
         adapter.desktopVisualizerLavaOpacity = root.desktopVisualizerLavaOpacity;
         adapter.desktopVisualizerRetrowaveSpeed = root.desktopVisualizerRetrowaveSpeed;
         adapter.desktopVisualizerRetrowaveOpacity = root.desktopVisualizerRetrowaveOpacity;
+        adapter.desktopVisualizerGlassSolidCount = root.desktopVisualizerGlassSolidCount;
+        adapter.desktopVisualizerGlassSegmentsCount = root.desktopVisualizerGlassSegmentsCount;
+        adapter.desktopVisualizerGlassSwellThickness = root.desktopVisualizerGlassSwellThickness;
+        adapter.desktopVisualizerGlassSwellOpacity = root.desktopVisualizerGlassSwellOpacity;
+        adapter.desktopVisualizerGlassSolidThickness = root.desktopVisualizerGlassSolidThickness;
+        adapter.desktopVisualizerGlassSolidRounding = root.desktopVisualizerGlassSolidRounding;
+        adapter.desktopVisualizerGlassSolidOpacity = root.desktopVisualizerGlassSolidOpacity;
+        adapter.desktopVisualizerGlassSegmentsThickness = root.desktopVisualizerGlassSegmentsThickness;
+        adapter.desktopVisualizerGlassSegmentsRounding = root.desktopVisualizerGlassSegmentsRounding;
+        adapter.desktopVisualizerGlassSegmentsOpacity = root.desktopVisualizerGlassSegmentsOpacity;
+        adapter.desktopVisualizerGlassSegmentsRows = root.desktopVisualizerGlassSegmentsRows;
+        adapter.desktopVisualizerGlassSegmentsPeaks = root.desktopVisualizerGlassSegmentsPeaks;
+        adapter.desktopVisualizerGlassSegmentsMirror = root.desktopVisualizerGlassSegmentsMirror;
         adapter.desktopVisualizer2 = root.desktopVisualizer2;
         adapter.desktopVisualizer2Style = root.desktopVisualizer2Style;
         adapter.desktopVisualizer2Secondary = root.desktopVisualizer2Secondary;
@@ -1226,6 +1468,19 @@ Item {
         adapter.desktopVisualizer2LavaOpacity = root.desktopVisualizer2LavaOpacity;
         adapter.desktopVisualizer2RetrowaveSpeed = root.desktopVisualizer2RetrowaveSpeed;
         adapter.desktopVisualizer2RetrowaveOpacity = root.desktopVisualizer2RetrowaveOpacity;
+        adapter.desktopVisualizer2GlassSolidCount = root.desktopVisualizer2GlassSolidCount;
+        adapter.desktopVisualizer2GlassSegmentsCount = root.desktopVisualizer2GlassSegmentsCount;
+        adapter.desktopVisualizer2GlassSwellThickness = root.desktopVisualizer2GlassSwellThickness;
+        adapter.desktopVisualizer2GlassSwellOpacity = root.desktopVisualizer2GlassSwellOpacity;
+        adapter.desktopVisualizer2GlassSolidThickness = root.desktopVisualizer2GlassSolidThickness;
+        adapter.desktopVisualizer2GlassSolidRounding = root.desktopVisualizer2GlassSolidRounding;
+        adapter.desktopVisualizer2GlassSolidOpacity = root.desktopVisualizer2GlassSolidOpacity;
+        adapter.desktopVisualizer2GlassSegmentsThickness = root.desktopVisualizer2GlassSegmentsThickness;
+        adapter.desktopVisualizer2GlassSegmentsRounding = root.desktopVisualizer2GlassSegmentsRounding;
+        adapter.desktopVisualizer2GlassSegmentsOpacity = root.desktopVisualizer2GlassSegmentsOpacity;
+        adapter.desktopVisualizer2GlassSegmentsRows = root.desktopVisualizer2GlassSegmentsRows;
+        adapter.desktopVisualizer2GlassSegmentsPeaks = root.desktopVisualizer2GlassSegmentsPeaks;
+        adapter.desktopVisualizer2GlassSegmentsMirror = root.desktopVisualizer2GlassSegmentsMirror;
         file.writeAdapter();
     }
 
@@ -1311,6 +1566,19 @@ Item {
             property real desktopVisualizerLavaOpacity: 1.0
             property real desktopVisualizerRetrowaveSpeed: 1.0
             property real desktopVisualizerRetrowaveOpacity: 1.0
+            property int desktopVisualizerGlassSolidCount: 128
+            property int desktopVisualizerGlassSegmentsCount: 64
+            property real desktopVisualizerGlassSwellThickness: 0.72
+            property real desktopVisualizerGlassSwellOpacity: 1.0
+            property real desktopVisualizerGlassSolidThickness: 0.70
+            property real desktopVisualizerGlassSolidRounding: 1.0
+            property real desktopVisualizerGlassSolidOpacity: 1.0
+            property real desktopVisualizerGlassSegmentsThickness: 0.70
+            property real desktopVisualizerGlassSegmentsRounding: 1.0
+            property real desktopVisualizerGlassSegmentsOpacity: 1.0
+            property int desktopVisualizerGlassSegmentsRows: 8
+            property bool desktopVisualizerGlassSegmentsPeaks: false
+            property bool desktopVisualizerGlassSegmentsMirror: false
             property bool desktopVisualizer2: false
             property string desktopVisualizer2Style: "bars"
             property bool desktopVisualizer2Secondary: true
@@ -1363,6 +1631,19 @@ Item {
             property real desktopVisualizer2LavaOpacity: 1.0
             property real desktopVisualizer2RetrowaveSpeed: 1.0
             property real desktopVisualizer2RetrowaveOpacity: 1.0
+            property int desktopVisualizer2GlassSolidCount: 128
+            property int desktopVisualizer2GlassSegmentsCount: 64
+            property real desktopVisualizer2GlassSwellThickness: 0.72
+            property real desktopVisualizer2GlassSwellOpacity: 1.0
+            property real desktopVisualizer2GlassSolidThickness: 0.70
+            property real desktopVisualizer2GlassSolidRounding: 1.0
+            property real desktopVisualizer2GlassSolidOpacity: 1.0
+            property real desktopVisualizer2GlassSegmentsThickness: 0.70
+            property real desktopVisualizer2GlassSegmentsRounding: 1.0
+            property real desktopVisualizer2GlassSegmentsOpacity: 1.0
+            property int desktopVisualizer2GlassSegmentsRows: 8
+            property bool desktopVisualizer2GlassSegmentsPeaks: false
+            property bool desktopVisualizer2GlassSegmentsMirror: false
         }
     }
 
@@ -1392,6 +1673,9 @@ Item {
                 : adapter.desktopVisualizerStyle === "scope" ? "scope"
                 : adapter.desktopVisualizerStyle === "lava" ? "lava"
                 : adapter.desktopVisualizerStyle === "retrowave" ? "retrowave"
+                : adapter.desktopVisualizerStyle === "glassSwell" ? "glassSwell"
+                : adapter.desktopVisualizerStyle === "glassSolid" ? "glassSolid"
+                : adapter.desktopVisualizerStyle === "glassSegments" ? "glassSegments"
                 : "bars";
             // Ficheros antiguos sin la clave conservan el valor por defecto:
             // el visualizador sale también en los secundarios.
@@ -1512,6 +1796,32 @@ Item {
                 adapter.desktopVisualizerRetrowaveSpeed, 1.0, 0.25, 2.0);
             root.desktopVisualizerRetrowaveOpacity = root.savedRange(
                 adapter.desktopVisualizerRetrowaveOpacity, 1.0, 0.05, 1.0);
+            root.desktopVisualizerGlassSolidCount = root.savedCount(
+                adapter.desktopVisualizerGlassSolidCount, 128, 8, 128);
+            root.desktopVisualizerGlassSegmentsCount = root.savedCount(
+                adapter.desktopVisualizerGlassSegmentsCount, 64, 8, 128);
+            root.desktopVisualizerGlassSwellThickness = root.savedUnit(
+                adapter.desktopVisualizerGlassSwellThickness, 0.72, 0.15);
+            root.desktopVisualizerGlassSwellOpacity = root.savedUnit(
+                adapter.desktopVisualizerGlassSwellOpacity, 1.0, 0.05);
+            root.desktopVisualizerGlassSolidThickness = root.savedUnit(
+                adapter.desktopVisualizerGlassSolidThickness, 0.70, 0.15);
+            root.desktopVisualizerGlassSolidRounding = root.savedUnit(
+                adapter.desktopVisualizerGlassSolidRounding, 1.0, 0.0);
+            root.desktopVisualizerGlassSolidOpacity = root.savedUnit(
+                adapter.desktopVisualizerGlassSolidOpacity, 1.0, 0.05);
+            root.desktopVisualizerGlassSegmentsThickness = root.savedUnit(
+                adapter.desktopVisualizerGlassSegmentsThickness, 0.70, 0.15);
+            root.desktopVisualizerGlassSegmentsRounding = root.savedUnit(
+                adapter.desktopVisualizerGlassSegmentsRounding, 1.0, 0.0);
+            root.desktopVisualizerGlassSegmentsOpacity = root.savedUnit(
+                adapter.desktopVisualizerGlassSegmentsOpacity, 1.0, 0.05);
+            root.desktopVisualizerGlassSegmentsRows = root.savedCount(
+                adapter.desktopVisualizerGlassSegmentsRows, 8, 4, 12);
+            root.desktopVisualizerGlassSegmentsPeaks =
+                adapter.desktopVisualizerGlassSegmentsPeaks === true;
+            root.desktopVisualizerGlassSegmentsMirror =
+                adapter.desktopVisualizerGlassSegmentsMirror === true;
             root.desktopVisualizer2 = adapter.desktopVisualizer2 === true;
             root.desktopVisualizer2Style =
                 adapter.desktopVisualizer2Style === "waves" ? "waves"
@@ -1526,6 +1836,9 @@ Item {
                 : adapter.desktopVisualizer2Style === "scope" ? "scope"
                 : adapter.desktopVisualizer2Style === "lava" ? "lava"
                 : adapter.desktopVisualizer2Style === "retrowave" ? "retrowave"
+                : adapter.desktopVisualizer2Style === "glassSwell" ? "glassSwell"
+                : adapter.desktopVisualizer2Style === "glassSolid" ? "glassSolid"
+                : adapter.desktopVisualizer2Style === "glassSegments" ? "glassSegments"
                 : "bars";
             root.desktopVisualizer2Secondary =
                 adapter.desktopVisualizer2Secondary !== false;
@@ -1633,6 +1946,32 @@ Item {
                 adapter.desktopVisualizer2RetrowaveSpeed, 1.0, 0.25, 2.0);
             root.desktopVisualizer2RetrowaveOpacity = root.savedRange(
                 adapter.desktopVisualizer2RetrowaveOpacity, 1.0, 0.05, 1.0);
+            root.desktopVisualizer2GlassSolidCount = root.savedCount(
+                adapter.desktopVisualizer2GlassSolidCount, 128, 8, 128);
+            root.desktopVisualizer2GlassSegmentsCount = root.savedCount(
+                adapter.desktopVisualizer2GlassSegmentsCount, 64, 8, 128);
+            root.desktopVisualizer2GlassSwellThickness = root.savedUnit(
+                adapter.desktopVisualizer2GlassSwellThickness, 0.72, 0.15);
+            root.desktopVisualizer2GlassSwellOpacity = root.savedUnit(
+                adapter.desktopVisualizer2GlassSwellOpacity, 1.0, 0.05);
+            root.desktopVisualizer2GlassSolidThickness = root.savedUnit(
+                adapter.desktopVisualizer2GlassSolidThickness, 0.70, 0.15);
+            root.desktopVisualizer2GlassSolidRounding = root.savedUnit(
+                adapter.desktopVisualizer2GlassSolidRounding, 1.0, 0.0);
+            root.desktopVisualizer2GlassSolidOpacity = root.savedUnit(
+                adapter.desktopVisualizer2GlassSolidOpacity, 1.0, 0.05);
+            root.desktopVisualizer2GlassSegmentsThickness = root.savedUnit(
+                adapter.desktopVisualizer2GlassSegmentsThickness, 0.70, 0.15);
+            root.desktopVisualizer2GlassSegmentsRounding = root.savedUnit(
+                adapter.desktopVisualizer2GlassSegmentsRounding, 1.0, 0.0);
+            root.desktopVisualizer2GlassSegmentsOpacity = root.savedUnit(
+                adapter.desktopVisualizer2GlassSegmentsOpacity, 1.0, 0.05);
+            root.desktopVisualizer2GlassSegmentsRows = root.savedCount(
+                adapter.desktopVisualizer2GlassSegmentsRows, 8, 4, 12);
+            root.desktopVisualizer2GlassSegmentsPeaks =
+                adapter.desktopVisualizer2GlassSegmentsPeaks === true;
+            root.desktopVisualizer2GlassSegmentsMirror =
+                adapter.desktopVisualizer2GlassSegmentsMirror === true;
             root.loaded = true;
         }
     }

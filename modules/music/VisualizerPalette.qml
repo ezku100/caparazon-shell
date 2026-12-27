@@ -24,4 +24,7 @@ QtObject {
             Math.min(1.0, Math.max(0.55, root.customColor.hslSaturation)),
             Math.min(0.88, root.customColor.hslLightness + 0.10), 1.0)
         : Theme.m3Secondary
+    // Tono base del entorno: lo usa el vidrio para derivar luces perla sin
+    // caer en blanco puro y se adapta al tema igual que el resto.
+    readonly property color surface: Theme.m3SurfaceContainer
 }

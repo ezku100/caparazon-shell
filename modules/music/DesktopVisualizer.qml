@@ -17,9 +17,11 @@ import "SpectrumMath.js" as SpectrumMath
   pausa o silencio no se muestran. La forma, el grosor y el lado se eligen
   en Diseño del menú secundario y se apaga desde el mismo selector. Estilos: "bars" (escamas),
   "waves" (mareas), "swell" (oleaje), "solid" (núcleo), "segments"
-  (segmentos), "led" (LED), "aurora" (aurora), "embers" (brasas),
-  "sparkles" (destellos), "rain" (lluvia digital), "scope" (osciloscopio),
-  "lava" (lava/metaballs) y "retrowave" (retrowave).
+  (segmentos), "glassSwell" (oleaje cristal), "glassSolid" (núcleo
+  cristal), "glassSegments" (segmentos cristal), "led" (LED), "aurora"
+  (aurora), "embers" (brasas), "sparkles" (destellos), "rain" (lluvia
+  digital), "scope" (osciloscopio), "lava" (lava/metaballs) y "retrowave"
+  (retrowave).
 */
 PanelWindow {
     id: root
@@ -29,8 +31,9 @@ PanelWindow {
     screen: modelData
     // El Variants de shell.qml sólo lo crea mientras está activado.
     property bool enabled: false
-    // "bars", "waves", "swell", "solid", "segments", "led", "aurora",
-    // "embers", "sparkles", "rain", "scope", "lava" o "retrowave".
+    // "bars", "waves", "swell", "solid", "segments", "glassSwell",
+    // "glassSolid", "glassSegments", "led", "aurora", "embers",
+    // "sparkles", "rain", "scope", "lava" o "retrowave".
     property string visualizerStyle: "bars"
     // "bottom" (abajo, como siempre), "top" (arriba, espejado), "left" o
     // "right" (a los lados, girado 90°).
@@ -43,6 +46,8 @@ PanelWindow {
     property int solidCount: 128
     property int ledCount: 56
     property int segmentsCount: 64
+    property int glassSolidCount: 128
+    property int glassSegmentsCount: 64
 
     // Apariencia por estilo (0..1), elegida en Diseño > Ajustes.
     property real barsThickness: 0.78
@@ -58,6 +63,14 @@ PanelWindow {
     property real segmentsThickness: 0.70
     property real segmentsRounding: 1.0
     property real segmentsOpacity: 1.0
+    property real glassSwellThickness: 0.72
+    property real glassSwellOpacity: 1.0
+    property real glassSolidThickness: 0.70
+    property real glassSolidRounding: 1.0
+    property real glassSolidOpacity: 1.0
+    property real glassSegmentsThickness: 0.70
+    property real glassSegmentsRounding: 1.0
+    property real glassSegmentsOpacity: 1.0
     property real ledThickness: 0.72
     property real ledRounding: 0.0
     property real ledOpacity: 1.0
@@ -81,6 +94,9 @@ PanelWindow {
     property int segmentsRows: 8
     property bool segmentsPeaks: false
     property bool segmentsMirror: false
+    property int glassSegmentsRows: 8
+    property bool glassSegmentsPeaks: false
+    property bool glassSegmentsMirror: false
 
     // Aurora: grosor/altura de las cintas, nº de cintas y velocidad.
     property real auroraThickness: 1.0
@@ -106,6 +122,9 @@ PanelWindow {
         : root.visualizerStyle === "swell" ? root.swellOpacity
         : root.visualizerStyle === "solid" ? root.solidOpacity
         : root.visualizerStyle === "segments" ? root.segmentsOpacity
+        : root.visualizerStyle === "glassSwell" ? root.glassSwellOpacity
+        : root.visualizerStyle === "glassSolid" ? root.glassSolidOpacity
+        : root.visualizerStyle === "glassSegments" ? root.glassSegmentsOpacity
         : root.visualizerStyle === "led" ? root.ledOpacity
         : root.visualizerStyle === "aurora" ? root.auroraOpacity
         : root.visualizerStyle === "embers" ? root.embersOpacity
@@ -292,6 +311,55 @@ PanelWindow {
             useCustomColor: root.useCustomColor
             customColor: root.customColor
             opacity: root.segmentsOpacity
+        }
+
+        GlassSwellVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "glassSwell"
+            active: root.enabled && root.visualizerStyle === "glassSwell"
+            playing: root.playing
+            thickness: root.glassSwellThickness
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
+            opacity: root.glassSwellOpacity
+        }
+
+        GlassSolidVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "glassSolid"
+            active: root.enabled && root.visualizerStyle === "glassSolid"
+            playing: root.playing
+            thickness: root.glassSolidThickness
+            rounding: root.glassSolidRounding
+            columns: root.glassSolidCount
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
+            opacity: root.glassSolidOpacity
+        }
+
+        GlassSegmentsVisualizer {
+            anchors.fill: parent
+            visible: root.visualizerStyle === "glassSegments"
+            active: root.enabled && root.visualizerStyle === "glassSegments"
+            playing: root.playing
+            thickness: root.glassSegmentsThickness
+            rounding: root.glassSegmentsRounding
+            columns: root.glassSegmentsCount
+            rows: root.glassSegmentsRows
+            peaks: root.glassSegmentsPeaks
+            mirror: root.glassSegmentsMirror
+            gain: root.gain
+            attack: root.attack
+            release: root.release
+            useCustomColor: root.useCustomColor
+            customColor: root.customColor
+            opacity: root.glassSegmentsOpacity
         }
 
         LedVisualizer {

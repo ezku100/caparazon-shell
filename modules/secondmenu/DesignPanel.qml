@@ -8,15 +8,16 @@ import "../../theme"
 
   Reúne en una categoría propia lo que antes vivía en la tarjeta Música de
   Configs de Caparazón Shell: la forma del visualizador de fondo (silencio,
-  escamas, mareas, oleaje, núcleo, segmentos, LED, aurora, brasas,
-  destellos, lluvia digital, osciloscopio, lava o retrowave), su posición y
-  apariencia, y el interruptor para limitarlo al monitor principal o
-  mostrarlo también en los monitores secundarios. El visualizador del modo
-  compacto (vinilo o cassette) sigue en Configs de Caparazón Shell.
+  escamas, mareas, oleaje, núcleo, segmentos, sus versiones de cristal,
+  LED, aurora, brasas, destellos, lluvia digital, osciloscopio, lava o
+  retrowave), su posición y apariencia, y el interruptor para limitarlo al
+  monitor principal o mostrarlo también en los monitores secundarios. El
+  visualizador del modo compacto (vinilo o cassette) sigue en Configs de
+  Caparazón Shell.
 
   La instancia de preferencias vive en shell.qml y se comparte con Música y
   las ventanas de fondo. Sigue el lenguaje del resto de categorías: rail
-  global, tablero de tarjetas ConfigCard y tokens del tema; los 14 estilos
+  global, tablero de tarjetas ConfigCard y tokens del tema; los 17 estilos
   caben completos en la tarjeta izquierda y el Flickable de la categoría
   sólo aparece si la ventana es muy baja.
 */
@@ -101,6 +102,24 @@ Flickable {
             label: "Segmentos",
             icon: "segments",
             note: "Barras sólidas partidas en bloques, como un Núcleo troceado."
+        },
+        {
+            key: "glassSwell",
+            label: "Oleaje Cristal",
+            icon: "glassSwell",
+            note: "Oleaje tallado en vidrio translúcido con bisel y filo perla."
+        },
+        {
+            key: "glassSolid",
+            label: "Núcleo Cristal",
+            icon: "glassSolid",
+            note: "Núcleo de cristal con bisel, cáustica interior y grano."
+        },
+        {
+            key: "glassSegments",
+            label: "Segmentos Cristal",
+            icon: "glassSegments",
+            note: "Segmentos en bloques de vidrio con picos y espejo."
         },
         {
             key: "led",
@@ -374,6 +393,43 @@ Flickable {
                     value: get("SegmentsMirror") === true }
             ].concat(common(), colorRows());
         }
+        if (style === "glassSwell") {
+            return [
+                height,
+                slider("glassSwellThickness", "Grosor",
+                    get("GlassSwellThickness") * 100, 25, 100),
+                transparency(get("GlassSwellOpacity"), "glassSwellOpacity")
+            ].concat(common(), colorRows());
+        }
+        if (style === "glassSolid") {
+            return [
+                height,
+                count("glassSolidCount", "Cantidad", get("GlassSolidCount")),
+                slider("glassSolidThickness", "Grosor",
+                    get("GlassSolidThickness") * 100, 20, 100),
+                slider("glassSolidRounding", "Redondeo",
+                    get("GlassSolidRounding") * 100, 0, 100),
+                transparency(get("GlassSolidOpacity"), "glassSolidOpacity")
+            ].concat(common(), colorRows());
+        }
+        if (style === "glassSegments") {
+            return [
+                height,
+                count("glassSegmentsCount", "Cantidad", get("GlassSegmentsCount")),
+                count("glassSegmentsRows", "Filas", get("GlassSegmentsRows"), 4, 12),
+                slider("glassSegmentsThickness", "Grosor",
+                    get("GlassSegmentsThickness") * 100, 20, 100),
+                slider("glassSegmentsRounding", "Redondeo",
+                    get("GlassSegmentsRounding") * 100, 0, 100),
+                transparency(get("GlassSegmentsOpacity"), "glassSegmentsOpacity"),
+                { kind: "toggle", key: "glassSegmentsPeaks", label: "Picos",
+                    note: "Marca el pico de cada columna.",
+                    value: get("GlassSegmentsPeaks") === true },
+                { kind: "toggle", key: "glassSegmentsMirror", label: "Espejo",
+                    note: "Refleja el espectro desde el centro.",
+                    value: get("GlassSegmentsMirror") === true }
+            ].concat(common(), colorRows());
+        }
         if (style === "led") {
             return [
                 height,
@@ -486,7 +542,9 @@ Flickable {
             return;
         }
         if (row.key === "barsCount" || row.key === "solidCount"
-                || row.key === "ledCount" || row.key === "segmentsCount") {
+                || row.key === "ledCount" || row.key === "segmentsCount"
+                || row.key === "glassSolidCount"
+                || row.key === "glassSegmentsCount") {
             if (two)
                 s.setDesktopVisualizer2BarCount(row.key, value);
             else
@@ -529,7 +587,7 @@ Flickable {
     // Alto del tablero: el submenú marca el espacio visible; un mínimo
     // legible deja que el Flickable exterior aparezca sólo en ventanas muy
     // bajas. La tarjeta de estilos ocupa toda la columna izquierda para que
-    // los 14 visualizadores entren completos.
+    // los 17 visualizadores entren completos.
     readonly property real boardHeight: Math.max(512, root.height)
 
     Column {

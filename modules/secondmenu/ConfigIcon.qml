@@ -191,6 +191,66 @@ Canvas {
             ctx.lineTo(16, 15.4);
             ctx.closePath();
             ctx.fill();
+        } else if (root.kind === "glassSolid") {
+            // Núcleo Cristal: las mismas barras con cuerpo translúcido,
+            // bisel y un filo de luz interior.
+            const bars = [5, 10.5, 7.5, 12];
+            for (let i = 0; i < bars.length; ++i) {
+                const x = 3.2 + i * 3.1;
+                const h = bars[i];
+                ctx.globalAlpha = 0.45;
+                ctx.fillRect(x, 15.4 - h, 1.9, h);
+                ctx.globalAlpha = 1;
+                ctx.strokeRect(x, 15.4 - h, 1.9, h);
+                ctx.globalAlpha = 0.7;
+                ctx.beginPath();
+                ctx.moveTo(x + 0.55, 15.4 - h + 0.8);
+                ctx.lineTo(x + 0.55, 14.6);
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            }
+        } else if (root.kind === "glassSegments") {
+            // Segmentos Cristal: bloques de vidrio con huecos y filo.
+            const cols = [2, 3, 2];
+            for (let c = 0; c < 3; ++c) {
+                const x = 3.2 + c * 4.5;
+                for (let s = 0; s < 3; ++s) {
+                    if (s >= cols[c])
+                        continue;
+                    const y = 15.4 - s * 4.2 - 2.8;
+                    ctx.globalAlpha = 0.45;
+                    ctx.fillRect(x, y, 2.6, 2.4);
+                    ctx.globalAlpha = 1;
+                    ctx.strokeRect(x, y, 2.6, 2.4);
+                    ctx.globalAlpha = 0.7;
+                    ctx.beginPath();
+                    ctx.moveTo(x + 0.6, y + 0.5);
+                    ctx.lineTo(x + 2.0, y + 0.5);
+                    ctx.stroke();
+                    ctx.globalAlpha = 1;
+                }
+            }
+        } else if (root.kind === "glassSwell") {
+            // Oleaje Cristal: la ola rellena de cristal translúcido, con
+            // doble filo (cresta y cáustica interior).
+            ctx.beginPath();
+            ctx.moveTo(2, 15.4);
+            ctx.lineTo(2, 10.2);
+            ctx.bezierCurveTo(4.6, 5.2, 6.8, 12.6, 9.2, 8.2);
+            ctx.bezierCurveTo(11.6, 4.6, 13.6, 11.8, 16, 7.0);
+            ctx.lineTo(16, 15.4);
+            ctx.closePath();
+            ctx.globalAlpha = 0.42;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.stroke();
+            ctx.globalAlpha = 0.65;
+            ctx.beginPath();
+            ctx.moveTo(2, 12.2);
+            ctx.bezierCurveTo(4.8, 8.0, 6.8, 14.2, 9.3, 10.4);
+            ctx.bezierCurveTo(11.6, 7.2, 13.6, 13.4, 16, 9.4);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
         } else if (root.kind === "sparkles") {
             // Destellos: una estrella de cuatro puntas con dos motas.
             ctx.beginPath();
