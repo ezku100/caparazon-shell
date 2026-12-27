@@ -40,6 +40,7 @@ function maskRect(state, metrics) {
     var hot = metrics.hotEdge;
     var thickness = metrics.barThickness;
     var pad = metrics.shadowPad;
+    var gap = metrics.floatGap || 0;
 
     if (state === "hidden") {
         if (e.vertical) {
@@ -60,7 +61,7 @@ function maskRect(state, metrics) {
 
     if (e.vertical) {
         return {
-            x: e.left ? 0 : metrics.surfaceWidth - thickness,
+            x: e.left ? gap : metrics.surfaceWidth - gap - thickness,
             y: 0,
             width: thickness,
             height: metrics.surfaceHeight,
@@ -68,7 +69,7 @@ function maskRect(state, metrics) {
     }
     return {
         x: pad,
-        y: e.top ? 0 : metrics.surfaceHeight - thickness,
+        y: e.top ? gap : metrics.surfaceHeight - gap - thickness,
         width: metrics.surfaceWidth - 2 * pad,
         height: thickness,
     };

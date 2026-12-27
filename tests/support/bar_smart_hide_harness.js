@@ -73,6 +73,25 @@ const leftMetrics = {
 };
 const rightMetrics = Object.assign({}, leftMetrics, { position: "right" });
 
+// Cápsula flotante: la ventana crece el aire (10 px) en el eje corto. La
+// franja oculta sigue en el filo físico; revelada, el cuerpo se separa.
+const topFloatMetrics = Object.assign({}, topMetrics, {
+    surfaceHeight: 62,
+    floatGap: 10,
+});
+const bottomFloatMetrics = Object.assign({}, bottomMetrics, {
+    surfaceHeight: 62,
+    floatGap: 10,
+});
+const leftFloatMetrics = Object.assign({}, leftMetrics, {
+    surfaceWidth: 62,
+    floatGap: 10,
+});
+const rightFloatMetrics = Object.assign({}, rightMetrics, {
+    surfaceWidth: 62,
+    floatGap: 10,
+});
+
 const cases = [
     {
         id: "anclada",
@@ -144,6 +163,36 @@ const cases = [
         id: "mascara-derecha",
         detail: "a la derecha la columna deja el aire de la sombra por dentro",
         run: () => maskRect("revealed", rightMetrics),
+        expected: { x: 12, y: 0, width: 40, height: 1920 },
+    },
+    {
+        id: "mascara-oculta-arriba-flotante",
+        detail: "flotante y oculta, la franja sensible sigue en el filo físico",
+        run: () => maskRect("hidden", topFloatMetrics),
+        expected: { x: 0, y: 0, width: 1920, height: 6 },
+    },
+    {
+        id: "mascara-arriba-flotante",
+        detail: "flotante arriba, el cuerpo se separa 10 px del filo",
+        run: () => maskRect("revealed", topFloatMetrics),
+        expected: { x: 12, y: 10, width: 1896, height: 40 },
+    },
+    {
+        id: "mascara-abajo-flotante",
+        detail: "flotante abajo, el cuerpo deja el aire contra el filo inferior",
+        run: () => maskRect("revealed", bottomFloatMetrics),
+        expected: { x: 12, y: 12, width: 1896, height: 40 },
+    },
+    {
+        id: "mascara-izquierda-flotante",
+        detail: "flotante a la izquierda, el cuerpo se separa 10 px del filo",
+        run: () => maskRect("revealed", leftFloatMetrics),
+        expected: { x: 10, y: 0, width: 40, height: 1920 },
+    },
+    {
+        id: "mascara-derecha-flotante",
+        detail: "flotante a la derecha, deja el aire contra el filo derecho",
+        run: () => maskRect("revealed", rightFloatMetrics),
         expected: { x: 12, y: 0, width: 40, height: 1920 },
     },
     {

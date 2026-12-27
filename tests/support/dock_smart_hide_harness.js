@@ -80,6 +80,21 @@ const leftMetrics = {
 };
 const rightMetrics = Object.assign({}, leftMetrics, { position: "right" });
 
+// Cápsula flotante: la ventana crece 10 px en el eje corto. Oculta conserva
+// la franja en el filo físico; revelada, el cuerpo se separa 10 px.
+const metricsFloat = Object.assign({}, metrics, {
+    surfaceHeight: 74,
+    floatGap: 10,
+});
+const topFloatMetrics = Object.assign({}, metricsFloat, { position: "top" });
+const leftFloatMetrics = Object.assign({}, leftMetrics, {
+    surfaceWidth: 74,
+    floatGap: 10,
+});
+const rightFloatMetrics = Object.assign({}, leftFloatMetrics, {
+    position: "right",
+});
+
 const cases = [
     {
         id: "anclado",
@@ -136,10 +151,58 @@ const cases = [
         expected: 0,
     },
     {
+        id: "mascara-oculta-flotante",
+        detail: "flotante y oculto, la franja sensible sigue en el filo inferior",
+        run: () => maskRect("hidden", metricsFloat),
+        expected: { x: 780, y: 68, width: 360, height: 6 },
+    },
+    {
+        id: "mascara-revelada-flotante",
+        detail: "flotante abajo, el cuerpo deja 10 px contra el filo",
+        run: () => maskRect("revealed", metricsFloat),
+        expected: { x: 780, y: 12, width: 360, height: 52 },
+    },
+    {
+        id: "mascara-revelada-arriba-flotante",
+        detail: "flotante arriba, el cuerpo se separa 10 px del filo",
+        run: () => maskRect("revealed", topFloatMetrics),
+        expected: { x: 780, y: 10, width: 360, height: 52 },
+    },
+    {
+        id: "mascara-oculta-izquierda-flotante",
+        detail: "flotante a la izquierda y oculto, la franja sigue en el filo",
+        run: () => maskRect("hidden", leftFloatMetrics),
+        expected: { x: 0, y: 780, width: 6, height: 360 },
+    },
+    {
+        id: "mascara-revelada-izquierda-flotante",
+        detail: "flotante a la izquierda, el cuerpo se separa 10 px del filo",
+        run: () => maskRect("revealed", leftFloatMetrics),
+        expected: { x: 10, y: 780, width: 52, height: 360 },
+    },
+    {
+        id: "mascara-revelada-derecha-flotante",
+        detail: "flotante a la derecha, deja 10 px contra el filo derecho",
+        run: () => maskRect("revealed", rightFloatMetrics),
+        expected: { x: 12, y: 780, width: 52, height: 360 },
+    },
+    {
+        id: "mascara-oculta-derecha-flotante",
+        detail: "flotante a la derecha y oculto, la franja sigue en el filo",
+        run: () => maskRect("hidden", rightFloatMetrics),
+        expected: { x: 68, y: 780, width: 6, height: 360 },
+    },
+    {
         id: "zona-exclusiva-anclada",
         detail: "anclado, el dock reserva su franja",
         run: () => exclusiveZone(true, metrics),
         expected: 52,
+    },
+    {
+        id: "zona-exclusiva-anclada-flotante",
+        detail: "anclado y flotante, reserva también el aire de 10 px",
+        run: () => exclusiveZone(true, metricsFloat),
+        expected: 62,
     },
     {
         id: "zona-exclusiva-suelta",

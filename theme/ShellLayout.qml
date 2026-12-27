@@ -27,11 +27,31 @@ Item {
     property bool barAnchored: true
 
     // ── Estilos visuales de la shell ─────────────────────────────────────
-    // "borde": las formas actuales con un pequeño borde de énfasis en la
-    // barra, el dock, el menú de apps y el submenú. "liso": esas mismas
-    // formas sin el borde de énfasis.
+    // Forma del caparazón:
+    // - "borde": Caparazón Borde. Conserva la silueta actual (labio cóncavo
+    //   en el filo) con el borde de énfasis en barra, dock y tarjetas.
+    // - "liso": Caparazón Liso. Misma silueta sin el borde de énfasis.
+    // - "capsula-borde": Cápsula Borde. Barra y dock pasan a un rectángulo
+    //   redondeado común, con el borde de énfasis; menús y tarjetas
+    //   conservan su forma actual.
+    // - "capsula-liso": Cápsula Liso. La misma cápsula sin borde.
+    // Los estilos de forma se combinan con cualquier paleta de ThemeStyle.
     property string shellStyle: "borde"
+    readonly property bool shellCapsule: root.shellStyle === "capsula-borde"
+        || root.shellStyle === "capsula-liso"
     readonly property bool shellAccentBorder: root.shellStyle === "borde"
+        || root.shellStyle === "capsula-borde"
+
+    // Cápsula: cada pieza decide si toca el filo elegido o flota con un
+    // aire respecto a él. El resto de estilos las pega siempre al borde.
+    property bool barAttachedToEdge: true
+    property bool dockAttachedToEdge: true
+    // Aire (px) de la pieza suelta del filo. Theme.floatingGap (10) es el
+    // valor por defecto; las opciones viven aquí porque ShellLayout valida
+    // y persiste la elección. Sólo aplica con formas Cápsula.
+    readonly property var floatingGapOptions: [5, 10, 15]
+    property int barFloatingGap: 10
+    property int dockFloatingGap: 10
 
     // Tintado de los iconos de apps en el dock y en el menú de apps.
     property bool dockIconTint: true
@@ -94,7 +114,8 @@ Item {
     }
 
     function validShellStyle(value) {
-        return value === "borde" || value === "liso";
+        return value === "borde" || value === "liso"
+            || value === "capsula-borde" || value === "capsula-liso";
     }
 
     function setShellStyle(value) {
@@ -103,6 +124,38 @@ Item {
         if (root.shellStyle === value)
             return;
         root.shellStyle = value;
+    }
+
+    function setBarAttachedToEdge(value) {
+        const wanted = value === true;
+        if (root.barAttachedToEdge === wanted)
+            return;
+        root.barAttachedToEdge = wanted;
+    }
+
+    function setDockAttachedToEdge(value) {
+        const wanted = value === true;
+        if (root.dockAttachedToEdge === wanted)
+            return;
+        root.dockAttachedToEdge = wanted;
+    }
+
+    function validFloatingGap(value) {
+        return root.floatingGapOptions.indexOf(value) !== -1;
+    }
+
+    function setBarFloatingGap(value) {
+        const gap = root.validFloatingGap(value) ? value : 10;
+        if (root.barFloatingGap === gap)
+            return;
+        root.barFloatingGap = gap;
+    }
+
+    function setDockFloatingGap(value) {
+        const gap = root.validFloatingGap(value) ? value : 10;
+        if (root.dockFloatingGap === gap)
+            return;
+        root.dockFloatingGap = gap;
     }
 
     function setDockIconTint(value) {
@@ -317,6 +370,10 @@ Item {
     onMareaActiveChanged: if (!root.syncing) root.save()
     onMareaEffectChanged: if (!root.syncing) root.save()
     onShellStyleChanged: if (!root.syncing) root.save()
+    onBarAttachedToEdgeChanged: if (!root.syncing) root.save()
+    onDockAttachedToEdgeChanged: if (!root.syncing) root.save()
+    onBarFloatingGapChanged: if (!root.syncing) root.save()
+    onDockFloatingGapChanged: if (!root.syncing) root.save()
     onDockIconTintChanged: if (!root.syncing) root.save()
     onAppMenuIconTintChanged: if (!root.syncing) root.save()
 
@@ -341,6 +398,12 @@ Item {
                 + ",\"savedDockPosition\":\"" + root.savedDockPosition + "\""
                 + ",\"savedBarWidth\":" + root.savedBarWidth
                 + ",\"shellStyle\":\"" + root.shellStyle + "\""
+                + ",\"barAttachedToEdge\":"
+                + (root.barAttachedToEdge ? "true" : "false")
+                + ",\"dockAttachedToEdge\":"
+                + (root.dockAttachedToEdge ? "true" : "false")
+                + ",\"barFloatingGap\":" + root.barFloatingGap
+                + ",\"dockFloatingGap\":" + root.dockFloatingGap
                 + ",\"dockIconTint\":" + (root.dockIconTint ? "true" : "false")
                 + ",\"appMenuIconTint\":" + (root.appMenuIconTint ? "true" : "false")
                 + "}",
@@ -379,6 +442,8 @@ Item {
                 + "\"mareaEffect\":\"ola\","
                 + "\"savedBarPosition\":\"top\",\"savedDockPosition\":\"bottom\","
                 + "\"savedBarWidth\":0.88,\"shellStyle\":\"borde\","
+                + "\"barAttachedToEdge\":true,\"dockAttachedToEdge\":true,"
+                + "\"barFloatingGap\":10,\"dockFloatingGap\":10,"
                 + "\"dockIconTint\":true,\"appMenuIconTint\":false}' > \"$2\"",
             "bash",
             root.configDir,
@@ -415,6 +480,10 @@ Item {
             property string savedDockPosition: "bottom"
             property real savedBarWidth: 0.88
             property string shellStyle: "borde"
+            property bool barAttachedToEdge: true
+            property bool dockAttachedToEdge: true
+            property int barFloatingGap: 10
+            property int dockFloatingGap: 10
             property bool dockIconTint: true
             property bool appMenuIconTint: false
         }
@@ -453,6 +522,13 @@ Item {
             root.mareaEffect = root.canonicalMareaEffect(adapter.mareaEffect);
             root.shellStyle = root.validShellStyle(adapter.shellStyle)
                 ? adapter.shellStyle : "borde";
+            root.barAttachedToEdge = adapter.barAttachedToEdge !== false;
+            root.dockAttachedToEdge = adapter.dockAttachedToEdge !== false;
+            // Un aire desconocido (archivo editado a mano) cae al default.
+            root.barFloatingGap = root.validFloatingGap(adapter.barFloatingGap)
+                ? adapter.barFloatingGap : 10;
+            root.dockFloatingGap = root.validFloatingGap(adapter.dockFloatingGap)
+                ? adapter.dockFloatingGap : 10;
             root.dockIconTint = adapter.dockIconTint !== false;
             root.appMenuIconTint = adapter.appMenuIconTint === true;
             root.syncing = false;

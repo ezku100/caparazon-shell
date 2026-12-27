@@ -49,6 +49,7 @@ function maskRect(state, metrics) {
     var length = metrics.dockLength;
     var thickness = metrics.dockThickness;
     var hot = metrics.hotEdge;
+    var gap = metrics.floatGap || 0;
 
     if (state === "hidden") {
         if (e.vertical) {
@@ -69,7 +70,7 @@ function maskRect(state, metrics) {
 
     if (e.vertical) {
         return {
-            x: e.left ? 0 : metrics.surfaceWidth - thickness,
+            x: e.left ? gap : metrics.surfaceWidth - gap - thickness,
             y: along,
             width: thickness,
             height: length,
@@ -77,7 +78,7 @@ function maskRect(state, metrics) {
     }
     return {
         x: along,
-        y: e.top ? 0 : metrics.shadowPad,
+        y: e.top ? gap : metrics.surfaceHeight - gap - thickness,
         width: length,
         height: thickness,
     };
@@ -93,5 +94,7 @@ function dockOffset(state, metrics) {
 
 // Franja que el compositor le reserva: sólo cuando el dock está anclado.
 function exclusiveZone(dockPinned, metrics) {
-    return dockPinned ? metrics.dockThickness + metrics.bottomGap : 0;
+    return dockPinned
+        ? metrics.dockThickness + metrics.bottomGap + (metrics.floatGap || 0)
+        : 0;
 }

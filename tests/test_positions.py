@@ -113,8 +113,11 @@ def test_the_dock_follows_all_four_edges() -> None:
     assert "right: dock.atRight || !dock.vertical" in contents
 
     # El escondite sale por el borde elegido y la sombra cae hacia dentro.
+    # En Cápsula flotante el frame parte del aire edgeGap y se va con
+    # hideOffset más allá del filo.
     assert "DockSmartHide.dockOffset(dock.smartState, dock.metrics)" in contents
-    assert "? -hideOffset" in contents
+    assert "? frame.edgeGap - hideOffset" in contents
+    assert "parent.height - frame.edgeGap - height + hideOffset" in contents
     assert "shadowHorizontalOffset: dock.atLeft" in contents
     assert "position: dock.position" in contents
 
@@ -192,7 +195,7 @@ def test_the_vertical_buttons_expand_inside_the_card() -> None:
     assert "readonly property int restContent: dock.vertical" in contents
     assert "readonly property int collapsedLength: Math.max(308," in contents
     assert "dock.deployAnimating" in contents
-    assert "parent.height\n                - (dock.collapsedLength + 2 * Theme.shadowPad)) / 2" in contents
+    assert "parent.height\n                - (dock.collapsedLength + 2 * dock.lengthPad)) / 2" in contents
 
     # La tarjeta lleva sus tres botones dentro y se pliega con la altura.
     assert "property bool expanded: false" in widget
@@ -208,11 +211,13 @@ def test_the_hot_edge_follows_the_dock_position() -> None:
 
     assert "function edges(metrics)" in contents
     assert "var e = edges(metrics)" in contents
-    # Oculto deja sólo una franja fina en el borde; revelado, el cuerpo entero.
+    # Oculto deja sólo una franja fina en el borde físico; revelado, el
+    # cuerpo entero (desplazado por el aire de Cápsula flotante).
+    assert "var gap = metrics.floatGap || 0" in contents
     assert "x: e.left ? 0 : metrics.surfaceWidth - hot" in contents
     assert "y: e.top ? 0 : metrics.surfaceHeight - hot" in contents
-    assert "x: e.left ? 0 : metrics.surfaceWidth - thickness" in contents
-    assert "y: e.top ? 0 : metrics.shadowPad" in contents
+    assert "x: e.left ? gap : metrics.surfaceWidth - gap - thickness" in contents
+    assert "y: e.top ? gap : metrics.surfaceHeight - gap - thickness" in contents
 
 
 def test_the_panel_offers_the_two_position_rows() -> None:

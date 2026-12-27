@@ -63,8 +63,9 @@ def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
     # compactos, sin descripciones largas para cada opción nueva.
     assert "property var shellStyleRows" in contents
     assert "ShellLayout.setShellStyle(shellStyleChip.modelData.key)" in contents
-    for label in ('label: "Borde"', 'label: "Liso"', 'label: "Dock"',
-                  'label: "Menú"'):
+    for label in ('label: "Caparazón Borde"', 'label: "Caparazón Liso"',
+                  'label: "Cápsula Borde"', 'label: "Cápsula Liso"',
+                  'label: "Dock"', 'label: "Menú"'):
         assert label in contents
     assert "ShellLayout.setDockIconTint(!ShellLayout.dockIconTint)" in contents
     assert "ShellLayout.setAppMenuIconTint(!ShellLayout.appMenuIconTint)" in contents

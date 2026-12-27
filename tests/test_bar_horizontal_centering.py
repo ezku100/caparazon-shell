@@ -53,7 +53,11 @@ def test_the_horizontal_ends_keep_a_margin_from_the_lip() -> None:
     """El lanzador y el apagado no se pegan al filo del labio."""
     contents = BAR.read_text(encoding="utf-8")
 
-    margin = "Theme.shadowPad + Theme.radiusTop + Theme.padH"
-    assert f"readonly property int edgeMargin: {margin}" in contents
+    # La compensación del labio vive en un inset propio: Caparazón lo
+    # arrastra (radiusTop) y Cápsula lo suelta (0), porque su esquinas
+    # convexas no se comen el aire de los extremos.
+    assert "readonly property int edgeInset: bar.capsule ? 0 : Theme.radiusTop" in contents
+    assert "readonly property int edgeMargin: Theme.shadowPad" in contents
+    assert "+ bar.edgeInset + Theme.padH" in contents
     # Un margen por extremo; el valor ya descuenta el labio del trazo.
     assert contents.count("Margin: bar.edgeMargin") == 2

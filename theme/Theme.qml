@@ -112,10 +112,24 @@ QtObject {
     // ── Métricas ─────────────────────────────────────────────────────────
     readonly property int barHeight: 40     // alto de la barra visible
     readonly property int dockHeight: 52    // alto del dock visible
+    // Cápsula: el rectángulo redondeado completo deja a la vista el aire
+    // que el labio cóncavo de Caparazón disimulaba. El dock crece para que
+    // los iconos respiren respecto a sus bordes horizontales.
+    readonly property int dockHeightCapsule: 58
+    // Aire a cada lado entre los elementos del dock y el cristal en
+    // Cápsula: el rectángulo redondeado muestra el aire que el labio
+    // cóncavo de Caparazón disimulaba. Queda al mismo padding lateral que
+    // la barra (Theme.padH).
+    readonly property int dockPadCapsule: 14
     readonly property int dockHotEdge: 6    // franja sensible en el borde inferior
     readonly property int barHotEdge: 6     // franja sensible de la barra dinámica
     readonly property int radius:    16     // radio inferior (convexo)
     readonly property int radiusTop: 18     // radio superior INVERTIDO (cóncavo): nace del borde
+    // Estilos Cápsula: rectángulo redondeado común a barra y dock. Radio de
+    // las cuatro esquinas y aire por defecto respecto al filo cuando flotan
+    // (las opciones que se ofrecen viven en ShellLayout.floatingGapOptions).
+    readonly property int capsuleRadius: 16
+    readonly property int floatingGap: 10
     readonly property int padH:      14     // padding lateral
     // Barra flotante: fracción del ancho del monitor que ocupa.
     // 1.0 = ancho completo; 0.88 = deja aire a los lados.

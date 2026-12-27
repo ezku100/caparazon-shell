@@ -77,6 +77,24 @@ def test_the_dynamic_bar_keeps_a_hot_edge_on_every_border() -> None:
     }
 
 
+def test_the_floating_capsule_keeps_its_hot_edge_at_the_screen_edge() -> None:
+    """Flotante, oculta sigue llamando desde el filo físico."""
+    assert CASES["mascara-oculta-arriba-flotante"]["value"] == {
+        "x": 0,
+        "y": 0,
+        "width": 1920,
+        "height": 6,
+    }
+
+
+def test_the_floating_capsule_moves_the_revealed_body_in_10px() -> None:
+    """Revelada deja el aire de Cápsula entre el cuerpo y el filo."""
+    assert CASES["mascara-arriba-flotante"]["value"]["y"] == 10
+    assert CASES["mascara-abajo-flotante"]["value"]["y"] == 12
+    assert CASES["mascara-izquierda-flotante"]["value"]["x"] == 10
+    assert CASES["mascara-derecha-flotante"]["value"]["x"] == 12
+
+
 def test_the_dynamic_bar_does_not_reserve_screen_space() -> None:
     """Sólo la barra anclada empuja las ventanas: la dinámica las deja llegar."""
     assert CASES["dinamica-no-reserva"]["value"] == 0

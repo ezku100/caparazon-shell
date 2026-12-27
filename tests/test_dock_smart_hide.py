@@ -60,6 +60,26 @@ def test_the_dock_follows_its_smart_hide_states(case_id: str) -> None:
         f" ({case['detail']})"
     )
 
+
+@pytest.mark.parametrize(
+    ("case_id", "expected"),
+    [
+        ("mascara-oculta-flotante", {"x": 780, "y": 68, "width": 360, "height": 6}),
+        ("mascara-revelada-flotante", {"x": 780, "y": 12, "width": 360, "height": 52}),
+        ("mascara-revelada-arriba-flotante", {"x": 780, "y": 10, "width": 360, "height": 52}),
+        ("mascara-revelada-izquierda-flotante", {"x": 10, "y": 780, "width": 52, "height": 360}),
+        ("mascara-revelada-derecha-flotante", {"x": 12, "y": 780, "width": 52, "height": 360}),
+    ],
+)
+def test_the_floating_capsule_mask_follows_the_gap(case_id: str, expected: dict) -> None:
+    """El cuerpo flotante se desplaza 10 px; la franja oculta no."""
+    assert CASES[case_id]["value"] == expected
+
+
+def test_the_anchored_floating_dock_reserves_the_gap() -> None:
+    assert CASES["zona-exclusiva-anclada-flotante"]["value"] == 62
+
+
 def test_the_dock_keeps_a_hot_edge_at_the_bottom() -> None:
     """Apartado, el dock deja una franja con la que se puede volver a llamar."""
     case = CASES["mascara-oculta"]

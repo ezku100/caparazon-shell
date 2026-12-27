@@ -202,14 +202,21 @@ PanelWindow {
     readonly property int restContent: dock.vertical
         ? dockColumn.implicitHeight - musicTile.height + musicTile.cardHeight
         : 0
+    // Padding que el cristal añade al contenido a lo largo del filo:
+    // Caparazón usa el clásico 2*padH+16; Cápsula acerca los extremos con
+    // Theme.dockPadCapsule por lado, porque el rectángulo redondeado
+    // muestra el aire que el labio cóncavo disimulaba.
+    readonly property int contentPad: dock.capsule
+        ? 2 * Theme.dockPadCapsule : 2 * Theme.padH + 16
+
     readonly property int collapsedLength: Math.max(308,
-        dock.restContent + 2 * Theme.padH + 16)
+        dock.restContent + dock.contentPad)
 
     readonly property int targetWidth: Math.max(
         dock.vertical
             ? dock.collapsedLength + (dock.contentLength - dock.restContent)
             : 308,
-        dock.contentLength + 2 * Theme.padH + 16)
+        dock.contentLength + dock.contentPad)
     property int dockWidth: 308
 
     // Al cambiar el contenido, el dock se pasa un poco del ancho objetivo
@@ -260,6 +267,22 @@ PanelWindow {
     readonly property bool atLeft: dock.position === "left"
     readonly property bool atRight: dock.position === "right"
     readonly property bool vertical: dock.atLeft || dock.atRight
+    // Estilo Cápsula: rectángulo redondeado común con la barra. El aire
+    // respecto al filo es opcional y se elige por separado para el dock.
+    readonly property bool capsule: ShellLayout.shellCapsule
+    // Distancia la elige el usuario (5, 10 o 15 px) por elemento.
+    readonly property int capsuleGap: dock.capsule
+        && !ShellLayout.dockAttachedToEdge ? ShellLayout.dockFloatingGap : 0
+    // Cápsula: el rectángulo redondeado completo deja a la vista el aire
+    // que el labio cóncavo de Caparazón disimulaba; el cristal crece para
+    // que los iconos respiren respecto a sus bordes horizontales.
+    readonly property int bodyHeight: dock.capsule
+        ? Theme.dockHeightCapsule : Theme.dockHeight
+    // Extensión del frame a lo largo del filo más allá de dockWidth. En
+    // Cápsula no hay extensión: el ancho interno del dock ya lleva el aire
+    // de los extremos (Theme.dockPadCapsule) y el cristal queda justo en
+    // dockWidth, pegado a los iconos como en la barra.
+    readonly property int lengthPad: dock.capsule ? 0 : Theme.shadowPad
 
     // El puntero está sobre el dock o sobre su franja sensible.
     property bool pointerOnDock: false
@@ -305,10 +328,11 @@ PanelWindow {
         // Largo a lo largo del borde y grosor hacia dentro: la librería ya
         // razona en estos términos para los cuatro bordes.
         dockLength: dock.dockWidth,
-        dockThickness: Theme.dockHeight,
+        dockThickness: dock.bodyHeight,
         shadowPad: Theme.shadowPad,
         hotEdge: Theme.dockHotEdge,
         bottomGap: dock.bottomGap,
+        floatGap: dock.capsuleGap,
         position: dock.position
     })
 
@@ -328,8 +352,8 @@ PanelWindow {
         right: dock.atRight ? dock.bottomGap : 0
     }
 
-    implicitWidth: Theme.dockHeight + Theme.shadowPad
-    implicitHeight: Theme.dockHeight + Theme.shadowPad
+    implicitWidth: dock.bodyHeight + Theme.shadowPad + dock.capsuleGap
+    implicitHeight: dock.bodyHeight + Theme.shadowPad + dock.capsuleGap
     exclusiveZone: DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
     color: "transparent"
 
@@ -410,28 +434,32 @@ PanelWindow {
 
     Item {
         id: frame
-        readonly property int thickness: Theme.dockHeight + Theme.shadowPad
+        readonly property int thickness: dock.bodyHeight + Theme.shadowPad
         readonly property int hideOffset:
             DockSmartHide.dockOffset(dock.smartState, dock.metrics)
+        readonly property int edgeGap: dock.capsuleGap
 
         // Horizontal: centrado a lo ancho y pegado al filo superior o inferior.
         // Vertical: centrado a lo alto y el grosor crece desde el filo lateral.
+        // En Cápsula flotante el frame se separa del filo por edgeGap.
         x: dock.vertical
             ? (dock.atLeft
-                ? -hideOffset
-                : parent.width - width + hideOffset)
+                ? frame.edgeGap - hideOffset
+                : parent.width - frame.edgeGap - width + hideOffset)
             : Math.round((parent.width - width) / 2)
         // En columna el alto crece con el despliegue: el borde superior se
         // ancla al largo plegado para que la carátula no se mueva.
         y: dock.vertical
             ? Math.round((parent.height
-                - (dock.collapsedLength + 2 * Theme.shadowPad)) / 2)
-            : (dock.atTop ? -hideOffset : parent.height - height + hideOffset)
+                - (dock.collapsedLength + 2 * dock.lengthPad)) / 2)
+            : (dock.atTop
+                ? frame.edgeGap - hideOffset
+                : parent.height - frame.edgeGap - height + hideOffset)
         width: dock.vertical
             ? dock.reveal * thickness
-            : dock.dockWidth + 2 * Theme.shadowPad
+            : dock.dockWidth + 2 * dock.lengthPad
         height: dock.vertical
-            ? dock.dockWidth + 2 * Theme.shadowPad
+            ? dock.dockWidth + 2 * dock.lengthPad
             : dock.reveal * thickness
         clip: true
         opacity: dock.smartState === "hidden" ? 0 : (0.25 + 0.75 * dock.reveal)
@@ -505,12 +533,15 @@ PanelWindow {
                 id: glassPath
                 readonly property int rt: Theme.radius
                 readonly property int rb: Theme.radiusTop
+                readonly property int rc: Theme.capsuleRadius
+                readonly property bool capsule: ShellLayout.shellCapsule
                 // Largo y grosor en el espacio del trazado (filo abajo).
                 readonly property real len: dock.vertical ? glass.height : glass.width
                 readonly property real thick: dock.vertical ? glass.width : glass.height
 
-                // El trazado se dibuja siempre con el filo abajo y el labio
-                // cóncavo. Llevarlo al borde pedido es mapear cada punto:
+                // El trazado se dibuja siempre con el filo abajo: Caparazón
+                // lleva el labio cóncavo y Cápsula un rectángulo redondeado
+                // común. Llevarlo al borde pedido es mapear cada punto:
                 // arriba es un espejo (invierte los arcos), a los lados un
                 // giro de 90° que conserva su sentido de recorrido.
                 function px(x, y) {
@@ -536,72 +567,125 @@ PanelWindow {
                         ? PathArc.Counterclockwise : PathArc.Clockwise;
                 }
 
-                // El estilo "borde" añade el filo de énfasis a la silueta
-                // actual; "liso" conserva el cristal sin borde.
+                // Borde de énfasis para los estilos con sufijo Borde
+                // (Caparazón Borde y Cápsula Borde); el resto va sin filo.
                 strokeWidth: ShellLayout.shellAccentBorder
                     ? Theme.shellOutlineWidth : 0
                 strokeColor: ShellLayout.shellAccentBorder
                     ? Theme.m3Primary : "transparent"
                 fillColor: Theme.surface
 
-                // Borde del filo intacto: el cuerpo se abre hacia el borde.
-                // Solo los dos arcos del filo curvan hacia adentro.
-                startX: glassPath.px(0, glassPath.thick)
-                startY: glassPath.py(0, glassPath.thick)
+                // Borde del filo: en Caparazón el cuerpo se abre hacia el
+                // borde con sus dos arcos cóncavos; en Cápsula las cuatro
+                // esquinas son convexas y cierran el rectángulo redondeado.
+                startX: glassPath.px(glassPath.capsule ? glassPath.rc : 0,
+                    glassPath.thick)
+                startY: glassPath.py(glassPath.capsule ? glassPath.rc : 0,
+                    glassPath.thick)
 
                 PathLine {
-                    x: glassPath.px(glassPath.len, glassPath.thick)
-                    y: glassPath.py(glassPath.len, glassPath.thick)
+                    x: glassPath.px(
+                        glassPath.capsule ? glassPath.len - glassPath.rc
+                            : glassPath.len,
+                        glassPath.thick)
+                    y: glassPath.py(
+                        glassPath.capsule ? glassPath.len - glassPath.rc
+                            : glassPath.len,
+                        glassPath.thick)
                 }
 
                 PathArc {
-                    x: glassPath.px(glassPath.len - glassPath.rb, glassPath.thick - glassPath.rb)
-                    y: glassPath.py(glassPath.len - glassPath.rb, glassPath.thick - glassPath.rb)
-                    radiusX: glassPath.rb
-                    radiusY: glassPath.rb
-                    direction: glassPath.inverse(PathArc.Clockwise)
+                    x: glassPath.px(
+                        glassPath.capsule ? glassPath.len
+                            : glassPath.len - glassPath.rb,
+                        glassPath.capsule ? glassPath.thick - glassPath.rc
+                            : glassPath.thick - glassPath.rb)
+                    y: glassPath.py(
+                        glassPath.capsule ? glassPath.len
+                            : glassPath.len - glassPath.rb,
+                        glassPath.capsule ? glassPath.thick - glassPath.rc
+                            : glassPath.thick - glassPath.rb)
+                    radiusX: glassPath.capsule ? glassPath.rc : glassPath.rb
+                    radiusY: glassPath.capsule ? glassPath.rc : glassPath.rb
+                    direction: glassPath.inverse(glassPath.capsule
+                        ? PathArc.Counterclockwise : PathArc.Clockwise)
                     useLargeArc: false
                 }
 
                 PathLine {
-                    x: glassPath.px(glassPath.len - glassPath.rb, glassPath.rt)
-                    y: glassPath.py(glassPath.len - glassPath.rb, glassPath.rt)
+                    x: glassPath.px(
+                        glassPath.capsule ? glassPath.len
+                            : glassPath.len - glassPath.rb,
+                        glassPath.capsule ? glassPath.rc : glassPath.rt)
+                    y: glassPath.py(
+                        glassPath.capsule ? glassPath.len
+                            : glassPath.len - glassPath.rb,
+                        glassPath.capsule ? glassPath.rc : glassPath.rt)
                 }
 
                 PathArc {
-                    x: glassPath.px(glassPath.len - glassPath.rb - glassPath.rt, 0)
-                    y: glassPath.py(glassPath.len - glassPath.rb - glassPath.rt, 0)
-                    radiusX: glassPath.rt
-                    radiusY: glassPath.rt
+                    x: glassPath.px(
+                        glassPath.capsule
+                            ? glassPath.len - glassPath.rc
+                            : glassPath.len - glassPath.rb - glassPath.rt,
+                        0)
+                    y: glassPath.py(
+                        glassPath.capsule
+                            ? glassPath.len - glassPath.rc
+                            : glassPath.len - glassPath.rb - glassPath.rt,
+                        0)
+                    radiusX: glassPath.capsule ? glassPath.rc : glassPath.rt
+                    radiusY: glassPath.capsule ? glassPath.rc : glassPath.rt
                     direction: glassPath.inverse(PathArc.Counterclockwise)
                     useLargeArc: false
                 }
 
                 PathLine {
-                    x: glassPath.px(glassPath.rb + glassPath.rt, 0)
-                    y: glassPath.py(glassPath.rb + glassPath.rt, 0)
+                    x: glassPath.px(
+                        glassPath.capsule ? glassPath.rc
+                            : glassPath.rb + glassPath.rt,
+                        0)
+                    y: glassPath.py(
+                        glassPath.capsule ? glassPath.rc
+                            : glassPath.rb + glassPath.rt,
+                        0)
                 }
 
                 PathArc {
-                    x: glassPath.px(glassPath.rb, glassPath.rt)
-                    y: glassPath.py(glassPath.rb, glassPath.rt)
-                    radiusX: glassPath.rt
-                    radiusY: glassPath.rt
+                    x: glassPath.px(
+                        glassPath.capsule ? 0 : glassPath.rb,
+                        glassPath.capsule ? glassPath.rc : glassPath.rt)
+                    y: glassPath.py(
+                        glassPath.capsule ? 0 : glassPath.rb,
+                        glassPath.capsule ? glassPath.rc : glassPath.rt)
+                    radiusX: glassPath.capsule ? glassPath.rc : glassPath.rt
+                    radiusY: glassPath.capsule ? glassPath.rc : glassPath.rt
                     direction: glassPath.inverse(PathArc.Counterclockwise)
                     useLargeArc: false
                 }
 
                 PathLine {
-                    x: glassPath.px(glassPath.rb, glassPath.thick - glassPath.rb)
-                    y: glassPath.py(glassPath.rb, glassPath.thick - glassPath.rb)
+                    x: glassPath.px(
+                        glassPath.capsule ? 0 : glassPath.rb,
+                        glassPath.capsule ? glassPath.thick - glassPath.rc
+                            : glassPath.thick - glassPath.rb)
+                    y: glassPath.py(
+                        glassPath.capsule ? 0 : glassPath.rb,
+                        glassPath.capsule ? glassPath.thick - glassPath.rc
+                            : glassPath.thick - glassPath.rb)
                 }
 
                 PathArc {
-                    x: glassPath.px(0, glassPath.thick)
-                    y: glassPath.py(0, glassPath.thick)
-                    radiusX: glassPath.rb
-                    radiusY: glassPath.rb
-                    direction: glassPath.inverse(PathArc.Clockwise)
+                    x: glassPath.px(
+                        glassPath.capsule ? glassPath.rc : 0,
+                        glassPath.thick)
+                    y: glassPath.py(
+                        glassPath.capsule ? glassPath.rc : 0,
+                        glassPath.thick)
+                    radiusX: glassPath.capsule ? glassPath.rc : glassPath.rb
+                    radiusY: glassPath.capsule ? glassPath.rc : glassPath.rb
+                    direction: glassPath.inverse(glassPath.capsule
+                        ? PathArc.Counterclockwise : PathArc.Clockwise)
                     useLargeArc: false
                 }
             }
@@ -613,8 +697,8 @@ PanelWindow {
             // el lado de dentro.
             x: dock.vertical ? (dock.atLeft ? 0 : parent.width - width) : 0
             y: dock.vertical ? 0 : (dock.atTop ? 0 : parent.height - height)
-            width: dock.vertical ? Theme.dockHeight : parent.width
-            height: dock.vertical ? parent.height : Theme.dockHeight
+            width: dock.vertical ? dock.bodyHeight : parent.width
+            height: dock.vertical ? parent.height : dock.bodyHeight
             clip: true
 
             Row {
@@ -665,7 +749,7 @@ PanelWindow {
                 // sombra): al desplegar, la carátula se queda donde está y la
                 // tarjeta sólo crece hacia abajo.
                 y: dock.vertical
-                    ? Math.round((dock.collapsedLength + 2 * Theme.shadowPad
+                    ? Math.round((dock.collapsedLength + 2 * dock.lengthPad
                         - dock.restContent) / 2)
                     : 0
                 spacing: 6

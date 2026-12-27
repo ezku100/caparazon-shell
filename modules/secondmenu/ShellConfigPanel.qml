@@ -52,18 +52,43 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     interactive: contentHeight > height
 
-    // Estilos de la shell: "borde" conserva las formas actuales y añade el
-    // filo de énfasis; "liso" deja las superficies como estaban.
+    // Formas de la shell. Los dos estilos de siempre pasan a llamarse
+    // Caparazón y conservan su silueta (con o sin filo de énfasis); los dos
+    // nuevos, Cápsula, usan un rectángulo redondeado común para barra y
+    // dock. Cualquiera se combina con la paleta de color activa.
     readonly property var shellStyleRows: [
         {
             key: "borde",
-            label: "Borde"
+            label: "Caparazón Borde",
+            shape: "caparazon",
+            bordered: true
         },
         {
             key: "liso",
-            label: "Liso"
+            label: "Caparazón Liso",
+            shape: "caparazon",
+            bordered: false
+        },
+        {
+            key: "capsula-borde",
+            label: "Cápsula Borde",
+            shape: "capsula",
+            bordered: true
+        },
+        {
+            key: "capsula-liso",
+            label: "Cápsula Liso",
+            shape: "capsula",
+            bordered: false
         }
     ]
+
+    // Distancias (px) que la cápsula suelta del filo puede elegir; las
+    // ofrece ShellLayout.floatingGapOptions y valida al guardar.
+    readonly property var floatingGapRows: ShellLayout.floatingGapOptions.map(
+        function (gap) {
+            return { key: String(gap), label: String(gap) };
+        })
 
     readonly property var tintRows: [
         {
@@ -910,6 +935,55 @@ Flickable {
                             }
                         }
 
+                        // Cápsula: cada pieza decide si se pega al filo o
+                        // flota respecto a él, y con cuánto aire (5, 10 o
+                        // 15 px). Sólo aplica a los estilos Cápsula;
+                        // Caparazón siempre nace del filo. El selector de
+                        // aire comparte fila con el toggle y sólo aparece
+                        // al soltar la pieza del filo: la columna de
+                        // controles es estrecha y no debe crecer en alto.
+                        RowLayout {
+                            id: attachRow
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            spacing: 6
+                            visible: ShellLayout.shellCapsule
+
+                            readonly property bool attached: root.configuring === "bar"
+                                ? ShellLayout.barAttachedToEdge
+                                : ShellLayout.dockAttachedToEdge
+
+                            CompactToggle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 28
+                                label: attachRow.attached ? "Pegada al borde" : "Pegada"
+                                value: attachRow.attached
+                                onToggled: {
+                                    if (root.configuring === "bar")
+                                        ShellLayout.setBarAttachedToEdge(!ShellLayout.barAttachedToEdge);
+                                    else
+                                        ShellLayout.setDockAttachedToEdge(!ShellLayout.dockAttachedToEdge);
+                                }
+                            }
+
+                            SegmentedChoice {
+                                compact: true
+                                Layout.preferredWidth: 84
+                                Layout.preferredHeight: 24
+                                visible: !attachRow.attached
+                                options: root.floatingGapRows
+                                value: String(root.configuring === "bar"
+                                    ? ShellLayout.barFloatingGap
+                                    : ShellLayout.dockFloatingGap)
+                                onPicked: (key) => {
+                                    if (root.configuring === "bar")
+                                        ShellLayout.setBarFloatingGap(parseInt(key, 10));
+                                    else
+                                        ShellLayout.setDockFloatingGap(parseInt(key, 10));
+                                }
+                            }
+                        }
+
                         // Aviso de las restricciones del Modo Marea mientras
                         // está activo: la barra va anclada arriba y el
                         // dock no puede ir arriba.
@@ -990,9 +1064,19 @@ Flickable {
                     && !UpdateStatus.dirty
                     && UpdateStatus.state !== "updating"
 
-                RowLayout {
+                Text {
+                    text: "Forma"
+                    color: Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 10
+                    font.weight: Font.DemiBold
+                }
+
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    columns: 2
+                    columnSpacing: 5
+                    rowSpacing: 5
 
                     Repeater {
                         model: root.shellStyleRows
@@ -1006,7 +1090,7 @@ Flickable {
                                 ShellLayout.shellStyle === shellStyleChip.modelData.key
 
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 34
+                            Layout.preferredHeight: 32
                             radius: 11
                             color: shellStyleChip.current
                                 ? Theme.m3Primary
@@ -1017,37 +1101,41 @@ Flickable {
                             }
 
                             Row {
-                                anchors.centerIn: parent
-                                spacing: 7
+                                anchors.fill: parent
+                                anchors.leftMargin: 6
+                                anchors.rightMargin: 6
+                                spacing: 5
 
-                                // Mini shell: barra, dock y el borde de énfasis
-                                // que distingue al estilo "borde".
+                                // Mini shell: distingue la forma Caparazón
+                                // de la Cápsula y marca el filo de los
+                                // estilos con sufijo Borde.
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: 26
-                                    height: 20
-                                    radius: 5
+                                    width: 18
+                                    height: 14
+                                    radius: shellStyleChip.modelData.shape === "capsula"
+                                        ? 6 : 3
                                     color: Theme.surface
-                                    border.width: shellStyleChip.modelData.key === "borde"
+                                    border.width: shellStyleChip.modelData.bordered
                                         ? Theme.shellOutlineWidth : 0
                                     border.color: Theme.m3Primary
 
                                     Rectangle {
-                                        x: 4
-                                        y: 4
-                                        width: parent.width - 8
-                                        height: 3
-                                        radius: 1.5
+                                        x: 3
+                                        y: 3
+                                        width: parent.width - 6
+                                        height: 2
+                                        radius: 1
                                         color: shellStyleChip.current
                                             ? Theme.m3OnPrimary : Theme.m3Primary
                                     }
 
                                     Rectangle {
-                                        x: 7
-                                        y: parent.height - 7
-                                        width: parent.width - 14
-                                        height: 3
-                                        radius: 1.5
+                                        x: 4
+                                        y: parent.height - 6
+                                        width: parent.width - 8
+                                        height: 2
+                                        radius: 1
                                         color: shellStyleChip.current
                                             ? Theme.m3OnPrimary : Theme.textDim
                                     }
@@ -1055,13 +1143,17 @@ Flickable {
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - 23
                                     text: shellStyleChip.modelData.label
                                     color: shellStyleChip.current
                                         ? Theme.m3OnPrimary : Theme.text
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                     font.weight: shellStyleChip.current
                                         ? Font.DemiBold : Font.Normal
+                                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                    maximumLineCount: 2
+                                    elide: Text.ElideRight
                                 }
                             }
 
