@@ -2,6 +2,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 
 // Tile de los ajustes rápidos: icono, título y subtítulo. Activo = relleno
 // de acento con texto inverso; inactivo = chip del tema.
@@ -54,13 +55,15 @@ Rectangle {
     implicitHeight: 56
     radius: Theme.radius
     enabled: root.available
-    color: root.accented
-        ? Theme.m3Primary
-        : (hover.hovered ? Theme.chipHover : Theme.chip)
+    color: "transparent"
     opacity: root.available ? 1 : 0.5
 
-    Behavior on color {
-        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+    GlassCard {
+        anchors.fill: parent
+        radius: root.radius
+        fill: Theme.chip
+        active: root.accented
+        hovered: hover.hovered
     }
 
     HoverHandler {

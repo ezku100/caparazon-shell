@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Icono de aplicación del menú central. Conserva el icono original para que
@@ -73,7 +74,7 @@ Item {
     implicitWidth: 106
     implicitHeight: 108
 
-    Rectangle {
+    GlassCard {
         id: hoverPill
         anchors.fill: parent
         anchors.margins: 4
@@ -81,7 +82,8 @@ Item {
         // El tono no se anima: en Qt "transparent" es negro con alfa 0, así que
         // interpolar el color hacia él pasa por tonos oscuros y el chip se ve
         // negro a mitad de fundido. Se anima la opacidad, que sí es lineal.
-        color: Theme.chipHover
+        fill: Theme.chipHover
+        hovered: root.active
         opacity: root.active ? 1 : 0
 
         Behavior on opacity {

@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import "../profile"
 import "../../theme"
+import "../../components"
 import "../icons"
 import "CalendarMath.js" as Cal
 
@@ -185,7 +186,13 @@ Item {
             width: mainLayout.width - rightColumn.width - mainLayout.spacing
             height: mainLayout.height
             radius: Theme.radius
-            color: Theme.chip
+            color: "transparent"
+
+            GlassCard {
+                anchors.fill: parent
+                radius: calendarCard.radius
+                fill: Theme.chip
+            }
 
             Column {
                 id: calendarInner
@@ -741,7 +748,13 @@ Item {
                     anchors.fill: parent
                     visible: root.view === "events"
                     radius: Theme.radius
-                    color: Theme.chip
+                    color: "transparent"
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: eventsCard.radius
+                        fill: Theme.chip
+                    }
 
                     Column {
                         anchors.fill: parent

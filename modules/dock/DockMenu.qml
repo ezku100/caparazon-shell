@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Menú contextual de las apps del dock. Reutiliza el lenguaje visual del
@@ -226,8 +227,13 @@ PopupWindow {
             Rectangle {
                 id: bubble
                 anchors.fill: parent
-                radius: 16
-                color: Theme.surface
+                color: "transparent"
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: 16
+                    fill: Theme.surface
+                }
             }
 
             Flickable {

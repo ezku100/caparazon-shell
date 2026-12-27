@@ -4,6 +4,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Shapes
 import "../../theme"
+import "../../components"
 import "../music/ArtUrls.js" as ArtUrls
 import "../profile"
 
@@ -214,7 +215,7 @@ Item {
         function onPlaybackStateChanged() { root.syncPosition(); }
     }
 
-    Rectangle {
+    GlassCard {
         id: card
         anchors.left: parent.left
         anchors.right: parent.right
@@ -222,7 +223,7 @@ Item {
         // sueltos sobre el cristal.
         height: root.compact ? root.cardHeight : parent.height
         radius: 12
-        color: Theme.chip
+        fill: Theme.chip
     }
 
     Row {

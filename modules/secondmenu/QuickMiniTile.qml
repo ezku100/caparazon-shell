@@ -2,6 +2,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 
 // Tile compacto de Configs rápidas: un rectángulo pequeño con el icono, el
 // nombre y el estado. Las que llevan desplegable o slider no caben así y
@@ -46,13 +47,15 @@ Rectangle {
     implicitHeight: 56
     radius: Theme.radius
     enabled: root.available
-    color: root.accented
-        ? Theme.m3Primary
-        : (hover.hovered ? Theme.chipHover : Theme.chip)
+    color: "transparent"
     opacity: root.available ? 1 : 0.5
 
-    Behavior on color {
-        ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+    GlassCard {
+        anchors.fill: parent
+        radius: root.radius
+        fill: Theme.chip
+        active: root.accented
+        hovered: hover.hovered
     }
 
     HoverHandler {

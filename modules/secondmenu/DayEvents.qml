@@ -1,6 +1,7 @@
 import Quickshell
 import QtQuick
 import "../../theme"
+import "../../components"
 
 // Lista de eventos del día seleccionado: punto del color del calendario, hora
 // a la izquierda, nombre del calendario a la derecha y título debajo.
@@ -15,10 +16,10 @@ Item {
     readonly property string emptyLabel: "Sin eventos este día"
     readonly property int count: root.events ? root.events.length : 0
 
-    Rectangle {
+    GlassCard {
         anchors.fill: parent
         radius: 16
-        color: Theme.chip
+        fill: Theme.chip
         visible: root.showCard
     }
 

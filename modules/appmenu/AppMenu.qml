@@ -1529,11 +1529,13 @@ PanelWindow {
         radius: Theme.radius
         color: "transparent"
 
-        Rectangle {
+        GlassCard {
             anchors.fill: parent
             radius: Theme.radius
-            color: Theme.chipHover
+            fill: Theme.chipHover
+            hovered: tileMenuRowHover.hovered
             opacity: tileMenuRowHover.hovered ? 1 : 0
+            bevel: 6
         }
 
         Row {
@@ -1712,7 +1714,14 @@ PanelWindow {
             width: root.railWidth - 2 * root.railInset
             height: parent.height - 2 * root.railInset
             radius: 18
-            color: Theme.chip
+            color: "transparent"
+
+            GlassCard {
+                anchors.fill: parent
+                radius: rail.radius
+                fill: Theme.chip
+                bevel: 6
+            }
 
             Column {
                 id: categoryColumn
@@ -1759,9 +1768,21 @@ PanelWindow {
                 }
                 height: 46
                 radius: height / 2
-                color: Theme.chip
-                border.width: searchInput.activeFocus ? 1 : 0
-                border.color: Theme.m3Primary
+                color: "transparent"
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: searchBox.radius
+                    fill: Theme.chip
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: searchBox.radius
+                    color: "transparent"
+                    border.width: searchInput.activeFocus ? 1 : 0
+                    border.color: Theme.m3Primary
+                }
 
                 Item {
                     id: searchIcon
@@ -1958,21 +1979,12 @@ PanelWindow {
                     radius: 19
                     color: "transparent"
 
-                    Rectangle {
+                    GlassCard {
                         anchors.fill: parent
-                        radius: 19
-                        color: Theme.chip
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 19
-                        color: Theme.chipHover
-                        opacity: viewToggleHover.hovered ? 1 : 0
-
-                        Behavior on opacity {
-                            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-                        }
+                        radius: viewToggle.radius
+                        fill: Theme.chip
+                        hovered: viewToggleHover.hovered
+                        bevel: 6
                     }
 
                     IconImage {
@@ -2013,7 +2025,13 @@ PanelWindow {
                     height: 46
                     y: (topControls.height - height) / 2
                     radius: 23
-                    color: Theme.chip
+                    color: "transparent"
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: modeTabsBox.radius
+                        fill: Theme.chip
+                    }
 
                     Row {
                         id: modeTabsRow
@@ -2556,10 +2574,10 @@ PanelWindow {
                         readonly property var entry: root.selectedApp
                         readonly property var actions: root.quickActionsFor(root.selectedApp)
 
-                        Rectangle {
+                        GlassCard {
                             anchors.fill: parent
                             radius: 18
-                            color: Theme.chip
+                            fill: Theme.chip
                         }
 
                         Flickable {
@@ -3053,19 +3071,21 @@ PanelWindow {
                             radius: 14
                             color: "transparent"
 
-                            Rectangle {
+                            GlassCard {
                                 anchors.fill: parent
                                 radius: 14
-                                color: Theme.chipHover
+                                fill: Theme.chipHover
+                                hovered: true
                                 opacity: !spotlightRow.isBest
                                     && (root.safeSpotlightIndex === index
                                         || spotHover.hovered) ? 1 : 0
                             }
 
-                            Rectangle {
+                            GlassCard {
                                 anchors.fill: parent
                                 radius: 14
-                                color: Theme.m3Primary
+                                fill: Theme.m3Primary
+                                active: true
                                 opacity: spotlightRow.isBest ? 1 : 0
                             }
 
@@ -3321,10 +3341,22 @@ PanelWindow {
                 }
 
                 radius: Theme.radius + 4
-                color: Theme.chip
-                border.width: 1
-                border.color: Theme.m3Outline
+                color: "transparent"
                 clip: true
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: tileMenu.radius
+                    fill: Theme.chip
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: tileMenu.radius
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Theme.m3Outline
+                }
 
                 // Se traga los clics (y el hover) para que no lleguen a los
                 // tiles que queden debajo de la burbuja.

@@ -28,12 +28,12 @@ ShaderEffect {
     // Opacidad del velo de vidrio (el filo y los brillos suman un poco).
     property real glassAlpha: 0.62
     // Ancho del chaflán (bisel) en px.
-    property real bevel: 12
+    property real bevel: 6
     // Brillo de los bordes (0..1).
-    property real rim: 0.9
+    property real rim: 0.5
     // Opacidad del velo del cuerpo: 0 deja el interior transparente y el
     // cristal es sólo luz de borde.
-    property real veil: 0.0
+    property real veil: 0.05
     // Brillo suave de la parte de arriba (0..1).
     property real gloss: 1.0
     // Intensidad del reflejo que cruza la pieza: 0 deja el shader estático.
@@ -47,6 +47,10 @@ ShaderEffect {
     property real fill: 0.25
     property real thickness: 0.35
     property real corner: 0.6
+    // Tinte de énfasis del vidrio (0 = neutro, 1 = color de acento pleno).
+    property real tint: 0.5
+    // Amplitud del grano fino del vidrio.
+    property real grain: 0.075
     property real borderStrength: ShellLayout.shellAccentBorder ? 1.0 : 0.0
 
     property real uW: Math.max(1, width)
@@ -69,6 +73,8 @@ ShaderEffect {
     property real uCaustic: caustic
     property real uFill: fill
     property real uCorner: corner
+    property real uTint: tint
+    property real uGrain: grain
 
     vertexShader: Qt.resolvedUrl("liquidglass.vert.qsb")
     fragmentShader: Qt.resolvedUrl("liquidglass.frag.qsb")

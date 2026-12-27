@@ -2,6 +2,7 @@ import Quickshell
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Notificación activa más reciente. Vive al lado del reloj dentro del
@@ -107,8 +108,15 @@ Item {
         width: root.vertical ? 26 : root.width
         height: root.vertical ? 26 : 28
         radius: root.vertical ? width / 2 : 9
-        color: Theme.chip
+        color: "transparent"
         clip: true
+
+        GlassCard {
+            anchors.fill: parent
+            radius: pill.radius
+            fill: Theme.chip
+            bevel: 6
+        }
 
         Row {
             id: content

@@ -2,6 +2,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 
 // Slider de los ajustes rápidos: tarjeta con el nombre del control, el
 // porcentaje a la derecha y la barra rellena hasta el valor.
@@ -63,12 +64,18 @@ Item {
         id: card
         anchors.fill: parent
         radius: Theme.radius
-        color: Theme.chip
+        color: "transparent"
         // Mismo apagado que los tiles sin backend (WiFi): 0.5.
         opacity: root.available ? 1 : 0.5
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        }
+
+        GlassCard {
+            anchors.fill: parent
+            radius: Theme.radius
+            fill: Theme.chip
         }
 
         IconImage {

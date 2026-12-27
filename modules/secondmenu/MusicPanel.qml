@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Effects
 import "../profile"
 import "../../theme"
+import "../../components"
 import "../icons"
 import "../music"
 import "../music/ArtUrls.js" as ArtUrls
@@ -1038,8 +1039,14 @@ Item {
             radius: 24
             // Misma transparencia que las tarjetas sobre el héroe de Ajustes
             // rápidos, un poco más ligera: deja respirar el fondo ambiental.
-            color: Qt.alpha(Theme.chip, 0.72)
+            color: "transparent"
             visible: !root.compact
+
+            GlassCard {
+                anchors.fill: parent
+                radius: controlsCard.radius
+                fill: Qt.alpha(Theme.chip, 0.72)
+            }
 
             Row {
                 id: controlsRow

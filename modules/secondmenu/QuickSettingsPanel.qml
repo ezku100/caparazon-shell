@@ -11,6 +11,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import "../profile"
 import "../../theme"
+import "../../components"
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
 import "../music"
@@ -1207,9 +1208,21 @@ Item {
         y: menu.above ? -menu.height - 6 : parent.height + 6
         height: holder.childrenRect.height + 16
         radius: Theme.radius + 4
-        color: menu.fill
-        border.width: 1
-        border.color: Theme.m3Outline
+        color: "transparent"
+
+        GlassCard {
+            anchors.fill: parent
+            radius: menu.radius
+            fill: menu.fill
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: menu.radius
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.m3Outline
+        }
 
         // Se traga los clics para que no lleguen a lo que hay debajo.
         MouseArea {
@@ -1518,20 +1531,12 @@ Item {
                             width: parent.width
                             height: 96
 
-                            Rectangle {
+                            GlassCard {
                                 id: insightBackground
                                 anchors.fill: parent
                                 radius: Theme.radius
-                                color: insightHover.hovered
-                                    ? Qt.alpha(Theme.chipHover, 0.94)
-                                    : Qt.alpha(Theme.chip, 0.86)
-
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
+                                fill: Qt.alpha(Theme.chip, 0.86)
+                                hovered: insightHover.hovered
                             }
 
                             // Vista de calendario: semana actual, lunes a domingo.
@@ -1807,20 +1812,12 @@ Item {
                             width: parent.width
                             height: 124
 
-                            Rectangle {
+                            GlassCard {
                                 id: phraseBackground
                                 anchors.fill: parent
                                 radius: Theme.radius
-                                color: phraseHover.hovered
-                                    ? Qt.alpha(Theme.chipHover, 0.94)
-                                    : Qt.alpha(Theme.chip, 0.86)
-
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: Theme.durFast
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
+                                fill: Qt.alpha(Theme.chip, 0.86)
+                                hovered: phraseHover.hovered
                             }
 
                             // El fondo alterna la tarjeta; se declara antes de
@@ -2150,7 +2147,7 @@ Item {
                         anchors.margins: 12
                         height: 36
 
-                        Rectangle {
+                        GlassCard {
                             id: recordPill
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
@@ -2159,21 +2156,12 @@ Item {
                             radius: 15
                             enabled: root.recordAvailable
                             opacity: root.recordAvailable ? 1 : 0.5
-
-                            color: root.recording
-                                ? (recordHover.hovered
-                                    ? Qt.alpha(Theme.m3ErrorContainer, 0.96)
-                                    : Qt.alpha(Theme.m3ErrorContainer, 0.88))
-                                : (recordHover.hovered
-                                    ? Qt.alpha(Theme.chipHover, 0.94)
-                                    : Qt.alpha(Theme.chip, 0.86))
-
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Theme.durFast
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
+                            bevel: 6
+                            fill: root.recording
+                                ? Qt.alpha(Theme.m3ErrorContainer, 0.88)
+                                : Qt.alpha(Theme.chip, 0.86)
+                            active: root.recording
+                            hovered: recordHover.hovered
 
                             HoverHandler {
                                 id: recordHover

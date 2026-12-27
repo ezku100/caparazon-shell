@@ -3,6 +3,7 @@ import Quickshell.Services.Mpris
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
+import "../../components"
 
 // Aviso efímero al cambiar de canción. Los reproductores MPRIS no mandan
 // una notificación de escritorio por cada track, así que la barra escucha
@@ -114,8 +115,15 @@ Item {
         width: root.vertical ? 26 : root.width
         height: root.vertical ? 26 : 30
         radius: root.vertical ? width / 2 : 10
-        color: Theme.chip
+        color: "transparent"
         clip: true
+
+        GlassCard {
+            anchors.fill: parent
+            radius: pill.radius
+            fill: Theme.chip
+            bevel: 6
+        }
 
         Row {
             id: content

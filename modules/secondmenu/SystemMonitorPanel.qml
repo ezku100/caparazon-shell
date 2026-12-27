@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 /*
@@ -412,7 +413,13 @@ Item {
                 width: parent.width
                 height: parent.height - statsRow.height - rightColumn.spacing
                 radius: 16
-                color: Theme.chip
+                color: "transparent"
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: chartCard.radius
+                    fill: Theme.chip
+                }
 
                 // Cabecera: métrica y modelo a la izquierda; valor gigante y
                 // botón "En la barra" a la derecha.
@@ -714,7 +721,13 @@ Item {
                             - (statsRow.spacing * 3)) / 4)
                         height: statsRow.height
                         radius: 16
-                        color: Theme.chip
+                        color: "transparent"
+
+                        GlassCard {
+                            anchors.fill: parent
+                            radius: stat.radius
+                            fill: Theme.chip
+                        }
 
                         Column {
                             anchors.centerIn: parent
@@ -762,9 +775,21 @@ Item {
             x: Math.max(8, root.width - 16 - width)
             y: 92
             radius: 16
-            color: Theme.chip
-            border.width: 1
-            border.color: Theme.m3Outline
+            color: "transparent"
+
+            GlassCard {
+                anchors.fill: parent
+                radius: barMenu.radius
+                fill: Theme.chip
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: barMenu.radius
+                color: "transparent"
+                border.width: 1
+                border.color: Theme.m3Outline
+            }
 
             Column {
                 id: barMenuContent

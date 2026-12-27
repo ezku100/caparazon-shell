@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 // Fila con interruptor para opciones de sí/no del panel de configuración.
 Item {
@@ -20,7 +21,13 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 14
-        color: Theme.chip
+        color: "transparent"
+
+        GlassCard {
+            anchors.fill: parent
+            radius: 14
+            fill: Theme.chip
+        }
 
         Column {
             anchors {

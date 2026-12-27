@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 
 // Menú de bandeja propio: burbuja Material 3 con cola superior.
 // QMenu nativo no se puede estilizar, así que dibujamos el menú en QML
@@ -232,8 +233,13 @@ PopupWindow {
             Rectangle {
                 id: bubble
                 anchors.fill: parent
-                radius: 16
-                color: Theme.surface
+                color: "transparent"
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: 16
+                    fill: Theme.surface
+                }
             }
 
             HoverHandler {

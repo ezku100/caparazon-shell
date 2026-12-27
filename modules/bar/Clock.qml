@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Effects
 import "../icons"
 import "../../theme"
+import "../../components"
 
 // Reloj: hora grande + fecha. Sin fondo propio (lo pone el chip del padre).
 // Rueda del ratón: alterna a modo captura (cámara para captura de pantalla y
@@ -690,7 +691,7 @@ Item {
         width: implicitWidth
         height: implicitHeight
         radius: 9
-        color: Theme.chip
+        color: "transparent"
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
@@ -698,6 +699,13 @@ Item {
 
         Behavior on scale {
             NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+        }
+
+        GlassCard {
+            anchors.fill: parent
+            radius: toastPill.radius
+            fill: Theme.chip
+            bevel: 6
         }
 
         Row {
@@ -820,8 +828,13 @@ Item {
                 Rectangle {
                     id: optionsBubble
                     anchors.fill: parent
-                    radius: 16
-                    color: Theme.surface
+                    color: "transparent"
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: 16
+                        fill: Theme.surface
+                    }
                 }
 
                 Column {

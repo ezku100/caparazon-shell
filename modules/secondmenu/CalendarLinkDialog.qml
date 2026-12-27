@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "../../theme"
+import "../../components"
 
 // Diálogo para vincular, renombrar, recolorear y quitar calendarios de Google.
 // Vive dentro de la categoría Calendario (no es una ventana aparte) y habla con
@@ -103,10 +104,22 @@ Item {
         height: Math.min(520, Math.max(320, contentColumn.implicitHeight + 32))
         radius: 20
         // Mismo chip que las tarjetas interiores: translúcido en Liquid Glass.
-        color: Theme.chip
-        border.width: 1
-        border.color: Theme.m3OutlineVariant
+        color: "transparent"
         visible: root.opened
+
+        GlassCard {
+            anchors.fill: parent
+            radius: card.radius
+            fill: Theme.chip
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: card.radius
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.m3OutlineVariant
+        }
 
         // Absorbe los clics dentro de la tarjeta: sin esto caen al overlay y la
         // cierran al pulsar cualquier espacio vacío.

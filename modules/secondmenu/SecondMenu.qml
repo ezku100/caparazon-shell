@@ -414,7 +414,14 @@ PanelWindow {
             width: root.railWidth - 2 * root.railInset
             height: parent.height - 2 * root.railInset
             radius: 18
-            color: Theme.chip
+            color: "transparent"
+
+            GlassCard {
+                anchors.fill: parent
+                radius: rail.radius
+                fill: Theme.chip
+                bevel: 6
+            }
 
             Column {
                 anchors {

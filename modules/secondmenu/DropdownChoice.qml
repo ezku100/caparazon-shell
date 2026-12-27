@@ -1,5 +1,6 @@
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /* Desplegable compacto sin controles de Qt; lista flotante estilo FloatingMenu. */
 Item {
@@ -204,11 +205,24 @@ Item {
         }
         height: root.shownRows * root.rowHeight + 16
         radius: Theme.radius + 4
-        color: Theme.chip
-        border.width: 1
-        border.color: Theme.m3Outline
+        color: "transparent"
         clip: true
         z: 80
+
+        GlassCard {
+            anchors.fill: parent
+            radius: list.radius
+            fill: Theme.chip
+            bevel: 6
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: list.radius
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.m3Outline
+        }
 
         MouseArea {
             anchors.fill: parent

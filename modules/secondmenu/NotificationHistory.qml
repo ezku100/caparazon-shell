@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 // Historial de notificaciones del menú secundario, de la más nueva a la más
@@ -56,10 +57,10 @@ Item {
         root.quickState.doNotDisturb = !root.quickState.doNotDisturb;
     }
 
-    Rectangle {
+    GlassCard {
         anchors.fill: parent
         radius: 16
-        color: Theme.chip
+        fill: Theme.chip
     }
 
     Item {

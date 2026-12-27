@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
+import "../../components"
 
 /*
   Tarjeta base del rediseño de Configs.
@@ -34,7 +35,13 @@ Rectangle {
         + contentLayout.implicitHeight + 14
 
     radius: Theme.radius
-    color: Theme.chip
+    color: "transparent"
+
+    GlassCard {
+        anchors.fill: parent
+        radius: root.radius
+        fill: Theme.chip
+    }
 
     Item {
         id: header
