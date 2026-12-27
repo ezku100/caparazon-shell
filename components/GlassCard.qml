@@ -53,6 +53,10 @@ Rectangle {
         uH: root.height
         glassAlpha: root.glassAlpha
         bevel: root.bevel
+        // El filo de énfasis de la shell es sólo de las superficies
+        // exteriores (barra, dock, menú y submenú); las tarjetas internas
+        // llevan el acento en el tinte, nunca en el contorno.
+        borderStrength: 0.0
         // Activo = acento claro (el texto/icono de quien lo usa ya pasa a
         // onPrimary); inactivo = vidrio oscuro teñido de acento.
         accentFill: root.active ? 1.0 : 0.0

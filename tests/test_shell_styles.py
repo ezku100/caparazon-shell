@@ -197,3 +197,8 @@ def test_liquid_glass_keeps_the_shell_accent_border_visible() -> None:
     assert "property real uBorder: borderStrength" in glass
     assert "if (uBorder > 0.5)" in shader
     assert "rimCol = mix(uPrimary.rgb, vec3(1.0, 0.99, 0.97)," in shader
+
+    # El filo vive sólo en las superficies exteriores: las tarjetas internas
+    # (GlassCard) apagan borderStrength; su acento es el tinte, no el borde.
+    card = contents(REPOSITORY_ROOT / "components" / "GlassCard.qml")
+    assert "borderStrength: 0.0" in card
