@@ -219,7 +219,7 @@ Caparazón Shell has **two implementations** inside the same project:
 | Caparazón Shell for KDE Plasma | KWin (Plasma 6, Wayland) | **Primary** |
 | Caparazón Shell for Niri | niri ≥ 26.04 | **Alpha** (in development) |
 
-Reference distributions (APT base):
+Reference distributions:
 
 | Distribution | Base | KDE Plasma | Niri |
 | --- | --- | --- | --- |
@@ -229,9 +229,15 @@ Reference distributions (APT base):
 | Other Debian Sid with Plasma 6 | Debian Sid | Potentially compatible | Potentially compatible |
 | [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Tested | Tested |
 | Other Ubuntu 26.10 with Plasma 6 | Ubuntu 26.10 | Potentially compatible | Potentially compatible |
+| [CachyOS](https://cachyos.org/) (KDE edition) | Arch | In testing | Potentially compatible |
 
 - **Tested**: the shell installs and runs on that base as documented in this
   README.
+- **In testing**: it already installs with the documentation of the others
+  (section
+  [7.5](#75-prepare-the-base-cachyos-arch-and-derivatives)) and users run it
+  and report (the X11 app bugs come from CachyOS and are fixed), but the base
+  is still being tested firsthand.
 - **Potentially compatible**: meets the requirements (Qt 6, Quickshell 0.3+,
   Plasma 6 or niri 26.04) but has not been verified firsthand.
 
@@ -339,6 +345,8 @@ community):
   (`matugen`; on Debian Testing `quickshell` is already in the official
   repositories). On PikaOS they are in its own repositories.
 - **Ubuntu 26.10 / Kubuntu 26.10**: PPA `ppa:duxlabs/dux-repo`.
+- **CachyOS / Arch**: none needed — `quickshell` and `matugen` are in the
+  official repositories (extra).
 
 Screen recording uses **GPU Screen Recorder** from Flathub
 (`com.dec05eba.gpu_screen_recorder`).
@@ -452,7 +460,54 @@ Notes:
   `universe` is not used by the shell.
 - `kde-spectacle` ships with Kubuntu; add it if your installation is minimal.
 
-### 7.5 Install Caparazón Shell
+### 7.5 Prepare the base: CachyOS (Arch and derivatives)
+
+**In testing**: CachyOS ships Quickshell and Matugen in its official
+repositories (extra), so the installation is as direct as on the APT bases.
+User reports arrive from here (the XAUTHORITY fix for X11 apps was born from
+them), but the base is not yet verified firsthand.
+
+The Dux Labs repository is not needed: `quickshell` and `matugen` are in
+extra.
+
+```bash
+# 1) Flathub (screen recording)
+sudo pacman -S --needed flatpak
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+# 2) Everything Caparazón Shell needs on CachyOS
+sudo pacman -S --needed \
+  quickshell qt6-declarative \
+  dbus glib2 wl-clipboard \
+  python python-dateutil python-gobject \
+  matugen inotify-tools util-linux git curl \
+  xdg-utils xdg-user-dirs procps-ng \
+  ddcutil cava mpv \
+  networkmanager bluez pipewire pipewire-pulse wireplumber \
+  noto-fonts noto-fonts-cjk
+
+# 3) Screen recorder (Flatpak)
+flatpak install -y flathub com.dec05eba.gpu_screen_recorder
+```
+
+Notes:
+
+- The KDE edition of CachyOS already ships Plasma: `qdbus6`, `kscreen-doctor`,
+  `kreadconfig6`/`kwriteconfig6`, `kbuildsycoca6`, `spectacle` and the KDE
+  portal come with the desktop.
+- On a minimal installation without Plasma, add the KDE tools and the portal:
+  `sudo pacman -S --needed kconfig kservice kscreen libkscreen qt6-tools dbus
+  glib2 spectacle xdg-desktop-portal-kde` (`kconfig` provides
+  `kreadconfig6`/`kwriteconfig6`, `kservice` provides `kbuildsycoca6`,
+  `kscreen`/`libkscreen` provide `kscreen-doctor` and `qt6-tools` provides
+  `qdbus6`).
+- Do not install `power-profiles-daemon` on Plasma: the profile is handled by
+  powerdevil, same as on the other distros. It is only needed on niri (see
+  [section 10](#10-caparazón-shell-for-niri--alpha)).
+- For the niri session, add `playerctl`, `wlsunset` and
+  `power-profiles-daemon`.
+
+### 7.6 Install Caparazón Shell
 
 With the requirements ready, installation is a single command:
 
@@ -464,8 +519,9 @@ cd caparazon-shell
 
 **What the installer does**:
 
-1. Checks `quickshell` and `python3-dateutil`; if missing, prints the exact
-   `apt` command.
+1. Checks `quickshell`, `ddcutil` (external monitor brightness over DDC/CI)
+   and `python3-dateutil`; if missing, prints the exact package command for
+   your manager (`apt` or `pacman`).
 2. Copies the shell to `~/.config/quickshell/caparazon` (reuses the existing
    copy if startup already points to it).
 3. Installs the `caparazon-shell.service` user service, which starts with the
@@ -507,7 +563,7 @@ quickshell -p ~/.config/quickshell/caparazon
 On the next login it starts on its own. If you installed with Plasma already
 open, restart KWin (or the session) so it picks up the global shortcut.
 
-### 7.6 Manual global shortcut on KDE
+### 7.7 Manual global shortcut on KDE
 
 The installer creates
 `~/.local/share/applications/net.local.quickshell-2.desktop` and writes the
@@ -537,7 +593,7 @@ The command the shortcut launches (useful for testing or creating the
 quickshell -p ~/.config/quickshell/caparazon ipc call menu toggle
 ```
 
-### 7.7 Troubleshooting
+### 7.8 Troubleshooting
 
 - **The shell does not appear after restarting.** Run the repair script from
   the clone; it fixes launcher permissions, rewrites the service pointing to

@@ -130,8 +130,21 @@ confirm() {
 require_quickshell() {
     if ! command -v quickshell >/dev/null 2>&1; then
         echo "AVISO: quickshell no esta en el PATH." >&2
-        echo "       En PikaOS: sudo apt install quickshell" >&2
+        echo "       En PikaOS/Debian/Ubuntu: sudo apt install quickshell" >&2
+        echo "       En CachyOS/Arch: sudo pacman -S quickshell" >&2
         echo "       Continuando con la instalacion de archivos." >&2
+    fi
+}
+
+# El brillo de monitores externos (DDC/CI) lo lanza caparazon-wm con
+# ddcutil. No es bloqueante: sin él la shell arranca, pero el brillo
+# externo no responde. El paquete se llama igual en todas las distros.
+require_brightness_dependencies() {
+    if ! command -v ddcutil >/dev/null 2>&1; then
+        echo "AVISO: falta ddcutil; el brillo de monitores externos (DDC/CI) no funcionara."
+        echo "       En PikaOS/Debian/Ubuntu: sudo apt install ddcutil"
+        echo "       En CachyOS/Arch: sudo pacman -S ddcutil"
+        echo "       En Fedora: sudo dnf install ddcutil"
     fi
 }
 
@@ -726,6 +739,7 @@ done
 case "$COMMAND" in
     instalar)
         require_quickshell
+        require_brightness_dependencies
         require_calendar_dependencies
         EXISTING_SHELL_DIR="$(existing_shell_dir || true)"
         if [ -n "$EXISTING_SHELL_DIR" ] && [ "$EXISTING_SHELL_DIR" != "$SHELL_DIR" ]; then
