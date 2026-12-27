@@ -26,8 +26,14 @@ import pytest
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 OPEN_APP_SOURCE = REPOSITORY_ROOT / "modules" / "secondmenu" / "openapp.sh"
 
-# Un gio falso que anota la invocación en un archivo y sale.
+# Un gio falso que anota la invocación en un archivo y sale. Si hay
+# GIO_ENV_LOG, también registra el entorno X11 que hereda (XAUTHORITY y
+# DISPLAY): es lo que el script reconstruye antes de lanzar.
 FAKE_GIO = """#!/bin/sh
+if [ -n "${GIO_ENV_LOG:-}" ]; then
+    printf 'XAUTHORITY=%s\\nDISPLAY=%s\\n' "${XAUTHORITY:-}" "${DISPLAY:-}" \\
+        > "$GIO_ENV_LOG"
+fi
 printf '%s\\n' "$@" > "$GIO_LOG"
 exit 0
 """
@@ -69,6 +75,7 @@ def runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
     monkeypatch.setenv("XDG_DATA_HOME", str(data_home))
     monkeypatch.setenv("GIO_LOG", str(gio_log))
+    monkeypatch.setenv("GIO_ENV_LOG", str(tmp_path / "gio-env.log"))
     monkeypatch.setenv("SYSTEMD_RUN_LOG", str(tmp_path / "systemd-run.log"))
     # Que no aparezca el /usr/share/applications real del sistema.
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
@@ -298,3 +305,135 @@ def test_it_uses_gapplication_for_dbus_activatable_entries(
         time.sleep(0.05)
     assert logged == ["launch", "com.github.tchx84.Flatseal"]
     assert not gio_log.exists(), "una app DBusActivatable no debe pasar por gio"
+
+
+def real_xauthority() -> str | None:
+    """La ruta del -auth del Xwayland real de la máquina, si hay."""
+    for cl in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            args = cl.read_bytes().decode("utf-8", "replace").split("\0")
+        except OSError:
+            continue
+        if not any("Xwayland" in a for a in args):
+            continue
+        for i, a in enumerate(args):
+            if a == "-auth" and i + 1 < len(args) and Path(args[i + 1]).is_file():
+                return args[i + 1]
+    return None
+
+
+def _read_env_log(gio_log: Path) -> dict[str, str]:
+    """El entorno X11 que recibió el gio falso (XAUTHORITY, DISPLAY)."""
+    env_log = gio_log.parent / "gio-env.log"
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline:
+        if env_log.exists():
+            text = env_log.read_text(encoding="utf-8")
+            if text.strip():
+                return dict(
+                    line.split("=", 1) for line in text.splitlines() if "=" in line
+                )
+        time.sleep(0.05)
+    return {}
+
+
+def _write_nuvio(script: Path) -> None:
+    app = script.parent / "data" / "applications" / "nuvio.desktop"
+    app.write_text(
+        "[Desktop Entry]\nName=Nuvio\nExec=/opt/nuvio/bin/Nuvio\n", encoding="utf-8"
+    )
+
+
+def test_it_exports_a_readable_xauthority_when_the_env_lacks_it(
+    runner: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bajo systemd el servicio puede ncer sin XAUTHORITY: KWin genera la
+    autoridad de Xwayland y no la exporta al gestor de usuario (en CachyOS
+    nunca llega). openapp.sh la reconstruye antes de lanzar —el -auth del
+    Xwayland real o el primer xauth* legible del runtime dir— o las apps
+    X11 mueren con "Authorization required, but no authorization protocol
+    specified"."""
+    script, gio_log = runner
+    _write_nuvio(script)
+    runtime = tmp_path / "runtime-xauth"
+    runtime.mkdir()
+    fake_auth = runtime / "xauth_FAKE"
+    fake_auth.write_text("cookie", encoding="utf-8")
+    monkeypatch.delenv("XAUTHORITY", raising=False)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
+
+    result = _run(script, "nuvio")
+
+    assert result.returncode == 0, result.stderr
+    assert _wait_for_log(gio_log), "gio no llegó a ejecutarse"
+    value = _read_env_log(gio_log).get("XAUTHORITY", "")
+    real = real_xauthority()
+    if real is not None:
+        assert value == real, "debe ganar el -auth del Xwayland real"
+    else:
+        assert value == str(fake_auth), "sin Xwayland se usa el respaldo"
+    assert os.access(value, os.R_OK)
+
+
+def test_it_keeps_a_readable_xauthority(
+    runner: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Una autoridad ya presente y legible no se pisa."""
+    script, gio_log = runner
+    _write_nuvio(script)
+    held = tmp_path / "xauth_HELD"
+    held.write_text("cookie", encoding="utf-8")
+    monkeypatch.setenv("XAUTHORITY", str(held))
+
+    result = _run(script, "nuvio")
+
+    assert result.returncode == 0, result.stderr
+    assert _wait_for_log(gio_log), "gio no llegó a ejecutarse"
+    assert _read_env_log(gio_log).get("XAUTHORITY") == str(held)
+
+
+def test_it_rebuilds_a_gone_xauthority(
+    runner: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un Xwayland reiniciado deja la autoridad vieja atrás: si ya no se
+    puede leer, se reconstruye en vez de lanzar con la muerta."""
+    script, gio_log = runner
+    _write_nuvio(script)
+    runtime = tmp_path / "runtime-stale"
+    runtime.mkdir()
+    fake_auth = runtime / "xauth_FAKE"
+    fake_auth.write_text("cookie", encoding="utf-8")
+    monkeypatch.setenv("XAUTHORITY", str(tmp_path / "xauth_VIEJO"))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
+
+    result = _run(script, "nuvio")
+
+    assert result.returncode == 0, result.stderr
+    assert _wait_for_log(gio_log), "gio no llegó a ejecutarse"
+    value = _read_env_log(gio_log).get("XAUTHORITY", "")
+    real = real_xauthority()
+    if real is not None:
+        assert value == real
+    else:
+        assert value == str(fake_auth)
+
+
+def test_it_exports_display_when_xwayland_has_a_socket(
+    runner: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Si Xwayland nació después del lanzador, DISPLAY puede faltar: con
+    el socket X0 a la vista se exporta :0 —sin él las apps X11 salen con
+    "Check your DISPLAY environment variable"."""
+    script, gio_log = runner
+    _write_nuvio(script)
+    monkeypatch.delenv("DISPLAY", raising=False)
+
+    result = _run(script, "nuvio")
+
+    assert result.returncode == 0, result.stderr
+    assert _wait_for_log(gio_log), "gio no llegó a ejecutarse"
+    logged = _read_env_log(gio_log).get("DISPLAY", "")
+    if Path("/tmp/.X11-unix/X0").exists():
+        assert logged == ":0"
+    else:
+        assert logged == ""

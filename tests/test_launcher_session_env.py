@@ -13,12 +13,30 @@ sesión es X11 (KDE), hace falta DISPLAY: sin las dos, tampoco funciona.
 
 from __future__ import annotations
 
+import os
 import socket
 import subprocess
 from pathlib import Path
 
+import pytest
+
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 LAUNCHER = REPOSITORY_ROOT / "scripts" / "caparazon-shell"
+
+
+def real_xauthority() -> str | None:
+    """La ruta del -auth del Xwayland real de la máquina, si hay."""
+    for cl in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            args = cl.read_bytes().decode("utf-8", "replace").split("\0")
+        except OSError:
+            continue
+        if not any("Xwayland" in a for a in args):
+            continue
+        for i, a in enumerate(args):
+            if a == "-auth" and i + 1 < len(args) and Path(args[i + 1]).is_file():
+                return args[i + 1]
+    return None
 
 
 def bind_socket(path: Path) -> None:
@@ -148,6 +166,61 @@ def test_the_launcher_exports_display_for_wayland_with_xwayland(tmp_path: Path) 
     }
 
     assert launch(tmp_path, runtime, environment) == ":0"
+
+
+def test_the_launcher_exports_xauthority_for_x11_apps(tmp_path: Path) -> None:
+    """Sin XAUTHORITY en el entorno (bajo systemd no se hereda en todas
+    las distros), el lanzador la reconstruye: el -auth del Xwayland real
+    o el primer xauth* legible del runtime dir. Sin ella las apps X11
+    lanzadas desde la shell mueren con "Authorization required"."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    bind_socket(runtime / "wayland-1")
+    fake_auth = runtime / "xauth_FAKE"
+    fake_auth.write_text("cookie", encoding="utf-8")
+
+    bin_dir = stub_quickshell(
+        tmp_path, '#!/bin/sh\nprintf "%s\\n" "${XAUTHORITY:-}"\n'
+    )
+    environment = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "XDG_RUNTIME_DIR": str(runtime),
+        "WAYLAND_DISPLAY": "wayland-1",
+        # Sin XAUTHORITY: es el escenario roto de CachyOS.
+    }
+
+    value = launch(tmp_path, runtime, environment)
+    real = real_xauthority()
+    if real is not None:
+        assert value == real, "debe ganar el -auth del Xwayland real"
+    elif not Path("/tmp/.X11-unix/X0").exists():
+        pytest.skip("sin Xwayland en la máquina: el lanzador no exporta nada")
+    else:
+        assert value == str(fake_auth), "sin Xwayland se usa el respaldo"
+    assert os.access(value, os.R_OK)
+
+
+def test_the_launcher_keeps_a_readable_xauthority(tmp_path: Path) -> None:
+    """Una autoridad ya presente y legible no se pisa."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    bind_socket(runtime / "wayland-1")
+    held = tmp_path / "xauth_PROPIO"
+    held.write_text("cookie", encoding="utf-8")
+
+    bin_dir = stub_quickshell(
+        tmp_path, '#!/bin/sh\nprintf "%s\\n" "${XAUTHORITY:-}"\n'
+    )
+    environment = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "XDG_RUNTIME_DIR": str(runtime),
+        "WAYLAND_DISPLAY": "wayland-1",
+        "XAUTHORITY": str(held),
+    }
+
+    assert launch(tmp_path, runtime, environment) == str(held)
 
 
 def test_the_launcher_uses_the_basic_render_loop(tmp_path: Path) -> None:

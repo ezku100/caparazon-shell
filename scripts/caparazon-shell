@@ -80,6 +80,50 @@ if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
     fi
 fi
 
+# XAUTHORITY de Xwayland: KWin genera un fichero de autoridad por sesión
+# (/run/user/$UID/xauth_XXXXXX) y no lo exporta al gestor de systemd; en
+# algunas distros (CachyOS, por ejemplo) la variable nunca llega al
+# servicio y las apps X11 lanzadas desde la shell mueren con "Authorization
+# required, but no authorization protocol specified". Se reconstruye del
+# argumento -auth de Xwayland (fuente autoritativa) o, de respaldo, del
+# primer xauth* legible del runtime dir. La espera de DISPLAY de arriba ya
+# cubre el arranque tardío de Xwayland: si el socket X0 existe, el -auth
+# ya es legible.
+find_xauthority() {
+    for cl in /proc/[0-9]*/cmdline; do
+        [ -r "$cl" ] || continue
+        args="$(tr '\0' '\n' < "$cl" 2>/dev/null)"
+        case "$args" in
+            *Xwayland*)
+                auth="$(printf '%s\n' "$args" |
+                    awk 'prev == "-auth" { print; exit } { prev = $0 }')"
+                if [ -n "$auth" ] && [ -r "$auth" ]; then
+                    printf '%s\n' "$auth"
+                    return 0
+                fi
+                ;;
+        esac
+    done
+    runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    for f in "$runtime_dir"/xauth*; do
+        if [ -r "$f" ]; then
+            printf '%s\n' "$f"
+            return 0
+        fi
+    done
+    return 1
+}
+
+if [ -n "${DISPLAY:-}" ]; then
+    if [ -z "${XAUTHORITY:-}" ] || [ ! -r "${XAUTHORITY:-}" ]; then
+        auth="$(find_xauthority)" || auth=""
+        if [ -n "$auth" ]; then
+            XAUTHORITY="$auth"
+            export XAUTHORITY
+        fi
+    fi
+fi
+
 # El compositor no siempre exporta su entorno al gestor de sesión: niri, por
 # ejemplo, sólo lo deja en la sesión del terminal. Sin XDG_SESSION_TYPE las
 # apps que lanza el menú heredan un entorno sin sesión y Electron cae a la

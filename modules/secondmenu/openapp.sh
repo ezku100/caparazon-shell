@@ -34,6 +34,58 @@ if [[ ! "$entry" =~ ^[A-Za-z0-9._-]+$ ]]; then
     exit 2
 fi
 
+# ── X11: XAUTHORITY y DISPLAY ─────────────────────────────────────────
+# Bajo systemd el servicio puede ncer sin XAUTHORITY: KWin genera un
+# fichero de autoridad por sesión (/run/user/$UID/xauth_XXXXXX) y no lo
+# exporta al gestor de usuario; en CachyOS la variable nunca llega y las
+# apps X11 (Steam, ONLYOFFICE, Nuvio...) mueren con "Authorization
+# required, but no authorization protocol specified". Se reconstruye en
+# cada clic —así el menú y el dock quedan bien al momento, sin reiniciar
+# la shell, y una autoridad vieja (Xwayland reiniciado) se descarta sola:
+# el argumento -auth de Xwayland es la fuente autoritativa; de respaldo,
+# el primer xauth* legible del runtime dir.
+find_xauthority() {
+    for cl in /proc/[0-9]*/cmdline; do
+        [ -r "$cl" ] || continue
+        args="$(tr '\0' '\n' < "$cl" 2>/dev/null)"
+        case "$args" in
+            *Xwayland*)
+                auth="$(printf '%s\n' "$args" |
+                    awk 'prev == "-auth" { print; exit } { prev = $0 }')"
+                if [ -n "$auth" ] && [ -r "$auth" ]; then
+                    printf '%s\n' "$auth"
+                    return 0
+                fi
+                ;;
+        esac
+    done
+    runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    for f in "$runtime_dir"/xauth*; do
+        if [ -r "$f" ]; then
+            printf '%s\n' "$f"
+            return 0
+        fi
+    done
+    return 1
+}
+
+if [ -z "${XAUTHORITY:-}" ] || [ ! -r "${XAUTHORITY:-}" ]; then
+    auth="$(find_xauthority)" || auth=""
+    if [ -n "$auth" ]; then
+        XAUTHORITY="$auth"
+        export XAUTHORITY
+    fi
+fi
+
+# DISPLAY: el lanzador lo exporta al arrancar, pero si Xwayland nació
+# después las apps X11 heredan un entorno sin pantalla ("Check your
+# DISPLAY environment variable..."). Con el socket de Xwayland a la
+# vista, :0 es la convención de este sistema.
+if [ -z "${DISPLAY:-}" ] && [ -S "/tmp/.X11-unix/X0" ]; then
+    DISPLAY=":0"
+    export DISPLAY
+fi
+
 # Lanza el comando desacoplado y FUERA del cgroup del servicio de la shell:
 # systemd mata por defecto todo el cgroup al reiniciarla
 # (KillMode=control-group) y las apps se cerraban en cada reinicio de la
