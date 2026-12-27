@@ -33,6 +33,12 @@ layout(std140, binding = 0) uniform buf {
     float uGloss;     // brillo suave de la parte superior (0..1)
     float uShimmer;   // intensidad del reflejo que cruza (0 = estático)
     float uVeil;      // opacidad del velo del cuerpo (0 = cuerpo transparente)
+    float uThickness; // grosor direccional del chaflán (0..1)
+    float uSlope;     // inclinación del chaflán (normal 3D)
+    float uAo;        // oclusión ambiental interior del contorno (0..1)
+    float uCaustic;   // luz acumulada interior / cáustica falsa (0..1)
+    float uFill;      // luz de relleno desde abajo-derecha (0..1)
+    float uCorner;    // brillo de curvatura en esquinas (0..1)
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -93,8 +99,8 @@ void main() {
     // filo y ~1 a bevelPx hacia dentro, así que prof cae suave de 1 a 0.
     float dEdge = clamp((b - 0.5) * bevelPx * 2.05, 0.0, bevelPx);
     float prof = clamp(1.0 - (b - 0.5) * 2.05, 0.0, 1.0);
-    vec2 grad = vec2(gx, gy);
-    vec2 inward = length(grad) > 0.001 ? normalize(grad) : vec2(0.0, 1.0);
+    vec2 gradN = vec2(gx, gy) / max(wsum, 0.0001);
+    vec2 inward = length(gradN) > 0.001 ? normalize(gradN) : vec2(0.0, 1.0);
     vec2 n = -inward;
 
     // Luz desde arriba a la izquierda (y crece hacia abajo en Qt).
@@ -103,25 +109,77 @@ void main() {
     float hi = max(nl, 0.0);
     float lo = max(-nl, 0.0);
 
+    // Volumen 3D: el chaflán se inclina hacia fuera en el filo y se aplana
+    // hacia dentro; la normal resultante (con z) recibe luz y especular.
+    float thick = clamp(uThickness, 0.0, 1.0);
+    float slope = clamp(uSlope, 0.0, 3.0);
+    // Grosor direccional: el chaflán se ensancha del lado iluminado y se
+    // estrecha del opuesto.
+    float dirScale = clamp(1.0 - thick * 0.45 * nl, 0.45, 1.9);
+    float profDir = clamp(1.0 - dEdge * dirScale / bevelPx, 0.0, 1.0);
+    float tilt = profDir * slope * (1.0 + thick * 0.35 * nl);
+    vec3 N = normalize(vec3(n * tilt, 1.0));
+    vec3 L3 = normalize(vec3(L, 0.72));
+    vec3 H3 = normalize(L3 + vec3(0.0, 0.0, 1.0));
+    float ndl = max(dot(N, L3), 0.0);
+    vec3 Lf = normalize(vec3(0.45, 0.55, 0.70));
+    float fillD = max(dot(N, Lf), 0.0);
+    float spec = pow(max(dot(N, H3), 0.0), 30.0) * prof;
+
+    // Curvatura: en las esquinas el módulo del gradiente del campo
+    // difuminado baja respecto a un tramo recto; ahí se acumula el brillo.
+    float gradMag = length(gradN);
+    float cornerness = clamp(1.0 - gradMag / 0.488, 0.0, 1.0)
+        * smoothstep(0.10, 0.65, prof);
+
     // Velo translúcido adaptado a la paleta (premultiplicado). Con uVeil
     // en 0 el cuerpo queda transparente: el cristal es sólo luz de borde.
     vec3 veilCol = mix(uSurface.rgb, vec3(0.93, 0.96, 1.0), 0.30);
     float veilA = clamp(uVeil, 0.0, 1.0);
     vec4 col = vec4(veilCol * veilA, veilA);
 
-    // Sombra interior en el lado opuesto a la luz: grosor del cristal.
-    float sa = 0.16 * lo * prof;
+    // Oclusión ambiental interior: sombra suave pegada a TODO el contorno,
+    // más profunda en el lado opuesto a la luz. Da volumen sin velar el centro.
+    float aoMask = exp(-dEdge / max(1.0, bevelPx * 0.80));
+    float aoA = clamp(uAo, 0.0, 1.5) * 0.42 * aoMask * (0.55 + 0.45 * lo);
+    vec3 aoCol = uSurface.rgb * 0.30;
+    col = over(vec4(aoCol * aoA, aoA), col);
+
+    // Sombra interior direccional en el lado opuesto a la luz.
+    float sa = 0.16 * lo * profDir;
     col = over(vec4(0.0, 0.0, 0.0, sa), col);
 
-    // Luz del bisel en TODO el contorno: reflejo directo del lado que
-    // mira a la luz y luz transmitida en el opuesto, con base común para
-    // que el chaflán se marque completo en barra, dock y menús.
-    float ha = uRim * (0.60 + 0.20 * hi + 0.20 * lo) * prof;
+    // Luz difusa del bisel en TODO el contorno, según la normal 3D.
+    float ha = uRim * (0.34 + 0.40 * ndl + 0.20 * lo) * profDir;
     col = over(vec4(vec3(ha), ha), col);
 
-    // Destello del lado opuesto (la luz que atraviesa el vidrio).
-    float ga = uRim * 0.30 * lo * pow(prof, 1.5);
+    // Luz de relleno desde abajo-derecha (fría, tomada de la paleta).
+    float fa = clamp(uFill, 0.0, 1.0) * 0.30 * fillD * prof;
+    vec3 fillCol = mix(uTertiary.rgb, vec3(0.86, 0.92, 1.0), 0.45);
+    col = over(vec4(fillCol * fa, fa), col);
+
+    // Luz transmitida del lado opuesto (la que atraviesa el vidrio).
+    float ga = uRim * 0.28 * lo * pow(profDir, 1.5);
     col = over(vec4(vec3(ga), ga), col);
+
+    // Luz acumulada interior (cáustica falsa): banda suave justo dentro del
+    // lado en sombra, donde se concentra la luz refractada.
+    float cBand = exp(-pow((dEdge - bevelPx * 0.58) / max(1.0, bevelPx * 0.34), 2.0));
+    float ca = clamp(uCaustic, 0.0, 1.5) * 0.34 * cBand * (0.20 + 0.80 * lo);
+    vec3 cCol = mix(mix(uSecondary.rgb, uTertiary.rgb, 0.40),
+                    vec3(0.88, 0.94, 1.0), 0.35);
+    col = over(vec4(cCol * ca, ca), col);
+
+    // Brillo especular 3D del chaflán: lado que mira a la luz y esquinas.
+    float specA = uRim * 0.52 * spec * (0.55 + 0.45 * hi);
+    vec3 specCol = mix(vec3(0.93, 0.96, 1.0), uSecondary.rgb, 0.12);
+    col = over(vec4(specCol * specA, specA), col);
+
+    // Brillo de curvatura en las esquinas.
+    float cornerA = uRim * clamp(uCorner, 0.0, 1.0) * 0.50
+        * cornerness * (0.40 + 0.60 * hi);
+    vec3 cornerCol = mix(vec3(0.90, 0.95, 1.0), uTertiary.rgb, 0.20);
+    col = over(vec4(cornerCol * cornerA, cornerA), col);
 
     // Filo fino que abraza TODA la silueta: el déficit de cobertura a 2 px
     // da una banda de ~2 px pegada al contorno, sin escalones, esquinas

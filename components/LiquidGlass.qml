@@ -38,6 +38,15 @@ ShaderEffect {
     property real gloss: 1.0
     // Intensidad del reflejo que cruza la pieza: 0 deja el shader estático.
     property real shimmer: 0
+    // Volumen 3D: inclinación del chaflán (normal), oclusión ambiental
+    // interior, luz acumulada (cáustica falsa), relleno frío, grosor
+    // direccional y brillo en esquinas. Todos se pueden afinar aquí.
+    property real slope: 0.7
+    property real ao: 0.55
+    property real caustic: 0.4
+    property real fill: 0.25
+    property real thickness: 0.35
+    property real corner: 0.6
     property real borderStrength: ShellLayout.shellAccentBorder ? 1.0 : 0.0
 
     property real uW: Math.max(1, width)
@@ -54,6 +63,12 @@ ShaderEffect {
     property real uGloss: gloss
     property real uShimmer: shimmer
     property real uVeil: veil
+    property real uThickness: thickness
+    property real uSlope: slope
+    property real uAo: ao
+    property real uCaustic: caustic
+    property real uFill: fill
+    property real uCorner: corner
 
     vertexShader: Qt.resolvedUrl("liquidglass.vert.qsb")
     fragmentShader: Qt.resolvedUrl("liquidglass.frag.qsb")
