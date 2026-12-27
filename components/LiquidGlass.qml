@@ -36,8 +36,8 @@ ShaderEffect {
     property real veil: 0.0
     // Brillo suave de la parte de arriba (0..1).
     property real gloss: 1.0
-    // Intensidad del reflejo que cruza la pieza (0 lo apaga).
-    property real shimmer: 1.0
+    // Intensidad del reflejo que cruza la pieza: 0 deja el shader estático.
+    property real shimmer: 0
     property real borderStrength: ShellLayout.shellAccentBorder ? 1.0 : 0.0
 
     property real uW: Math.max(1, width)
@@ -61,7 +61,9 @@ ShaderEffect {
     Timer {
         interval: 40
         repeat: true
-        running: root.active && Theme.liquidGlass
+        // Sólo corre si hay reflejo animado (shimmer > 0); con el shader
+        // estático no hay reloj ni repintado.
+        running: root.active && Theme.liquidGlass && shimmer > 0
         onTriggered: root.uTime += 0.04 * root.speed
     }
 }

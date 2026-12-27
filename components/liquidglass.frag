@@ -1,16 +1,17 @@
 #version 440
 // Superficie de vidrio líquido sin fondo, adaptada a máscara.
-// Basada en LiquidGlassSurface (variante sin backdrop): pinta un velo
-// translúcido, bisel iluminado con luz arriba a la izquierda, sombra
-// interior en el lado opuesto, filo fino, dispersión de color en dos
-// bandas, sheen superior y un reflejo lento que cruza la pieza. No lee
-// nada de lo que hay detrás: es toda luz sobre transparencia.
+// Velo translúcido (apagable), bisel iluminado alrededor de TODO el
+// contorno, filo fino pegado a la silueta, dispersión de color en dos
+// bandas, sheen superior y un reflejo que cruza (opcional). No lee nada
+// de lo que hay detrás: es toda luz sobre transparencia.
 //
-// La silueta llega como máscara alfa (el Shape/Rectangle de la pieza),
-// así que respeta labios cóncavos y radios distintos por esquina, que un
-// SDF de rectángulo redondeado no puede representar. La distancia al
-// borde y la normal salen de la cobertura de la máscara muestreada a
-// cinco radios en cuatro direcciones.
+// La silueta llega como máscara alfa (Shape/Rectangle de la pieza), así
+// que respeta labios cóncavos y radios distintos por esquina. La distancia
+// al borde sale de una máscara difuminada (gaussiana 5×5): un campo
+// binario sólo guarda distancia en el ramp de 1 px del contorno, y con
+// muestras sueltas el campo aterrizaba a saltos o con mesetas planas en
+// los tramos rectos (por eso el bisel sólo se leía en las esquinas). El
+// difuminado da un campo continuo en todo el perímetro.
 
 layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 fragColor;
@@ -20,9 +21,9 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     float uW;
     float uH;
-    float uTime;      // avanza el reflejo que cruza la pieza
+    float uTime;      // fase del reflejo que cruza (si shimmer > 0)
     float uBorder;    // legado: borde de énfasis del primario
-    float uAlpha;     // opacidad base del velo (glassAlpha)
+    float uAlpha;     // legado: opacidad base (glassAlpha de quien llama)
     vec4 uSurface;
     vec4 uPrimary;
     vec4 uSecondary;
@@ -30,7 +31,7 @@ layout(std140, binding = 0) uniform buf {
     float uBevel;     // ancho del chaflán en px
     float uRim;       // intensidad de los brillos del borde (0..1)
     float uGloss;     // brillo suave de la parte superior (0..1)
-    float uShimmer;   // intensidad del reflejo que cruza (0 lo apaga)
+    float uShimmer;   // intensidad del reflejo que cruza (0 = estático)
     float uVeil;      // opacidad del velo del cuerpo (0 = cuerpo transparente)
 };
 
@@ -52,21 +53,8 @@ float alphaAt(vec2 uv) {
     return texture(source, clamp(uv, vec2(0.0), vec2(1.0))).a;
 }
 
-// Distancia al borde en una dirección (px): primer cruce de la cobertura
-// por debajo de 0.5, interpolado entre radios de muestra consecutivos.
-// Radios: 1, 4.5, 8, 11.5, 15 px.
-float edgeDistance(float c0, float c1, float c2, float c3, float c4) {
-    if (c0 < 0.5) return 1.5 - c0;
-    if (c1 < 0.5) return 1.0 + 3.5 * (c0 - 0.5) / max(c0 - c1, 0.001);
-    if (c2 < 0.5) return 4.5 + 3.5 * (c1 - 0.5) / max(c1 - c2, 0.001);
-    if (c3 < 0.5) return 8.0 + 3.5 * (c2 - 0.5) / max(c2 - c3, 0.001);
-    if (c4 < 0.5) return 11.5 + 3.5 * (c3 - 0.5) / max(c3 - c4, 0.001);
-    return 15.0;
-}
-
 void main() {
-    // La silueta de la forma (Shape de barra/dock o Rectangle de tarjeta)
-    // llega como máscara alfa: así el cristal respeta radios y contornos.
+    // La silueta de la forma llega como máscara alfa.
     float mask = texture(source, v_uv).a;
     if (mask < 0.004) {
         fragColor = vec4(0.0);
@@ -77,56 +65,43 @@ void main() {
     vec2 pixel = vec2(v_uv.x * uW, v_uv.y * uH);
     float bevelPx = clamp(uBevel, 2.0, 0.5 * min(uW, uH));
 
-    // Cobertura alfa a cinco radios (1..15 px) en las cuatro direcciones.
-    // Todo con muestras de la máscara, sin leer el escritorio.
-    float cL0 = alphaAt(v_uv - vec2(1.0 * px.x, 0.0));
-    float cL1 = alphaAt(v_uv - vec2(4.5 * px.x, 0.0));
-    float cL2 = alphaAt(v_uv - vec2(8.0 * px.x, 0.0));
-    float cL3 = alphaAt(v_uv - vec2(11.5 * px.x, 0.0));
-    float cL4 = alphaAt(v_uv - vec2(15.0 * px.x, 0.0));
-    float cR0 = alphaAt(v_uv + vec2(1.0 * px.x, 0.0));
-    float cR1 = alphaAt(v_uv + vec2(4.5 * px.x, 0.0));
-    float cR2 = alphaAt(v_uv + vec2(8.0 * px.x, 0.0));
-    float cR3 = alphaAt(v_uv + vec2(11.5 * px.x, 0.0));
-    float cR4 = alphaAt(v_uv + vec2(15.0 * px.x, 0.0));
-    float cU0 = alphaAt(v_uv - vec2(0.0, 1.0 * px.y));
-    float cU1 = alphaAt(v_uv - vec2(0.0, 4.5 * px.y));
-    float cU2 = alphaAt(v_uv - vec2(0.0, 8.0 * px.y));
-    float cU3 = alphaAt(v_uv - vec2(0.0, 11.5 * px.y));
-    float cU4 = alphaAt(v_uv - vec2(0.0, 15.0 * px.y));
-    float cD0 = alphaAt(v_uv + vec2(0.0, 1.0 * px.y));
-    float cD1 = alphaAt(v_uv + vec2(0.0, 4.5 * px.y));
-    float cD2 = alphaAt(v_uv + vec2(0.0, 8.0 * px.y));
-    float cD3 = alphaAt(v_uv + vec2(0.0, 11.5 * px.y));
-    float cD4 = alphaAt(v_uv + vec2(0.0, 15.0 * px.y));
-    float covL = cL0 + cL1 + cL2 + cL3 + cL4;
-    float covR = cR0 + cR1 + cR2 + cR3 + cR4;
-    float covU = cU0 + cU1 + cU2 + cU3 + cU4;
-    float covD = cD0 + cD1 + cD2 + cD3 + cD4;
+    // Mascara difuminada: gaussiana 5×5 con paso bevel/4 y sigma bevel/2.5.
+    // Un campo binario no guarda distancia (solo el ramp de 1 px del
+    // borde); el difuminado lo convierte en un campo continuo que sí la
+    // guarda: monótono y suave también en los tramos rectos, sin mesetas
+    // ni escalones. De aquí salen la distancia y la normal en TODO el
+    // contorno.
+    float s = bevelPx * 0.25;
+    float sigma2 = 2.0 * (bevelPx / 2.5) * (bevelPx / 2.5);
+    float b = 0.0;
+    float wsum = 0.0;
+    float gx = 0.0;
+    float gy = 0.0;
+    for (int j = -2; j <= 2; ++j) {
+        for (int i = -2; i <= 2; ++i) {
+            float w = exp(-(float(i * i + j * j) * s * s) / sigma2);
+            float m = alphaAt(v_uv + vec2(float(i) * s * px.x, float(j) * s * px.y));
+            b += w * m;
+            gx += w * m * float(i);
+            gy += w * m * float(j);
+            wsum += w;
+        }
+    }
+    b /= wsum;
 
-    // Distancia al borde más cercano (px) y normal hacia afuera: el
-    // gradiente de cobertura apunta hacia dentro, así que la normal es
-    // su negativo. Donde el gradiente muere (interior profundo) da igual:
-    // el perfil del bisel ya vale cero.
-    float dEdge = min(
-        edgeDistance(cL0, cL1, cL2, cL3, cL4),
-        edgeDistance(cR0, cR1, cR2, cR3, cR4));
-    dEdge = min(dEdge, edgeDistance(cU0, cU1, cU2, cU3, cU4));
-    dEdge = min(dEdge, edgeDistance(cD0, cD1, cD2, cD3, cD4));
-    vec2 grad = vec2(covR - covL, covD - covU);
-    vec2 n = length(grad) > 0.001 ? -normalize(grad) : vec2(0.0, -1.0);
+    // Distancia aproximada al borde y perfil del chaflán: b vale 0.5 en el
+    // filo y ~1 a bevelPx hacia dentro, así que prof cae suave de 1 a 0.
+    float dEdge = clamp((b - 0.5) * bevelPx * 2.05, 0.0, bevelPx);
+    float prof = clamp(1.0 - (b - 0.5) * 2.05, 0.0, 1.0);
+    vec2 grad = vec2(gx, gy);
+    vec2 inward = length(grad) > 0.001 ? normalize(grad) : vec2(0.0, 1.0);
+    vec2 n = -inward;
 
     // Luz desde arriba a la izquierda (y crece hacia abajo en Qt).
     vec2 L = normalize(vec2(-0.55, -0.83));
     float nl = dot(n, L);
-    float hi = max(nl, 0.0);   // lado que mira a la luz
-    float lo = max(-nl, 0.0);  // lado opuesto
-
-    // Perfil del bisel: 1 en el borde, 0 al terminar la zona curva. El
-    // exponente bajo reparte la luz más adentro para que el chaflán se
-    // marque también en los tramos lisos.
-    float t = clamp(dEdge / bevelPx, 0.0, 1.0);
-    float prof = pow(1.0 - t, 1.6);
+    float hi = max(nl, 0.0);
+    float lo = max(-nl, 0.0);
 
     // Velo translúcido adaptado a la paleta (premultiplicado). Con uVeil
     // en 0 el cuerpo queda transparente: el cristal es sólo luz de borde.
@@ -135,22 +110,28 @@ void main() {
     vec4 col = vec4(veilCol * veilA, veilA);
 
     // Sombra interior en el lado opuesto a la luz: grosor del cristal.
-    float sa = 0.22 * lo * prof;
+    float sa = 0.16 * lo * prof;
     col = over(vec4(0.0, 0.0, 0.0, sa), col);
 
-    // Luz en el bisel, en TODO el contorno: el lado que mira a la luz
-    // recibe el reflejo directo y el opuesto la luz que atraviesa el
-    // vidrio, así que el chaflán se marca completo en barra, dock y menús.
-    float ha = uRim * (0.65 * hi + 0.40 * lo) * prof;
+    // Luz del bisel en TODO el contorno: reflejo directo del lado que
+    // mira a la luz y luz transmitida en el opuesto, con base común para
+    // que el chaflán se marque completo en barra, dock y menús.
+    float ha = uRim * (0.60 + 0.20 * hi + 0.20 * lo) * prof;
     col = over(vec4(vec3(ha), ha), col);
 
     // Destello del lado opuesto (la luz que atraviesa el vidrio).
-    float ga = uRim * 0.32 * lo * pow(prof, 1.5);
+    float ga = uRim * 0.30 * lo * pow(prof, 1.5);
     col = over(vec4(vec3(ga), ga), col);
 
-    // Filo fino y nítido del contorno, con base luminosa en todo el
-    // perímetro (0.55) y extra en el lado iluminado.
-    float la = uRim * (0.55 + 0.45 * hi) * exp(-dEdge / 1.1);
+    // Filo fino que abraza TODA la silueta: el déficit de cobertura a 2 px
+    // da una banda de ~2 px pegada al contorno, sin escalones, esquinas
+    // incluidas.
+    float nearL = alphaAt(v_uv - vec2(2.0 * px.x, 0.0));
+    float nearR = alphaAt(v_uv + vec2(2.0 * px.x, 0.0));
+    float nearU = alphaAt(v_uv - vec2(0.0, 2.0 * px.y));
+    float nearD = alphaAt(v_uv + vec2(0.0, 2.0 * px.y));
+    float rimBand = clamp(1.0 - min(min(nearL, nearR), min(nearU, nearD)), 0.0, 1.0) * mask;
+    float la = uRim * (0.70 + 0.30 * hi) * rimBand;
     col = over(vec4(vec3(la), la), col);
 
     // Dispersión de color: dos bandas finas, una rojiza y otra azulada.
@@ -165,26 +146,24 @@ void main() {
     float sheen = uGloss * 0.10 * (1.0 - smoothstep(0.0, 0.55, v_uv.y));
     col = over(vec4(vec3(sheen), sheen), col);
 
-    // Reflejo diagonal que cruza la pieza, lento y continuo.
-    float s = (pixel.x + pixel.y * 0.6) / (uW + uH * 0.6);
+    // Reflejo diagonal que cruza la pieza. Con shimmer en 0 no hay nada
+    // animado: el shader queda estático.
+    float sweepS = (pixel.x + pixel.y * 0.6) / (uW + uH * 0.6);
     float phase = fract(uTime * 0.038) * 1.6 - 0.3;
-    float band = uShimmer * 0.14 * exp(-pow((s - phase) * 9.0, 2.0));
+    float band = uShimmer * 0.14 * exp(-pow((sweepS - phase) * 9.0, 2.0));
     col = over(vec4(vec3(band), band), col);
 
-    // Grano fino, doblado hacia dentro por el bisel: la única textura que
-    // hay se curva como si el canto grueso doblara la luz.
-    vec2 inward = length(grad) > 0.001 ? normalize(grad) : vec2(0.0);
+    // Grano fino, doblado hacia dentro por el bisel, escalado por la
+    // alfa: con el cuerpo transparente no flota sobre el escritorio.
     vec2 warped = pixel + inward * (prof * bevelPx * 0.4);
     float grain = hash21(floor(warped)) - 0.5;
-    // Escalado por la alfa: con el cuerpo transparente el grano no flota
-    // sobre el escritorio, sólo texturiza donde hay vidrio.
     col.rgb += vec3(0.93, 0.96, 1.0) * (grain * 0.045 * col.a);
 
     // Borde de énfasis (legado): el filo toma el primario de la paleta.
     if (uBorder > 0.5) {
         vec3 rimCol = mix(uPrimary.rgb, vec3(1.0, 0.99, 0.97),
             0.10 + 0.25 * hi);
-        float edgeA = exp(-dEdge / 1.4);
+        float edgeA = rimBand;
         col.rgb = mix(col.rgb, rimCol * edgeA, edgeA);
         col.a = max(col.a, edgeA);
     }
