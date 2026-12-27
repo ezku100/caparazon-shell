@@ -488,8 +488,20 @@ Flickable {
             return "Buscando actualizaciones…";
         if (UpdateStatus.state === "updating")
             return "Actualizando y reiniciando la shell…";
-        if (UpdateStatus.dirty)
-            return "Tienes cambios locales: actualiza a mano.";
+        if (UpdateStatus.dirty) {
+            // El actualizador no toca un repo con cambios locales: la
+            // sugerencia es reescribirlos (guardarlos o descartarlos)
+            // antes de actualizar — hacerlo con ellos puede romper la
+            // shell. Los archivos se nombran (basename) para que el
+            // usuario identifique qué parche local bloquea.
+            const files = UpdateStatus.dirtyFiles.map(function (f) {
+                return f.split("/").pop();
+            }).join(", ");
+            if (files.length === 0)
+                return "Tienes cambios locales: reescríbelos antes de actualizar.";
+            return "Cambios locales: " + files +
+                ". Reescríbelos antes de actualizar: puede romper la shell.";
+        }
         if (UpdateStatus.state === "available")
             return UpdateStatus.pendingText;
         if (UpdateStatus.state === "offline")

@@ -27,6 +27,9 @@ fi
 
 export GIT_TERMINAL_PROMPT=0
 
+# Cambios locales: veto. Actualizar con ellos puede romper la shell
+# (parches manuales que luego chocan con lo traído); la shell sugiere
+# reescribirlos antes (stash o checkout) y el botón queda en pausa.
 if [ -n "$(git -C "$repo" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
     echo "cambios locales sin commit; no se toca nada"
     exit 2

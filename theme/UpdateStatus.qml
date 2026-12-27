@@ -31,6 +31,9 @@ Item {
     property string state: "idle"
     property int behind: 0
     property bool dirty: false
+    // Rutas (relativas al repo) de los cambios locales que bloquean la
+    // actualización; el panel los señala para identificar el parche.
+    property var dirtyFiles: []
 
     readonly property bool pending: root.behind > 0
     readonly property bool available: root.state === "available"
@@ -49,21 +52,35 @@ Item {
     }
 
     function applyCheck(text) {
-        const parts = text.trim().split(/\s+/);
+        // Primera línea: el estado. Siguientes: los archivos con cambios
+        // locales (cuando el chequeo los reporta).
+        const lines = text.trim().split("\n");
+        const parts = (lines[0] || "").trim().split(/\s+/);
         const head = parts[0] || "";
+        const files = [];
+        for (let i = 1; i < lines.length; ++i) {
+            const file = lines[i].trim();
+            if (file.length > 0)
+                files.push(file);
+        }
         if (head === "available") {
             root.behind = parseInt(parts[1], 10) || 0;
             root.dirty = parts[2] === "dirty";
+            root.dirtyFiles = files;
             root.state = "available";
         } else if (head === "uptodate") {
             root.behind = 0;
             root.dirty = false;
+            root.dirtyFiles = [];
             root.state = "uptodate";
         } else if (head === "offline") {
+            root.dirtyFiles = [];
             root.state = "offline";
         } else if (head === "norepo") {
+            root.dirtyFiles = [];
             root.state = "norepo";
         } else {
+            root.dirtyFiles = [];
             root.state = "error";
         }
     }
