@@ -4,9 +4,8 @@ Cápsula Borde y Cápsula Liso cambian sólo la forma de barra y dock a un
 rectángulo redondeado común; menús y tarjetas conservan su forma y el sufijo
 Borde mantiene el filo de énfasis. Cada pieza elige por separado si toca el
 filo (Pegada) o flota con un aire elegible (5, 10 o 15 px), y la elección se
-combina con la paleta de color activa sin selector propio. El dock crece en
-Cápsula (Theme.dockHeightCapsule) para dar aire entre los iconos y sus
-bordes horizontales.
+combina con la paleta de color activa sin selector propio. El dock conserva
+su alto de siempre; lo que se aprieta en Cápsula es el aire lateral.
 """
 
 from __future__ import annotations
@@ -27,14 +26,14 @@ def contents(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def test_the_theme_declares_capsule_radius_gap_and_height() -> None:
+def test_the_theme_declares_capsule_radius_gap_and_side_pad() -> None:
     theme = contents(THEME)
 
     assert "readonly property int capsuleRadius: 16" in theme
     assert "readonly property int floatingGap: 10" in theme
-    # Cápsula: el dock crece para que los iconos respiren respecto a sus
-    # bordes horizontales; el labio cóncavo de Caparazón lo disimulaba.
-    assert "readonly property int dockHeightCapsule: 58" in theme
+    # El dock no crece en Cápsula: el alto es el de siempre en ambos
+    # estilos (4 px de aire vertical alrededor de los iconos de 44 px).
+    assert "dockHeightCapsule" not in theme
     # A lo largo del filo el cristal se acerca a los iconos de los
     # extremos: menos aire visible en los lados del rectángulo redondeado.
     assert "readonly property int dockPadCapsule: 14" in theme
@@ -172,8 +171,8 @@ def test_the_dock_floats_once_from_the_attached_edge_and_keeps_its_mask_at_the_e
     assert "readonly property int capsuleGap: dock.capsule" in dock
     assert "&& !ShellLayout.dockAttachedToEdge ? ShellLayout.dockFloatingGap : 0" in dock
 
-    assert "implicitWidth: dock.bodyHeight + Theme.shadowPad + dock.capsuleGap" in dock
-    assert "implicitHeight: dock.bodyHeight + Theme.shadowPad + dock.capsuleGap" in dock
+    assert "implicitWidth: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap" in dock
+    assert "implicitHeight: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap" in dock
     assert "floatGap: dock.capsuleGap" in dock
     assert "readonly property int edgeGap: dock.capsuleGap" in dock
     assert "frame.edgeGap - hideOffset" in dock
@@ -181,19 +180,20 @@ def test_the_dock_floats_once_from_the_attached_edge_and_keeps_its_mask_at_the_e
     assert "DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)" in dock
 
 
-def test_the_capsule_dock_grows_to_breathe_around_its_icons() -> None:
-    """En Cápsula el cristal del dock crece: los iconos dejan de rozar los
-    bordes horizontales, algo que el labio cóncavo de Caparazón disimulaba.
-
-    Todo el grosor sale de `bodyHeight` para que ventana, frame, recorte y
-    escondite midan lo mismo.
+def test_the_capsule_dock_keeps_its_height_and_tightens_only_the_sides() -> None:
+    """El dock cápsula conserva el alto de siempre (los iconos de 44 px
+    respiran 4 px arriba y abajo, como en Caparazón). Lo que se aprieta en
+    Cápsula es el aire lateral: el rectángulo redondeado dejaba a la vista
+    el shadowPad que el labio cóncavo disimulaba.
     """
     dock = contents(DOCK)
 
-    assert "readonly property int bodyHeight: dock.capsule" in dock
-    assert "Theme.dockHeightCapsule : Theme.dockHeight" in dock
-    assert dock.count("dock.bodyHeight") >= 5
-    assert "dockThickness: dock.bodyHeight" in dock
+    # Sin alto cápsula: ventana, frame, recorte y escondite miden con el
+    # alto de siempre en ambos estilos.
+    assert "dockHeightCapsule" not in dock
+    assert "dock.bodyHeight" not in dock
+    assert dock.count("Theme.dockHeight") >= 5
+    assert "dockThickness: Theme.dockHeight" in dock
 
     # El aire a lo largo del filo (los extremos del dock) se aprieta en
     # Cápsula: el frame ya no se extiende (lengthPad = 0) y el ancho
@@ -205,7 +205,7 @@ def test_the_capsule_dock_grows_to_breathe_around_its_icons() -> None:
     assert "dock.restContent + dock.contentPad" in dock
     assert "dock.contentLength + dock.contentPad" in dock
     # El grueso perpendicular al filo conserva el shadowPad de la sombra.
-    assert "implicitWidth: dock.bodyHeight + Theme.shadowPad + dock.capsuleGap" in dock
+    assert "implicitWidth: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap" in dock
 
 
 def test_capsule_uses_all_four_convex_corners_in_both_surfaces() -> None:

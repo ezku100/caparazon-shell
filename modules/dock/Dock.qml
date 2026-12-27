@@ -273,11 +273,6 @@ PanelWindow {
     // Distancia la elige el usuario (5, 10 o 15 px) por elemento.
     readonly property int capsuleGap: dock.capsule
         && !ShellLayout.dockAttachedToEdge ? ShellLayout.dockFloatingGap : 0
-    // Cápsula: el rectángulo redondeado completo deja a la vista el aire
-    // que el labio cóncavo de Caparazón disimulaba; el cristal crece para
-    // que los iconos respiren respecto a sus bordes horizontales.
-    readonly property int bodyHeight: dock.capsule
-        ? Theme.dockHeightCapsule : Theme.dockHeight
     // Extensión del frame a lo largo del filo más allá de dockWidth. En
     // Cápsula no hay extensión: el ancho interno del dock ya lleva el aire
     // de los extremos (Theme.dockPadCapsule) y el cristal queda justo en
@@ -328,7 +323,7 @@ PanelWindow {
         // Largo a lo largo del borde y grosor hacia dentro: la librería ya
         // razona en estos términos para los cuatro bordes.
         dockLength: dock.dockWidth,
-        dockThickness: dock.bodyHeight,
+        dockThickness: Theme.dockHeight,
         shadowPad: Theme.shadowPad,
         hotEdge: Theme.dockHotEdge,
         bottomGap: dock.bottomGap,
@@ -352,8 +347,8 @@ PanelWindow {
         right: dock.atRight ? dock.bottomGap : 0
     }
 
-    implicitWidth: dock.bodyHeight + Theme.shadowPad + dock.capsuleGap
-    implicitHeight: dock.bodyHeight + Theme.shadowPad + dock.capsuleGap
+    implicitWidth: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap
+    implicitHeight: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap
     exclusiveZone: DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
     color: "transparent"
 
@@ -434,7 +429,7 @@ PanelWindow {
 
     Item {
         id: frame
-        readonly property int thickness: dock.bodyHeight + Theme.shadowPad
+        readonly property int thickness: Theme.dockHeight + Theme.shadowPad
         readonly property int hideOffset:
             DockSmartHide.dockOffset(dock.smartState, dock.metrics)
         readonly property int edgeGap: dock.capsuleGap
@@ -697,8 +692,8 @@ PanelWindow {
             // el lado de dentro.
             x: dock.vertical ? (dock.atLeft ? 0 : parent.width - width) : 0
             y: dock.vertical ? 0 : (dock.atTop ? 0 : parent.height - height)
-            width: dock.vertical ? dock.bodyHeight : parent.width
-            height: dock.vertical ? parent.height : dock.bodyHeight
+            width: dock.vertical ? Theme.dockHeight : parent.width
+            height: dock.vertical ? parent.height : Theme.dockHeight
             clip: true
 
             Row {

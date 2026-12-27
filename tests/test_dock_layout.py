@@ -82,13 +82,9 @@ def dock_height() -> int:
 
 
 def row_height() -> int:
-    """El alto de la fila: el grosor del cristal, que marca el tema.
-
-    El cristal usa `bodyHeight`: en Caparazón es el alto de siempre y en
-    Cápsula crece (Theme.dockHeightCapsule) para dar aire a los iconos.
-    """
+    """El alto de la fila: el grosor del cristal, que marca el tema."""
     contents = qml(DOCK)
-    assert "height: dock.vertical ? parent.height : dock.bodyHeight" in contents
+    assert "height: dock.vertical ? parent.height : Theme.dockHeight" in contents
     return dock_height()
 
 

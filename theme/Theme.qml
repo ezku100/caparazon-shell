@@ -112,10 +112,6 @@ QtObject {
     // ── Métricas ─────────────────────────────────────────────────────────
     readonly property int barHeight: 40     // alto de la barra visible
     readonly property int dockHeight: 52    // alto del dock visible
-    // Cápsula: el rectángulo redondeado completo deja a la vista el aire
-    // que el labio cóncavo de Caparazón disimulaba. El dock crece para que
-    // los iconos respiren respecto a sus bordes horizontales.
-    readonly property int dockHeightCapsule: 58
     // Aire a cada lado entre los elementos del dock y el cristal en
     // Cápsula: el rectángulo redondeado muestra el aire que el labio
     // cóncavo de Caparazón disimulaba. Queda al mismo padding lateral que
