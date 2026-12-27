@@ -30,7 +30,10 @@ ShaderEffect {
     // Ancho del chaflán (bisel) en px.
     property real bevel: 12
     // Brillo de los bordes (0..1).
-    property real rim: 0.7
+    property real rim: 0.9
+    // Opacidad del velo del cuerpo: 0 deja el interior transparente y el
+    // cristal es sólo luz de borde.
+    property real veil: 0.0
     // Brillo suave de la parte de arriba (0..1).
     property real gloss: 1.0
     // Intensidad del reflejo que cruza la pieza (0 lo apaga).
@@ -50,6 +53,7 @@ ShaderEffect {
     property real uRim: rim
     property real uGloss: gloss
     property real uShimmer: shimmer
+    property real uVeil: veil
 
     vertexShader: Qt.resolvedUrl("liquidglass.vert.qsb")
     fragmentShader: Qt.resolvedUrl("liquidglass.frag.qsb")

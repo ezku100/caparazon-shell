@@ -31,6 +31,7 @@ layout(std140, binding = 0) uniform buf {
     float uRim;       // intensidad de los brillos del borde (0..1)
     float uGloss;     // brillo suave de la parte superior (0..1)
     float uShimmer;   // intensidad del reflejo que cruza (0 lo apaga)
+    float uVeil;      // opacidad del velo del cuerpo (0 = cuerpo transparente)
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -121,29 +122,35 @@ void main() {
     float hi = max(nl, 0.0);   // lado que mira a la luz
     float lo = max(-nl, 0.0);  // lado opuesto
 
-    // Perfil del bisel: 1 en el borde, 0 al terminar la zona curva.
+    // Perfil del bisel: 1 en el borde, 0 al terminar la zona curva. El
+    // exponente bajo reparte la luz más adentro para que el chaflán se
+    // marque también en los tramos lisos.
     float t = clamp(dEdge / bevelPx, 0.0, 1.0);
-    float prof = pow(1.0 - t, 2.2);
+    float prof = pow(1.0 - t, 1.6);
 
-    // Velo translúcido adaptado a la paleta (premultiplicado).
+    // Velo translúcido adaptado a la paleta (premultiplicado). Con uVeil
+    // en 0 el cuerpo queda transparente: el cristal es sólo luz de borde.
     vec3 veilCol = mix(uSurface.rgb, vec3(0.93, 0.96, 1.0), 0.30);
-    float veilA = uAlpha * 0.25;
+    float veilA = clamp(uVeil, 0.0, 1.0);
     vec4 col = vec4(veilCol * veilA, veilA);
 
     // Sombra interior en el lado opuesto a la luz: grosor del cristal.
     float sa = 0.22 * lo * prof;
     col = over(vec4(0.0, 0.0, 0.0, sa), col);
 
-    // Luz en el bisel del lado iluminado.
-    float ha = uRim * 0.55 * hi * prof;
+    // Luz en el bisel, en TODO el contorno: el lado que mira a la luz
+    // recibe el reflejo directo y el opuesto la luz que atraviesa el
+    // vidrio, así que el chaflán se marca completo en barra, dock y menús.
+    float ha = uRim * (0.65 * hi + 0.40 * lo) * prof;
     col = over(vec4(vec3(ha), ha), col);
 
     // Destello del lado opuesto (la luz que atraviesa el vidrio).
-    float ga = uRim * 0.22 * lo * pow(prof, 1.5);
+    float ga = uRim * 0.32 * lo * pow(prof, 1.5);
     col = over(vec4(vec3(ga), ga), col);
 
-    // Filo fino y nítido del contorno.
-    float la = uRim * (0.30 + 0.70 * hi) * exp(-dEdge / 1.1);
+    // Filo fino y nítido del contorno, con base luminosa en todo el
+    // perímetro (0.55) y extra en el lado iluminado.
+    float la = uRim * (0.55 + 0.45 * hi) * exp(-dEdge / 1.1);
     col = over(vec4(vec3(la), la), col);
 
     // Dispersión de color: dos bandas finas, una rojiza y otra azulada.
@@ -169,7 +176,9 @@ void main() {
     vec2 inward = length(grad) > 0.001 ? normalize(grad) : vec2(0.0);
     vec2 warped = pixel + inward * (prof * bevelPx * 0.4);
     float grain = hash21(floor(warped)) - 0.5;
-    col.rgb += vec3(0.93, 0.96, 1.0) * (grain * 0.045);
+    // Escalado por la alfa: con el cuerpo transparente el grano no flota
+    // sobre el escritorio, sólo texturiza donde hay vidrio.
+    col.rgb += vec3(0.93, 0.96, 1.0) * (grain * 0.045 * col.a);
 
     // Borde de énfasis (legado): el filo toma el primario de la paleta.
     if (uBorder > 0.5) {
