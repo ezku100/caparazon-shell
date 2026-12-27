@@ -810,19 +810,28 @@ Item {
                 width: optionsPopup.bodyWidth
                 height: optionsColumn.implicitHeight + 24
 
-                MultiEffect {
-                    source: optionsBubble
+                // Sombra hacia dentro de la pantalla: en Liquid Glass no
+                // hay sombra exterior; el Loader ni instancia el efecto,
+                // como la elevación de la barra.
+                Loader {
+                    active: !Theme.liquidGlass
                     anchors.fill: optionsBubble
-                    blurMax: 24
-                    shadowEnabled: true
-                    shadowColor: Theme.shadowColor
-                    shadowOpacity: 0.20
-                    shadowBlur: 0.32
-                    shadowHorizontalOffset: root.vertical
-                        ? (root.barAtLeft ? 3 : -3)
-                        : 0
-                    shadowVerticalOffset: root.vertical
-                        ? 0 : (root.tipAbove ? -3 : 3)
+                    sourceComponent: Component {
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: optionsBubble
+                            blurMax: 24
+                            shadowEnabled: true
+                            shadowColor: Theme.shadowColor
+                            shadowOpacity: 0.20
+                            shadowBlur: 0.32
+                            shadowHorizontalOffset: root.vertical
+                                ? (root.barAtLeft ? 3 : -3)
+                                : 0
+                            shadowVerticalOffset: root.vertical
+                                ? 0 : (root.tipAbove ? -3 : 3)
+                        }
+                    }
                 }
 
                 Rectangle {
@@ -1026,26 +1035,41 @@ Item {
                 width: tip.bodyWidth
                 height: tip.bodyHeight
 
-                MultiEffect {
-                    source: bubble
+                // Sombra hacia dentro de la pantalla: en Liquid Glass no
+                // hay sombra exterior; el Loader ni instancia el efecto,
+                // como la elevación de la barra.
+                Loader {
+                    active: !Theme.liquidGlass
                     anchors.fill: bubble
-                    blurMax: 24
-                    shadowEnabled: true
-                    shadowColor: Theme.shadowColor
-                    shadowOpacity: 0.20
-                    shadowBlur: 0.32
-                    shadowHorizontalOffset: root.vertical
-                        ? (root.barAtLeft ? 3 : -3)
-                        : 0
-                    shadowVerticalOffset: root.vertical
-                        ? 0 : (root.tipAbove ? -3 : 3)
+                    sourceComponent: Component {
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: bubble
+                            blurMax: 24
+                            shadowEnabled: true
+                            shadowColor: Theme.shadowColor
+                            shadowOpacity: 0.20
+                            shadowBlur: 0.32
+                            shadowHorizontalOffset: root.vertical
+                                ? (root.barAtLeft ? 3 : -3)
+                                : 0
+                            shadowVerticalOffset: root.vertical
+                                ? 0 : (root.tipAbove ? -3 : 3)
+                        }
+                    }
                 }
 
-                Rectangle {
+                // Globo: el cristal va de fondo (GlassCard — en Liquid
+                // Glass pinta el efecto igual que el resto de la shell; en
+                // las demás paletas, el relleno plano de siempre) y el
+                // texto va como hermano encima: dentro de la tarjeta el
+                // shader del cristal sustituiría su capa completa.
+                GlassCard {
                     id: bubble
                     anchors.fill: parent
                     radius: 16
-                    color: Theme.surface
+                    fill: Theme.surface
+                    bevel: 5
                 }
 
                 Text {

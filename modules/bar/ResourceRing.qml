@@ -189,28 +189,41 @@ Item {
                 width: tip.bodyWidth
                 height: tip.bodyHeight
 
-                // Sombra hacia dentro de la pantalla en ambos bordes.
-                MultiEffect {
-                    source: bubble
+                // Sombra hacia dentro de la pantalla en ambos bordes. En
+                // Liquid Glass no hay sombra exterior: el Loader ni siquiera
+                // instancia el efecto, como la elevación de la barra.
+                Loader {
+                    active: !Theme.liquidGlass
                     anchors.fill: bubble
-                    blurMax: 24
-                    shadowEnabled: true
-                    shadowColor: Theme.shadowColor
-                    shadowOpacity: 0.20
-                    shadowBlur: 0.32
-                    shadowHorizontalOffset: root.vertical
-                        ? (root.barAtLeft ? 3 : -3)
-                        : 0
-                    shadowVerticalOffset: root.vertical ? 0 : (root.tipAbove ? -3 : 3)
+                    sourceComponent: Component {
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: bubble
+                            blurMax: 24
+                            shadowEnabled: true
+                            shadowColor: Theme.shadowColor
+                            shadowOpacity: 0.20
+                            shadowBlur: 0.32
+                            shadowHorizontalOffset: root.vertical
+                                ? (root.barAtLeft ? 3 : -3)
+                                : 0
+                            shadowVerticalOffset: root.vertical ? 0 : (root.tipAbove ? -3 : 3)
+                        }
+                    }
                 }
 
-                // Globo de texto: burbuja simple sin cola, centrada sobre el
-                // anillo. Se adapta igual a la barra arriba o abajo.
-                Rectangle {
+                // Globo de texto: burbuja sin cola, centrada sobre el anillo.
+                // El cristal va de fondo (GlassCard — en Liquid Glass pinta
+                // el efecto igual que el resto de la shell; en las demás
+                // paletas, el relleno plano de siempre) y el texto va como
+                // hermano encima: dentro de la tarjeta el shader del cristal
+                // sustituiría su capa completa.
+                GlassCard {
                     id: bubble
                     anchors.fill: parent
                     radius: 16
-                    color: Theme.surface
+                    fill: Theme.surface
+                    bevel: 5
                 }
 
                 Text {

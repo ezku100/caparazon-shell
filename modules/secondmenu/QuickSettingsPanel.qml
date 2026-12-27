@@ -2147,20 +2147,29 @@ Item {
                         anchors.margins: 12
                         height: 36
 
-                        GlassCard {
+                        // Píldora de grabación: el cristal va de fondo
+                        // (GlassCard) y los iconos, el hover y las áreas de
+                        // clic van como hermanos encima. Dentro de la tarjeta
+                        // el shader del cristal sustituiría su capa completa
+                        // y los iconos quedarían invisibles (Liquid Glass).
+                        Item {
                             id: recordPill
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             width: 52
                             height: 30
-                            radius: 15
                             enabled: root.recordAvailable
                             opacity: root.recordAvailable ? 1 : 0.5
-                            bevel: 6
-                            fill: root.recording
-                                ? Qt.alpha(Theme.m3ErrorContainer, 0.88)
-                                : Qt.alpha(Theme.chip, 0.86)
-                            hovered: recordHover.hovered
+
+                            GlassCard {
+                                anchors.fill: parent
+                                radius: 15
+                                bevel: 6
+                                fill: root.recording
+                                    ? Qt.alpha(Theme.m3ErrorContainer, 0.88)
+                                    : Qt.alpha(Theme.chip, 0.86)
+                                hovered: recordHover.hovered
+                            }
 
                             HoverHandler {
                                 id: recordHover
