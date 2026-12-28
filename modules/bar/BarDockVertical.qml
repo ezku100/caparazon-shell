@@ -221,6 +221,11 @@ Item {
                 if (root.host)
                     root.host.openSecondMenu("rapidas");
             }
+            onAudioRequested: {
+                root.closePopups();
+                if (root.host)
+                    root.host.openSecondMenu("audio");
+            }
             onPowerRequested: {
                 root.closePopups();
                 if (root.host)

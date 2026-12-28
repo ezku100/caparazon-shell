@@ -814,8 +814,12 @@ PanelWindow {
                                 BatteryRing {}
                                 PowerProfile {}
                                 BluetoothIndicator {}
-                                MicVolume {}
-                                Volume {}
+                                MicVolume {
+                                    onActivated: bar.openSecondMenu("audio")
+                                }
+                                Volume {
+                                    onActivated: bar.openSecondMenu("audio")
+                                }
                                 QuickSettingsButton {
                                     onActivated: bar.openSecondMenu("rapidas")
                                 }
@@ -963,10 +967,12 @@ PanelWindow {
                             MicVolume {
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openSecondMenu("audio")
                             }
                             Volume {
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openSecondMenu("audio")
                             }
                             QuickSettingsButton {
                                 Layout.fillWidth: false

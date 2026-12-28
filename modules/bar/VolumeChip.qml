@@ -18,6 +18,8 @@ HoverChip {
     property bool microphone: false
 
     property real level: audioNode && audioNode.audio ? audioNode.audio.volume : 0
+    signal activated()
+
     property bool muted: audioNode && audioNode.audio ? audioNode.audio.muted : false
 
     readonly property bool overdriven: !root.muted && root.level > 1.0001
@@ -133,11 +135,17 @@ HoverChip {
 
     MouseArea {
         anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
 
-        onClicked: {
-            if (root.audioNode && root.audioNode.audio)
-                root.audioNode.audio.muted = !root.audioNode.audio.muted;
+        // Clic: categoría Audio. Clic derecho: silencio.
+        onClicked: (mouse) => {
+            if (mouse.button === Qt.RightButton) {
+                if (root.audioNode && root.audioNode.audio)
+                    root.audioNode.audio.muted = !root.audioNode.audio.muted;
+            } else {
+                root.activated();
+            }
         }
 
         onWheel: function (wheel) {

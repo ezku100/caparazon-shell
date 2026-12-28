@@ -13,6 +13,7 @@ Grid {
     property bool hideInactive: false
 
     signal quickSettingsRequested()
+    signal audioRequested()
     signal powerRequested()
 
     // Cuántos indicadores se ven con el grupo completo y cuántos quedan
@@ -53,11 +54,14 @@ Grid {
     }
 
     MicVolume {
+        onActivated: root.audioRequested()
         id: micIcon
         visible: micIcon.micActive
     }
 
-    Volume {}
+    Volume {
+        onActivated: root.audioRequested()
+    }
 
     QuickSettingsButton {
         onActivated: root.quickSettingsRequested()
