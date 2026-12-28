@@ -109,7 +109,7 @@ def test_the_configs_category_uses_the_menu_kanji() -> None:
 
     assert 'key: "configs"' in contents_menu
     assert 'glyph: "猫"' in contents_menu
-    assert 'root.category === "configs"' in contents_menu
+    assert 'root.displayedCategory === "configs"' in contents_menu
     assert "ShellConfigPanel {" in contents_menu
 
 
@@ -163,3 +163,19 @@ def test_openapp_script_rejects_paths() -> None:
         timeout=10,
     )
     assert result.returncode == 2
+
+
+def test_category_changes_animate_and_music_border_stays_on_top() -> None:
+    """Cambiar de categoría anima la salida/entrada del panel según la
+    dirección en el rail, y el filo de énfasis se pinta encima del fondo
+    ambiental de Música, no detrás de él.
+    """
+    contents_menu = contents(SECOND_MENU)
+
+    assert "displayedCategory" in contents_menu
+    assert "categoryTransition" in contents_menu
+    assert "panelTransition" in contents_menu
+    assert "categoryDirection" in contents_menu
+    # El ShellOutline va después del fondo ambiental en el árbol: encima.
+    assert contents_menu.index("id: musicAmbient") < contents_menu.index(
+        "ShellOutline {")

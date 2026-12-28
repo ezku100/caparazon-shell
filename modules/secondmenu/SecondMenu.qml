@@ -76,6 +76,33 @@ PanelWindow {
     readonly property int railInset: 8
     readonly property string category: menuState ? menuState.category : "calendario"
 
+    // Categoría realmente en pantalla: al cambiar, el panel saliente se
+    // desvanece y se desplaza antes de montar el entrante, que entra
+    // desde el lado hacia el que se avanzó en el rail.
+    property string displayedCategory: "calendario"
+    property int categoryDirection: 1
+
+    function categoryIndex(key) {
+        for (let i = 0; i < root.categories.length; ++i) {
+            if (root.categories[i].key === key)
+                return i;
+        }
+        return 0;
+    }
+
+    onCategoryChanged: {
+        if (!root.opened) {
+            root.displayedCategory = root.category;
+            return;
+        }
+        if (root.category === root.displayedCategory)
+            return;
+        root.categoryDirection =
+            root.categoryIndex(root.category)
+                >= root.categoryIndex(root.displayedCategory) ? 1 : -1;
+        categoryTransition.restart();
+    }
+
     readonly property var baseCategories: [
         { key: "rapidas", icon: "preferences-system", label: "Configs rápidas" },
         { key: "calendario", icon: "notifications", label: "Calendario" },
@@ -133,6 +160,8 @@ PanelWindow {
         if (root.opened) {
             root.closing = false;
             closeTimer.stop();
+            categoryTransition.stop();
+            root.displayedCategory = root.category;
             if (root.category === "calendario" && panelLoader.item && typeof panelLoader.item.resetToToday === "function")
                 panelLoader.item.resetToToday();
         } else {
@@ -256,17 +285,6 @@ PanelWindow {
                 uH: cardSurface.height
                 glassAlpha: 0.68
             }
-        }
-
-        // Filo de énfasis con las esquinas lisas: el border del Rectangle se
-        // pixela en las curvas. En Liquid Glass lo pinta el shader de la
-        // superficie (borderStrength), así que aquí sólo fuera de él.
-        ShellOutline {
-            anchors.fill: parent
-            radius: cardSurface.radius
-            outlineColor: Theme.shellOutlineColor
-            outlineWidth: Theme.shellOutlineWidth
-            visible: ShellLayout.shellAccentBorder && !Theme.liquidGlass
         }
 
         // ── Fondo ambiental de Música ──────────────────────────────────
@@ -402,7 +420,9 @@ PanelWindow {
             }
         }
 
-        // El borde de la tarjeta queda encima del fondo ambiental.
+        // El borde de la tarjeta queda encima del fondo ambiental: el
+        // estructural fino y, sobre él, el filo de énfasis, para que en
+        // Música no quede detrás del fondo dinámico ni se vea a trozos.
         Rectangle {
             anchors.fill: parent
             radius: ShellLayout.retroRadius(24)
@@ -410,6 +430,16 @@ PanelWindow {
             border.width: 1
             border.color: Theme.m3OutlineVariant
             opacity: musicAmbient.opacity
+        }
+
+        // Filo de énfasis con las esquinas lisas: el border del Rectangle
+        // se pixela en las curvas. En Liquid Glass no existe (prohibido).
+        ShellOutline {
+            anchors.fill: parent
+            radius: cardSurface.radius
+            outlineColor: Theme.shellOutlineColor
+            outlineWidth: Theme.shellOutlineWidth
+            visible: ShellLayout.shellAccentBorder && !Theme.liquidGlass
         }
 
         // Evita que un clic en el fondo de la tarjeta cierre el menú.
@@ -486,7 +516,12 @@ PanelWindow {
                 bottomMargin: 18
             }
 
-            Loader {
+            Item {
+                id: panelTransition
+                anchors.fill: parent
+                transformOrigin: Item.Center
+
+                Loader {
                 id: panelLoader
                 anchors.fill: parent
                 // El panel acompana la tarjeta: fundido con lift propio;
@@ -508,19 +543,81 @@ PanelWindow {
                     }
                 }
                 sourceComponent: {
-                    if (root.category === "rapidas")
+                    if (root.displayedCategory === "rapidas")
                         return quickComponent;
-                    if (root.category === "niri-configs")
+                    if (root.displayedCategory === "niri-configs")
                         return niriConfigsComponent;
-                    if (root.category === "configs")
+                    if (root.displayedCategory === "configs")
                         return configComponent;
-                    if (root.category === "diseno")
+                    if (root.displayedCategory === "diseno")
                         return designComponent;
-                    if (root.category === "musica")
+                    if (root.displayedCategory === "musica")
                         return musicComponent;
-                    if (root.category === "sistema")
+                    if (root.displayedCategory === "sistema")
                         return systemComponent;
                     return calendarComponent;
+                }
+                }
+            }
+
+            // Cambio de categoría: sale desvaneciéndose hacia el lado
+            // contrario al avance y entra desde el lado del avance, con
+            // un respiro de escala. El fondo ambiental de Música ya se
+            // desvanece por su cuenta en paralelo.
+            SequentialAnimation {
+                id: categoryTransition
+
+                ParallelAnimation {
+                    NumberAnimation {
+                        target: panelTransition
+                        property: "opacity"
+                        to: 0
+                        duration: 110
+                        easing.type: Easing.InCubic
+                    }
+                    NumberAnimation {
+                        target: panelTransition
+                        property: "x"
+                        to: -root.categoryDirection * 18
+                        duration: 110
+                        easing.type: Easing.InCubic
+                    }
+                    NumberAnimation {
+                        target: panelTransition
+                        property: "scale"
+                        to: 0.985
+                        duration: 110
+                        easing.type: Easing.InCubic
+                    }
+                }
+                ScriptAction {
+                    script: {
+                        root.displayedCategory = root.category;
+                        panelTransition.x = root.categoryDirection * 22;
+                    }
+                }
+                ParallelAnimation {
+                    NumberAnimation {
+                        target: panelTransition
+                        property: "opacity"
+                        to: 1
+                        duration: 230
+                        easing.type: Easing.OutQuint
+                    }
+                    NumberAnimation {
+                        target: panelTransition
+                        property: "x"
+                        to: 0
+                        duration: 230
+                        easing.type: Easing.OutQuint
+                    }
+                    NumberAnimation {
+                        target: panelTransition
+                        property: "scale"
+                        to: 1
+                        duration: 230
+                        easing.type: Easing.OutQuint
+                    }
                 }
             }
 
