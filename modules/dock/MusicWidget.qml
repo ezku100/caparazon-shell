@@ -203,7 +203,7 @@ Item {
     }
 
     Timer {
-        interval: 250
+        interval: 1000
         repeat: true
         running: root.player !== null && root.player.isPlaying
         onTriggered: root.syncPosition()

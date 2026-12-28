@@ -49,9 +49,11 @@ Item {
         if (root.active && !root.holdingFeed) {
             root.holdingFeed = true;
             SpectrumFeed.acquire();
+            SharedLevels.acquire();
         } else if (!root.active && root.holdingFeed) {
             root.holdingFeed = false;
             SpectrumFeed.release();
+            SharedLevels.release();
         }
     }
 
@@ -73,35 +75,13 @@ Item {
     // Los bytes que publica el sampler. `list<int>` y no `var`: con `var`
     // el JsonAdapter entrega una QVariantList y al convertirla a JavaScript
     // Quickshell 0.3.2 revienta al recargar la shell.
-    FileView {
-        id: waves
-        preload: false
-        blockAllReads: true
-        blockWrites: true
-        Component.onCompleted: data()
-        path: Quickshell.env("HOME") + "/.cache/caparazon/waves.json"
-        watchChanges: false
-        printErrors: false
-
-        JsonAdapter {
-            id: wavesAdapter
-            property list<int> spec: []
-        }
-    }
-
-    // Una lectura por tick: el tick recarga él mismo waves.json, así que
-    // no hace falta (y sobra el coste) un vigilante inotify recargando a
-    // 30 fps por cada instancia. Los ambientales pintan a 20 fps: para una
-    // ola o un campo de estrellas de fondo es de sobra y el resto de la
-    // shell lo agradece. El Timer se pausa si la ventana no se ve.
     Timer {
         running: root.active && root.visible && !GameMode.active
         interval: root.interval
         repeat: true
         onTriggered: {
-            waves.reload();
             const next = SpectrumMath.nextLevels(
-                wavesAdapter.spec, root.levels, root.playing,
+                SharedLevels.spec, root.levels, root.playing,
                 root.bars, root.attack, root.release);
             const gain = Number(root.gain);
             if (isFinite(gain) && gain !== 1.0) {

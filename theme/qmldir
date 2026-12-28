@@ -6,3 +6,4 @@ singleton ShellLayout 1.0 ShellLayout.qml
 singleton SpectrumFeed 1.0 SpectrumFeed.qml
 singleton GameMode 1.0 GameMode.qml
 singleton LocalEvents 1.0 LocalEvents.qml
+singleton SharedLevels 1.0 SharedLevels.qml

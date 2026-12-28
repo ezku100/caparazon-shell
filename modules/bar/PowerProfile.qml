@@ -100,7 +100,7 @@ Item {
 
     Timer {
         id: refresh
-        interval: 250
+        interval: 1000
         onTriggered: {
             query.running = false;
             query.running = true;

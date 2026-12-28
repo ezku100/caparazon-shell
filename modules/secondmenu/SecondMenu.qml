@@ -554,6 +554,7 @@ PanelWindow {
                 Loader {
                 id: panelLoader
                 anchors.fill: parent
+                active: root.active
                 // El panel acompana la tarjeta: fundido con lift propio;
                 // al cambiar de seccion el contenido ya esta asentado.
                 opacity: root.active ? 1 : 0
