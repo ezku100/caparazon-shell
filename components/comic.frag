@@ -54,7 +54,7 @@ float maskAt(vec2 uv) {
     if (P.x < -0.5 || P.x > uW + 0.5 || P.y < -0.5 || P.y > uH + 0.5)
         return 0.0;
     float a = texture(source, clamp(uv, vec2(0.0), vec2(1.0))).a;
-    vec2 pad = clamp(0.5 + min(P, vec2(uW, uH) - P), vec2(0.0), vec2(1.0));
+    vec2 pad = clamp(min(P, vec2(uW, uH) - P) * 2.0, vec2(0.0), vec2(1.0));
     return a * min(pad.x, pad.y);
 }
 

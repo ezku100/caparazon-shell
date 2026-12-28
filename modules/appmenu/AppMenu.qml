@@ -1611,8 +1611,14 @@ PanelWindow {
         // redondeadas salieran a veces como mordidas.
         x: Math.round((parent.width - width) / 2)
         y: Math.round((parent.height - height) / 2)
-        width: root.cardWidth
-        height: root.cardHeight
+        // Tamaño ajustado a la rejilla de píxeles físicos: a escala
+        // fraccionaria un ancho que no cae en píxel entero hacía que la
+        // textura de la capa del shader pintara una línea recta en un
+        // borde de la tarjeta.
+        width: Math.round(root.cardWidth * ShellLayout.uiScale)
+            / ShellLayout.uiScale
+        height: Math.round(root.cardHeight * ShellLayout.uiScale)
+            / ShellLayout.uiScale
         opacity: root.active ? 1 : 0
         scale: root.active ? 1 : 0.92
         transformOrigin: Item.Center
