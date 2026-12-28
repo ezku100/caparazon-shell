@@ -468,6 +468,57 @@ ShellRoot {
         property bool keepAwake: false
     }
 
+    // Modo Gaming: no molestar y perfil de energía en rendimiento
+    // mientras dura, restaurando lo que hubiera al salir. El fondo
+    // animado no se toca: es de cada quien (Waywallen, plugins de KDE).
+    property bool gameSavedDnd: false
+    property string gameSavedProfile: ""
+
+    Connections {
+        target: GameMode
+        function onActiveChanged() {
+            if (GameMode.active) {
+                shellRoot.gameSavedDnd = shellRoot.quickState.doNotDisturb;
+                shellRoot.quickState.doNotDisturb = true;
+                shellRoot.gameSavedProfile = "";
+                if (!gamePowerQuery.running)
+                    gamePowerQuery.running = true;
+            } else {
+                shellRoot.quickState.doNotDisturb = shellRoot.gameSavedDnd;
+                if (shellRoot.gameSavedProfile.length > 0) {
+                    Quickshell.execDetached(["caparazon-wm", "power-profile",
+                        "--set", shellRoot.gameSavedProfile]);
+                    shellRoot.gameSavedProfile = "";
+                }
+            }
+        }
+    }
+
+    Process {
+        id: gamePowerQuery
+        command: ["caparazon-wm", "power-profile"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!GameMode.active)
+                    return;
+                try {
+                    const doc = JSON.parse(text);
+                    const choices = Array.isArray(doc.choices)
+                        ? doc.choices : [];
+                    if (choices.indexOf("performance") === -1)
+                        return;
+                    if (typeof doc.profile === "string"
+                            && doc.profile.length > 0
+                            && doc.profile !== "performance") {
+                        shellRoot.gameSavedProfile = doc.profile;
+                        Quickshell.execDetached(["caparazon-wm",
+                            "power-profile", "--set", "performance"]);
+                    }
+                } catch (e) { }
+            }
+        }
+    }
+
     // Ventana auxiliar de 1×1 px para el inhibidor de inactividad. El
     // protocolo de Wayland exige una ventana mapeada asociada al inhibidor,
     // pero una ventana visible cuesta su propio contexto GL y su hilo de
