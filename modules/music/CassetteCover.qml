@@ -65,7 +65,7 @@ Item {
         to: 360
         duration: 2600
         loops: Animation.Infinite
-        running: true
+        running: root.visible
         paused: !root.playing
     }
 
