@@ -1601,10 +1601,11 @@ PanelWindow {
         onClicked: root.close()
     }
 
-    ClippingRectangle {
+    Item {
         id: card
-        radius: ShellLayout.retroRadius(24)
-        color: "transparent"
+        // Recorte rectangular: nada pinta fuera de la tarjeta, sin el
+        // difuminado que metía ClippingRectangle en los iconos.
+        clip: true
         // Posición entera: centrar a medio píxel hacía que la textura de
         // la capa Liquid Glass se remuestreara torcida y las esquinas
         // redondeadas salieran a veces como mordidas.
