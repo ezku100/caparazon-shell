@@ -101,8 +101,8 @@ Item {
         signal iconActivated()
         signal toggled()
 
-        width: 92
-        height: 196
+        width: 84
+        height: 158
 
         GlassCard {
             anchors.fill: parent
@@ -157,7 +157,7 @@ Item {
 
             Item {
                 width: parent.width
-                height: 92
+                height: 54
             }
 
             Text {
@@ -232,19 +232,38 @@ Item {
         contentWidth: width
         contentHeight: column.implicitHeight
         clip: true
+        interactive: contentHeight > height
 
         ColumnLayout {
             id: column
             width: parent.width
             spacing: 12
 
-            Text {
-                text: "Audio"
-                color: Theme.text
-                font.family: Theme.fontUI
-                font.pixelSize: 18
-                font.weight: Font.DemiBold
-            }
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: mainColumn.implicitHeight + 24
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: Theme.radius + 4
+                    fill: Theme.chip
+                    bevel: 6
+                }
+
+            ColumnLayout {
+                id: mainColumn
+                x: 12
+                y: 12
+                width: parent.width - 24
+                spacing: 10
+
+                Text {
+                    text: "Audio"
+                    color: Theme.text
+                    font.family: Theme.fontUI
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -387,6 +406,27 @@ Item {
                 }
             }
 
+            }
+            }
+
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: appsColumn.implicitHeight + 24
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: Theme.radius + 4
+                    fill: Theme.chip
+                    bevel: 6
+                }
+
+            ColumnLayout {
+                id: appsColumn
+                x: 12
+                y: 12
+                width: parent.width - 24
+                spacing: 10
+
             Text {
                 text: "Aplicaciones"
                 color: Theme.textDim
@@ -427,6 +467,8 @@ Item {
                         }
                     }
                 }
+            }
+            }
             }
         }
     }
