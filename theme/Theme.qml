@@ -30,8 +30,10 @@ QtObject {
     // Estilo de color cristal líquido: barra, dock, menú y submenú sustituyen
     // su superficie por el shader LiquidGlass con los colores de esta paleta.
     readonly property bool liquidGlass: ThemeStyle.style === "liquid-glass"
+        || ThemeStyle.style === "vidrio-mamba"
     // Estilo cómic: tinta, trama de puntos y brillo por shader.
     readonly property bool comic: ThemeStyle.style === "comic"
+        || ThemeStyle.style === "tinta-mamba"
 
     // Alias que usan los widgets
     readonly property color surface:  m3SurfaceContainer   // relleno de la barra

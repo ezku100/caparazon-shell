@@ -148,6 +148,16 @@ Flickable {
             key: "comic",
             label: "Cómic",
             note: "Tinta, trama de puntos y sombra dura."
+        },
+        {
+            key: "vidrio-mamba",
+            label: "Vidrio Mamba",
+            note: "Cristal líquido con el acento saturado de Mamba Negra."
+        },
+        {
+            key: "tinta-mamba",
+            label: "Tinta Mamba",
+            note: "Cómic con el acento saturado de Mamba Negra."
         }
     ]
 
@@ -167,6 +177,10 @@ Flickable {
             list.push("liquid-glass");
         if (comicFile.loaded)
             list.push("comic");
+        if (vidrioMambaFile.loaded)
+            list.push("vidrio-mamba");
+        if (tintaMambaFile.loaded)
+            list.push("tinta-mamba");
         return list;
     }
 
@@ -179,6 +193,8 @@ Flickable {
     property bool mambaNegraFailed: false
     property bool liquidGlassFailed: false
     property bool comicFailed: false
+    property bool vidrioMambaFailed: false
+    property bool tintaMambaFailed: false
 
     readonly property bool palettesSettled:
         (materialFile.loaded || root.materialFailed)
@@ -188,6 +204,8 @@ Flickable {
             && (mambaNegraFile.loaded || root.mambaNegraFailed)
             && (liquidGlassFile.loaded || root.liquidGlassFailed)
             && (comicFile.loaded || root.comicFailed)
+            && (vidrioMambaFile.loaded || root.vidrioMambaFailed)
+            && (tintaMambaFile.loaded || root.tintaMambaFailed)
 
     // La tarjeta de cada estilo enseña las muestras de su propia paleta. Se
     // resuelve con una función para que el Repeater no se reconstruya cada
@@ -205,10 +223,14 @@ Flickable {
             return liquidGlassAdapter;
         if (key === "comic")
             return comicAdapter;
+        if (key === "vidrio-mamba")
+            return vidrioMambaAdapter;
+        if (key === "tinta-mamba")
+            return tintaMambaAdapter;
         return materialAdapter;
     }
 
-    // El regreso a Material sólo puede decidirse cuando las siete paletas
+    // El regreso a Material sólo puede decidirse cuando las nueve paletas
     // están resueltas: durante la carga una paleta ausente se ve igual que
     // una pendiente y pisaría el estilo guardado al abrir el panel.
     function reconcileActiveStyle() {
@@ -544,8 +566,8 @@ Flickable {
 
     // Las alturas se derivan del espacio visible del submenú. Así el tablero
     // completo entra en la tarjeta y no necesita un scroll vertical propio.
-    readonly property real appearanceHeight: Math.max(188, root.height * 0.42)
-    readonly property real layoutHeight: Math.max(250,
+    readonly property real appearanceHeight: Math.max(240, root.height * 0.52)
+    readonly property real layoutHeight: Math.max(230,
         root.height - root.appearanceHeight - root.dashboardGap)
     // La columna derecha reparte su alto entre Estilo (arriba) y Shell
     // (abajo). Estilo reserva sitio para el filo activo; Shell acoge la
@@ -863,11 +885,11 @@ Flickable {
                 iconKind: "palette"
                 headerAction: modeSegmented
 
-                // Siete estilos: rejilla de 4 (4+3) en dos filas.
+                // Nueve estilos: rejilla de 3x3.
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 4
+                    columns: 3
                     columnSpacing: 6
                     rowSpacing: 6
 
@@ -1754,6 +1776,52 @@ Flickable {
 
         JsonAdapter {
             id: comicAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: vidrioMambaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("vidrio-mamba")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.vidrioMambaFailed = true
+
+        JsonAdapter {
+            id: vidrioMambaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: tintaMambaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("tinta-mamba")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.tintaMambaFailed = true
+
+        JsonAdapter {
+            id: tintaMambaAdapter
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"

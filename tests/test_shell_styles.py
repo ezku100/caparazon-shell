@@ -317,6 +317,15 @@ def test_comic_style_is_registered_everywhere() -> None:
             / "quickshell-comic.json").exists()
     installer = contents(REPOSITORY_ROOT / "install.sh")
     assert "caparazon-shell-comic" in installer
+    # Variantes con el énfasis saturado de Mamba Negra.
+    assert '"vidrio-mamba"' in style
+    assert '"tinta-mamba"' in style
+    assert 'label: "Vidrio Mamba"' in panel
+    assert 'label: "Tinta Mamba"' in panel
+    for key in ("vidrio-mamba", "tinta-mamba"):
+        template = contents(REPOSITORY_ROOT / "integration" / "theme"
+                            / f"quickshell-{key}.json")
+        assert "{{colors.primary.light.hex}}" in template
 
 
 def test_liquid_glass_inner_cards_are_slightly_translucent() -> None:

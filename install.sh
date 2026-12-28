@@ -31,6 +31,8 @@ ACCENT_THEME_DESCRIPTOR_GHOST="$REPO/integration/theme/accent-theme-ghost.toml"
 ACCENT_THEME_DESCRIPTOR_MAMBA_NEGRA="$REPO/integration/theme/accent-theme-mamba-negra.toml"
 ACCENT_THEME_DESCRIPTOR_LIQUID_GLASS="$REPO/integration/theme/accent-theme-liquid-glass.toml"
 ACCENT_THEME_DESCRIPTOR_COMIC="$REPO/integration/theme/accent-theme-comic.toml"
+ACCENT_THEME_DESCRIPTOR_VIDRIO_MAMBA="$REPO/integration/theme/accent-theme-vidrio-mamba.toml"
+ACCENT_THEME_DESCRIPTOR_TINTA_MAMBA="$REPO/integration/theme/accent-theme-tinta-mamba.toml"
 ACCENT_THEME_TOKENS="$REPO/integration/theme/required-tokens.txt"
 ACCENT_THEME_TEMPLATE_DIR="$CONFIG_HOME/accent-theme/templates/caparazon-shell"
 ACCENT_THEME_TEMPLATE_DIR_OLED="$CONFIG_HOME/accent-theme/templates/caparazon-shell-oled"
@@ -39,6 +41,8 @@ ACCENT_THEME_TEMPLATE_DIR_GHOST="$CONFIG_HOME/accent-theme/templates/caparazon-s
 ACCENT_THEME_TEMPLATE_DIR_MAMBA_NEGRA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-mamba-negra"
 ACCENT_THEME_TEMPLATE_DIR_LIQUID_GLASS="$CONFIG_HOME/accent-theme/templates/caparazon-shell-liquid-glass"
 ACCENT_THEME_TEMPLATE_DIR_COMIC="$CONFIG_HOME/accent-theme/templates/caparazon-shell-comic"
+ACCENT_THEME_TEMPLATE_DIR_VIDRIO_MAMBA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-vidrio-mamba"
+ACCENT_THEME_TEMPLATE_DIR_TINTA_MAMBA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-tinta-mamba"
 ACCENT_THEME_INSTALLED_DESCRIPTOR="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_OLED="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-oled.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_PERLA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-perla.toml"
@@ -46,6 +50,8 @@ ACCENT_THEME_INSTALLED_DESCRIPTOR_GHOST="$CONFIG_HOME/accent-theme/templates.d/c
 ACCENT_THEME_INSTALLED_DESCRIPTOR_MAMBA_NEGRA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-mamba-negra.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_LIQUID_GLASS="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-liquid-glass.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_COMIC="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-comic.toml"
+ACCENT_THEME_INSTALLED_DESCRIPTOR_VIDRIO_MAMBA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-vidrio-mamba.toml"
+ACCENT_THEME_INSTALLED_DESCRIPTOR_TINTA_MAMBA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-tinta-mamba.toml"
 ACCENT_THEME_PALETTES=(
     "$HOME/.cache/caparazon/colors.json"
     "$HOME/.cache/caparazon/colors-oled.json"
@@ -54,6 +60,8 @@ ACCENT_THEME_PALETTES=(
     "$HOME/.cache/caparazon/colors-mamba-negra.json"
     "$HOME/.cache/caparazon/colors-liquid-glass.json"
     "$HOME/.cache/caparazon/colors-comic.json"
+    "$HOME/.cache/caparazon/colors-vidrio-mamba.json"
+    "$HOME/.cache/caparazon/colors-tinta-mamba.json"
 )
 # Dependencias que hacen falta en cualquier compositor.
 REQUIRED_THEME_DEPENDENCIES=(matugen python3 inotifywait flock git)
@@ -598,6 +606,10 @@ register_caparazon_theme() {
         --descriptor "$ACCENT_THEME_DESCRIPTOR_LIQUID_GLASS"
     "$ACCENT_THEME_BIN" register --app caparazon-shell-comic \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_COMIC"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-vidrio-mamba \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_VIDRIO_MAMBA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-tinta-mamba \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_TINTA_MAMBA"
     "$ACCENT_THEME_BIN" generate
 }
 
@@ -678,14 +690,18 @@ remove_caparazon_theme() {
         "$ACCENT_THEME_INSTALLED_DESCRIPTOR_GHOST" \
         "$ACCENT_THEME_INSTALLED_DESCRIPTOR_MAMBA_NEGRA" \
         "$ACCENT_THEME_INSTALLED_DESCRIPTOR_LIQUID_GLASS" \
-        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_COMIC"
+        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_COMIC" \
+        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_VIDRIO_MAMBA" \
+        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_TINTA_MAMBA"
     rm -rf "$ACCENT_THEME_TEMPLATE_DIR" \
         "$ACCENT_THEME_TEMPLATE_DIR_OLED" \
         "$ACCENT_THEME_TEMPLATE_DIR_PERLA" \
         "$ACCENT_THEME_TEMPLATE_DIR_GHOST" \
         "$ACCENT_THEME_TEMPLATE_DIR_MAMBA_NEGRA" \
         "$ACCENT_THEME_TEMPLATE_DIR_LIQUID_GLASS" \
-        "$ACCENT_THEME_TEMPLATE_DIR_COMIC"
+        "$ACCENT_THEME_TEMPLATE_DIR_COMIC" \
+        "$ACCENT_THEME_TEMPLATE_DIR_VIDRIO_MAMBA" \
+        "$ACCENT_THEME_TEMPLATE_DIR_TINTA_MAMBA"
     rm -rf "$APP_THEME_CONFIG_DIR"
     rm -f "$CONFIG_HOME/caparazon/app-theme.json"
     rm -f "${ACCENT_THEME_PALETTES[@]}"

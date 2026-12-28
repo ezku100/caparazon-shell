@@ -82,6 +82,8 @@ Item {
     readonly property bool shellBorderAllowed:
         ThemeStyle.style !== "liquid-glass"
         && ThemeStyle.style !== "comic"
+        && ThemeStyle.style !== "vidrio-mamba"
+        && ThemeStyle.style !== "tinta-mamba"
     readonly property bool shellAccentBorder: root.shellBorder
         && root.shellBorderAllowed
 

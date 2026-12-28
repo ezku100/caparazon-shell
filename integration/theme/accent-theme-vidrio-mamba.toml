@@ -1,0 +1,3 @@
+name = "caparazon-shell-vidrio-mamba"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-vidrio-mamba/quickshell-vidrio-mamba.json"
+output_path = "~/.cache/caparazon/colors-vidrio-mamba.json"
