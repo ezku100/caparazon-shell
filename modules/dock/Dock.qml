@@ -673,7 +673,15 @@ PanelWindow {
             height: glass.height
             antialiasing: true
             preferredRendererType: Shape.CurveRenderer
-            opacity: 0.55
+            opacity: 0.5
+            // Difuminada: el piquito de la curva Caparazón se funde con
+            // la barra en vez de quedar al aire como una punta suelta.
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                blurEnabled: true
+                blur: 0.55
+                blurMax: 18
+            }
 
             DockPath {
                 len: dock.vertical ? glass.height : glass.width

@@ -1691,7 +1691,8 @@ PanelWindow {
             color: Theme.surface
             // El filo de énfasis lo pinta ShellOutline (trazo antialiased)
             // en modo normal; aquí queda sólo el contorno estructural fino.
-            border.width: ShellLayout.shellAccentBorder && !Theme.liquidGlass
+            border.width: (ShellLayout.shellAccentBorder
+                && !Theme.liquidGlass) || Theme.liquidGlass || Theme.comic
                 ? 0 : 1
             border.color: Theme.m3OutlineVariant
             // Normal: la dibuja el MultiEffect con su sombra. Liquid Glass:

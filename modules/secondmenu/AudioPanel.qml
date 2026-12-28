@@ -111,6 +111,19 @@ Item {
             bevel: 6
         }
 
+        // Relleno de nivel: sube desde abajo ocupando la tarjeta.
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 3
+            height: (parent.height - 6)
+                * Math.max(0, Math.min(1, card.value / 1.5))
+            radius: Theme.radius + 2
+            color: card.muted ? Theme.textDim : Theme.m3Primary
+            opacity: 0.85
+        }
+
         Column {
             anchors.fill: parent
             anchors.margins: 10
@@ -127,15 +140,8 @@ Item {
                     layer.enabled: true
                     layer.effect: MultiEffect {
                         colorization: 1.0
-                        colorizationColor: card.muted
-                            ? Theme.textDim : Theme.iconTint
+                        colorizationColor: Theme.text
                     }
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: card.iconActivated()
                 }
             }
 
@@ -145,79 +151,50 @@ Item {
                 text: Math.round(card.value * 100) + " %"
                 color: Theme.text
                 font.family: Theme.fontUI
-                font.pixelSize: 12
+                font.pixelSize: 13
                 font.weight: Font.DemiBold
             }
 
-            // Pista vertical: clic o arrastre, rueda para afinar.
             Item {
-                id: track
-                width: 34
+                width: parent.width
                 height: 92
-                anchors.horizontalCenter: parent.horizontalCenter
-
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 8
-                    height: parent.height
-                    radius: 4
-                    color: Theme.chipHover
-                    opacity: 0.55
-                }
-
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    width: 8
-                    height: parent.height
-                        * Math.max(0, Math.min(1, card.value / 1.5))
-                    radius: 4
-                    color: card.muted ? Theme.textDim : Theme.m3Primary
-                }
-
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height
-                        * (1 - Math.max(0, Math.min(1, card.value / 1.5)))
-                        - height / 2
-                    width: 18
-                    height: 18
-                    radius: 9
-                    color: Theme.m3Primary
-                    border.width: 2
-                    border.color: Theme.m3OnPrimary
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    function applyAt(y) {
-                        const ratio = 1 - Math.max(0,
-                            Math.min(1, y / track.height));
-                        card.moved(ratio * 1.5);
-                    }
-                    onPressed: (mouse) => applyAt(mouse.y)
-                    onPositionChanged: (mouse) => {
-                        if (pressed)
-                            applyAt(mouse.y);
-                    }
-                    onWheel: (wheel) => {
-                        const delta = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
-                        card.moved(Math.max(0,
-                            Math.min(1.5, card.value + delta)));
-                    }
-                }
             }
 
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: card.label
-                color: Theme.textDim
+                color: Theme.text
                 font.family: Theme.fontUI
                 font.pixelSize: 10
                 elide: Text.ElideRight
                 maximumLineCount: 1
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            function applyAt(y) {
+                const ratio = 1 - Math.max(0,
+                    Math.min(1, y / card.height));
+                card.moved(ratio * 1.5);
+            }
+            onPressed: (mouse) => applyAt(mouse.y)
+            onPositionChanged: (mouse) => {
+                if (pressed)
+                    applyAt(mouse.y);
+            }
+            onClicked: (mouse) => {
+                // Toque en el icono: silencio. En el resto ya aplicó
+                // el nivel al presionar.
+                if (mouse.y < 44 && Math.abs(mouse.x - card.width / 2) < 22)
+                    card.iconActivated();
+            }
+            onWheel: (wheel) => {
+                const delta = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
+                card.moved(Math.max(0,
+                    Math.min(1.5, card.value + delta)));
             }
         }
 
@@ -286,8 +263,6 @@ Item {
                             ? root.sink.audio.muted : false
                         iconSource: IconResolver.firstOf(
                             BarIcons.volumeNames(muted, value, false))
-                        expandable: true
-                        expanded: root.showSinks
                         onToggled: {
                             root.showSinks = !root.showSinks;
                             root.showSources = false;
@@ -311,8 +286,6 @@ Item {
                             ? root.source.audio.muted : false
                         iconSource: IconResolver.firstOf(
                             BarIcons.volumeNames(muted, value, true))
-                        expandable: true
-                        expanded: root.showSources
                         onToggled: {
                             root.showSources = !root.showSources;
                             root.showSinks = false;
@@ -329,37 +302,87 @@ Item {
                     }
                 }
 
-                FloatingMenu {
-                    open: root.showSinks
-                    width: 320
+            }
 
-                    AudioDeviceMenu {
-                        width: parent.width
-                        devices: root.sortedNodes(root.audioNodes(true),
-                            Pipewire.defaultAudioSink)
-                        defaultName: root.sink ? root.sink.name : ""
-                        checkSource: root.checkIcon
-                        onSelected: (node) => {
-                            Pipewire.preferredDefaultAudioSink = node;
-                            root.showSinks = false;
+            // Dispositivos fijos: hay espacio, nada de desplegables.
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Text {
+                        text: "Salida"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        height: sinkList.implicitHeight + 16
+
+                        GlassCard {
+                            anchors.fill: parent
+                            radius: Theme.radius + 4
+                            fill: Theme.chip
+                            bevel: 6
+                        }
+
+                        AudioDeviceMenu {
+                            id: sinkList
+                            x: 8
+                            y: 8
+                            width: parent.width - 16
+                            devices: root.sortedNodes(
+                                root.audioNodes(true),
+                                Pipewire.defaultAudioSink)
+                            defaultName: root.sink ? root.sink.name : ""
+                            checkSource: root.checkIcon
+                            onSelected: (node) =>
+                                Pipewire.preferredDefaultAudioSink = node
                         }
                     }
                 }
 
-                FloatingMenu {
-                    open: root.showSources
-                    x: 102
-                    width: 320
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
 
-                    AudioDeviceMenu {
-                        width: parent.width
-                        devices: root.sortedNodes(root.audioNodes(false),
-                            Pipewire.defaultAudioSource)
-                        defaultName: root.source ? root.source.name : ""
-                        checkSource: root.checkIcon
-                        onSelected: (node) => {
-                            Pipewire.preferredDefaultAudioSource = node;
-                            root.showSources = false;
+                    Text {
+                        text: "Entrada"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        height: sourceList.implicitHeight + 16
+
+                        GlassCard {
+                            anchors.fill: parent
+                            radius: Theme.radius + 4
+                            fill: Theme.chip
+                            bevel: 6
+                        }
+
+                        AudioDeviceMenu {
+                            id: sourceList
+                            x: 8
+                            y: 8
+                            width: parent.width - 16
+                            devices: root.sortedNodes(
+                                root.audioNodes(false),
+                                Pipewire.defaultAudioSource)
+                            defaultName: root.source ? root.source.name : ""
+                            checkSource: root.checkIcon
+                            onSelected: (node) =>
+                                Pipewire.preferredDefaultAudioSource = node
                         }
                     }
                 }
