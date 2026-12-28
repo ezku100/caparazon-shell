@@ -21,9 +21,17 @@ Item {
     readonly property var values: server && server.trackedNotifications
         ? server.trackedNotifications.values
         : []
+    // Cola apilada: se muestra una y el resto espera detrás con su conteo.
+    // La rueda recorre la cola sin descartar nada; una llegada nueva
+    // vuelve al frente.
+    property int queueOffset: 0
+    readonly property int queued: Math.max(0, values.length - 1)
     readonly property var notification: values && values.length > 0
-        ? values[values.length - 1]
+        ? values[Math.max(0, values.length - 1
+            - Math.min(root.queueOffset, values.length - 1))]
         : null
+
+    onValuesChanged: root.queueOffset = 0
     readonly property bool active: notification !== null && !root.suppressed
 
     // Icono de la app que lanzó el aviso; si no trae uno, el genérico de
@@ -84,21 +92,35 @@ Item {
 
     // Quickshell no expira solo: trackedNotifications conserva la instancia.
     // El expire_timeout de D-Bus viene en milisegundos; si no viene, 5 s.
+    // Al pasar el ratón encima el tiempo se pausa, para poder leerla.
+    property real expireTotal: 5000
+    property real expireLeft: 5000
+    property bool hovered: false
+
     Timer {
         id: expireTimer
-        repeat: false
-        onTriggered: if (root.notification)
-            root.notification.dismiss()
+        interval: 100
+        repeat: true
+        running: root.active && !root.hovered
+        onTriggered: {
+            root.expireLeft -= 100;
+            if (root.expireLeft <= 0 && root.notification)
+                root.notification.dismiss();
+        }
     }
 
     onNotificationChanged: {
-        if (!notification) {
-            expireTimer.stop();
+        if (!notification)
             return;
-        }
         const timeout = notification.expireTimeout;
-        expireTimer.interval = timeout > 0 ? Math.round(timeout) : 5000;
-        expireTimer.restart();
+        root.expireTotal = timeout > 0 ? Math.round(timeout) : 5000;
+        root.expireLeft = root.expireTotal;
+    }
+
+    function dismissAll() {
+        const copy = root.values.slice();
+        for (let i = 0; i < copy.length; ++i)
+            copy[i].dismiss();
     }
 
     Rectangle {
@@ -176,11 +198,63 @@ Item {
             }
         }
 
+        // Conteo de la cola: cuántas esperan detrás de la visible.
+        Rectangle {
+            visible: root.queued > 0
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.rightMargin: 3
+            anchors.topMargin: 3
+            width: queueText.implicitWidth + 8
+            height: 13
+            radius: ShellLayout.retroRadius(7)
+            color: Theme.m3Primary
+            z: 3
+
+            Text {
+                id: queueText
+                anchors.centerIn: parent
+                text: "+" + root.queued
+                color: Theme.m3OnPrimary
+                font.family: Theme.fontUI
+                font.pixelSize: 8
+                font.weight: Font.DemiBold
+            }
+        }
+
+        // Tiempo que le queda antes de irse sola.
+        Rectangle {
+            visible: !root.vertical
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            height: 2
+            width: parent.width * Math.max(0, Math.min(1,
+                root.expireLeft / Math.max(1, root.expireTotal)))
+            color: Theme.m3Primary
+            opacity: 0.75
+            z: 3
+        }
+
+        HoverHandler {
+            onHoveredChanged: root.hovered = hovered
+        }
+
         MouseArea {
             anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            onClicked: if (root.notification)
-                root.notification.dismiss()
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: (mouse) => {
+                if (mouse.button === Qt.RightButton)
+                    root.dismissAll();
+                else if (root.notification)
+                    root.notification.dismiss();
+            }
+            onWheel: (wheel) => {
+                if (root.values.length < 2)
+                    return;
+                const delta = wheel.angleDelta.y > 0 ? 1 : -1;
+                root.queueOffset = Math.max(0, Math.min(
+                    root.values.length - 1, root.queueOffset + delta));
+            }
         }
     }
 }
