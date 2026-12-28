@@ -1601,8 +1601,10 @@ PanelWindow {
         onClicked: root.close()
     }
 
-    Item {
+    ClippingRectangle {
         id: card
+        radius: ShellLayout.retroRadius(24)
+        color: "transparent"
         // Posición entera: centrar a medio píxel hacía que la textura de
         // la capa Liquid Glass se remuestreara torcida y las esquinas
         // redondeadas salieran a veces como mordidas.
