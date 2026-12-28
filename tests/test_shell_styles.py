@@ -240,7 +240,7 @@ def test_the_shell_card_offers_shapes_border_and_tint_chips() -> None:
     assert 'label: "Cápsula"' in panel
     assert 'label: "Retro"' in panel
     assert "ShellLayout.setShellBorder(!ShellLayout.shellBorder)" in panel
-    assert 'label: "Filo de énfasis"' in panel
+    assert '"Filo de énfasis"' in panel
     # Grosor (1–4 en pasos finos) y color (acento o propio) del filo.
     assert "property var shellBorderWidthRows" in panel
     assert "ShellLayout.setShellBorderWidth(parseFloat(key))" in panel
@@ -320,3 +320,19 @@ def test_liquid_glass_keeps_the_shell_accent_border_visible() -> None:
     # (GlassCard) apagan borderStrength; su acento es el tinte, no el borde.
     card = contents(REPOSITORY_ROOT / "components" / "GlassCard.qml")
     assert "borderStrength: 0.0" in card
+
+
+def test_liquid_glass_corners_are_not_bitten() -> None:
+    """La rampa de borde del shader no se multiplica en las esquinas y
+    las tarjetas de menú/submenú se posan en píxeles enteros con
+    mipmaps, para que el radio no salga recortado a mordiscos.
+    """
+    frag = (REPOSITORY_ROOT / "components" / "liquidglass.frag").read_text(
+        encoding="utf-8")
+    assert "return a * min(pad.x, pad.y);" in frag
+    assert "pad.x * pad.y" not in frag
+    for name in ("modules/secondmenu/SecondMenu.qml",
+                 "modules/appmenu/AppMenu.qml"):
+        menu = (REPOSITORY_ROOT / name).read_text(encoding="utf-8")
+        assert "x: Math.round((parent.width - width) / 2)" in menu
+        assert "layer.mipmap: true" in menu

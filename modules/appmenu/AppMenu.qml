@@ -1603,7 +1603,11 @@ PanelWindow {
 
     Item {
         id: card
-        anchors.centerIn: parent
+        // Posición entera: centrar a medio píxel hacía que la textura de
+        // la capa Liquid Glass se remuestreara torcida y las esquinas
+        // redondeadas salieran a veces como mordidas.
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
         width: root.cardWidth
         height: root.cardHeight
         opacity: root.active ? 1 : 0
@@ -1694,6 +1698,11 @@ PanelWindow {
             // RectangularShadow.
             visible: Theme.liquidGlass
             layer.enabled: Theme.liquidGlass
+            // Mipmaps: la tarjeta se escala al abrir (0.92 -> 1) y sin
+            // ellos la máscara de las esquinas se aliasa y parece
+            // recortada a mordiscos.
+            layer.mipmap: true
+            layer.smooth: true
             layer.effect: LiquidGlass {
                 uW: cardSurface.width
                 uH: cardSurface.height
