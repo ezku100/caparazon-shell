@@ -78,7 +78,7 @@ QtObject {
     function occurrence(event, year) {
         const parts = event.date.split("-");
         const y = event.yearly ? year : Number(parts[0]);
-        const time = event.time && event.time.length === 5
+        const time = event.time && event.time.indexOf(":") > 0
             ? event.time.split(":") : ["9", "0"];
         return new Date(y, Number(parts[1]) - 1, Number(parts[2]),
             Number(time[0]), Number(time[1]));
@@ -106,8 +106,12 @@ QtObject {
                         ? event.title + " · " + event.time
                         : event.title;
                     Quickshell.execDetached([
-                        "notify-send", "-a", "Caparazón Shell",
-                        "Recordatorio", label
+                        "gdbus", "call", "--session",
+                        "--dest", "org.freedesktop.Notifications",
+                        "--object-path", "/org/freedesktop/Notifications",
+                        "--method", "org.freedesktop.Notifications.Notify",
+                        "Caparazón Shell", "0", "appointment-soon",
+                        "Recordatorio", label, "[]", "{}", "5000"
                     ]);
                     event = Object.assign({}, event, { notifiedFor: key });
                     changed = true;

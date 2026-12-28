@@ -121,6 +121,16 @@ Item {
         { label: "1 día antes", minutes: 1440 }
     ]
     property bool yearlyChoice: false
+    property int eventHour: 9
+    property int eventMinute: 0
+    property bool eventHasTime: false
+    property bool addFormOpen: false
+    property bool eventPm: false
+    readonly property string eventTimeLabel: {
+        const h12 = root.eventHour % 12 === 0 ? 12 : root.eventHour % 12;
+        return h12 + ":" + String(root.eventMinute).padStart(2, "0")
+            + (root.eventHour < 12 ? " a. m." : " p. m.");
+    }
 
     function selectDay(year, month, day) {
         root.selectedDay = { year: year, month: month, day: day };
@@ -860,17 +870,91 @@ Item {
                         }
 
                         // Agregar un evento local al día seleccionado.
+                        Item {
+                            width: parent.width
+                            height: 30
+                            visible: !root.addFormOpen
+
+                            GlassCard {
+                                anchors.fill: parent
+                                radius: Theme.radius
+                                fill: Theme.chip
+                                bevel: 4
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "+ Nuevo evento"
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.addFormOpen = true
+                            }
+                        }
+
                         Column {
                             id: addForm
                             width: parent.width
                             spacing: 6
+                            visible: root.addFormOpen
+
+                            Flow {
+                                width: parent.width
+                                spacing: 6
+
+                                Repeater {
+                                    model: [
+                                        { label: "🎂 Cumpleaños", yearly: true },
+                                        { label: "🤝 Reunión", yearly: false },
+                                        { label: "💳 Pago", yearly: false },
+                                        { label: "✈️ Viaje", yearly: false },
+                                        { label: "🏥 Salud", yearly: false }
+                                    ]
+
+                                    delegate: Item {
+                                        required property var modelData
+                                        width: chipText.implicitWidth + 18
+                                        height: 26
+
+                                        GlassCard {
+                                            anchors.fill: parent
+                                            radius: Theme.radius
+                                            fill: Theme.chip
+                                            bevel: 4
+                                        }
+
+                                        Text {
+                                            id: chipText
+                                            anchors.centerIn: parent
+                                            text: modelData.label
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 11
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                titleInput.text = modelData.label;
+                                                root.yearlyChoice = modelData.yearly;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
 
                             Row {
                                 width: parent.width
                                 spacing: 6
 
                                 Rectangle {
-                                    width: parent.width - timeBox.width - 6
+                                    width: parent.width
                                     height: 30
                                     radius: Theme.radius
                                     color: Theme.chip
@@ -901,40 +985,33 @@ Item {
                                     }
                                 }
 
-                                Rectangle {
-                                    id: timeBox
-                                    width: 64
-                                    height: 30
+                            }
+
+                            Item {
+                                width: 110
+                                height: 30
+
+                                GlassCard {
+                                    anchors.fill: parent
                                     radius: Theme.radius
-                                    color: Theme.chip
-                                    border.width: 1
-                                    border.color: Theme.m3OutlineVariant
+                                    fill: Theme.chip
+                                    bevel: 4
+                                }
 
-                                    TextInput {
-                                        id: timeInput
-                                        anchors.fill: parent
-                                        horizontalAlignment:
-                                            TextInput.AlignHCenter
-                                        verticalAlignment:
-                                            TextInput.AlignVCenter
-                                        color: Theme.text
-                                        font.family: Theme.fontUI
-                                        font.pixelSize: 12
-                                        clip: true
-                                        validator: RegularExpressionValidator {
-                                            regularExpression:
-                                                /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/
-                                        }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: root.eventHasTime
+                                        ? "🕐 " + root.eventTimeLabel
+                                        : "🕐 Hora"
+                                    color: Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                }
 
-                                        Text {
-                                            anchors.centerIn: parent
-                                            visible: timeInput.text.length === 0
-                                            text: "HH:MM"
-                                            color: Theme.textDim
-                                            font.family: Theme.fontUI
-                                            font.pixelSize: 11
-                                        }
-                                    }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: timePicker.visible = true
                                 }
                             }
 
@@ -1017,6 +1094,32 @@ Item {
                                 Item {
                                     width: 76
                                     height: 26
+
+                                    GlassCard {
+                                        anchors.fill: parent
+                                        radius: Theme.radius
+                                        fill: Theme.chip
+                                        bevel: 4
+                                    }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Cancelar"
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 11
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.addFormOpen = false
+                                    }
+                                }
+
+                                Item {
+                                    width: 76
+                                    height: 26
                                     opacity: titleInput.text.trim().length > 0
                                         ? 1 : 0.5
 
@@ -1052,15 +1155,224 @@ Item {
                                             LocalEvents.addEvent(
                                                 titleInput.text,
                                                 root.selectedKey,
-                                                timeInput.acceptableInput
-                                                    ? timeInput.text : "",
+                                                root.eventHasTime
+                                                    ? String(root.eventHour).padStart(2, "0")
+                                                        + ":"
+                                                        + String(root.eventMinute).padStart(2, "0")
+                                                    : "",
                                                 root.remindOptions[
                                                     root.remindChoice].minutes,
                                                 root.yearlyChoice);
                                             titleInput.text = "";
-                                            timeInput.text = "";
+                                            root.addFormOpen = false;
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Selector flotante de hora, estilo Google: dos sliders.
+    Item {
+        id: timePicker
+        anchors.fill: parent
+        visible: false
+        z: 50
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#80000000"
+            MouseArea {
+                anchors.fill: parent
+                onClicked: timePicker.visible = false
+            }
+        }
+
+        Item {
+            anchors.centerIn: parent
+            width: 300
+            height: 260
+
+            GlassCard {
+                anchors.fill: parent
+                radius: Theme.radius + 6
+                fill: Theme.surfaceContainer
+                bevel: 8
+            }
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 14
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: root.eventTimeLabel
+                    color: Theme.text
+                    font.family: Theme.fontUI
+                    font.pixelSize: 34
+                    font.weight: Font.DemiBold
+                }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 18
+
+                    Repeater {
+                        model: [
+                            { label: "Hora", max: 12, hour: true },
+                            { label: "Min", max: 60, hour: false }
+                        ]
+
+                        delegate: Column {
+                            required property var modelData
+                            spacing: 4
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: modelData.label
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                            }
+
+                            ListView {
+                                id: wheel
+                                width: 64
+                                height: 90
+                                clip: true
+                                model: modelData.max
+                                snapMode: ListView.SnapToItem
+                                highlightRangeMode: ListView.StrictlyEnforceRange
+                                preferredHighlightBegin: 30
+                                preferredHighlightEnd: 60
+                                currentIndex: modelData.hour
+                                    ? (root.eventHour % 12)
+                                    : root.eventMinute
+                                onCurrentIndexChanged: {
+                                    root.eventHasTime = true;
+                                    if (modelData.hour) {
+                                        root.eventHour = currentIndex + (root.eventPm ? 12 : 0);
+                                    } else {
+                                        root.eventMinute = currentIndex;
+                                    }
+                                }
+
+                                delegate: Text {
+                                    required property int index
+                                    width: 64
+                                    height: 30
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    text: modelData.hour
+                                        ? String(index === 0 ? 12 : index)
+                                        : String(index).padStart(2, "0")
+                                    color: index === wheel.currentIndex
+                                        ? Theme.m3Primary : Theme.textDim
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: index === wheel.currentIndex ? 20 : 14
+                                    font.weight: index === wheel.currentIndex
+                                        ? Font.DemiBold : Font.Normal
+
+                                    TapHandler {
+                                        onTapped: wheel.currentIndex = index
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Column {
+                        spacing: 4
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: " "
+                            font.pixelSize: 11
+                        }
+
+                        Repeater {
+                            model: ["a. m.", "p. m."]
+
+                            delegate: Item {
+                                required property string modelData
+                                width: 56
+                                height: 42
+
+                                GlassCard {
+                                    anchors.fill: parent
+                                    radius: Theme.radius
+                                    fill: Theme.chip
+                                    active: (modelData === "p. m.") === root.eventPm
+                                    bevel: 4
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData
+                                    color: (modelData === "p. m.") === root.eventPm
+                                        ? Theme.m3OnPrimary : Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.eventHasTime = true;
+                                        root.eventPm = modelData === "p. m.";
+                                        root.eventHour = (root.eventHour % 12)
+                                            + (root.eventPm ? 12 : 0);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 10
+
+                    Repeater {
+                        model: ["Sin hora", "Listo"]
+
+                        delegate: Item {
+                            required property string modelData
+                            width: 90
+                            height: 30
+
+                            GlassCard {
+                                anchors.fill: parent
+                                radius: Theme.radius
+                                fill: Theme.chip
+                                active: modelData === "Listo"
+                                bevel: 4
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData
+                                color: modelData === "Listo"
+                                    ? Theme.m3OnPrimary : Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (modelData === "Sin hora")
+                                        root.eventHasTime = false;
+                                    else
+                                        root.eventHasTime = true;
+                                    timePicker.visible = false;
                                 }
                             }
                         }
