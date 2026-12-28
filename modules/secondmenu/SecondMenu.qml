@@ -196,9 +196,6 @@ PanelWindow {
 
     Item {
         id: card
-        // Recorte rectangular: nada pinta fuera de la tarjeta, sin el
-        // difuminado que metía ClippingRectangle en los iconos.
-        clip: true
         // Posición entera: centrar a medio píxel hacía que la textura de
         // la capa Liquid Glass se remuestreara torcida y las esquinas
         // redondeadas salieran a veces como mordidas.
@@ -250,7 +247,7 @@ PanelWindow {
 
         RectangularShadow {
             anchors.fill: parent
-            visible: Theme.liquidGlass && !Theme.animeGlass
+            visible: false && Theme.liquidGlass
                 && !GameMode.active
             radius: ShellLayout.retroRadius(24)
             blur: 32
@@ -299,11 +296,6 @@ PanelWindow {
             visible: Theme.liquidGlass || Theme.comic || GameMode.active
             layer.enabled: (Theme.liquidGlass || Theme.comic)
                 && !GameMode.active
-            // Mipmaps: la tarjeta se escala al abrir (0.92 -> 1) y sin
-            // ellos la máscara de las esquinas se aliasa y parece
-            // recortada a mordiscos.
-            layer.mipmap: true
-            layer.smooth: true
             layer.effect: Theme.comic ? comicEffect : liquidEffect
 
             property Component comicEffect: Component {
