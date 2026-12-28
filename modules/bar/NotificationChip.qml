@@ -123,6 +123,26 @@ Item {
             copy[i].dismiss();
     }
 
+    // Clic izquierdo: abrir la app que mandó el aviso. Primero su acción
+    // por defecto (la que abre el chat, el correo, etc.); si no trae,
+    // lanzar su .desktop. El aviso se descarta al abrirla.
+    function openNotification() {
+        const notif = root.notification;
+        if (!notif)
+            return;
+        const actions = notif.actions || [];
+        for (let i = 0; i < actions.length; ++i) {
+            if (actions[i].identifier === "default") {
+                actions[i].invoke();
+                notif.dismiss();
+                return;
+            }
+        }
+        if (notif.desktopEntry)
+            Quickshell.execDetached(["gtk-launch", notif.desktopEntry]);
+        notif.dismiss();
+    }
+
     Rectangle {
         id: pill
         anchors.verticalCenter: parent.verticalCenter
@@ -243,10 +263,12 @@ Item {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: (mouse) => {
-                if (mouse.button === Qt.RightButton)
-                    root.dismissAll();
-                else if (root.notification)
-                    root.notification.dismiss();
+                if (mouse.button === Qt.RightButton) {
+                    if (root.notification)
+                        root.notification.dismiss();
+                } else {
+                    root.openNotification();
+                }
             }
             onWheel: (wheel) => {
                 if (root.values.length < 2)
