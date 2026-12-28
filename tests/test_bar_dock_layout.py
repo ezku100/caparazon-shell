@@ -258,3 +258,25 @@ def test_without_track_music_reserves_no_space() -> None:
     no_tray = out["noTray"]
     assert no_tray["trayCollapsed"] is False
     assert no_tray["rightLength"] == 156
+
+
+def test_high_resolution_expands_the_strip_toward_the_emptier_side() -> None:
+    """En pantallas grandes la tira crece más allá del centro geométrico
+    aprovechando el lado que menos ocupa; en pequeñas, reparto simétrico.
+    """
+    out = run_js({
+        "expanded": {**BASE, "length": 800, "centerCount": 13,
+                     "expandCenter": True},
+        "symmetric": {**BASE, "length": 800, "centerCount": 13,
+                      "expandCenter": False},
+    })
+
+    expanded = out["expanded"]
+    symmetric = out["symmetric"]
+    assert expanded["visibleApps"] == 9
+    assert symmetric["visibleApps"] == 5
+    # La tira se desplaza hacia el lado con menos ocupación sin pisar
+    # ningún grupo: cada lateral conserva su mínimo.
+    assert expanded["centerOffset"] > 400
+    assert expanded["leftLength"] <= expanded["leftCapacity"] + 0.5
+    assert expanded["rightLength"] <= expanded["rightCapacity"] + 0.5

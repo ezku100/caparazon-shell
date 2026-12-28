@@ -1266,7 +1266,8 @@ Flickable {
                                     { key: "8", label: "8" },
                                     { key: "10", label: "10" },
                                     { key: "12", label: "12" },
-                                    { key: "15", label: "15" }
+                                    { key: "15", label: "15" },
+                                    { key: "18", label: "18" }
                                 ]
                                 value: String(ShellLayout.barDockMaxApps)
                                 onPicked: (key) => ShellLayout.setBarDockMaxApps(

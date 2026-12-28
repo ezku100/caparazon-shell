@@ -131,8 +131,9 @@ def test_horizontal_order_and_center_strip() -> None:
     assert contents.index("BarDockClockSlot {") < contents.index("MusicWidget {")
     assert contents.index("MusicWidget {") < contents.index("BarDockMusicMini {")
     assert contents.index("Tray {") < contents.index("BarDockStatusIcons {")
-    # La tira de apps se centra en el centro geométrico de la barra.
-    assert "x: Math.round((parent.width - width) / 2)" in contents
+    # La tira va en el desplazamiento del plan: centrada, o corrida
+    # hacia el lado vacío en pantallas grandes.
+    assert "x: Math.round(root.plan.centerOffset - width / 2)" in contents
     assert "BarDockLayout.plan({" in contents
     assert "visibleApps" in contents
     assert 'visible: root.plan.music === "complete" && musicFull.hasPlayer' in contents
@@ -157,7 +158,7 @@ def test_vertical_order_mirrors_the_horizontal_one() -> None:
     assert contents.index("BarDockClockSlot {") < contents.index(
         "BarDockMusicVertical {")
     assert contents.index("Tray {") < contents.index("BarDockStatusIcons {")
-    assert "y: Math.round((parent.height - height) / 2)" in contents
+    assert "y: Math.round(root.plan.centerOffset - height / 2)" in contents
     assert "width: Theme.barHeight" in contents
     assert "x: Math.round(root.centerX - width / 2)" in contents
     # La burbuja de bandeja cuenta como popup: la barra no se esconde con

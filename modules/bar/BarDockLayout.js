@@ -164,6 +164,11 @@ function plan(input) {
         ? Number(input.overflowSize) : defaultOverflowSize;
     const maxVisible = Math.max(0,
         Math.floor(Number(input.maxVisible) || 0));
+    // En pantallas grandes la tira puede crecer más allá del centro
+    // geométrico aprovechando el lado que menos ocupa, desplazándose
+    // hacia él. En resoluciones pequeñas se conserva el reparto
+    // simétrico de siempre.
+    const expandCenter = input.expandCenter === true;
 
     function leftWidth(musicState, dateCompact) {
         let width = launcher + itemGap + workspaces + itemGap
@@ -188,12 +193,26 @@ function plan(input) {
     const minLeft = leftWidth("hidden", true);
     const minRight = rightWidth(true, true);
     const minSide = Math.max(minLeft, minRight);
-    const maxCenter = Math.max(0,
-        length - 2 * margin - 2 * clusterGap - 2 * minSide);
+    const maxCenter = Math.max(0, expandCenter
+        ? length - 2 * margin - 2 * clusterGap - minLeft - minRight
+        : length - 2 * margin - 2 * clusterGap - 2 * minSide);
     const strip = stripPlanAdaptive(centerCount, maxCenter, itemSize,
         itemSpacing, maxVisible);
     const centerLength = strip.length;
-    const sideCapacity = length / 2 - margin - centerLength / 2 - clusterGap;
+    // Posición de la tira: centrada si cabe así; con expansión se
+    // desplaza lo justo para no pisar ningún grupo lateral mínimo.
+    const stripStartMin = margin + minLeft + clusterGap;
+    const stripStartMax = length - margin - minRight - clusterGap
+        - centerLength;
+    const stripStart = expandCenter
+        ? Math.max(stripStartMin,
+            Math.min(stripStartMax, (length - centerLength) / 2))
+        : (length - centerLength) / 2;
+    const centerOffset = stripStart + centerLength / 2;
+    const leftCapacity = stripStart - margin - clusterGap;
+    const rightCapacity = length - margin - stripStart - centerLength
+        - clusterGap;
+    const sideCapacity = Math.min(leftCapacity, rightCapacity);
 
     let music = hasTrack ? "complete" : "hidden";
     let trayCollapsed = false;
@@ -201,8 +220,9 @@ function plan(input) {
     let dateCompact = false;
 
     function fits() {
-        return leftWidth(music, dateCompact) <= sideCapacity + 0.5
-            && rightWidth(trayCollapsed, hideInactive) <= sideCapacity + 0.5;
+        return leftWidth(music, dateCompact) <= leftCapacity + 0.5
+            && rightWidth(trayCollapsed, hideInactive)
+                <= rightCapacity + 0.5;
     }
 
     // Prioridad: música -> bandeja -> estados inactivos -> fecha.
@@ -230,6 +250,9 @@ function plan(input) {
         hideInactiveStatus: hideInactive,
         dateCompact: dateCompact,
         sideCapacity: sideCapacity,
+        leftCapacity: leftCapacity,
+        rightCapacity: rightCapacity,
+        centerOffset: centerOffset,
         leftLength: leftWidth(music, dateCompact),
         rightLength: rightWidth(trayCollapsed, hideInactive)
     };

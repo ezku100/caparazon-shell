@@ -42,7 +42,7 @@ Item {
     // quepan). Con límite, el resto vive en el «⋯» y en el scroll de la
     // tira aunque cupieran encogiendo los iconos.
     property int barDockMaxApps: 0
-    readonly property var barDockMaxAppsOptions: [0, 8, 10, 12, 15]
+    readonly property var barDockMaxAppsOptions: [0, 8, 10, 12, 15, 18]
 
     function setBarDockMaxApps(value) {
         const wanted = root.barDockMaxAppsOptions.indexOf(value) >= 0

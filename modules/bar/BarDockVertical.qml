@@ -57,7 +57,8 @@ Item {
         itemSize: 36,
         itemSpacing: 5,
         overflowSize: 36,
-        maxVisible: ShellLayout.barDockMaxApps
+        maxVisible: ShellLayout.barDockMaxApps,
+        expandCenter: root.height >= 1000
     })
 
     readonly property int visibleApps: Math.min(
@@ -167,7 +168,7 @@ Item {
         id: centerStrip
 
         x: Math.round(root.centerX - width / 2)
-        y: Math.round((parent.height - height) / 2)
+        y: Math.round(root.plan.centerOffset - height / 2)
         vertical: true
         placement: root.host ? root.host.position : "left"
         apps: root.apps
