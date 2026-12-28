@@ -608,7 +608,7 @@ Flickable {
                 height: Math.max(root.styleHeight, implicitHeight)
                 title: "Estilo"
                 subtitle: root.labelFor(root.shellShapeRows, ShellLayout.shellShape)
-                    + " · " + (ShellLayout.shellBorder
+                    + " · " + (ShellLayout.shellAccentBorder
                         ? "filo " + ShellLayout.shellBorderWidth + " px"
                         : "liso")
                 glyph: "猫"
@@ -703,12 +703,16 @@ Flickable {
                 // Filo de énfasis: interruptor aparte de la forma (apagado
                 // por defecto = liso). Con el filo activo, grosor y color
                 // ocupan filas completas para que los siete pasos y el
-                // selector de color respiren.
+                // selector de color respiren. En Liquid Glass está
+                // prohibido: el interruptor se apaga y no responde.
                 CompactToggle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 28
-                    label: "Filo de énfasis"
-                    value: ShellLayout.shellBorder
+                    label: ShellLayout.shellBorderAllowed
+                        ? "Filo de énfasis"
+                        : "Filo de énfasis (no en Liquid Glass)"
+                    value: ShellLayout.shellAccentBorder
+                    available: ShellLayout.shellBorderAllowed
                     onToggled: ShellLayout.setShellBorder(!ShellLayout.shellBorder)
                 }
 
@@ -716,7 +720,7 @@ Flickable {
                     compact: true
                     Layout.fillWidth: true
                     Layout.preferredHeight: 24
-                    visible: ShellLayout.shellBorder
+                    visible: ShellLayout.shellAccentBorder
                     options: root.shellBorderWidthRows
                     value: String(ShellLayout.shellBorderWidth)
                     onPicked: (key) => ShellLayout.setShellBorderWidth(parseFloat(key))
@@ -725,7 +729,7 @@ Flickable {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
-                    visible: ShellLayout.shellBorder
+                    visible: ShellLayout.shellAccentBorder
 
                     SegmentedChoice {
                         compact: true

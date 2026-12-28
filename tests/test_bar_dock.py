@@ -297,3 +297,20 @@ def test_tray_can_be_forced_collapsed_without_overwriting_the_user_preference() 
     assert "root.layoutCollapsed || root.userCollapsed" in contents
     assert "onCollapsedChanged: if (!root.syncing && root.persistCollapsed) root.save()" in contents
     assert "root.userCollapsed = adapter.collapsed === true;" in contents
+
+
+def test_the_bar_dock_breathes_two_pixels_top_and_bottom() -> None:
+    """Sólo la Barra dock: 2 px más arriba y abajo. En horizontal es
+    grosor (44 frente a 40); en vertical, aire en los extremos. La barra
+    normal y el dock conservan sus medidas y los laterales no se tocan.
+    """
+    bar = (REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml").read_text(
+        encoding="utf-8")
+    assert "readonly property int thickness: bar.barDock && !bar.vertical" in bar
+    assert "? Theme.barHeight + 4 : Theme.barHeight" in bar
+
+    vertical = (REPOSITORY_ROOT / "modules" / "bar"
+                / "BarDockVertical.qml").read_text(encoding="utf-8")
+    assert "readonly property int endMargin: root.edgeMargin + 2" in vertical
+    assert "y: root.endMargin" in vertical
+    assert "y: parent.height - root.endMargin - height" in vertical

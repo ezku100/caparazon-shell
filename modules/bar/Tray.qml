@@ -73,6 +73,7 @@ Item {
     property bool vertical: false
     // Barra pegada al borde izquierdo: los menús salen hacia la derecha.
     property bool barAtLeft: false
+    property int barThickness: Theme.barHeight
     property bool syncing: false
 
     readonly property string configDir: Quickshell.env("HOME") + "/.config/caparazon"
@@ -267,6 +268,7 @@ Item {
                 menusAbove: root.menusAbove
                 vertical: root.vertical
                 barAtLeft: root.barAtLeft
+                barThickness: root.barThickness
             }
         }
 
@@ -470,6 +472,7 @@ Item {
                                 menusAbove: root.menusAbove
                                 vertical: root.vertical
                                 barAtLeft: root.barAtLeft
+                                barThickness: root.barThickness
                                 onChosen: root.closePopup()
                             }
                         }

@@ -35,6 +35,12 @@ PanelWindow {
     // bandeja en una sola pieza. El dock independiente desaparece mientras
     // dura el modo (ShellLayout.dockScreens devuelve vacío).
     readonly property bool barDock: ShellLayout.barDockActive
+    // La Barra dock horizontal respira 2 px más arriba y abajo que la
+    // barra normal (44 frente a 40): los elementos interiores no quedan
+    // pegados a los filos. En vertical el grosor no se toca —ahí el aire
+    // extra va en los extremos— y la barra normal y el dock tampoco.
+    readonly property int thickness: bar.barDock && !bar.vertical
+        ? Theme.barHeight + 4 : Theme.barHeight
     // Apagada desde el panel: se oculta, no se destruye (sus menús siguen
     // disponibles desde el dock y los atajos).
     property bool shown: true
@@ -226,11 +232,11 @@ PanelWindow {
     implicitHeight: bar.vertical
         ? (screen ? screen.height : 0)
         : (bar.marea ? Math.round(Theme.barHeight * 1.5)
-            : Theme.barHeight + Theme.shadowPad + bar.capsuleGap)
+            : bar.thickness + Theme.shadowPad + bar.capsuleGap)
     // Dinámica y oculta no reserva franja: las ventanas llegan al borde.
     // Con la cápsula flotante anclada se reserva también su aire.
     exclusiveZone: bar.shown
-        ? BarSmartHide.exclusiveZone(bar.anchored, Theme.barHeight)
+        ? BarSmartHide.exclusiveZone(bar.anchored, bar.thickness)
             + (bar.anchored ? bar.capsuleGap : 0)
         : 0
     color: "transparent"
@@ -250,8 +256,8 @@ PanelWindow {
                 : (bar.screen ? bar.screen.width : bar.width),
             surfaceHeight: bar.vertical
                 ? (bar.screen ? bar.screen.height : bar.height)
-                : Theme.barHeight + Theme.shadowPad + bar.capsuleGap,
-            barThickness: Theme.barHeight,
+                : bar.thickness + Theme.shadowPad + bar.capsuleGap,
+            barThickness: bar.thickness,
             shadowPad: Theme.shadowPad,
             hotEdge: Theme.barHotEdge,
             floatGap: bar.capsuleGap
@@ -352,7 +358,7 @@ PanelWindow {
             : parent.width
         height: bar.vertical
             ? parent.height
-            : bar.reveal * (Theme.barHeight + Theme.shadowPad)
+            : bar.reveal * (bar.thickness + Theme.shadowPad)
         clip: true
         opacity: 0.25 + 0.75 * bar.reveal
         // Centro de la barra visible. El frame incluye el aire de la sombra,
@@ -378,8 +384,8 @@ PanelWindow {
         readonly property real barCenterY: bar.vertical
             ? parent.height / 2
             : (bar.atBottom
-                ? Theme.shadowPad + Theme.barHeight / 2
-                : Theme.barHeight / 2)
+                ? Theme.shadowPad + bar.thickness / 2
+                : bar.thickness / 2)
         Item {
             id: barCenterV
             y: frame.barCenterY
@@ -567,7 +573,7 @@ PanelWindow {
             width: bar.vertical
                 ? Theme.barHeight
                 : (bar.marea ? parent.width : parent.width - 2 * Theme.shadowPad)
-            height: bar.vertical ? parent.height : Theme.barHeight
+            height: bar.vertical ? parent.height : bar.thickness
             // El fondo de la barra desaparece en Modo Marea con fundido.
             opacity: bar.marea ? 0 : 1
             // En Liquid Glass la propia capa pinta el cristal, sin sombra

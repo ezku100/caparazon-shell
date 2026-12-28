@@ -26,6 +26,9 @@ Item {
     // encimaba sobre lanzador, escritorios y música). Ahí la cápsula vive
     // en una burbuja hacia el interior, como la bandeja.
     property bool barDock: false
+    // Grosor real de la barra que lo acoge (la Barra dock horizontal es
+    // 4 px más gruesa); las anclas de opciones/globo lo usan en horizontal.
+    property int barThickness: Theme.barHeight
     readonly property bool capturePopupMode: root.vertical && root.barDock
     // Modo captura: muestra los iconos de captura y grabación en lugar del reloj.
     property bool captureMode: false
@@ -770,8 +773,16 @@ Item {
                     }
                 }
 
+                // Con el puntero dentro de la burbuja no hay cuenta atrás:
+                // dejar el ratón sobre un icono no debe cerrar el menú ni
+                // hacerlo parpadear. Al salir, vuelve la gracia de 10 s.
                 HoverHandler {
-                    onHoveredChanged: if (hovered) autoExit.restart()
+                    onHoveredChanged: {
+                        if (hovered)
+                            autoExit.stop();
+                        else if (root.captureMode)
+                            autoExit.restart();
+                    }
                 }
             }
         }
@@ -900,8 +911,8 @@ Item {
             anchor.rect.y: (root.vertical
                 ? Math.round(optionsButton.height / 2)
                 : (root.tipAbove
-                    ? -(Theme.barHeight - optionsButton.height) / 2 - 6
-                    : Math.round((Theme.barHeight + optionsButton.height) / 2 + 6)))
+                    ? -(root.barThickness - optionsButton.height) / 2 - 6
+                    : Math.round((root.barThickness + optionsButton.height) / 2 + 6)))
                 - ShellLayout.popupAnchorOffsetY(optionsPopup.screen)
             anchor.rect.width: 1
             anchor.rect.height: 1
@@ -1085,6 +1096,13 @@ Item {
     function showTip(target, text) {
         root.tipTarget = target;
         root.tipText = text;
+        // Si el globo ya estaba a la vista (pasar de un icono a otro), se
+        // queda y sólo cambia el texto: apagarlo y reabrirlo tras el
+        // retardo se leía como un parpadeo.
+        if (root.tipVisible) {
+            tipDelay.stop();
+            return;
+        }
         root.tipVisible = false;
         tipDelay.restart();
     }
@@ -1131,8 +1149,8 @@ Item {
             anchor.rect.y: (root.vertical
                 ? Math.round(root.tipTarget.height / 2)
                 : (root.tipAbove
-                    ? -(Theme.barHeight - root.tipTarget.height) / 2 - 6
-                    : Math.round((Theme.barHeight + root.tipTarget.height) / 2 + 6)))
+                    ? -(root.barThickness - root.tipTarget.height) / 2 - 6
+                    : Math.round((root.barThickness + root.tipTarget.height) / 2 + 6)))
                 - ShellLayout.popupAnchorOffsetY(tip.screen)
             anchor.rect.width: 1
             anchor.rect.height: 1

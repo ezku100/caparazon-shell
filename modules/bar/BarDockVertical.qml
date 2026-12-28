@@ -25,13 +25,17 @@ Item {
         : root.width - Theme.barHeight / 2
     readonly property int edgeInset: root.host ? root.host.edgeInset : 0
     readonly property int edgeMargin: Theme.padH + root.edgeInset
+    // La Barra dock respira 2 px más arriba y abajo que la barra normal:
+    // el lanzador y el apagado no quedan pegados a los extremos. Los
+    // laterales (el grosor) no se tocan.
+    readonly property int endMargin: root.edgeMargin + 2
 
     readonly property bool musicPresent: musicVertical.hasTrack
     readonly property int centerCount: root.apps ? root.apps.dockApps.length : 0
 
     readonly property var plan: BarDockLayout.plan({
         length: root.height,
-        margin: root.edgeMargin,
+        margin: root.endMargin,
         clusterGap: 10,
         itemGap: 14,
         launcher: 26,
@@ -104,7 +108,7 @@ Item {
 
         width: Theme.barHeight
         x: Math.round(root.centerX - width / 2)
-        y: root.edgeMargin
+        y: root.endMargin
         spacing: 14
 
         LauncherButton {
@@ -218,7 +222,7 @@ Item {
 
         width: Theme.barHeight
         x: Math.round(root.centerX - width / 2)
-        y: parent.height - root.edgeMargin - height
+        y: parent.height - root.endMargin - height
         spacing: 16
 
         Tray {

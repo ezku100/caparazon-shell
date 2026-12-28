@@ -99,7 +99,7 @@ def test_the_panel_offers_the_retro_shape_with_a_separate_border() -> None:
     assert 'shape === "retro" ? 1 : 3' in panel
     # El filo se elige con el interruptor aparte, no con la forma.
     assert "ShellLayout.setShellBorder(!ShellLayout.shellBorder)" in panel
-    assert 'label: "Filo de énfasis"' in panel
+    assert '"Filo de énfasis"' in panel
 
 
 def test_the_music_widget_cover_stays_circular_in_retro() -> None:
@@ -110,3 +110,17 @@ def test_the_music_widget_cover_stays_circular_in_retro() -> None:
     assert "radius: ShellLayout.retroRadius(width / 2)" not in widget
     # El cristal de la tarjeta sí sigue la forma de la shell.
     assert "radius: ShellLayout.retroRadius(12)" in widget
+
+
+def test_liquid_glass_forbids_the_accent_border() -> None:
+    """En Liquid Glass el filo de énfasis no se pinta ni se puede encender:
+    el cristal ya trae su bisel y el trazo encima se ve mal.
+    """
+    layout = contents(LAYOUT)
+    panel = contents(PANEL)
+
+    assert 'ThemeStyle.style !== "liquid-glass"' in layout
+    assert "shellAccentBorder: root.shellBorder" in layout
+    assert "if (wanted && !root.shellBorderAllowed)" in layout
+    assert "available: ShellLayout.shellBorderAllowed" in panel
+    assert "value: ShellLayout.shellAccentBorder" in panel

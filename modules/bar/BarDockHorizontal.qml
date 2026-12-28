@@ -21,8 +21,8 @@ Item {
     readonly property bool atBottom: root.host ? root.host.atBottom : false
     readonly property int edgeMargin: root.host ? root.host.edgeMargin : 14
     readonly property real centerY: root.atBottom
-        ? Theme.shadowPad + Theme.barHeight / 2
-        : Theme.barHeight / 2
+        ? Theme.shadowPad + (root.host ? root.host.thickness : Theme.barHeight) / 2
+        : (root.host ? root.host.thickness : Theme.barHeight) / 2
 
     readonly property bool musicPresent: musicFull.hasPlayer
     readonly property int centerCount: root.apps ? root.apps.dockApps.length : 0
@@ -128,6 +128,7 @@ Item {
             vertical: false
             tipAbove: root.atBottom
             barAtLeft: root.host ? root.host.atLeft : false
+            barThickness: root.host ? root.host.thickness : Theme.barHeight
             notificationServer: root.host ? root.host.notificationServer : null
             suppressed: root.host && root.host.quickState
                 ? root.host.quickState.doNotDisturb : false
@@ -245,6 +246,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             trayMenuState: root.host ? root.host.trayMenuState : null
             menusAbove: root.atBottom
+            barThickness: root.host ? root.host.thickness : Theme.barHeight
             layoutCollapsed: root.plan.trayCollapsed
         }
 

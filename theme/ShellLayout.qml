@@ -61,7 +61,14 @@ Item {
     readonly property bool shellCapsule: root.shellShape === "capsula"
         || root.shellShape === "retro"
     readonly property bool shellRetro: root.shellShape === "retro"
+    // En Liquid Glass el filo de énfasis está prohibido: el cristal ya trae
+    // su propio bisel y el trazo de color encima se ve mal. La preferencia
+    // se conserva guardada, pero no se pinta ni se puede activar mientras
+    // dure el estilo; al salir de Liquid Glass vuelve tal como estaba.
+    readonly property bool shellBorderAllowed:
+        ThemeStyle.style !== "liquid-glass"
     readonly property bool shellAccentBorder: root.shellBorder
+        && root.shellBorderAllowed
 
     // Legado: el display.json guardaba forma y filo como un solo estilo
     // ("borde", "capsula-liso", "retro-borde"…). Se parte en forma +
@@ -102,6 +109,10 @@ Item {
 
     function setShellBorder(value) {
         const wanted = value === true;
+        // En Liquid Glass no se puede encender el filo (ver
+        // shellBorderAllowed); apagarlo siempre se permite.
+        if (wanted && !root.shellBorderAllowed)
+            return;
         if (root.shellBorder === wanted)
             return;
         root.shellBorder = wanted;

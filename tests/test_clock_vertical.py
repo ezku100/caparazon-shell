@@ -39,3 +39,13 @@ def test_the_capture_pill_floats_in_a_bubble_in_the_vertical_bar_dock() -> None:
             / "BarDockClockSlot.qml").read_text(encoding="utf-8")
     assert "barDock: true" in slot
     assert "captureOpen" in slot
+
+
+def test_the_capture_bubble_stays_while_the_pointer_is_inside() -> None:
+    """Dejar el ratón sobre el icono de captura no cierra la burbuja ni
+    hace parpadear el globo al pasar de un icono a otro.
+    """
+    contents = CLOCK.read_text(encoding="utf-8")
+
+    assert "autoExit.stop();" in contents
+    assert "if (root.tipVisible)" in contents

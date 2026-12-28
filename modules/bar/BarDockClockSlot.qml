@@ -18,6 +18,7 @@ Item {
     property bool compact: false
     property bool tipAbove: false
     property bool barAtLeft: false
+    property int barThickness: Theme.barHeight
 
     signal activated()
 
@@ -51,6 +52,7 @@ Item {
         vertical: root.vertical
         tipAbove: root.tipAbove
         barAtLeft: root.barAtLeft
+        barThickness: root.barThickness
         barDock: true
         onActivated: root.activated()
     }

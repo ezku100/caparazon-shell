@@ -35,6 +35,7 @@ HoverChip {
     property bool menusAbove: false
     property bool vertical: false
     property bool barAtLeft: false
+    property int barThickness: Theme.barHeight
     // Mismo plazo que el plegado de la cápsula en Tray.qml.
     property int foldDuration: 260
 
@@ -298,6 +299,7 @@ HoverChip {
         // el menú se ancla al icono, no al borde de la barra.
         anchorAtBarEdge: !root.inPopup
         anchorSideOffset: root.menuSideOffset
+        barThickness: root.barThickness
 
         onActivated: root.chosen()
 
