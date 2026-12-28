@@ -246,10 +246,9 @@ Item {
                 font.weight: Font.DemiBold
             }
 
-            Item {
+            RowLayout {
                 Layout.fillWidth: true
-                height: mainCards.height
-                z: (root.showSinks || root.showSources) ? 30 : 0
+                spacing: 14
 
                 Row {
                     id: mainCards
@@ -302,14 +301,13 @@ Item {
                     }
                 }
 
-            }
-
-            // Dispositivos fijos: hay espacio, nada de desplegables.
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
+                // Dispositivos fijos al lado de los sliders.
                 ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 10
+
+                    ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
 
@@ -384,6 +382,7 @@ Item {
                             onSelected: (node) =>
                                 Pipewire.preferredDefaultAudioSource = node
                         }
+                    }
                     }
                 }
             }
