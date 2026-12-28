@@ -863,10 +863,11 @@ Flickable {
                 iconKind: "palette"
                 headerAction: modeSegmented
 
+                // Siete estilos: rejilla de 4 (4+3) en dos filas.
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 3
+                    columns: 4
                     columnSpacing: 6
                     rowSpacing: 6
 
@@ -954,7 +955,7 @@ Flickable {
                                     text: row.modelData.label
                                     color: Theme.text
                                     font.family: Theme.fontUI
-                                    font.pixelSize: 10
+                                    font.pixelSize: 9
                                     font.weight: row.current ? Font.DemiBold : Font.Normal
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter

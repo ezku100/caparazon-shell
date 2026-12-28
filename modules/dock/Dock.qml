@@ -479,7 +479,7 @@ PanelWindow {
         // instancia el efecto.
         Loader {
             id: elevation
-            active: !Theme.liquidGlass
+            active: !Theme.liquidGlass && !Theme.comic
             x: glass.x
             y: glass.y
             width: glass.width
@@ -510,6 +510,19 @@ PanelWindow {
         }
 
 
+        // Sombra dura de Cómic, igual que en la barra: sin MultiEffect,
+        // que encogía el shader a una raya al compartir la textura.
+        RectangularShadow {
+            visible: Theme.comic
+            x: glass.x + (dock.atLeft ? 6 : (dock.atRight ? -6 : 0))
+            y: glass.y + (dock.atTop ? 6 : (dock.atBottom ? -6 : 0))
+            width: glass.width
+            height: glass.height
+            radius: Theme.radius
+            blur: 2
+            color: Qt.rgba(0, 0, 0, 0.55)
+        }
+
         Shape {
             id: glass
             // En Liquid Glass la propia capa pinta el cristal, sin sombra
@@ -521,7 +534,10 @@ PanelWindow {
                 ComicSurface {
                     uW: glass.width
                     uH: glass.height
-                    fill: Theme.surface
+                    // Acento oscurecido: la pieza entera se lee cómic y
+                    // el texto claro conserva contraste encima.
+                    fill: Qt.darker(Theme.m3Primary, 1.9)
+                    outline: 3
                 }
             }
 

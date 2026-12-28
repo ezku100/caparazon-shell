@@ -1711,8 +1711,9 @@ PanelWindow {
                 ComicSurface {
                     uW: cardSurface.width
                     uH: cardSurface.height
-                    fill: Theme.surface
+                    fill: Qt.darker(Theme.m3Primary, 2.3)
                     outline: 3.5
+                    dotAmount: 0.65
                 }
             }
 

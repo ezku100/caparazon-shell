@@ -517,7 +517,7 @@ PanelWindow {
         // halo oscuro alrededor) y el Loader ni siquiera instancia el efecto.
         Loader {
             id: elevation
-            active: !Theme.liquidGlass
+            active: !Theme.liquidGlass && !Theme.comic
             x: glass.x
             y: glass.y
             width: glass.width
@@ -557,6 +557,22 @@ PanelWindow {
         }
 
 
+        // Sombra dura de Cómic: el MultiEffect de elevación comparte la
+        // textura de la silueta y encogía el shader a una raya al centro,
+        // así que en Cómic la sombra es rectangular y desplazada hacia
+        // dentro de la pantalla.
+        RectangularShadow {
+            visible: Theme.comic && !bar.marea
+            x: glass.x + (bar.atLeft ? 6 : (bar.atRight ? -6 : 0))
+            y: glass.y + (bar.vertical ? 0
+                : (bar.atBottom ? -6 : 6))
+            width: glass.width
+            height: glass.height
+            radius: Theme.radius
+            blur: 2
+            color: Qt.rgba(0, 0, 0, 0.55)
+        }
+
         Shape {
             id: glass
             // Geometría del trazado: largo a lo largo del filo y grosor
@@ -587,7 +603,10 @@ PanelWindow {
                 ComicSurface {
                     uW: glass.width
                     uH: glass.height
-                    fill: Theme.surface
+                    // Acento oscurecido: la pieza entera se lee cómic y
+                    // el texto claro conserva contraste encima.
+                    fill: Qt.darker(Theme.m3Primary, 1.9)
+                    outline: 3
                 }
             }
 

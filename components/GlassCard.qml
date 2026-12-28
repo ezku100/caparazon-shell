@@ -59,7 +59,9 @@ Rectangle {
                 : (root.hovered ? Theme.chipHover : root.fill)
             outline: 2.5
             dotSize: 6
-            tint: root.active ? 0.0 : 0.18
+            dotAmount: 0.45
+            shine: 0.25
+            tint: root.active ? 0.0 : 0.08
         }
     }
 

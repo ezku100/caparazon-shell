@@ -105,7 +105,10 @@ void main() {
 
     // Trama de puntos a 45°, que crece hacia la esquina de la sombra.
     float t = (v_uv.x + v_uv.y) * 0.5;
-    float s = clamp(smoothstep(0.30, 1.0, t) * uDotAmount, 0.0, 1.0);
+    // Base constante más crecimiento: sin base, en piezas finas como la
+    // barra la trama se leía como una sola línea de puntos al centro.
+    float s = clamp(uDotAmount * (0.38 + 0.62 * smoothstep(0.20, 1.0, t)),
+                    0.0, 1.0);
     vec2 g = vec2(frag.x + frag.y, frag.x - frag.y) * 0.70710678
         / max(uDotSize, 1.0);
     float dist = length(fract(g) - 0.5);

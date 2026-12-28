@@ -21,16 +21,16 @@ ShaderEffect {
     property color fill: Theme.surface
     property color ink: "#0a0710"
     property real outline: 3
-    property real dotSize: 7
-    property real dotAmount: 0.8
-    property real shine: 1.0
+    property real dotSize: 5.5
+    property real dotAmount: 0.9
+    property real shine: 0.35
     property real wobble: 0.35
-    property real tint: 0.22
+    property real tint: 0.15
 
     property real uW: Math.max(1, width)
     property real uH: Math.max(1, height)
     property color uFill: root.fill
-    property color uShade: Qt.darker(root.fill, 1.7)
+    property color uShade: Qt.darker(root.fill, 2.3)
     property color uInk: root.ink
     property color uPrimary: Theme.m3Primary
     property real uOutline: root.outline
