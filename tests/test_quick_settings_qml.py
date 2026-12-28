@@ -234,7 +234,9 @@ def test_every_dropdown_of_the_panel_uses_a_floating_menu() -> None:
     flotan sobre el contenido en vez de empujar las tiles."""
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert "component FloatingMenu: Rectangle" in contents
+    floating = (REPOSITORY_ROOT / "modules" / "secondmenu"
+                / "FloatingMenu.qml").read_text(encoding="utf-8")
+    assert "default property alias content: holder.data" in floating
     assert contents.count("FloatingMenu {") == 5
     assert "open: root.showSinks" in contents
     assert "open: root.showSources" in contents
@@ -246,8 +248,8 @@ def test_every_dropdown_of_the_panel_uses_a_floating_menu() -> None:
 def test_the_floating_menu_overlays_without_pushing_the_layout() -> None:
     """El menú se pinta encima (z 30) pegado a su disparador, con borde y
     un MouseArea que se traga los clics para que no crucen a las tiles."""
-    contents = PANEL.read_text(encoding="utf-8")
-    menu = contents[contents.index("component FloatingMenu"):contents.index("Flickable {")]
+    menu = (REPOSITORY_ROOT / "modules" / "secondmenu"
+            / "FloatingMenu.qml").read_text(encoding="utf-8")
 
     assert "default property alias content: holder.data" in menu
     assert "z: 30" in menu
@@ -291,7 +293,7 @@ def test_only_one_floating_menu_opens_at_a_time() -> None:
 
     toggle = contents[
         contents.index("function toggleMenu"):
-        contents.index("component FloatingMenu")
+        contents.index("Flickable {")
     ]
     assert toggle.index("root.closeMenus();") < toggle.index("root.showSinks = true")
     assert "root.scanBluetooth();" in toggle

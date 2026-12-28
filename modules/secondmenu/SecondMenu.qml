@@ -107,6 +107,7 @@ PanelWindow {
         { key: "rapidas", icon: "preferences-system", label: "Configs rápidas" },
         { key: "calendario", icon: "notifications", label: "Calendario" },
         { key: "musica", icon: "audio", label: "Música" },
+        { key: "audio", icon: "audio-volume-high", label: "Audio" },
         { key: "diseno", icon: "applications-graphics", label: "Diseño" },
         { key: "sistema", icon: "utilities-system-monitor", label: "Monitor del sistema" },
         { key: "configs", glyph: "猫", label: "Configs de Caparazón Shell" }
@@ -580,6 +581,8 @@ PanelWindow {
                         return designComponent;
                     if (root.displayedCategory === "musica")
                         return musicComponent;
+                    if (root.displayedCategory === "audio")
+                        return audioComponent;
                     if (root.displayedCategory === "sistema")
                         return systemComponent;
                     return calendarComponent;
@@ -687,6 +690,13 @@ PanelWindow {
                 MusicPanel {
                     anchors.fill: parent
                     musicSettings: root.musicSettings
+                }
+            }
+
+            Component {
+                id: audioComponent
+                AudioPanel {
+                    anchors.fill: parent
                 }
             }
 
