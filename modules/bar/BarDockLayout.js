@@ -51,6 +51,65 @@ function stripPlan(count, maxLength, itemSize, itemSpacing, overflowSize) {
     return { length: length, visibleCount: visible, overflow: true };
 }
 
+// Plan de contingencia de la tira: antes de esconder apps en el «⋯» los
+// iconos se encogen por pasos (36 -> 32 -> 28, con el hueco acompañando).
+// Sólo cuando ni al tamaño mínimo caben todas aparece el desbordamiento,
+// y entonces se elige el tamaño que más apps deja a la vista.
+// `maxVisible` (0 = sin límite) es el máximo que el usuario quiere ver:
+// con límite, el «⋯» aparece aunque cupieran más encogiendo.
+function stripPlanAdaptive(count, maxLength, itemSize, itemSpacing,
+        maxVisible) {
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    const baseSize = itemSize || defaultItemSize;
+    const baseGap = itemSpacing !== undefined
+        ? itemSpacing : defaultItemSpacing;
+    const cap = Math.floor(Number(maxVisible) || 0);
+    const target = cap > 0 ? Math.min(n, cap) : n;
+
+    const steps = [];
+    for (let size = baseSize, gap = baseGap, i = 0; i < 3; ++i) {
+        steps.push({ size: size, gap: gap });
+        size = Math.max(28, size - 4);
+        gap = Math.max(3, gap - 1);
+    }
+
+    if (n <= 0)
+        return { length: 0, visibleCount: 0, overflow: false,
+            itemSize: baseSize, itemSpacing: baseGap };
+
+    // ¿Caben las que se quieren ver (con «⋯» si sobran) a algún tamaño?
+    for (let i = 0; i < steps.length; ++i) {
+        const step = steps[i];
+        const length = n > target
+            ? target * step.size + step.size + target * step.gap
+            : stripFull(target, step.size, step.gap);
+        if (length <= maxLength + 0.01)
+            return { length: length, visibleCount: target,
+                overflow: n > target, itemSize: step.size,
+                itemSpacing: step.gap };
+    }
+
+    // Ni al mínimo caben: el tamaño que más apps deje visibles manda.
+    let best = null;
+    for (let i = 0; i < steps.length; ++i) {
+        const step = steps[i];
+        const candidate = stripPlan(n, maxLength, step.size, step.gap,
+            step.size);
+        if (candidate.visibleCount > target)
+            candidate.visibleCount = target;
+        candidate.length = candidate.visibleCount * step.size
+            + step.size + candidate.visibleCount * step.gap;
+        candidate.itemSize = step.size;
+        candidate.itemSpacing = step.gap;
+        if (!best || candidate.visibleCount > best.visibleCount)
+            best = candidate;
+    }
+    if (maxLength < best.itemSize)
+        return { length: 0, visibleCount: 0, overflow: false,
+            itemSize: best.itemSize, itemSpacing: best.itemSpacing };
+    return best;
+}
+
 function statusLength(count, itemLength, spacing) {
     const n = Math.max(0, Math.floor(Number(count) || 0));
     return n > 0 ? n * itemLength + (n - 1) * spacing : 0;
@@ -103,6 +162,8 @@ function plan(input) {
         ? Number(input.itemSpacing) : defaultItemSpacing;
     const overflowSize = input.overflowSize !== undefined
         ? Number(input.overflowSize) : defaultOverflowSize;
+    const maxVisible = Math.max(0,
+        Math.floor(Number(input.maxVisible) || 0));
 
     function leftWidth(musicState, dateCompact) {
         let width = launcher + itemGap + workspaces + itemGap
@@ -129,8 +190,8 @@ function plan(input) {
     const minSide = Math.max(minLeft, minRight);
     const maxCenter = Math.max(0,
         length - 2 * margin - 2 * clusterGap - 2 * minSide);
-    const strip = stripPlan(centerCount, maxCenter, itemSize, itemSpacing,
-        overflowSize);
+    const strip = stripPlanAdaptive(centerCount, maxCenter, itemSize,
+        itemSpacing, maxVisible);
     const centerLength = strip.length;
     const sideCapacity = length / 2 - margin - centerLength / 2 - clusterGap;
 
@@ -161,6 +222,9 @@ function plan(input) {
         centerLength: centerLength,
         overflow: strip.overflow,
         visibleApps: strip.visibleCount,
+        hiddenApps: Math.max(0, centerCount - strip.visibleCount),
+        itemSize: strip.itemSize,
+        itemSpacing: strip.itemSpacing,
         music: music,
         trayCollapsed: trayCollapsed,
         hideInactiveStatus: hideInactive,

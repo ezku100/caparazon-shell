@@ -56,7 +56,8 @@ Item {
         centerCount: root.centerCount,
         itemSize: 36,
         itemSpacing: 5,
-        overflowSize: 36
+        overflowSize: 36,
+        maxVisible: ShellLayout.barDockMaxApps
     })
 
     readonly property int visibleApps: Math.min(
@@ -162,56 +163,30 @@ Item {
     }
 
     // ── Centro exacto: tira de apps en columna ───────────────────────────
-    Column {
+    BarDockAppStrip {
         id: centerStrip
 
-        width: 36
         x: Math.round(root.centerX - width / 2)
         y: Math.round((parent.height - height) / 2)
-        spacing: 5
-
-        Repeater {
-            model: root.visibleApps
-
-            delegate: DockApp {
-                id: appTile
-                required property int index
-
-                readonly property var appModel: root.apps
-                    && index < root.apps.dockApps.length
-                    ? root.apps.dockApps[index] : null
-
-                width: 36
-                height: 36
-                app: appTile.appModel
-                instanceCount: appTile.appModel && root.apps
-                    ? root.apps.countFor(appTile.appModel) : 0
-                focused: appTile.appModel && root.apps
-                    ? root.apps.isFocused(appTile.appModel) : false
-                placement: root.host ? root.host.position : "left"
-                onActivated: function(newInstance) {
-                    root.launch(appTile.appModel, newInstance);
-                }
-                onMenuRequested: function(anchor) {
-                    root.openContextMenu(appTile.appModel, anchor);
-                }
-            }
+        vertical: true
+        placement: root.host ? root.host.position : "left"
+        apps: root.apps
+        plan: root.plan
+        overflowOpened: overflow.opened
+        onLaunchRequested: function(app, newInstance) {
+            root.launch(app, newInstance);
         }
-
-        BarDockOverflowButton {
-            id: overflowButton
-
-            visible: root.plan.overflow
-            opened: overflow.opened
-            onActivated: {
-                if (overflow.opened) {
-                    overflow.close();
-                } else {
-                    if (appMenu.opened)
-                        appMenu.close();
-                    tray.closePopup();
-                    overflow.show();
-                }
+        onMenuRequested: function(app, anchor) {
+            root.openContextMenu(app, anchor);
+        }
+        onOverflowRequested: {
+            if (overflow.opened) {
+                overflow.close();
+            } else {
+                if (appMenu.opened)
+                    appMenu.close();
+                tray.closePopup();
+                overflow.show();
             }
         }
     }
@@ -266,9 +241,12 @@ Item {
     BarDockOverflowPopup {
         id: overflow
 
-        anchorItem: overflowButton
+        anchorItem: centerStrip.overflowButton
         placement: root.host ? root.host.position : "left"
-        apps: root.apps ? root.apps.dockApps : []
+        apps: centerStrip.hiddenApps
+        runningApps: centerStrip.hiddenRunning
+        pinnedApps: centerStrip.hiddenPinned
+        appsApi: root.apps
         onLaunchRequested: function(app, newInstance) {
             root.launch(app, newInstance);
         }

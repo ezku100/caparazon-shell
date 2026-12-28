@@ -38,6 +38,20 @@ Item {
         root.barDockActive = wanted;
     }
 
+    // Máximo de apps visibles en la tira de la Barra dock (0 = las que
+    // quepan). Con límite, el resto vive en el «⋯» y en el scroll de la
+    // tira aunque cupieran encogiendo los iconos.
+    property int barDockMaxApps: 0
+    readonly property var barDockMaxAppsOptions: [0, 8, 10, 12, 15]
+
+    function setBarDockMaxApps(value) {
+        const wanted = root.barDockMaxAppsOptions.indexOf(value) >= 0
+            ? value : 0;
+        if (root.barDockMaxApps === wanted)
+            return;
+        root.barDockMaxApps = wanted;
+    }
+
     // ── Estilos visuales de la shell ─────────────────────────────────────
     // Forma del caparazón. El filo de énfasis ya no vive en la forma: es un
     // interruptor aparte (apagado por defecto = "liso").
@@ -510,6 +524,7 @@ Item {
     onBarPositionChanged: if (!root.syncing) root.save()
     onBarAnchoredChanged: if (!root.syncing) root.save()
     onBarDockActiveChanged: if (!root.syncing) root.save()
+    onBarDockMaxAppsChanged: if (!root.syncing) root.save()
     onDockPositionChanged: if (!root.syncing) root.save()
     onBarWidthChanged: if (!root.syncing) root.save()
     onBarFullWidthGapChanged: if (!root.syncing) root.save()
@@ -541,6 +556,7 @@ Item {
                 + ",\"dockPosition\":\"" + root.dockPosition + "\""
                 + ",\"barAnchored\":" + (root.barAnchored ? "true" : "false")
                 + ",\"barDockActive\":" + (root.barDockActive ? "true" : "false")
+                + ",\"barDockMaxApps\":" + root.barDockMaxApps
                 + ",\"barWidth\":" + root.barWidth
                 + ",\"barFullWidthGap\":" + root.barFullWidthGap
                 + ",\"mareaActive\":" + (root.mareaActive ? "true" : "false")
@@ -592,7 +608,7 @@ Item {
                 + "printf '%s\\n' '{\"barPrimary\":true,\"barSecondary\":true,"
                 + "\"dockPrimary\":true,\"dockSecondary\":true,"
                 + "\"barPosition\":\"top\",\"dockPosition\":\"bottom\","
-                + "\"barDockActive\":false,"
+                + "\"barDockActive\":false,\"barDockMaxApps\":0,"
                 + "\"barWidth\":0.88,\"barFullWidthGap\":0,"
                 + "\"mareaActive\":false,"
                 + "\"mareaEffect\":\"ola\","
@@ -632,6 +648,7 @@ Item {
             // false = barra dinámica (se oculta y sale al borde).
             property bool barAnchored: true
             property bool barDockActive: false
+            property int barDockMaxApps: 0
             property real barWidth: 0.88
             property int barFullWidthGap: 0
             property bool mareaActive: false
@@ -674,6 +691,9 @@ Item {
                 ? adapter.dockPosition : "bottom";
             root.barAnchored = adapter.barAnchored !== false;
             root.barDockActive = adapter.barDockActive === true;
+            root.barDockMaxApps =
+                root.barDockMaxAppsOptions.indexOf(adapter.barDockMaxApps) >= 0
+                    ? adapter.barDockMaxApps : 0;
             root.barWidth = (typeof adapter.barWidth === "number"
                 && adapter.barWidth >= 0.4 && adapter.barWidth <= 1.0)
                 ? adapter.barWidth : 0.88;

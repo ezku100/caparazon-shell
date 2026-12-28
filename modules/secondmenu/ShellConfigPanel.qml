@@ -1241,6 +1241,39 @@ Flickable {
                             Layout.fillWidth: true
                         }
 
+                        // Máximo de apps en la tira de la Barra dock:
+                        // automático (las que quepan, encogiendo iconos
+                        // antes de esconder) o un tope fijo.
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            visible: root.configuring === "barDock"
+
+                            Text {
+                                Layout.preferredWidth: 46
+                                text: "Apps"
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                            }
+
+                            SegmentedChoice {
+                                compact: true
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 24
+                                options: [
+                                    { key: "0", label: "Auto" },
+                                    { key: "8", label: "8" },
+                                    { key: "10", label: "10" },
+                                    { key: "12", label: "12" },
+                                    { key: "15", label: "15" }
+                                ]
+                                value: String(ShellLayout.barDockMaxApps)
+                                onPicked: (key) => ShellLayout.setBarDockMaxApps(
+                                    parseInt(key, 10))
+                            }
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8

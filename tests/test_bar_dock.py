@@ -242,13 +242,20 @@ def test_overflow_menu_reaches_hidden_apps() -> None:
     button = read(OVERFLOW_BUTTON)
     popup = read(OVERFLOW_POPUP)
 
-    assert "implicitWidth: 36" in button
-    assert "implicitHeight: 36" in button
+    assert "implicitWidth: root.cellSize" in button
+    assert "hiddenCount" in button
+    assert "hiddenAlert" in button
     assert "text: \"⋯\"" in button
     assert "PopupWindow {" in popup
     assert "property var apps: []" in popup
+    # Sólo las escondidas, separadas en abiertas y ancladas, con buscador
+    # cuando son muchas.
+    assert "runningApps" in popup
+    assert "pinnedApps" in popup
+    assert '"Abiertas"' in popup
+    assert '"Ancladas"' in popup
+    assert "searchVisible: root.apps.length > 15" in popup
     assert "Repeater {" in popup
-    assert "delegate: DockApp {" in popup
     assert "root.close();" in popup
     assert "launchRequested" in popup
     assert "menuRequested" in popup
@@ -314,3 +321,28 @@ def test_the_bar_dock_breathes_two_pixels_top_and_bottom() -> None:
     assert "readonly property int endMargin: root.edgeMargin + 2" in vertical
     assert "y: root.endMargin" in vertical
     assert "y: parent.height - root.endMargin - height" in vertical
+
+
+def test_the_app_strip_scrolls_and_prioritizes_running_apps() -> None:
+    """La tira compartida: rueda/arrastre para desplazar, enfocada y
+    abiertas primero con desbordamiento, y máximo configurable.
+    """
+    strip = (REPOSITORY_ROOT / "modules" / "bar"
+             / "BarDockAppStrip.qml").read_text(encoding="utf-8")
+    assert "WheelHandler" in strip
+    assert "scrollOffset" in strip
+    assert "isFocused" in strip
+    assert "countFor" in strip
+    assert "hiddenRunning" in strip
+    assert "hiddenPinned" in strip
+    for name in ("BarDockHorizontal.qml", "BarDockVertical.qml"):
+        host = (REPOSITORY_ROOT / "modules" / "bar" / name).read_text(
+            encoding="utf-8")
+        assert "BarDockAppStrip {" in host
+        assert "maxVisible: ShellLayout.barDockMaxApps" in host
+        assert "apps: centerStrip.hiddenApps" in host
+    layout = (REPOSITORY_ROOT / "theme" / "ShellLayout.qml").read_text(
+        encoding="utf-8")
+    assert "barDockMaxApps" in layout
+    panel = read(PANEL)
+    assert "ShellLayout.setBarDockMaxApps" in panel

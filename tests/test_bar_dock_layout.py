@@ -177,10 +177,13 @@ def test_tray_collapses_before_hiding_status_icons() -> None:
     assert status["rightLength"] <= status["sideCapacity"]
 
 
-def test_center_strip_only_breaks_into_overflow_after_sides_are_minimal() -> None:
+def test_center_strip_shrinks_icons_before_breaking_into_overflow() -> None:
+    """Plan de contingencia: 36 -> 32 -> 28 antes de esconder apps; el
+    «⋯» sólo aparece cuando ni al tamaño mínimo caben todas.
+    """
     out = run_js({
         str(length): {**BASE, "length": length}
-        for length in (800, 760)
+        for length in (800, 760, 700)
     })
 
     at800 = out["800"]
@@ -188,18 +191,49 @@ def test_center_strip_only_breaks_into_overflow_after_sides_are_minimal() -> Non
     assert at800["trayCollapsed"] is True
     assert at800["hideInactiveStatus"] is True
     assert at800["dateCompact"] is True
-    assert at800["overflow"] is True
-    assert at800["visibleApps"] == 3
-    assert at800["centerLength"] == 159
-    # Ni la tira ni los laterales se pisan.
+    # A 32 px las cinco apps caben enteras: sin desbordamiento.
+    assert at800["overflow"] is False
+    assert at800["visibleApps"] == 5
+    assert at800["itemSize"] == 32
+    assert at800["centerLength"] == 176
     assert at800["leftLength"] <= at800["sideCapacity"] + 0.5
     assert at800["rightLength"] <= at800["sideCapacity"] + 0.5
-    assert 192 - at800["centerLength"] >= 0
 
     at760 = out["760"]
-    assert at760["visibleApps"] == 2
-    assert at760["centerLength"] == 118
-    assert at760["leftLength"] <= at760["sideCapacity"] + 0.5
+    # A 28 px también caben las cinco, justo en el hueco.
+    assert at760["overflow"] is False
+    assert at760["visibleApps"] == 5
+    assert at760["itemSize"] == 28
+    assert at760["centerLength"] == 152
+
+    at700 = out["700"]
+    # Ni al mínimo: dos visibles y el resto al «⋯».
+    assert at700["overflow"] is True
+    assert at700["visibleApps"] == 2
+    assert at700["hiddenApps"] == 3
+    assert at700["itemSize"] == 28
+    assert at700["centerLength"] == 90
+    assert at700["leftLength"] <= at700["sideCapacity"] + 0.5
+
+
+def test_max_visible_apps_caps_the_strip_even_when_more_would_fit() -> None:
+    out = run_js({
+        "capped": {**BASE, "length": 1500, "centerCount": 13,
+                   "maxVisible": 8},
+        "auto": {**BASE, "length": 1500, "centerCount": 13,
+                 "maxVisible": 0},
+    })
+
+    capped = out["capped"]
+    assert capped["visibleApps"] == 8
+    assert capped["hiddenApps"] == 5
+    assert capped["overflow"] is True
+    # Con tope no hace falta encoger: se queda el tamaño completo.
+    assert capped["itemSize"] == 36
+
+    auto = out["auto"]
+    assert auto["visibleApps"] == 13
+    assert auto["overflow"] is False
 
 
 def test_without_track_music_reserves_no_space() -> None:
