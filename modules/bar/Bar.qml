@@ -559,18 +559,26 @@ PanelWindow {
 
         // Sombra dura de Cómic: el MultiEffect de elevación comparte la
         // textura de la silueta y encogía el shader a una raya al centro,
-        // así que en Cómic la sombra es rectangular y desplazada hacia
-        // dentro de la pantalla.
-        RectangularShadow {
+        // así que en Cómic la sombra es la misma silueta Caparazón en
+        // negro, desplazada hacia dentro de la pantalla.
+        Shape {
             visible: Theme.comic && !bar.marea
             x: glass.x + (bar.atLeft ? 6 : (bar.atRight ? -6 : 0))
             y: glass.y + (bar.vertical ? 0
                 : (bar.atBottom ? -6 : 6))
             width: glass.width
             height: glass.height
-            radius: Theme.radius
-            blur: 2
-            color: Qt.rgba(0, 0, 0, 0.55)
+            antialiasing: true
+            preferredRendererType: Shape.CurveRenderer
+            opacity: 0.55
+
+            GlassPath {
+                len: glass.pathLen
+                thick: glass.pathThick
+                strokeWidth: 0
+                strokeColor: "transparent"
+                fillColor: "black"
+            }
         }
 
         Shape {

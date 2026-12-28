@@ -57,11 +57,11 @@ Rectangle {
             uH: root.height
             fill: root.active ? Theme.m3Primary
                 : (root.hovered ? Theme.chipHover : root.fill)
-            outline: 2.5
+            outline: 2
             dotSize: 6
-            dotAmount: 0.45
-            shine: 0.25
-            tint: root.active ? 0.0 : 0.08
+            dotAmount: 0.16
+            shine: 0.08
+            tint: root.active ? 0.0 : 0.04
         }
     }
 

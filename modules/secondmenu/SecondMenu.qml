@@ -241,9 +241,9 @@ PanelWindow {
             visible: Theme.liquidGlass || Theme.comic
             radius: ShellLayout.retroRadius(24)
             // En Cómic la sombra es dura y desplazada, como en el papel.
-            blur: Theme.comic ? 2 : 32
-            offset: Theme.comic ? Qt.vector2d(7, 7) : Qt.vector2d(0, 16)
-            color: Theme.comic ? Qt.rgba(0, 0, 0, 0.55)
+            blur: Theme.comic ? 10 : 32
+            offset: Theme.comic ? Qt.vector2d(4, 5) : Qt.vector2d(0, 16)
+            color: Theme.comic ? Qt.rgba(0, 0, 0, 0.45)
                 : Qt.rgba(0, 0, 0, 0.38)
         }
 
@@ -299,7 +299,7 @@ PanelWindow {
                     uH: cardSurface.height
                     fill: Qt.darker(Theme.m3Primary, 2.3)
                     outline: 3.5
-                    dotAmount: 0.65
+                    dotAmount: 0.4
                 }
             }
 
