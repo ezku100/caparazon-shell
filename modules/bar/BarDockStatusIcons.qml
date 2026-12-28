@@ -18,6 +18,7 @@ Grid {
     // Cuántos indicadores se ven con el grupo completo y cuántos quedan
     // cuando se ocultan los inactivos. El reparto de espacio usa ambos.
     readonly property int allStatusCount: 5
+        + (batteryIcon.hasBattery ? 1 : 0)
         + (bluetoothIcon.available ? 1 : 0)
         + (micIcon.micActive ? 1 : 0)
     readonly property int activeStatusCount: 3
@@ -26,10 +27,14 @@ Grid {
         + (bluetoothIcon.active ? 1 : 0)
         + (micIcon.micActive ? 1 : 0)
 
-    columns: root.vertical ? 1 : 7
+    columns: root.vertical ? 1 : 8
     flow: Grid.LeftToRight
     columnSpacing: 4
     rowSpacing: 4
+
+    BatteryRing {
+        id: batteryIcon
+    }
 
     Network {
         id: networkIcon

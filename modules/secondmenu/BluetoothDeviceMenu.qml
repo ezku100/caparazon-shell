@@ -18,6 +18,7 @@ Item {
     property string checkSource: ""
 
     signal activated(var device)
+    signal forgetRequested(var device)
     signal scanRequested()
 
     implicitHeight: column.implicitHeight
@@ -132,16 +133,11 @@ Item {
                 Text {
                     anchors.left: deviceIcon.right
                     anchors.leftMargin: 10
-                    anchors.right: check.left
+                    anchors.right: batteryText.left
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    text: {
-                        const name = BluetoothDevice.deviceName(row.modelData);
-                        const battery = BluetoothDevice.batteryText(row.modelData);
-                        if (name.length === 0)
-                            return "Dispositivo";
-                        return battery.length > 0 ? name + " · " + battery : name;
-                    }
+                    text: BluetoothDevice.deviceName(row.modelData)
+                        || "Dispositivo"
                     color: row.isConnected ? Theme.m3Primary : Theme.text
                     font.family: Theme.fontUI
                     font.pixelSize: 12
@@ -149,23 +145,110 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                IconImage {
-                    id: check
-                    visible: row.isConnected
-                    anchors.right: parent.right
-                    anchors.rightMargin: 10
+                // Batería del dispositivo, si la publica.
+                Text {
+                    id: batteryText
+                    anchors.right: actionButton.left
+                    anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    implicitSize: 14
-                    source: root.checkSource
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        colorization: 1.0
-                        colorizationColor: Theme.m3Primary
+                    text: BluetoothDevice.batteryText(row.modelData)
+                    visible: text.length > 0
+                    color: Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 11
+                }
+
+                // Acción explícita: conectar, desconectar o el estado
+                // mientras BlueZ trabaja.
+                Item {
+                    id: actionButton
+                    anchors.right: forgetButton.visible
+                        ? forgetButton.left : parent.right
+                    anchors.rightMargin: forgetButton.visible ? 4 : 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: actionText.implicitWidth + 18
+                    height: 24
+                    opacity: row.isBusy ? 0.55 : 1
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: Theme.radius
+                        fill: row.isConnected ? Theme.chipHover : Theme.chip
+                        hovered: actionHover.hovered
+                        active: row.isConnected
+                        bevel: 4
+                    }
+
+                    Text {
+                        id: actionText
+                        anchors.centerIn: parent
+                        text: row.isBusy
+                            ? (row.modelData.state
+                                === BluetoothDeviceState.Disconnecting
+                                ? "Desconectando…" : "Conectando…")
+                            : (row.isConnected ? "Desconectar" : "Conectar")
+                        color: row.isConnected
+                            ? Theme.m3OnPrimary : Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 11
+                    }
+
+                    HoverHandler {
+                        id: actionHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !row.isBusy
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.activated(row.modelData)
+                    }
+                }
+
+                // Olvidar: sólo emparejados y desconectados.
+                Item {
+                    id: forgetButton
+                    visible: row.modelData.paired === true
+                        && !row.isConnected && !row.isBusy
+                    anchors.right: parent.right
+                    anchors.rightMargin: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 24
+                    height: 24
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: Theme.radius
+                        fill: Theme.chip
+                        hovered: forgetHover.hovered
+                        bevel: 4
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "×"
+                        color: Theme.textDim
+                        font.family: Theme.fontUI
+                        font.pixelSize: 14
+                    }
+
+                    HoverHandler {
+                        id: forgetHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.forgetRequested(row.modelData)
                     }
                 }
 
                 MouseArea {
                     anchors.fill: parent
+                    anchors.rightMargin: actionButton.width
+                        + (forgetButton.visible ? 34 : 12)
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.activated(row.modelData)
                 }

@@ -2551,6 +2551,10 @@ Item {
                                     checkSource: root.checkIcon
                                     onScanRequested: root.scanBluetooth()
                                     onActivated: (device) => root.toggleBluetoothDevice(device)
+                                    onForgetRequested: (device) => {
+                                        if (device && device.forget)
+                                            device.forget();
+                                    }
                                 }
                             }
                         }

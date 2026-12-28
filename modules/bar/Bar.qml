@@ -803,6 +803,7 @@ PanelWindow {
                                 spacing: 4
 
                                 Network {}
+                                BatteryRing {}
                                 PowerProfile {}
                                 BluetoothIndicator {}
                                 MicVolume {}
@@ -936,6 +937,10 @@ PanelWindow {
                             spacing: 4
 
                             Network {
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+                            BatteryRing {
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                             }
