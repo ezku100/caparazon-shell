@@ -49,6 +49,7 @@ layout(std140, binding = 0) uniform buf {
     float uTint;      // tinte de énfasis en el vidrio (0 = neutro, 1 = acento pleno)
     float uGrain;     // amplitud del grano fino del vidrio
     float uAccentFill; // pieza activa: velo de acento claro (texto oscuro)
+    float uAnime;      // cristal anime: luces blancas puras y cel shading
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -195,6 +196,9 @@ void main() {
     // acento: el bisel y los brillos acompañan sin encandilar.
     vec3 baseLight = mix(uSurface.rgb, vec3(0.80, 0.84, 0.90), 0.72);
     vec3 lightCol = mix(baseLight, accent, min(tintK * 0.30, 0.30));
+    // Anime: la luz es blanco puro, sin el gris perla del cristal normal.
+    float animeK = clamp(uAnime, 0.0, 1.0);
+    lightCol = mix(lightCol, vec3(1.0), animeK * 0.88);
     vec3 coolCol = mix(mix(baseLight, vec3(0.74, 0.82, 0.94), 0.35),
                        accent, min(tintK * 0.20, 0.20));
 
@@ -263,13 +267,13 @@ void main() {
     col = over(vec4(cCol * ca, ca), col);
 
     // Brillo especular 3D del chaflán: lado que mira a la luz y esquinas.
-    float specA = uRim * 0.28 * spec * (0.55 + 0.45 * hi);
+    float specA = uRim * (0.28 + 0.34 * animeK) * spec * (0.55 + 0.45 * hi);
     vec3 specCol = mix(baseLight, accent, min(tintK * 0.24, 0.24));
     specCol = mix(specCol, uSecondary.rgb, 0.10);
     col = over(vec4(specCol * specA, specA), col);
 
     // Brillo de curvatura en las esquinas.
-    float cornerA = uRim * clamp(uCorner, 0.0, 1.0) * 0.24
+    float cornerA = uRim * clamp(uCorner, 0.0, 1.0) * (0.24 + 0.22 * animeK)
         * cornerness * smoothstep(0.0, 0.25, prof) * (0.40 + 0.60 * hi);
     vec3 cornerCol = mix(mix(baseLight, accent,
                              0.10 + 0.16 * tintK),
@@ -284,7 +288,7 @@ void main() {
     float nearU = maskAt(v_uv - vec2(0.0, 2.0 * px.y));
     float nearD = maskAt(v_uv + vec2(0.0, 2.0 * px.y));
     float rimBand = clamp(1.0 - min(min(nearL, nearR), min(nearU, nearD)), 0.0, 1.0) * mask;
-    float la = uRim * (0.38 + 0.18 * hi) * rimBand;
+    float la = uRim * (0.38 + 0.18 * hi) * (1.0 + 0.9 * animeK) * rimBand;
     col = over(vec4(lightCol * la, la), col);
 
     // Dispersión de color: dos bandas finas, una rojiza y otra azulada.
@@ -298,9 +302,34 @@ void main() {
 
     // Brillo suave en la parte de arriba. Se recorta cuando el velo ya es
     // opaco para no levantar el fondo y comer contraste al texto.
-    float sheen = uGloss * 0.05 * (1.0 - 0.35 * veilA)
+    float sheen = uGloss * (0.05 + 0.05 * animeK) * (1.0 - 0.35 * veilA)
         * (1.0 - smoothstep(0.0, 0.55, v_uv.y));
     col = over(vec4(lightCol * sheen, sheen), col);
+
+    // Anime: dos franjas de brillo duras en diagonal, como el reflejo
+    // dibujado en una ventana de anime, y un destello de cuatro puntas
+    // cerca de la esquina superior izquierda en piezas grandes.
+    if (animeK > 0.001) {
+        float su = pixel.x + pixel.y;
+        float m = min(uW, uH);
+        float b1 = 1.0 - smoothstep(0.075 * m, 0.085 * m,
+                                    abs(su - 0.85 * m));
+        float b2 = 1.0 - smoothstep(0.03 * m, 0.04 * m,
+                                    abs(su - 1.22 * m));
+        float deep = smoothstep(0.0, 3.0, dEdge - 2.0);
+        float ba = animeK * 0.20 * max(b1, b2 * 0.8) * deep;
+        col = over(vec4(vec3(ba), ba), col);
+        if (uW > 180.0 && uH > 90.0) {
+            vec2 sp = vec2(uW * 0.10, uH * 0.16);
+            vec2 d = abs(pixel - sp);
+            float star = pow(max(0.0, 1.0 - d.x / 16.0), 3.0)
+                * pow(max(0.0, 1.0 - d.y / 3.0), 2.0)
+                + pow(max(0.0, 1.0 - d.y / 16.0), 3.0)
+                * pow(max(0.0, 1.0 - d.x / 3.0), 2.0);
+            float sta = animeK * 0.55 * clamp(star, 0.0, 1.0) * deep;
+            col = over(vec4(vec3(sta), sta), col);
+        }
+    }
 
     // Reflejo diagonal que cruza la pieza. Con shimmer en 0 no hay nada
     // animado: el shader queda estático.

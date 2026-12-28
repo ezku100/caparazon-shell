@@ -158,6 +158,11 @@ Flickable {
             key: "tinta-mamba",
             label: "Tinta Mamba",
             note: "Cómic con el acento saturado de Mamba Negra."
+        },
+        {
+            key: "cristal-anime",
+            label: "Cristal Anime",
+            note: "Cristal con luces blancas puras y destellos."
         }
     ]
 
@@ -181,6 +186,8 @@ Flickable {
             list.push("vidrio-mamba");
         if (tintaMambaFile.loaded)
             list.push("tinta-mamba");
+        if (cristalAnimeFile.loaded)
+            list.push("cristal-anime");
         return list;
     }
 
@@ -195,6 +202,7 @@ Flickable {
     property bool comicFailed: false
     property bool vidrioMambaFailed: false
     property bool tintaMambaFailed: false
+    property bool cristalAnimeFailed: false
 
     readonly property bool palettesSettled:
         (materialFile.loaded || root.materialFailed)
@@ -206,6 +214,7 @@ Flickable {
             && (comicFile.loaded || root.comicFailed)
             && (vidrioMambaFile.loaded || root.vidrioMambaFailed)
             && (tintaMambaFile.loaded || root.tintaMambaFailed)
+            && (cristalAnimeFile.loaded || root.cristalAnimeFailed)
 
     // La tarjeta de cada estilo enseña las muestras de su propia paleta. Se
     // resuelve con una función para que el Repeater no se reconstruya cada
@@ -227,10 +236,12 @@ Flickable {
             return vidrioMambaAdapter;
         if (key === "tinta-mamba")
             return tintaMambaAdapter;
+        if (key === "cristal-anime")
+            return cristalAnimeAdapter;
         return materialAdapter;
     }
 
-    // El regreso a Material sólo puede decidirse cuando las nueve paletas
+    // El regreso a Material sólo puede decidirse cuando las diez paletas
     // están resueltas: durante la carga una paleta ausente se ve igual que
     // una pendiente y pisaría el estilo guardado al abrir el panel.
     function reconcileActiveStyle() {
@@ -885,11 +896,11 @@ Flickable {
                 iconKind: "palette"
                 headerAction: modeSegmented
 
-                // Nueve estilos: rejilla de 3x3.
+                // Diez estilos: rejilla de 5x2.
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 3
+                    columns: 5
                     columnSpacing: 6
                     rowSpacing: 6
 
@@ -1822,6 +1833,29 @@ Flickable {
 
         JsonAdapter {
             id: tintaMambaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: cristalAnimeFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("cristal-anime")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.cristalAnimeFailed = true
+
+        JsonAdapter {
+            id: cristalAnimeAdapter
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"

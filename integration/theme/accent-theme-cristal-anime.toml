@@ -1,0 +1,3 @@
+name = "caparazon-shell-cristal-anime"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-cristal-anime/quickshell-cristal-anime.json"
+output_path = "~/.cache/caparazon/colors-cristal-anime.json"

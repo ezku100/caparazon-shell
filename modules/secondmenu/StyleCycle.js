@@ -36,6 +36,7 @@ function label(key) {
         comic: "Cómic",
         "vidrio-mamba": "Vidrio Mamba",
         "tinta-mamba": "Tinta Mamba",
+        "cristal-anime": "Cristal Anime",
     };
     const value = String(key || "");
     return names[value] !== undefined ? names[value] : value;

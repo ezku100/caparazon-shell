@@ -30,15 +30,15 @@ ShaderEffect {
     // Ancho del chaflán (bisel) en px.
     property real bevel: 6
     // Brillo de los bordes (0..1).
-    property real rim: 0.34
+    property real rim: Theme.animeGlass ? 0.55 : 0.34
     // Opacidad del velo del cuerpo: 0 deja el interior transparente y el
     // cristal es sólo luz de borde. 0.80 mantiene el texto legible incluso
     // sobre fondos claros.
     property real veil: 0.80
     // Brillo suave de la parte de arriba (0..1).
-    property real gloss: 1.0
+    property real gloss: Theme.animeGlass ? 1.5 : 1.0
     // Intensidad del reflejo que cruza la pieza: 0 deja el shader estático.
-    property real shimmer: 0
+    property real shimmer: Theme.animeGlass ? 0.35 : 0
     // Volumen 3D: inclinación del chaflán (normal), oclusión ambiental
     // interior, luz acumulada (cáustica falsa), relleno frío, grosor
     // direccional y brillo en esquinas. Todos se pueden afinar aquí.
@@ -47,11 +47,11 @@ ShaderEffect {
     property real caustic: 0.4
     property real fill: 0.25
     property real thickness: 0.35
-    property real corner: 0.6
+    property real corner: Theme.animeGlass ? 1.0 : 0.6
     // Tinte de énfasis del vidrio (0 = neutro, 1 = color de acento pleno).
     property real tint: 0.18
     // Amplitud del grano fino del vidrio.
-    property real grain: 0.028
+    property real grain: Theme.animeGlass ? 0.0 : 0.028
     // Pieza activa: velo de acento claro (para texto/icono onPrimary).
     property real accentFill: 0.0
     property real borderStrength: ShellLayout.shellAccentBorder ? 1.0 : 0.0
@@ -79,6 +79,7 @@ ShaderEffect {
     property real uTint: tint
     property real uGrain: grain
     property real uAccentFill: accentFill
+    property real uAnime: Theme.animeGlass ? 1.0 : 0.0
 
     vertexShader: Qt.resolvedUrl("liquidglass.vert.qsb")
     fragmentShader: Qt.resolvedUrl("liquidglass.frag.qsb")
