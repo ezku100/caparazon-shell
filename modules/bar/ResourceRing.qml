@@ -172,8 +172,8 @@ Item {
             anchor.rect.y: (root.vertical
                 ? Math.round(root.height / 2)
                 : (root.tipAbove
-                    ? -(Theme.barHeight - root.height) / 2 - 6
-                    : Math.round((Theme.barHeight + root.height) / 2 + 6)))
+                    ? -(Theme.barHeight - root.height) / 2 - 6 + tip.bleed
+                    : Math.round((Theme.barHeight + root.height) / 2 + 6 - tip.bleed)))
                 - ShellLayout.popupAnchorOffsetY(tip.screen)
             anchor.rect.width: 1
             anchor.rect.height: 1
@@ -195,7 +195,7 @@ Item {
                 // Liquid Glass no hay sombra exterior: el Loader ni siquiera
                 // instancia el efecto, como la elevación de la barra.
                 Loader {
-                    active: !Theme.liquidGlass
+                    active: !Theme.liquidGlass && !Theme.comic
                     anchors.fill: bubble
                     sourceComponent: Component {
                         MultiEffect {
@@ -226,6 +226,8 @@ Item {
                     radius: ShellLayout.retroRadius(16)
                     fill: Theme.surface
                     bevel: 5
+                    comicOutline: 3
+                    comicStrong: true
                 }
 
                 Text {

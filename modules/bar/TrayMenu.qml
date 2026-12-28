@@ -186,8 +186,8 @@ PopupWindow {
         ? (root.vertical
             ? Math.round((anchorItem ? anchorItem.height : 0) / 2)
             : (menusAbove
-                ? -(root.barThickness - (anchorItem ? anchorItem.height : 0)) / 2 - 6
-                : barBottomInItem + 6))
+                ? -(root.barThickness - (anchorItem ? anchorItem.height : 0)) / 2 - 6 + root.bleed
+                : barBottomInItem + 6 - root.bleed))
         : 0) - ShellLayout.popupAnchorOffsetY(root.screen)
     anchor.rect.width: centerAnchor ? 1 : (anchorItem ? anchorItem.width : 1)
     anchor.rect.height: centerAnchor ? 1 : (anchorItem ? anchorItem.height : 1)

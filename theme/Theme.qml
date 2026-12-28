@@ -37,7 +37,7 @@ QtObject {
         ThemeStyle.style === "cristal-anime"
         || ThemeStyle.style === "mamba-anime"
     // Estilo cómic: tinta, trama de puntos y brillo por shader.
-    readonly property bool comic: ThemeStyle.style === "comic"
+    readonly property bool comic: ThemeStyle.style === "comic" || ThemeStyle.style === "tinta-mamba"
         || ThemeStyle.style === "tinta-mamba"
 
     // Alias que usan los widgets

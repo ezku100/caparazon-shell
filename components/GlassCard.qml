@@ -27,6 +27,8 @@ Rectangle {
     // Cristal interior: bisel algo más fino que el exterior, brillo
     // contenido, velo alto y tinte de énfasis muy marcado.
     property real bevel: 6
+    property real comicOutline: 2
+    property bool comicStrong: false
     property real rim: 0.34
     property real veil: 0.90
     property real tint: 0.32
@@ -57,11 +59,11 @@ Rectangle {
             uH: root.height
             fill: root.active ? Theme.m3Primary
                 : (root.hovered ? Theme.chipHover : root.fill)
-            outline: 2
+            outline: root.comicOutline
             dotSize: 6
-            dotAmount: 0.16
-            shine: 0.08
-            tint: root.active ? 0.0 : 0.04
+            dotAmount: root.comicStrong ? 0.9 : 0.16
+            shine: root.comicStrong ? 0.35 : 0.08
+            tint: root.active ? 0.0 : (root.comicStrong ? 0.15 : 0.04)
         }
     }
 

@@ -699,7 +699,7 @@ Item {
         id: capturePopup
 
         readonly property int bleed: 12
-        readonly property int barGap: 8
+        readonly property int barGap: 6
         readonly property int anchorInset: Math.max(0, bleed - barGap)
         readonly property int anchorSideOffset:
             Math.round((Theme.barHeight - root.width) / 2) + barGap - bleed
@@ -933,7 +933,7 @@ Item {
                 // hay sombra exterior; el Loader ni instancia el efecto,
                 // como la elevación de la barra.
                 Loader {
-                    active: !Theme.liquidGlass
+                    active: !Theme.liquidGlass && !Theme.comic
                     anchors.fill: optionsBubble
                     sourceComponent: Component {
                         MultiEffect {
@@ -1171,7 +1171,7 @@ Item {
                 // hay sombra exterior; el Loader ni instancia el efecto,
                 // como la elevación de la barra.
                 Loader {
-                    active: !Theme.liquidGlass
+                    active: !Theme.liquidGlass && !Theme.comic
                     anchors.fill: bubble
                     sourceComponent: Component {
                         MultiEffect {
@@ -1202,6 +1202,8 @@ Item {
                     radius: ShellLayout.retroRadius(16)
                     fill: Theme.surface
                     bevel: 5
+                    comicOutline: 3
+                    comicStrong: true
                 }
 
                 Text {

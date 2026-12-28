@@ -361,7 +361,7 @@ Item {
         // Aire entre el cristal de la barra y el cuerpo de la burbuja.
         // El botón vive centrado en la barra, así que el ancla tiene que
         // descontar ese margen interior o la burbuja queda pegada al filo.
-        readonly property int barGap: 8
+        readonly property int barGap: 6
         readonly property int anchorInset: Math.max(0, bleed - barGap)
         readonly property int anchorSideOffset:
             Math.round((Theme.barHeight - root.width) / 2) + barGap - bleed
