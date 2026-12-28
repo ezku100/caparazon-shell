@@ -237,6 +237,7 @@ Item {
         // se centra en la fila; en columna va arriba porque los controles
         // se apilan debajo.
         Item {
+            id: coverBox
             y: root.compact ? 2 : Math.round((parent.height - height) / 2)
             width: 38
             height: 38
@@ -309,10 +310,15 @@ Item {
                     capStyle: ShapePath.RoundCap
 
                     PathAngleArc {
-                        centerX: 19
-                        centerY: 19
-                        radiusX: 17
-                        radiusY: 17
+                        // Ojo: dentro de PathAngleArc, `parent` no es la
+                        // caja del cover; si se usa, el anillo toma el tamaño
+                        // del widget entero y se ovala. Hay que nombrar la
+                        // caja. El radio deja el stroke (2 px) centrado en
+                        // el borde del cover, sea cual sea su tamaño.
+                        centerX: coverBox.width / 2
+                        centerY: coverBox.height / 2
+                        radiusX: coverBox.width / 2 - 2
+                        radiusY: coverBox.height / 2 - 2
                         startAngle: -90
                         sweepAngle: 360
                     }
@@ -327,10 +333,10 @@ Item {
                         : ShapePath.FlatCap
 
                     PathAngleArc {
-                        centerX: 19
-                        centerY: 19
-                        radiusX: 17
-                        radiusY: 17
+                        centerX: coverBox.width / 2
+                        centerY: coverBox.height / 2
+                        radiusX: coverBox.width / 2 - 2
+                        radiusY: coverBox.height / 2 - 2
                         startAngle: -90
                         sweepAngle: 360 * root.progress
                     }

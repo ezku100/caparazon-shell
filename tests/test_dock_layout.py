@@ -134,3 +134,17 @@ def test_the_window_badge_stays_inside_the_glass() -> None:
 
     assert top >= MIN_MARGIN
     assert top + badge_height <= row_height()
+
+
+def test_the_music_progress_ring_hugs_the_cover() -> None:
+    """El anillo se mide contra la caja del cover, no contra `parent`.
+
+    Dentro de PathAngleArc, `parent` no es esa caja: usarlo hace que el
+    anillo tome el tamaño del widget entero y se ovala a todo lo ancho en
+    vez de abrazar la carátula, sobre todo cuando el cover se encoge.
+    """
+    contents = qml(MUSIC_WIDGET)
+    assert "id: coverBox" in contents
+    assert contents.count("centerX: coverBox.width / 2") == 2
+    assert contents.count("radiusX: coverBox.width / 2 - 2") == 2
+    assert "centerX: parent.width / 2" not in contents
