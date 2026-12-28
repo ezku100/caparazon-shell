@@ -356,8 +356,13 @@ Item {
         id: trayPopup
 
         readonly property int bleed: 12
-        readonly property int gap: 8
-        readonly property int anchorInset: Math.max(0, bleed - gap)
+        // Aire entre el cristal de la barra y el cuerpo de la burbuja.
+        // El botón vive centrado en la barra, así que el ancla tiene que
+        // descontar ese margen interior o la burbuja queda pegada al filo.
+        readonly property int barGap: 8
+        readonly property int anchorInset: Math.max(0, bleed - barGap)
+        readonly property int anchorSideOffset:
+            Math.round((Theme.barHeight - root.width) / 2) + barGap - bleed
         readonly property int columns: root.itemCount <= 4 ? 2 : 3
         readonly property int maxHeight: Math.min(
             380, (screen ? screen.height : 1080) - 160)
@@ -375,8 +380,8 @@ Item {
             : (Edges.Left | Edges.Top)
         anchor.adjustment: PopupAdjustment.SlideY
         anchor.rect.x: root.barAtLeft
-            ? root.width - trayPopup.anchorInset
-            : trayPopup.anchorInset
+            ? root.width + trayPopup.anchorSideOffset
+            : -trayPopup.anchorSideOffset
         anchor.rect.y: root.height + trayPopup.anchorInset
         anchor.rect.width: 1
         anchor.rect.height: 1
@@ -458,6 +463,7 @@ Item {
                                 collapsed: root.collapsed
                                 inPopup: true
                                 cellSize: 34
+                                popupColumns: trayPopup.columns
                                 trayMenuState: root.trayMenuState
                                 menusAbove: root.menusAbove
                                 vertical: root.vertical

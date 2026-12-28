@@ -30,6 +30,9 @@ PopupWindow {
     // En la burbuja de bandeja el icono flota fuera de la barra y el menú
     // se ancla al propio icono.
     property bool anchorAtBarEdge: true
+    // Distancia lateral del ancla cuando el icono no vive en la barra
+    // (burbuja de bandeja): deja el menú fuera de la burbuja, con aire.
+    property int anchorSideOffset: 6
     property bool opened: false
     // El puntero está dentro de la burbuja; el icono de la bandeja lo usa
     // para no cerrar el menú al pasar del icono a la burbuja.
@@ -172,7 +175,9 @@ PopupWindow {
                 ? Math.round(root.barInnerInItem
                     + (root.barAtLeft ? 6 : -6))
                 : (anchorItem
-                    ? (root.barAtLeft ? anchorItem.width + 6 : -6)
+                    ? (root.barAtLeft
+                        ? anchorItem.width + root.anchorSideOffset
+                        : -root.anchorSideOffset)
                     : 0))
             : (anchorItem ? anchorItem.width / 2 : 0))
         : 0

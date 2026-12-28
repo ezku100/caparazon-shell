@@ -22,6 +22,15 @@ HoverChip {
     property bool collapsed: false
     property bool inPopup: false
     property int cellSize: 26
+    property int popupColumns: 1
+    // En la burbuja, el menú de la app tiene que salir después del borde
+    // de la burbuja, no encima de la cuadrícula: se suma lo que queda de
+    // cuadrícula desde este icono hasta el borde interior, más 6 px de
+    // aire, menos el bleed de sombra del propio menú.
+    readonly property int menuSideOffset: !root.inPopup ? 6
+        : ((root.barAtLeft
+            ? root.popupColumns - 1 - (root.index % root.popupColumns)
+            : root.index % root.popupColumns) * (root.cellSize + 2) - 2)
     property var trayMenuState: null
     property bool menusAbove: false
     property bool vertical: false
@@ -288,6 +297,7 @@ HoverChip {
         // En la burbuja el icono ya no vive dentro de la barra:
         // el menú se ancla al icono, no al borde de la barra.
         anchorAtBarEdge: !root.inPopup
+        anchorSideOffset: root.menuSideOffset
 
         onActivated: root.chosen()
 

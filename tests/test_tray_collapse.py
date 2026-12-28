@@ -168,3 +168,11 @@ def test_the_vertical_tray_opens_a_bubble_when_the_layout_folds_it() -> None:
     assert "inPopup: true" in contents
     assert "onChosen: root.closePopup()" in contents
     assert "anchorAtBarEdge: !root.inPopup" in item
+    # La burbuja respira contra la barra y el menú de cada app sale
+    # después de la burbuja, sin encimarse sobre la cuadrícula.
+    assert "readonly property int barGap: 8" in contents
+    assert "popupColumns: trayPopup.columns" in contents
+    assert "anchorSideOffset: root.menuSideOffset" in item
+    menu = (REPOSITORY_ROOT / "modules" / "bar" / "TrayMenu.qml").read_text(
+        encoding="utf-8")
+    assert "anchorItem.width + root.anchorSideOffset" in menu
