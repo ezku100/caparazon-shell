@@ -143,6 +143,11 @@ Flickable {
             key: "liquid-glass",
             label: "Liquid Glass",
             note: "Cristal líquido con los colores del wallpaper."
+        },
+        {
+            key: "comic",
+            label: "Cómic",
+            note: "Tinta, trama de puntos y sombra dura."
         }
     ]
 
@@ -160,6 +165,8 @@ Flickable {
             list.push("mamba-negra");
         if (liquidGlassFile.loaded)
             list.push("liquid-glass");
+        if (comicFile.loaded)
+            list.push("comic");
         return list;
     }
 
@@ -171,6 +178,7 @@ Flickable {
     property bool ghostFailed: false
     property bool mambaNegraFailed: false
     property bool liquidGlassFailed: false
+    property bool comicFailed: false
 
     readonly property bool palettesSettled:
         (materialFile.loaded || root.materialFailed)
@@ -179,6 +187,7 @@ Flickable {
             && (ghostFile.loaded || root.ghostFailed)
             && (mambaNegraFile.loaded || root.mambaNegraFailed)
             && (liquidGlassFile.loaded || root.liquidGlassFailed)
+            && (comicFile.loaded || root.comicFailed)
 
     // La tarjeta de cada estilo enseña las muestras de su propia paleta. Se
     // resuelve con una función para que el Repeater no se reconstruya cada
@@ -194,10 +203,12 @@ Flickable {
             return mambaNegraAdapter;
         if (key === "liquid-glass")
             return liquidGlassAdapter;
+        if (key === "comic")
+            return comicAdapter;
         return materialAdapter;
     }
 
-    // El regreso a Material sólo puede decidirse cuando las seis paletas
+    // El regreso a Material sólo puede decidirse cuando las siete paletas
     // están resueltas: durante la carga una paleta ausente se ve igual que
     // una pendiente y pisaría el estilo guardado al abrir el panel.
     function reconcileActiveStyle() {
@@ -710,7 +721,9 @@ Flickable {
                     Layout.preferredHeight: 28
                     label: ShellLayout.shellBorderAllowed
                         ? "Filo de énfasis"
-                        : "Filo de énfasis (no en Liquid Glass)"
+                        : (Theme.comic
+                            ? "Filo de énfasis (no en Cómic)"
+                            : "Filo de énfasis (no en Liquid Glass)")
                     value: ShellLayout.shellAccentBorder
                     available: ShellLayout.shellBorderAllowed
                     onToggled: ShellLayout.setShellBorder(!ShellLayout.shellBorder)
@@ -1717,6 +1730,29 @@ Flickable {
 
         JsonAdapter {
             id: liquidGlassAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: comicFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("comic")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.comicFailed = true
+
+        JsonAdapter {
+            id: comicAdapter
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"

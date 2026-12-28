@@ -4545,6 +4545,7 @@ APP_THEME_STYLES: Final[tuple[str, ...]] = (
     "ghost",
     "mamba-negra",
     "liquid-glass",
+    "comic",
 )
 # Los hex pueden venir en mayúsculas: las paletas con superficies fijas
 # (#FAF9F6, #0F0F0F...) las escribe el motor tal cual.
@@ -4600,6 +4601,7 @@ def app_theme_paths(environ: Mapping[str, str]) -> AppThemePaths:
         "ghost": "colors-ghost.json",
         "mamba-negra": "colors-mamba-negra.json",
         "liquid-glass": "colors-liquid-glass.json",
+        "comic": "colors-comic.json",
     }[style]
     return AppThemePaths(
         home=home,

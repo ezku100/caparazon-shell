@@ -2,8 +2,8 @@
 
 // Cambio rápido entre los estilos de color de la shell.
 //
-// Hay seis estilos (material, oled, perla, ghost, mamba negra y liquid
-// glass) y el modo
+// Hay siete estilos (material, oled, perla, ghost, mamba negra, liquid
+// glass y cómic) y el modo
 // día/noche puede tenerlos todos disponibles o sólo algunos. Al tocar el
 // tile de estilo se pasa al siguiente disponible, empezando por el actual.
 //
@@ -33,6 +33,7 @@ function label(key) {
         ghost: "Ghost",
         "mamba-negra": "Mamba Negra",
         "liquid-glass": "Liquid Glass",
+        comic: "Cómic",
     };
     const value = String(key || "");
     return names[value] !== undefined ? names[value] : value;

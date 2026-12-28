@@ -539,8 +539,10 @@ PanelWindow {
                     blurMax: 32
                     shadowEnabled: true
                     shadowColor: Theme.shadowColor
-                    shadowOpacity: Theme.shadowOpacity
-                    shadowBlur: Theme.shadowBlur
+                    shadowOpacity: Theme.comic ? 0.55
+                        : Theme.shadowOpacity
+                    shadowBlur: Theme.comic ? 0.05
+                        : Theme.shadowBlur
                     // La sombra cae hacia dentro de la pantalla: hacia abajo
                     // cuando la barra está arriba, hacia arriba cuando está
                     // abajo y hacia el interior cuando está en un lateral.
@@ -578,10 +580,22 @@ PanelWindow {
             opacity: bar.marea ? 0 : 1
             // En Liquid Glass la propia capa pinta el cristal, sin sombra
             // exterior que asome alrededor.
-            layer.enabled: Theme.liquidGlass
-            layer.effect: LiquidGlass {
-                uW: glass.width
-                uH: glass.height
+            layer.enabled: Theme.liquidGlass || Theme.comic
+            layer.effect: Theme.comic ? comicEffect : liquidEffect
+
+            property Component comicEffect: Component {
+                ComicSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    fill: Theme.surface
+                }
+            }
+
+            property Component liquidEffect: Component {
+                LiquidGlass {
+                    uW: glass.width
+                    uH: glass.height
+                }
             }
 
             Behavior on opacity {

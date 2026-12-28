@@ -81,6 +81,7 @@ Item {
     // dure el estilo; al salir de Liquid Glass vuelve tal como estaba.
     readonly property bool shellBorderAllowed:
         ThemeStyle.style !== "liquid-glass"
+        && ThemeStyle.style !== "comic"
     readonly property bool shellAccentBorder: root.shellBorder
         && root.shellBorderAllowed
 

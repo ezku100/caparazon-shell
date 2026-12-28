@@ -1648,18 +1648,20 @@ PanelWindow {
 
         RectangularShadow {
             anchors.fill: parent
-            visible: Theme.liquidGlass
+            visible: Theme.liquidGlass || Theme.comic
             radius: ShellLayout.retroRadius(24)
-            blur: 32
-            offset: Qt.vector2d(0, 16)
-            color: Qt.rgba(0, 0, 0, 0.38)
+            // En Cómic la sombra es dura y desplazada, como en el papel.
+            blur: Theme.comic ? 2 : 32
+            offset: Theme.comic ? Qt.vector2d(7, 7) : Qt.vector2d(0, 16)
+            color: Theme.comic ? Qt.rgba(0, 0, 0, 0.55)
+                : Qt.rgba(0, 0, 0, 0.38)
         }
 
         // En Liquid Glass el MultiEffect se destruye: si apunta a la misma
         // tarjeta que lleva el shader, comparte su textura y la encoge con
         // shadowScale (la tarjeta dejaría de cubrir su tamaño real).
         Loader {
-            active: !Theme.liquidGlass
+            active: !Theme.liquidGlass && !Theme.comic
             anchors.fill: parent
 
             sourceComponent: Component {
@@ -1696,17 +1698,30 @@ PanelWindow {
             // Normal: la dibuja el MultiEffect con su sombra. Liquid Glass:
             // esta capa hace de máscara del shader y la sombra la pone
             // RectangularShadow.
-            visible: Theme.liquidGlass
-            layer.enabled: Theme.liquidGlass
+            visible: Theme.liquidGlass || Theme.comic
+            layer.enabled: Theme.liquidGlass || Theme.comic
             // Mipmaps: la tarjeta se escala al abrir (0.92 -> 1) y sin
             // ellos la máscara de las esquinas se aliasa y parece
             // recortada a mordiscos.
             layer.mipmap: true
             layer.smooth: true
-            layer.effect: LiquidGlass {
-                uW: cardSurface.width
-                uH: cardSurface.height
-                glassAlpha: 0.68
+            layer.effect: Theme.comic ? comicEffect : liquidEffect
+
+            property Component comicEffect: Component {
+                ComicSurface {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    fill: Theme.surface
+                    outline: 3.5
+                }
+            }
+
+            property Component liquidEffect: Component {
+                LiquidGlass {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    glassAlpha: 0.68
+                }
             }
         }
 

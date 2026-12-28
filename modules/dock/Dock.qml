@@ -492,8 +492,10 @@ PanelWindow {
                     blurMax: 32
                     shadowEnabled: true
                     shadowColor: Theme.shadowColor
-                    shadowOpacity: Theme.shadowOpacity
-                    shadowBlur: Theme.shadowBlur
+                    shadowOpacity: Theme.comic ? 0.55
+                        : Theme.shadowOpacity
+                    shadowBlur: Theme.comic ? 0.05
+                        : Theme.shadowBlur
                     // La sombra cae siempre hacia dentro: hacia arriba con el
                     // dock abajo, hacia abajo arriba y hacia dentro en los
                     // laterales.
@@ -512,10 +514,22 @@ PanelWindow {
             id: glass
             // En Liquid Glass la propia capa pinta el cristal, sin sombra
             // exterior que asome alrededor.
-            layer.enabled: Theme.liquidGlass
-            layer.effect: LiquidGlass {
-                uW: glass.width
-                uH: glass.height
+            layer.enabled: Theme.liquidGlass || Theme.comic
+            layer.effect: Theme.comic ? comicEffect : liquidEffect
+
+            property Component comicEffect: Component {
+                ComicSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    fill: Theme.surface
+                }
+            }
+
+            property Component liquidEffect: Component {
+                LiquidGlass {
+                    uW: glass.width
+                    uH: glass.height
+                }
             }
             // El cristal ocupa el mismo rectángulo que el contenido; el
             // trazado se lleva al borde elegido mapeando sus puntos.

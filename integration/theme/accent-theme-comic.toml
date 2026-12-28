@@ -1,0 +1,3 @@
+name = "caparazon-shell-comic"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-comic/quickshell-comic.json"
+output_path = "~/.cache/caparazon/colors-comic.json"

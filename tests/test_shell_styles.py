@@ -285,13 +285,38 @@ def test_the_shell_card_offers_shapes_border_and_tint_chips() -> None:
 def test_liquid_glass_style_replaces_bar_dock_and_cards() -> None:
     for path in (BAR, DOCK, APP_MENU, SECOND_MENU):
         contents = path.read_text(encoding="utf-8")
-        assert "layer.enabled: Theme.liquidGlass" in contents
-        assert "layer.effect: LiquidGlass {" in contents
-        assert "Theme.liquidGlass" in contents
+        assert "layer.enabled: Theme.liquidGlass || Theme.comic" in contents
+        assert "LiquidGlass {" in contents
+        assert "ComicSurface {" in contents
     for path in (APP_MENU, SECOND_MENU):
         block = path.read_text(encoding="utf-8")
         block = block[block.index("id: cardSurface"):]
-        assert "visible: Theme.liquidGlass" in block
+        assert "visible: Theme.liquidGlass || Theme.comic" in block
+
+
+def test_comic_style_is_registered_everywhere() -> None:
+    """Cómic es un estilo de color más: paleta propia, selector, ciclo
+    rápido, instalador y shader de tinta/trama/brillo por máscara.
+    """
+    style = contents(REPOSITORY_ROOT / "theme" / "ThemeStyle.qml")
+    assert '"comic"' in style
+    assert "colors-comic.json" in style
+    theme = contents(THEME)
+    assert 'readonly property bool comic: ThemeStyle.style === "comic"' in theme
+    panel = contents(PANEL)
+    assert 'key: "comic"' in panel
+    assert 'label: "Cómic"' in panel
+    cycle = contents(REPOSITORY_ROOT / "modules" / "secondmenu"
+                     / "StyleCycle.js")
+    assert 'comic: "Cómic"' in cycle
+    frag = contents(REPOSITORY_ROOT / "components" / "comic.frag")
+    assert "uDotAmount" in frag
+    assert "uWobble" in frag
+    assert (REPOSITORY_ROOT / "components" / "comic.frag.qsb").exists()
+    assert (REPOSITORY_ROOT / "integration" / "theme"
+            / "quickshell-comic.json").exists()
+    installer = contents(REPOSITORY_ROOT / "install.sh")
+    assert "caparazon-shell-comic" in installer
 
 
 def test_liquid_glass_inner_cards_are_slightly_translucent() -> None:

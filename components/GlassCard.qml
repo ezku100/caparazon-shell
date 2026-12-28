@@ -33,6 +33,7 @@ Rectangle {
     property real glassAlpha: 0.97
 
     readonly property bool glass: Theme.liquidGlass
+    readonly property bool comic: Theme.comic
 
     radius: Theme.radius
     // En Liquid Glass el relleno es la máscara alfa opaca del shader (su
@@ -47,8 +48,23 @@ Rectangle {
         ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
     }
 
-    layer.enabled: root.glass
-    layer.effect: LiquidGlass {
+    layer.enabled: root.glass || root.comic
+    layer.effect: root.comic ? comicEffect : liquidEffect
+
+    property Component comicEffect: Component {
+        ComicSurface {
+            uW: root.width
+            uH: root.height
+            fill: root.active ? Theme.m3Primary
+                : (root.hovered ? Theme.chipHover : root.fill)
+            outline: 2.5
+            dotSize: 6
+            tint: root.active ? 0.0 : 0.18
+        }
+    }
+
+    property Component liquidEffect: Component {
+        LiquidGlass {
         uW: root.width
         uH: root.height
         glassAlpha: root.glassAlpha
@@ -64,5 +80,6 @@ Rectangle {
         veil: root.veil + (root.hovered ? 0.03 : 0.0)
             + (root.active ? 0.02 : 0.0) + root.lift
         tint: root.tint
+        }
     }
 }
