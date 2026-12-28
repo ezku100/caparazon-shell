@@ -206,7 +206,7 @@ PanelWindow {
         RectangularShadow {
             anchors.fill: parent
             visible: Theme.liquidGlass
-            radius: 24
+            radius: ShellLayout.retroRadius(24)
             blur: 32
             offset: Qt.vector2d(0, 16)
             color: Qt.rgba(0, 0, 0, 0.38)
@@ -239,12 +239,13 @@ PanelWindow {
         Rectangle {
             id: cardSurface
             anchors.fill: parent
-            radius: 24
+            radius: ShellLayout.retroRadius(24)
             color: Theme.surface
-            border.width: ShellLayout.shellAccentBorder
-                ? Theme.shellOutlineWidth : 1
-            border.color: ShellLayout.shellAccentBorder
-                ? Theme.m3Primary : Theme.m3OutlineVariant
+            // El filo de énfasis lo pinta ShellOutline (trazo antialiased)
+            // en modo normal; aquí queda sólo el contorno estructural fino.
+            border.width: ShellLayout.shellAccentBorder && !Theme.liquidGlass
+                ? 0 : 1
+            border.color: Theme.m3OutlineVariant
             // Normal: la dibuja el MultiEffect con su sombra. Liquid Glass:
             // esta capa hace de máscara del shader y la sombra la pone
             // RectangularShadow.
@@ -257,6 +258,17 @@ PanelWindow {
             }
         }
 
+        // Filo de énfasis con las esquinas lisas: el border del Rectangle se
+        // pixela en las curvas. En Liquid Glass lo pinta el shader de la
+        // superficie (borderStrength), así que aquí sólo fuera de él.
+        ShellOutline {
+            anchors.fill: parent
+            radius: cardSurface.radius
+            outlineColor: Theme.shellOutlineColor
+            outlineWidth: Theme.shellOutlineWidth
+            visible: ShellLayout.shellAccentBorder && !Theme.liquidGlass
+        }
+
         // ── Fondo ambiental de Música ──────────────────────────────────
         // Vive en la tarjeta, no en MusicPanel: el panel sólo ocupa el
         // área de contenido y el fondo se cortaba en el rail y los
@@ -266,7 +278,7 @@ PanelWindow {
         ClippingRectangle {
             id: musicAmbient
             anchors.fill: parent
-            radius: 24
+            radius: ShellLayout.retroRadius(24)
             color: "transparent"
             readonly property bool compactAmbient: root.category === "musica"
                 && panelLoader.item && panelLoader.item.compact
@@ -393,7 +405,7 @@ PanelWindow {
         // El borde de la tarjeta queda encima del fondo ambiental.
         Rectangle {
             anchors.fill: parent
-            radius: 24
+            radius: ShellLayout.retroRadius(24)
             color: "transparent"
             border.width: 1
             border.color: Theme.m3OutlineVariant
@@ -413,7 +425,7 @@ PanelWindow {
             y: root.railInset
             width: root.railWidth - 2 * root.railInset
             height: parent.height - 2 * root.railInset
-            radius: 18
+            radius: ShellLayout.retroRadius(18)
             color: "transparent"
 
             GlassCard {

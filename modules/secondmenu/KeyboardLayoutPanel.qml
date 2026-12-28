@@ -224,7 +224,7 @@ Item {
 
                             width: chipText.implicitWidth + 16
                             height: 28
-                            radius: 9
+                            radius: ShellLayout.retroRadius(9)
                             color: selected
                                 ? Theme.m3Primary
                                 : Theme.chipHover
@@ -287,7 +287,7 @@ Item {
             Layout.minimumHeight: 26
             Layout.preferredHeight: 32
             Layout.maximumHeight: 40
-            radius: 9
+            radius: ShellLayout.retroRadius(9)
             color: applyButton.canApply
                 ? Theme.m3Primary
                 : Theme.chipHover

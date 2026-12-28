@@ -22,7 +22,7 @@ Rectangle {
 
     implicitHeight: 28
     height: implicitHeight
-    radius: 12
+    radius: ShellLayout.retroRadius(12)
     color: "transparent"
     opacity: root.available ? 1 : 0.55
 
@@ -59,7 +59,7 @@ Rectangle {
         }
         width: 30
         height: 18
-        radius: 10
+        radius: ShellLayout.retroRadius(10)
         color: root.value ? Theme.m3Primary : Theme.chipHover
 
         Behavior on color {
@@ -72,7 +72,7 @@ Rectangle {
         Rectangle {
             width: 12
             height: 12
-            radius: 6
+            radius: ShellLayout.retroRadius(6)
             y: (parent.height - height) / 2
             x: root.value ? parent.width - width - 3 : 3
             color: root.value ? Theme.m3OnPrimary : Theme.textDim

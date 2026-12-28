@@ -102,7 +102,7 @@ Item {
         anchors.centerIn: parent
         width: 380
         height: Math.min(520, Math.max(320, contentColumn.implicitHeight + 32))
-        radius: 20
+        radius: ShellLayout.retroRadius(20)
         // Mismo chip que las tarjetas interiores: translúcido en Liquid Glass.
         color: "transparent"
         visible: root.opened
@@ -189,7 +189,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 12
                         height: 12
-                        radius: 6
+                        radius: ShellLayout.retroRadius(6)
                         color: modelData.color
                         border.width: root.pendingId === modelData.id ? 2 : 0
                         border.color: Theme.text
@@ -396,7 +396,7 @@ Item {
                             anchors.centerIn: parent
                             width: 12
                             height: 12
-                            radius: 6
+                            radius: ShellLayout.retroRadius(6)
                             color: paletteSwatch.modelData
                         }
 
@@ -404,7 +404,7 @@ Item {
                             anchors.centerIn: parent
                             width: 18
                             height: 18
-                            radius: 9
+                            radius: ShellLayout.retroRadius(9)
                             color: "transparent"
                             border.width: paletteSwatch.selected ? 2 : 1
                             border.color: paletteSwatch.selected

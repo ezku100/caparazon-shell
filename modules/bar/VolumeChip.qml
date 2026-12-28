@@ -35,7 +35,7 @@ HoverChip {
         BarIcons.volumeNames(root.muted, root.level, root.microphone))
 
     // El chip conserva su tamaño (28×26) para no desplazar nada.
-    radius: 13
+    radius: ShellLayout.retroRadius(13)
     color: "transparent"
 
     // El hover del chip base se sustituye por una pieza de cristal.

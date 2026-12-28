@@ -21,7 +21,7 @@ Item {
 
     GlassCard {
         anchors.fill: parent
-        radius: 7
+        radius: ShellLayout.retroRadius(7)
         fill: Theme.chipHover
         hovered: hover.hovered && root.available
         opacity: hover.hovered && root.available ? 1 : 0

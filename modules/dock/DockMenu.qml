@@ -231,7 +231,7 @@ PopupWindow {
 
                 GlassCard {
                     anchors.fill: parent
-                    radius: 16
+                    radius: ShellLayout.retroRadius(16)
                     fill: Theme.surface
                 }
             }
@@ -263,7 +263,7 @@ PopupWindow {
                                 id: hoverPill
                                 anchors.fill: parent
                                 anchors.margins: 4
-                                radius: 8
+                                radius: ShellLayout.retroRadius(8)
                                 color: hover.hovered ? Theme.chipHover : "transparent"
                             }
 

@@ -1,0 +1,172 @@
+.pragma library
+
+// Cálculo puro del reparto de espacio de la Barra dock.
+//
+// El orden de prioridad es deliberado:
+//   1. La tira de apps del centro conserva su sitio (si no cabe, se colapsa
+//      a un botón de desbordamiento «⋯»).
+//   2. La música se encoge: completa -> mini -> oculta.
+//   3. La bandeja se pliega.
+//   4. Los iconos de estado inactivos se ocultan.
+//   5. La fecha se reduce a la hora.
+//
+// Se trabaja en píxeles a lo largo del eje de la barra (horizontal: ancho
+// visible; vertical: alto visible). Las medidas de cada pieza son las que
+// declaran los componentes reales de la barra.
+
+var defaultItemSize = 36;
+var defaultItemSpacing = 5;
+var defaultOverflowSize = 36;
+
+function stripFull(count, itemSize, itemSpacing) {
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    if (n <= 0)
+        return 0;
+    return n * itemSize + (n - 1) * itemSpacing;
+}
+
+// Cuántas apps caben en `maxLength` reservando el botón «⋯» cuando sobran.
+function stripPlan(count, maxLength, itemSize, itemSpacing, overflowSize) {
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    const size = itemSize || defaultItemSize;
+    const gap = itemSpacing !== undefined ? itemSpacing : defaultItemSpacing;
+    const overflow = overflowSize || defaultOverflowSize;
+    if (n <= 0)
+        return { length: 0, visibleCount: 0, overflow: false };
+
+    const full = stripFull(n, size, gap);
+    if (full <= maxLength + 0.01)
+        return { length: full, visibleCount: n, overflow: false };
+
+    // n apps visibles + el botón «⋯»: (visible + 1) piezas y `visible` huecos.
+    if (maxLength < overflow)
+        return { length: 0, visibleCount: 0, overflow: false };
+    const available = maxLength - overflow;
+    let visible = Math.floor(available / (size + gap));
+    if (visible < 0)
+        visible = 0;
+    if (visible > n)
+        visible = n;
+    const length = visible * size + overflow + visible * gap;
+    return { length: length, visibleCount: visible, overflow: true };
+}
+
+function statusLength(count, itemLength, spacing) {
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    return n > 0 ? n * itemLength + (n - 1) * spacing : 0;
+}
+
+function plan(input) {
+    const length = Math.max(0, Number(input.length) || 0);
+    const margin = Number(input.margin) || 0;
+    const clusterGap = input.clusterGap !== undefined
+        ? Number(input.clusterGap) : 14;
+
+    const launcher = Number(input.launcher) || 0;
+    const workspaces = Number(input.workspaces) || 0;
+    const clockFull = Number(input.clockFull) || 0;
+    const clockCompact = Number(input.clockCompact) || 0;
+    const itemGap = input.itemGap !== undefined ? Number(input.itemGap) : 14;
+
+    const hasTrack = input.hasTrack === true;
+    const musicFull = Number(input.musicFull) || 0;
+    const musicMini = Number(input.musicMini) || 0;
+
+    const trayCount = Math.max(0, Math.floor(Number(input.trayCount) || 0));
+    // Horizontal: ancho = iconos 26 + huecos 2 + chevron 22 + aire 12;
+    // vertical: alto = iconos 26 + huecos 2 + chevron 26 + aire 12.
+    // Se redondea al alza para no prometer más sitio del que ocupa.
+    const trayExpanded = trayCount > 0
+        ? (input.trayExpanded !== undefined
+            ? Number(input.trayExpanded)
+            : trayCount * 28 + 38)
+        : 0;
+    const trayCollapsedLen = trayCount > 0
+        ? (input.trayCollapsed !== undefined
+            ? Number(input.trayCollapsed) : 26)
+        : 0;
+    const trayGap = trayCount > 0 ? (input.trayGap !== undefined
+        ? Number(input.trayGap) : 16) : 0;
+
+    const statusItemLen = Number(input.statusItemLen) || 28;
+    const statusSpacing = input.statusSpacing !== undefined
+        ? Number(input.statusSpacing) : 4;
+    const statusAll = Math.max(0, Math.floor(Number(input.statusAll) || 0));
+    const statusActive = Math.max(0,
+        Math.floor(Number(input.statusActive) || 0));
+
+    const centerCount = Math.max(0,
+        Math.floor(Number(input.centerCount) || 0));
+    const itemSize = input.itemSize !== undefined
+        ? Number(input.itemSize) : defaultItemSize;
+    const itemSpacing = input.itemSpacing !== undefined
+        ? Number(input.itemSpacing) : defaultItemSpacing;
+    const overflowSize = input.overflowSize !== undefined
+        ? Number(input.overflowSize) : defaultOverflowSize;
+
+    function leftWidth(musicState, dateCompact) {
+        let width = launcher + itemGap + workspaces + itemGap
+            + (dateCompact ? clockCompact : clockFull);
+        if (hasTrack && musicState !== "hidden") {
+            width += itemGap
+                + (musicState === "complete" ? musicFull : musicMini);
+        }
+        return width;
+    }
+
+    function rightWidth(trayCollapsed, hideInactive) {
+        const statusCount = hideInactive ? statusActive : statusAll;
+        return (trayCollapsed ? trayCollapsedLen : trayExpanded)
+            + trayGap
+            + statusLength(statusCount, statusItemLen, statusSpacing);
+    }
+
+    // El centro se queda con lo que necesita hasta dejar a ambos lados el
+    // mínimo imprescindible (sin música, bandeja plegada, estados activos y
+    // hora sin fecha). Si ni así cabe, la tira de apps colapsa a «⋯».
+    const minLeft = leftWidth("hidden", true);
+    const minRight = rightWidth(true, true);
+    const minSide = Math.max(minLeft, minRight);
+    const maxCenter = Math.max(0,
+        length - 2 * margin - 2 * clusterGap - 2 * minSide);
+    const strip = stripPlan(centerCount, maxCenter, itemSize, itemSpacing,
+        overflowSize);
+    const centerLength = strip.length;
+    const sideCapacity = length / 2 - margin - centerLength / 2 - clusterGap;
+
+    let music = hasTrack ? "complete" : "hidden";
+    let trayCollapsed = false;
+    let hideInactive = false;
+    let dateCompact = false;
+
+    function fits() {
+        return leftWidth(music, dateCompact) <= sideCapacity + 0.5
+            && rightWidth(trayCollapsed, hideInactive) <= sideCapacity + 0.5;
+    }
+
+    // Prioridad: música -> bandeja -> estados inactivos -> fecha.
+    if (!fits() && hasTrack) {
+        music = "mini";
+        if (!fits())
+            music = "hidden";
+    }
+    if (!fits())
+        trayCollapsed = true;
+    if (!fits())
+        hideInactive = true;
+    if (!fits())
+        dateCompact = true;
+
+    return {
+        centerLength: centerLength,
+        overflow: strip.overflow,
+        visibleApps: strip.visibleCount,
+        music: music,
+        trayCollapsed: trayCollapsed,
+        hideInactiveStatus: hideInactive,
+        dateCompact: dateCompact,
+        sideCapacity: sideCapacity,
+        leftLength: leftWidth(music, dateCompact),
+        rightLength: rightWidth(trayCollapsed, hideInactive)
+    };
+}

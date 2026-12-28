@@ -20,12 +20,12 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 14
+        radius: ShellLayout.retroRadius(14)
         color: "transparent"
 
         GlassCard {
             anchors.fill: parent
-            radius: 14
+            radius: ShellLayout.retroRadius(14)
             fill: Theme.chip
         }
 
@@ -69,7 +69,7 @@ Item {
             }
             width: 40
             height: 22
-            radius: height / 2
+            radius: ShellLayout.retroRadius(height / 2)
             color: root.value ? Theme.m3Primary : Theme.chipHover
 
             Behavior on color {
@@ -82,7 +82,7 @@ Item {
             Rectangle {
                 width: 16
                 height: 16
-                radius: width / 2
+                radius: ShellLayout.retroRadius(width / 2)
                 y: (parent.height - height) / 2
                 x: root.value ? parent.width - width - 3 : 3
                 color: root.value ? Theme.m3OnPrimary : Theme.textDim

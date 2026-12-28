@@ -101,7 +101,7 @@ Item {
         anchors.centerIn: parent
         width: disc.width * 0.46
         height: width
-        radius: width / 2
+        radius: ShellLayout.retroRadius(width / 2)
         color: Theme.m3Primary
 
         CrossfadeImage {
@@ -119,7 +119,7 @@ Item {
         anchors.centerIn: parent
         width: vinylLabel.width + 4
         height: width
-        radius: width / 2
+        radius: ShellLayout.retroRadius(width / 2)
         color: "transparent"
         border.width: 2
         border.color: "#141414"
@@ -129,7 +129,7 @@ Item {
         anchors.centerIn: parent
         width: 8
         height: 8
-        radius: 4
+        radius: ShellLayout.retroRadius(4)
         color: Theme.surface
         border.width: 1
         border.color: "#141414"

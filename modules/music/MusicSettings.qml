@@ -128,6 +128,13 @@ Item {
     // apariencia propios. Los knobs replican los del primero con el "2"
     // tras `desktopVisualizer`.
     property bool desktopVisualizer2: false
+    // Si es true, el segundo visualizador copia en vivo toda la
+    // configuración del primero (estilo, pantallas, altura y apariencia)
+    // salvo su propia posición. Encenderlo y apagarlo sigue siendo
+    // independiente para cada uno.
+    property bool desktopVisualizer2UseFirst: false
+    // Evita que las escrituras de la copia disparen guardados en cascada.
+    property bool syncingMirror: false
     property string desktopVisualizer2Style: "bars"
     property bool desktopVisualizer2Secondary: true
     property string desktopVisualizer2Position: "bottom"
@@ -276,6 +283,7 @@ Item {
     onDesktopVisualizerGlassSegmentsPeaksChanged: save()
     onDesktopVisualizerGlassSegmentsMirrorChanged: save()
     onDesktopVisualizer2Changed: save()
+    onDesktopVisualizer2UseFirstChanged: save()
     onDesktopVisualizer2StyleChanged: save()
     onDesktopVisualizer2SecondaryChanged: save()
     onDesktopVisualizer2PositionChanged: save()
@@ -1266,7 +1274,21 @@ Item {
         root.desktopVisualizer2 = value;
     }
 
+    // Comparte toda la configuración del primer visualizador en el
+    // segundo; la posición y el encendido permanecen propios.
+    function setDesktopVisualizer2UseFirst(value) {
+        const enabled = value === true;
+        if (root.desktopVisualizer2UseFirst === enabled)
+            return;
+
+        root.desktopVisualizer2UseFirst = enabled;
+    }
+
     function setDesktopVisualizer2Secondary(value) {
+        if (root.desktopVisualizer2UseFirst) {
+            root.setDesktopVisualizerSecondary(value);
+            return;
+        }
         if (root.desktopVisualizer2Secondary === value)
             return;
 
@@ -1284,6 +1306,10 @@ Item {
     }
 
     function setDesktopVisualizer2Height(value) {
+        if (root.desktopVisualizer2UseFirst) {
+            root.setDesktopVisualizerHeight(value);
+            return;
+        }
         const v = Number(value);
         if (!isFinite(v))
             return;
@@ -1294,6 +1320,10 @@ Item {
     }
 
     function setDesktopVisualizer2BarCount(knob, value) {
+        if (root.desktopVisualizer2UseFirst) {
+            root.setDesktopVisualizerBarCount(knob, value);
+            return;
+        }
         const n = Math.round(Number(value));
         if (!isFinite(n))
             return;
@@ -1320,10 +1350,18 @@ Item {
     }
 
     function setDesktopVisualizer2Appearance(knob, value) {
+        if (root.desktopVisualizer2UseFirst) {
+            root.setDesktopVisualizerAppearance(knob, value);
+            return;
+        }
         root.applyVisualizerKnob("desktopVisualizer2", knob, value);
     }
 
     function setDesktopVisualizer2Style(value) {
+        if (root.desktopVisualizer2UseFirst) {
+            root.setDesktopVisualizerStyle(value);
+            return;
+        }
         if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave" && value !== "glassSwell" && value !== "glassSolid" && value !== "glassSegments")
             return;
         if (root.desktopVisualizer2Style === value)
@@ -1340,13 +1378,155 @@ Item {
         }
         if (value !== "bars" && value !== "waves" && value !== "solid" && value !== "segments" && value !== "swell" && value !== "led" && value !== "aurora" && value !== "embers" && value !== "sparkles" && value !== "rain" && value !== "scope" && value !== "lava" && value !== "retrowave" && value !== "glassSwell" && value !== "glassSolid" && value !== "glassSegments")
             return;
-        root.desktopVisualizer2Style = value;
+        if (root.desktopVisualizer2UseFirst)
+            root.setDesktopVisualizerStyle(value);
+        else
+            root.desktopVisualizer2Style = value;
         root.setDesktopVisualizer2(true);
     }
 
+    // Copia en vivo la configuración del primer visualizador al segundo.
+    // No toca `desktopVisualizer2` (encendido) ni `desktopVisualizer2Position`:
+    // ambos siguen siendo independientes.
+    // Copia en vivo la configuración del primer visualizador al segundo.
+    // No toca `desktopVisualizer2` (encendido) ni `desktopVisualizer2Position`:
+    // ambos siguen siendo independientes.
+    function syncVisualizer2FromFirst() {
+        root.syncingMirror = true;
+        if (root.desktopVisualizer2Style !== root.desktopVisualizerStyle)
+            root.desktopVisualizer2Style = root.desktopVisualizerStyle;
+        if (root.desktopVisualizer2Secondary !== root.desktopVisualizerSecondary)
+            root.desktopVisualizer2Secondary = root.desktopVisualizerSecondary;
+        if (root.desktopVisualizer2Height !== root.desktopVisualizerHeight)
+            root.desktopVisualizer2Height = root.desktopVisualizerHeight;
+        if (root.desktopVisualizer2BarsCount !== root.desktopVisualizerBarsCount)
+            root.desktopVisualizer2BarsCount = root.desktopVisualizerBarsCount;
+        if (root.desktopVisualizer2SolidCount !== root.desktopVisualizerSolidCount)
+            root.desktopVisualizer2SolidCount = root.desktopVisualizerSolidCount;
+        if (root.desktopVisualizer2LedCount !== root.desktopVisualizerLedCount)
+            root.desktopVisualizer2LedCount = root.desktopVisualizerLedCount;
+        if (root.desktopVisualizer2SegmentsCount !== root.desktopVisualizerSegmentsCount)
+            root.desktopVisualizer2SegmentsCount = root.desktopVisualizerSegmentsCount;
+        if (root.desktopVisualizer2GlassSolidCount !== root.desktopVisualizerGlassSolidCount)
+            root.desktopVisualizer2GlassSolidCount = root.desktopVisualizerGlassSolidCount;
+        if (root.desktopVisualizer2GlassSegmentsCount !== root.desktopVisualizerGlassSegmentsCount)
+            root.desktopVisualizer2GlassSegmentsCount = root.desktopVisualizerGlassSegmentsCount;
+        if (root.desktopVisualizer2BarsThickness !== root.desktopVisualizerBarsThickness)
+            root.desktopVisualizer2BarsThickness = root.desktopVisualizerBarsThickness;
+        if (root.desktopVisualizer2BarsRounding !== root.desktopVisualizerBarsRounding)
+            root.desktopVisualizer2BarsRounding = root.desktopVisualizerBarsRounding;
+        if (root.desktopVisualizer2BarsOpacity !== root.desktopVisualizerBarsOpacity)
+            root.desktopVisualizer2BarsOpacity = root.desktopVisualizerBarsOpacity;
+        if (root.desktopVisualizer2WavesThickness !== root.desktopVisualizerWavesThickness)
+            root.desktopVisualizer2WavesThickness = root.desktopVisualizerWavesThickness;
+        if (root.desktopVisualizer2WavesOpacity !== root.desktopVisualizerWavesOpacity)
+            root.desktopVisualizer2WavesOpacity = root.desktopVisualizerWavesOpacity;
+        if (root.desktopVisualizer2SwellThickness !== root.desktopVisualizerSwellThickness)
+            root.desktopVisualizer2SwellThickness = root.desktopVisualizerSwellThickness;
+        if (root.desktopVisualizer2SwellOpacity !== root.desktopVisualizerSwellOpacity)
+            root.desktopVisualizer2SwellOpacity = root.desktopVisualizerSwellOpacity;
+        if (root.desktopVisualizer2SolidThickness !== root.desktopVisualizerSolidThickness)
+            root.desktopVisualizer2SolidThickness = root.desktopVisualizerSolidThickness;
+        if (root.desktopVisualizer2SolidRounding !== root.desktopVisualizerSolidRounding)
+            root.desktopVisualizer2SolidRounding = root.desktopVisualizerSolidRounding;
+        if (root.desktopVisualizer2SolidOpacity !== root.desktopVisualizerSolidOpacity)
+            root.desktopVisualizer2SolidOpacity = root.desktopVisualizerSolidOpacity;
+        if (root.desktopVisualizer2SegmentsThickness !== root.desktopVisualizerSegmentsThickness)
+            root.desktopVisualizer2SegmentsThickness = root.desktopVisualizerSegmentsThickness;
+        if (root.desktopVisualizer2SegmentsRounding !== root.desktopVisualizerSegmentsRounding)
+            root.desktopVisualizer2SegmentsRounding = root.desktopVisualizerSegmentsRounding;
+        if (root.desktopVisualizer2SegmentsOpacity !== root.desktopVisualizerSegmentsOpacity)
+            root.desktopVisualizer2SegmentsOpacity = root.desktopVisualizerSegmentsOpacity;
+        if (root.desktopVisualizer2LedThickness !== root.desktopVisualizerLedThickness)
+            root.desktopVisualizer2LedThickness = root.desktopVisualizerLedThickness;
+        if (root.desktopVisualizer2LedRounding !== root.desktopVisualizerLedRounding)
+            root.desktopVisualizer2LedRounding = root.desktopVisualizerLedRounding;
+        if (root.desktopVisualizer2LedOpacity !== root.desktopVisualizerLedOpacity)
+            root.desktopVisualizer2LedOpacity = root.desktopVisualizerLedOpacity;
+        if (root.desktopVisualizer2AuroraOpacity !== root.desktopVisualizerAuroraOpacity)
+            root.desktopVisualizer2AuroraOpacity = root.desktopVisualizerAuroraOpacity;
+        if (root.desktopVisualizer2EmbersOpacity !== root.desktopVisualizerEmbersOpacity)
+            root.desktopVisualizer2EmbersOpacity = root.desktopVisualizerEmbersOpacity;
+        if (root.desktopVisualizer2SparklesOpacity !== root.desktopVisualizerSparklesOpacity)
+            root.desktopVisualizer2SparklesOpacity = root.desktopVisualizerSparklesOpacity;
+        if (root.desktopVisualizer2Gain !== root.desktopVisualizerGain)
+            root.desktopVisualizer2Gain = root.desktopVisualizerGain;
+        if (root.desktopVisualizer2Attack !== root.desktopVisualizerAttack)
+            root.desktopVisualizer2Attack = root.desktopVisualizerAttack;
+        if (root.desktopVisualizer2Release !== root.desktopVisualizerRelease)
+            root.desktopVisualizer2Release = root.desktopVisualizerRelease;
+        if (root.desktopVisualizer2UseCustomColor !== root.desktopVisualizerUseCustomColor)
+            root.desktopVisualizer2UseCustomColor = root.desktopVisualizerUseCustomColor;
+        if (root.desktopVisualizer2CustomColor !== root.desktopVisualizerCustomColor)
+            root.desktopVisualizer2CustomColor = root.desktopVisualizerCustomColor;
+        if (root.desktopVisualizer2LedRows !== root.desktopVisualizerLedRows)
+            root.desktopVisualizer2LedRows = root.desktopVisualizerLedRows;
+        if (root.desktopVisualizer2LedPeaks !== root.desktopVisualizerLedPeaks)
+            root.desktopVisualizer2LedPeaks = root.desktopVisualizerLedPeaks;
+        if (root.desktopVisualizer2LedMirror !== root.desktopVisualizerLedMirror)
+            root.desktopVisualizer2LedMirror = root.desktopVisualizerLedMirror;
+        if (root.desktopVisualizer2SegmentsRows !== root.desktopVisualizerSegmentsRows)
+            root.desktopVisualizer2SegmentsRows = root.desktopVisualizerSegmentsRows;
+        if (root.desktopVisualizer2SegmentsPeaks !== root.desktopVisualizerSegmentsPeaks)
+            root.desktopVisualizer2SegmentsPeaks = root.desktopVisualizerSegmentsPeaks;
+        if (root.desktopVisualizer2SegmentsMirror !== root.desktopVisualizerSegmentsMirror)
+            root.desktopVisualizer2SegmentsMirror = root.desktopVisualizerSegmentsMirror;
+        if (root.desktopVisualizer2AuroraThickness !== root.desktopVisualizerAuroraThickness)
+            root.desktopVisualizer2AuroraThickness = root.desktopVisualizerAuroraThickness;
+        if (root.desktopVisualizer2AuroraRibbons !== root.desktopVisualizerAuroraRibbons)
+            root.desktopVisualizer2AuroraRibbons = root.desktopVisualizerAuroraRibbons;
+        if (root.desktopVisualizer2AuroraSpeed !== root.desktopVisualizerAuroraSpeed)
+            root.desktopVisualizer2AuroraSpeed = root.desktopVisualizerAuroraSpeed;
+        if (root.desktopVisualizer2RainDensity !== root.desktopVisualizerRainDensity)
+            root.desktopVisualizer2RainDensity = root.desktopVisualizerRainDensity;
+        if (root.desktopVisualizer2RainSpeed !== root.desktopVisualizerRainSpeed)
+            root.desktopVisualizer2RainSpeed = root.desktopVisualizerRainSpeed;
+        if (root.desktopVisualizer2RainOpacity !== root.desktopVisualizerRainOpacity)
+            root.desktopVisualizer2RainOpacity = root.desktopVisualizerRainOpacity;
+        if (root.desktopVisualizer2ScopeThickness !== root.desktopVisualizerScopeThickness)
+            root.desktopVisualizer2ScopeThickness = root.desktopVisualizerScopeThickness;
+        if (root.desktopVisualizer2ScopeOpacity !== root.desktopVisualizerScopeOpacity)
+            root.desktopVisualizer2ScopeOpacity = root.desktopVisualizerScopeOpacity;
+        if (root.desktopVisualizer2LavaScale !== root.desktopVisualizerLavaScale)
+            root.desktopVisualizer2LavaScale = root.desktopVisualizerLavaScale;
+        if (root.desktopVisualizer2LavaSpeed !== root.desktopVisualizerLavaSpeed)
+            root.desktopVisualizer2LavaSpeed = root.desktopVisualizerLavaSpeed;
+        if (root.desktopVisualizer2LavaOpacity !== root.desktopVisualizerLavaOpacity)
+            root.desktopVisualizer2LavaOpacity = root.desktopVisualizerLavaOpacity;
+        if (root.desktopVisualizer2RetrowaveSpeed !== root.desktopVisualizerRetrowaveSpeed)
+            root.desktopVisualizer2RetrowaveSpeed = root.desktopVisualizerRetrowaveSpeed;
+        if (root.desktopVisualizer2RetrowaveOpacity !== root.desktopVisualizerRetrowaveOpacity)
+            root.desktopVisualizer2RetrowaveOpacity = root.desktopVisualizerRetrowaveOpacity;
+        if (root.desktopVisualizer2GlassSwellThickness !== root.desktopVisualizerGlassSwellThickness)
+            root.desktopVisualizer2GlassSwellThickness = root.desktopVisualizerGlassSwellThickness;
+        if (root.desktopVisualizer2GlassSwellOpacity !== root.desktopVisualizerGlassSwellOpacity)
+            root.desktopVisualizer2GlassSwellOpacity = root.desktopVisualizerGlassSwellOpacity;
+        if (root.desktopVisualizer2GlassSolidThickness !== root.desktopVisualizerGlassSolidThickness)
+            root.desktopVisualizer2GlassSolidThickness = root.desktopVisualizerGlassSolidThickness;
+        if (root.desktopVisualizer2GlassSolidRounding !== root.desktopVisualizerGlassSolidRounding)
+            root.desktopVisualizer2GlassSolidRounding = root.desktopVisualizerGlassSolidRounding;
+        if (root.desktopVisualizer2GlassSolidOpacity !== root.desktopVisualizerGlassSolidOpacity)
+            root.desktopVisualizer2GlassSolidOpacity = root.desktopVisualizerGlassSolidOpacity;
+        if (root.desktopVisualizer2GlassSegmentsThickness !== root.desktopVisualizerGlassSegmentsThickness)
+            root.desktopVisualizer2GlassSegmentsThickness = root.desktopVisualizerGlassSegmentsThickness;
+        if (root.desktopVisualizer2GlassSegmentsRounding !== root.desktopVisualizerGlassSegmentsRounding)
+            root.desktopVisualizer2GlassSegmentsRounding = root.desktopVisualizerGlassSegmentsRounding;
+        if (root.desktopVisualizer2GlassSegmentsOpacity !== root.desktopVisualizerGlassSegmentsOpacity)
+            root.desktopVisualizer2GlassSegmentsOpacity = root.desktopVisualizerGlassSegmentsOpacity;
+        if (root.desktopVisualizer2GlassSegmentsRows !== root.desktopVisualizerGlassSegmentsRows)
+            root.desktopVisualizer2GlassSegmentsRows = root.desktopVisualizerGlassSegmentsRows;
+        if (root.desktopVisualizer2GlassSegmentsPeaks !== root.desktopVisualizerGlassSegmentsPeaks)
+            root.desktopVisualizer2GlassSegmentsPeaks = root.desktopVisualizerGlassSegmentsPeaks;
+        if (root.desktopVisualizer2GlassSegmentsMirror !== root.desktopVisualizerGlassSegmentsMirror)
+            root.desktopVisualizer2GlassSegmentsMirror = root.desktopVisualizerGlassSegmentsMirror;
+        root.syncingMirror = false;
+    }
+
     function save() {
-        if (!loaded)
+        if (!loaded || root.syncingMirror)
             return;
+        if (root.desktopVisualizer2UseFirst)
+            root.syncVisualizer2FromFirst();
 
         adapter.compact = root.compact;
         adapter.visualizer = root.visualizer;
@@ -1417,6 +1597,7 @@ Item {
         adapter.desktopVisualizerGlassSegmentsPeaks = root.desktopVisualizerGlassSegmentsPeaks;
         adapter.desktopVisualizerGlassSegmentsMirror = root.desktopVisualizerGlassSegmentsMirror;
         adapter.desktopVisualizer2 = root.desktopVisualizer2;
+        adapter.desktopVisualizer2UseFirst = root.desktopVisualizer2UseFirst;
         adapter.desktopVisualizer2Style = root.desktopVisualizer2Style;
         adapter.desktopVisualizer2Secondary = root.desktopVisualizer2Secondary;
         adapter.desktopVisualizer2Position = root.desktopVisualizer2Position;
@@ -1580,6 +1761,7 @@ Item {
             property bool desktopVisualizerGlassSegmentsPeaks: false
             property bool desktopVisualizerGlassSegmentsMirror: false
             property bool desktopVisualizer2: false
+            property bool desktopVisualizer2UseFirst: false
             property string desktopVisualizer2Style: "bars"
             property bool desktopVisualizer2Secondary: true
             property string desktopVisualizer2Position: "bottom"
@@ -1823,6 +2005,8 @@ Item {
             root.desktopVisualizerGlassSegmentsMirror =
                 adapter.desktopVisualizerGlassSegmentsMirror === true;
             root.desktopVisualizer2 = adapter.desktopVisualizer2 === true;
+            root.desktopVisualizer2UseFirst =
+                adapter.desktopVisualizer2UseFirst === true;
             root.desktopVisualizer2Style =
                 adapter.desktopVisualizer2Style === "waves" ? "waves"
                 : adapter.desktopVisualizer2Style === "solid" ? "solid"
@@ -1973,6 +2157,8 @@ Item {
             root.desktopVisualizer2GlassSegmentsMirror =
                 adapter.desktopVisualizer2GlassSegmentsMirror === true;
             root.loaded = true;
+            if (root.desktopVisualizer2UseFirst)
+                root.syncVisualizer2FromFirst();
         }
     }
 }

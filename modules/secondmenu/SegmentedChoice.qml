@@ -45,7 +45,7 @@ Row {
             // ya es onPrimary) y el resto vidrio oscuro teñido.
             GlassCard {
                 anchors.fill: parent
-                radius: control.compact ? 9 : 12
+                radius: ShellLayout.retroRadius(control.compact ? 9 : 12)
                 fill: Theme.chipHover
                 active: segment.current
                 bevel: 5

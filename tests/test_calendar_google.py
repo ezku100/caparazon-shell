@@ -92,7 +92,7 @@ def test_the_day_list_uses_the_calendar_colour() -> None:
     """El punto de la fila toma el color del evento."""
     panel = contents(DAY_EVENTS)
     assert "color" in panel
-    assert "radius: 4" in panel
+    assert "retroRadius(4)" in panel
 
 
 def test_the_dialog_pastes_and_saves_the_url() -> None:

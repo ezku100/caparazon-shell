@@ -8,7 +8,7 @@ Rectangle {
 
     implicitWidth: 28
     implicitHeight: 26
-    radius: 9
+    radius: ShellLayout.retroRadius(9)
     readonly property bool hovered: hover.hovered
     color: hover.hovered ? Theme.chipHover : "transparent"
 

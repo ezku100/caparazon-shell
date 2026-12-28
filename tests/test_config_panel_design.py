@@ -37,7 +37,7 @@ def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
     for block in (
         'title: "Apariencia"',
         'title: "Barra y dock"',
-        'title: "Escala"',
+        'title: "Estilo"',
         'title: "Shell"',
     ):
         assert block in contents
@@ -59,17 +59,19 @@ def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
     assert "desktopVisualizer" not in contents
     assert 'text: "Compacto"' not in contents
 
-    # La tarjeta Shell acoge los estilos y el tinte de iconos con chips
-    # compactos, sin descripciones largas para cada opción nueva.
-    assert "property var shellStyleRows" in contents
-    assert "ShellLayout.setShellStyle(shellStyleChip.modelData.key)" in contents
-    for label in ('label: "Caparazón Borde"', 'label: "Caparazón Liso"',
-                  'label: "Cápsula Borde"', 'label: "Cápsula Liso"',
+    # La tarjeta Estilo acoge las formas, el filo de énfasis y el tinte de
+    # iconos con chips compactos, sin descripciones largas; la escala vive
+    # ahora en la tarjeta Shell junto a actualización y sonidos.
+    assert "property var shellShapeRows" in contents
+    assert "ShellLayout.setShellShape(shellStyleChip.modelData.key)" in contents
+    assert "ShellLayout.setShellBorder(!ShellLayout.shellBorder)" in contents
+    for label in ('label: "Caparazón"', 'label: "Cápsula"', 'label: "Retro"',
+                  'label: "Filo de énfasis"',
                   'label: "Dock"', 'label: "Menú"'):
         assert label in contents
     assert "ShellLayout.setDockIconTint(!ShellLayout.dockIconTint)" in contents
     assert "ShellLayout.setAppMenuIconTint(!ShellLayout.appMenuIconTint)" in contents
-    assert "Theme.shellOutlineWidth" in contents
+    assert "shellBorderWidthRows" in contents
     assert 'text: "Tinte"' in contents
 
 

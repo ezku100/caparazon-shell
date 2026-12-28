@@ -65,7 +65,7 @@ Rectangle {
             }
             width: 34
             height: 34
-            radius: 11
+            radius: ShellLayout.retroRadius(11)
             color: Theme.m3Primary
 
             ConfigIcon {

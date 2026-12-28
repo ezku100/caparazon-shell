@@ -86,7 +86,7 @@ Item {
             // Mismo fondo circular de cristal que el resto de la barra.
             GlassCard {
                 anchors.fill: parent
-                radius: width / 2
+                radius: ShellLayout.retroRadius(width / 2)
                 fill: Theme.chipHover
                 bevel: 5
             }

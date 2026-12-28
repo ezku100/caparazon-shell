@@ -55,7 +55,7 @@ Rectangle {
                 width: (root.width - (root.options.length - 1) * 4)
                     / root.options.length
                 height: 30
-                radius: 10
+                radius: ShellLayout.retroRadius(10)
                 opacity: positionButton.optionDisabled ? 0.35 : 1
                 color: positionButton.current ? Theme.m3Primary : Theme.chip
 

@@ -255,7 +255,7 @@ Item {
             visible: root.recording
             width: 7
             height: 7
-            radius: 3.5
+            radius: ShellLayout.retroRadius(3.5)
             color: Theme.m3Error
 
             SequentialAnimation on opacity {
@@ -319,7 +319,7 @@ Item {
             visible: root.recording
             width: 6
             height: 6
-            radius: 3
+            radius: ShellLayout.retroRadius(3)
             color: Theme.m3Error
 
             SequentialAnimation on opacity {
@@ -379,7 +379,7 @@ Item {
         implicitHeight: root.vertical ? captureContent.height + 12 : 32
         width: implicitWidth
         height: implicitHeight
-        radius: Math.min(width, height) / 2
+        radius: ShellLayout.retroRadius(Math.min(width, height) / 2)
         color: Qt.rgba(Theme.m3Primary.r, Theme.m3Primary.g,
             Theme.m3Primary.b, 0.16)
 
@@ -421,7 +421,7 @@ Item {
                     id: captureButton
                     width: 28
                     height: 28
-                    radius: 8
+                    radius: ShellLayout.retroRadius(8)
                     color: "transparent"
 
                     IconImage {
@@ -469,7 +469,7 @@ Item {
                     id: recordButton
                     width: 28
                     height: 28
-                    radius: 8
+                    radius: ShellLayout.retroRadius(8)
                     color: "transparent"
 
                     IconImage {
@@ -500,7 +500,7 @@ Item {
                         anchors.topMargin: 3
                         width: 7
                         height: 7
-                        radius: 3.5
+                        radius: ShellLayout.retroRadius(3.5)
                         color: Theme.m3Error
 
                         SequentialAnimation on opacity {
@@ -549,7 +549,7 @@ Item {
                     visible: root.recording
                     width: 28
                     height: 28
-                    radius: 8
+                    radius: ShellLayout.retroRadius(8)
                     color: "transparent"
 
                     IconImage {
@@ -604,7 +604,7 @@ Item {
                     id: optionsButton
                     width: 28
                     height: 28
-                    radius: 8
+                    radius: ShellLayout.retroRadius(8)
                     color: "transparent"
 
                     IconImage {
@@ -690,7 +690,7 @@ Item {
         implicitHeight: root.vertical ? 26 : 28
         width: implicitWidth
         height: implicitHeight
-        radius: 9
+        radius: ShellLayout.retroRadius(9)
         color: "transparent"
 
         Behavior on opacity {
@@ -841,7 +841,7 @@ Item {
 
                     GlassCard {
                         anchors.fill: parent
-                        radius: 16
+                        radius: ShellLayout.retroRadius(16)
                         fill: Theme.surface
                     }
                 }
@@ -876,7 +876,7 @@ Item {
 
                                 width: (modeRow.width - 8) / 3
                                 height: 30
-                                radius: 10
+                                radius: ShellLayout.retroRadius(10)
                                 color: current ? Theme.m3Primary : Theme.chip
 
                                 Behavior on color {
@@ -929,7 +929,7 @@ Item {
 
                                 width: (delayRow.width - 8) / 3
                                 height: 30
-                                radius: 10
+                                radius: ShellLayout.retroRadius(10)
                                 color: current ? Theme.m3Primary : Theme.chip
 
                                 Behavior on color {
@@ -1067,7 +1067,7 @@ Item {
                 GlassCard {
                     id: bubble
                     anchors.fill: parent
-                    radius: 16
+                    radius: ShellLayout.retroRadius(16)
                     fill: Theme.surface
                     bevel: 5
                 }

@@ -270,8 +270,10 @@ PanelWindow {
     // Estilo Cápsula: rectángulo redondeado común con la barra. El aire
     // respecto al filo es opcional y se elige por separado para el dock.
     readonly property bool capsule: ShellLayout.shellCapsule
-    // Distancia la elige el usuario (5, 10 o 15 px) por elemento.
-    readonly property int capsuleGap: dock.capsule
+    // Distancia la elige el usuario (5, 10 o 15 px) por elemento. Sólo
+    // Cápsula y Retro pueden despegarse del filo (Caparazón siempre nace
+    // pegada).
+    readonly property int capsuleGap: ShellLayout.shellCapsule
         && !ShellLayout.dockAttachedToEdge ? ShellLayout.dockFloatingGap : 0
     // Extensión del frame a lo largo del filo más allá de dockWidth. En
     // Cápsula no hay extensión: el ancho interno del dock ya lleva el aire
@@ -567,7 +569,7 @@ PanelWindow {
                 strokeWidth: ShellLayout.shellAccentBorder
                     ? Theme.shellOutlineWidth : 0
                 strokeColor: ShellLayout.shellAccentBorder
-                    ? Theme.m3Primary : "transparent"
+                    ? Theme.shellOutlineColor : "transparent"
                 fillColor: Theme.surface
 
                 // Borde del filo: en Caparazón el cuerpo se abre hacia el

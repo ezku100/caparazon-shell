@@ -59,7 +59,7 @@ Item {
 
     GlassCard {
         anchors.fill: parent
-        radius: 16
+        radius: ShellLayout.retroRadius(16)
         fill: Theme.chip
     }
 
@@ -99,7 +99,7 @@ Item {
 
                     GlassCard {
                         anchors.fill: parent
-                        radius: 11
+                        radius: ShellLayout.retroRadius(11)
                         fill: Theme.chipHover
                         active: root.volumeOpen
                         hovered: volumeHover.hovered
@@ -144,7 +144,7 @@ Item {
 
                     GlassCard {
                         anchors.fill: parent
-                        radius: 11
+                        radius: ShellLayout.retroRadius(11)
                         fill: Theme.chipHover
                         bevel: 3
                     }
@@ -218,7 +218,7 @@ Item {
 
                     GlassCard {
                         anchors.fill: parent
-                        radius: 12
+                        radius: ShellLayout.retroRadius(12)
                         fill: Theme.chipHover
                         active: root.doNotDisturb
                         hovered: dndHover.hovered
@@ -272,7 +272,7 @@ Item {
 
                     GlassCard {
                         anchors.fill: parent
-                        radius: 12
+                        radius: ShellLayout.retroRadius(12)
                         fill: Theme.chipHover
                         hovered: clearHover.hovered
                         bevel: 4
@@ -334,7 +334,7 @@ Item {
 
             GlassCard {
                 anchors.fill: parent
-                radius: 12
+                radius: ShellLayout.retroRadius(12)
                 fill: Theme.chipHover
                 hovered: expandHover.hovered
                 bevel: 4
@@ -399,7 +399,7 @@ Item {
 
                     GlassCard {
                         anchors.fill: parent
-                        radius: 12
+                        radius: ShellLayout.retroRadius(12)
                         fill: Theme.chipHover
                         hovered: entryHover.hovered
                             && entryItem.desktopEntryId.length > 0
@@ -413,7 +413,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 38
                         height: 38
-                        radius: 10
+                        radius: ShellLayout.retroRadius(10)
                         color: Qt.alpha(Theme.m3Primary, 0.24)
 
                         Image {

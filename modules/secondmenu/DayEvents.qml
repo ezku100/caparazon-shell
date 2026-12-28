@@ -18,7 +18,7 @@ Item {
 
     GlassCard {
         anchors.fill: parent
-        radius: 16
+        radius: ShellLayout.retroRadius(16)
         fill: Theme.chip
         visible: root.showCard
     }
@@ -54,7 +54,7 @@ Item {
                 anchors.topMargin: 4
                 width: 8
                 height: 8
-                radius: 4
+                radius: ShellLayout.retroRadius(4)
                 color: entry.model.color || Theme.textDim
             }
 

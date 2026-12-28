@@ -24,7 +24,7 @@ HoverChip {
         anchors.centerIn: parent
         width: 26
         height: 26
-        radius: width / 2
+        radius: ShellLayout.retroRadius(width / 2)
         fill: Theme.chipHover
         hovered: powerHover.hovered
         bevel: 5

@@ -41,7 +41,7 @@ def test_the_ambient_background_covers_the_whole_card() -> None:
     assert "orientation: Gradient.Vertical" in ambient
     assert "panelLoader.item.compact" in ambient
 
-    assert "radius: 24" in ambient
+    assert "retroRadius(24)" in ambient
     assert "panelLoader.item.ambientSource" in ambient
     assert "panelLoader.item.ambientActive" in ambient
     assert "blurEnabled: true" in ambient
@@ -230,7 +230,7 @@ def test_progress_and_controls_share_one_pill_row() -> None:
     )[0]
 
     assert "height: 72" in controls
-    assert "radius: 24" in controls
+    assert "retroRadius(24)" in controls
     assert "color: Qt.alpha(Theme.chip, 0.72)" in controls
     assert "id: controlsRow" in controls
     assert "id: timeLeft" in controls

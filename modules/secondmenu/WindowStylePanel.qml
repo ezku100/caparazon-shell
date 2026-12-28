@@ -177,7 +177,7 @@ Item {
 
                 Layout.preferredWidth: 132
                 Layout.fillHeight: true
-                radius: 10
+                radius: ShellLayout.retroRadius(10)
                 clip: true
                 // Fondo degradado con acentos del tema, como la referencia;
                 // las ventanas descansan encima con relleno no negro.
@@ -231,7 +231,7 @@ Item {
                                 }
                                 width: parent.width * 0.42
                                 height: 4
-                                radius: 2
+                                radius: ShellLayout.retroRadius(2)
                                 color: mockWindow.activeWindow
                                     ? root.previewBorderColor
                                     : Theme.textDim

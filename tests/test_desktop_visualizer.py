@@ -712,11 +712,20 @@ def test_common_visualizer_improvements_persist_and_wire() -> None:
     for key in ("gain", "attack", "release", "useCustomColor", "customColor"):
         assert f"{key}: musicSettingsStore.desktopVisualizer" in shell, key
         assert f"{key}: musicSettingsStore.desktopVisualizer2" in shell, key
-    # La UI expone sensibilidad, ataque/caída, color propio y atajos de color.
+    # La UI expone sensibilidad, ataque/caída, color propio y su selector:
+    # el ShellColorPicker dentro del panel (el mismo del filo de la shell),
+    # sin atajos sueltos de tono ni selector nativo.
     for token in ('"Sensibilidad"', '"Ataque"', '"Caída"',
-                  '"Color propio"', '"customColor"', '"customHue"',
-                  '"useCustomColor"', "customColorPresets", "hslToHex"):
+                  '"Color propio"', '"customColor"', '"useCustomColor"',
+                  'kind: "picker"', "visualizerColorPicker",
+                  "ShellColorPicker {", "Elegir…"):
         assert token in panel, token
+    assert 'row.kind === "picker"' in panel
+    assert "visualizerColorPicker.open(" in panel
+    for removed in ("import QtQuick.Dialogs", "customColorPresets",
+                    "colorHue", "hslToHex", "customHue",
+                    "kind: \"swatches\"", "kind: \"hue\""):
+        assert removed not in panel, removed
     assert 'knob === "gain"' in settings
     assert 'knob === "attack"' in settings
     assert 'knob === "release"' in settings
@@ -853,3 +862,52 @@ def test_the_glass_visualizers_persist_their_own_knobs() -> None:
     assert 'count("glassSegmentsRows"' in panel
     for style in ("glassSwell", "glassSolid", "glassSegments"):
         assert f'if (style === "{style}")' in panel
+
+
+def test_the_second_visualizer_can_mirror_the_first_except_position() -> None:
+    """El visualizador 2 puede compartir la configuración del 1.
+
+    La opción se persiste y sincroniza en vivo estilo, pantallas, altura y
+    apariencia del primero sobre el segundo; la posición y el encendido de
+    cada uno siguen siendo independientes.
+    """
+    settings = contents(SETTINGS)
+    adapter = settings.split("JsonAdapter {", 1)[1]
+    panel = contents(DESIGN_PANEL)
+
+    assert "property bool desktopVisualizer2UseFirst: false" in settings
+    assert "property bool desktopVisualizer2UseFirst: false" in adapter
+    assert "adapter.desktopVisualizer2UseFirst = root.desktopVisualizer2UseFirst" in settings
+    assert "onDesktopVisualizer2UseFirstChanged: save()" in settings
+    assert "adapter.desktopVisualizer2UseFirst === true" in settings
+    assert "function setDesktopVisualizer2UseFirst(" in settings
+
+    sync = settings[settings.index("function syncVisualizer2FromFirst()"):
+                    settings.index("function save()")]
+    for suffix in ("Style", "Secondary", "Height", "BarsCount",
+                   "BarsOpacity", "UseCustomColor", "CustomColor",
+                   "LedRows", "LedPeaks", "AuroraThickness",
+                   "RetrowaveOpacity", "GlassSegmentsMirror"):
+        assert f"root.desktopVisualizer2{suffix} = root.desktopVisualizer{suffix}" in sync
+    # La posición y el encendido no se copian.
+    assert "root.desktopVisualizer2Position =" not in sync
+    assert "root.desktopVisualizer2 =" not in sync
+    assert "if (root.desktopVisualizer2UseFirst)\n            root.syncVisualizer2FromFirst();" in settings
+
+    # Los setters del segundo redirigen al primero cuando está el espejo.
+    for setter in ("setDesktopVisualizerSecondary(", "setDesktopVisualizerHeight(",
+                   "setDesktopVisualizerBarCount(", "setDesktopVisualizerStyle(",
+                   "setDesktopVisualizerAppearance("):
+        assert f"root.{setter}" in settings
+    second = settings[settings.index("function setDesktopVisualizer2Secondary("):
+                      settings.index("function save()")]
+    assert "if (root.desktopVisualizer2UseFirst)" in second
+    assert "function setDesktopVisualizer2Position(" in second
+    assert "root.desktopVisualizer2Position = value" in second
+
+    # Interruptor en Diseño, visible sólo al editar el visualizador 2.
+    assert "readonly property bool mirrorFirst" in panel
+    assert 'label: "Usar ajustes del visualizador 1"' in panel
+    assert "visible: root.editingSecond" in panel
+    assert "setDesktopVisualizer2UseFirst(" in panel
+    assert "root.mirrorFirst" in panel

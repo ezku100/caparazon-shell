@@ -26,7 +26,7 @@ Rectangle {
     // En compacto, la nota ocupa una segunda línea y pide algo más de alto.
     implicitHeight: root.compact ? (root.note.length > 0 ? 30 : 24) : 46
     height: implicitHeight
-    radius: root.compact ? 8 : 11
+    radius: ShellLayout.retroRadius(root.compact ? 8 : 11)
     color: "transparent"
 
     GlassCard {
@@ -79,7 +79,7 @@ Rectangle {
         }
         width: visible ? (root.compact ? 18 : 24) : 0
         height: root.compact ? 18 : 24
-        radius: root.compact ? 5 : 7
+        radius: ShellLayout.retroRadius(root.compact ? 5 : 7)
         color: root.swatch.length > 0 ? root.swatch : "transparent"
     }
 
@@ -93,7 +93,7 @@ Rectangle {
         }
         width: root.compact ? 34 : 38
         height: root.compact ? 20 : 22
-        radius: height / 2
+        radius: ShellLayout.retroRadius(height / 2)
         color: root.value ? Theme.m3Primary : Theme.chip
 
         Behavior on color {
@@ -103,7 +103,7 @@ Rectangle {
         Rectangle {
             width: 14
             height: width
-            radius: width / 2
+            radius: ShellLayout.retroRadius(width / 2)
             y: (parent.height - height) / 2
             x: root.value
                 ? parent.width - width - (root.compact ? 3 : 4)

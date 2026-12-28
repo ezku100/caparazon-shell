@@ -397,7 +397,7 @@ def test_the_user_card_carries_the_hour_the_date_and_the_greeting() -> None:
     assert "id: userCard" in contents
     assert "Theme.chip" in contents
     # Bordes redondos: la tarjeta ya no usa el radio del tema.
-    assert "radius: 28" in contents
+    assert "retroRadius(28)" in contents
     assert "Greeting.greeting(clock.date.getHours())" in contents
     assert "Theme.fontJP" in contents
     assert "text: root.clockHourText" in contents
@@ -748,7 +748,7 @@ def test_the_avatar_sits_above_the_clock() -> None:
     # Anillo circular concéntrico con el recorte del avatar.
     avatar = profile[profile.index("id: avatarBox"):profile.index("id: userName")]
     assert "id: avatarClip" in avatar
-    assert "radius: width / 2" in avatar
+    assert "radius: ShellLayout.retroRadius(width / 2)" in avatar
     assert "width: parent.width - 4" in avatar
     assert "border.width" not in avatar
     assert "font.pixelSize: 19" in profile
@@ -782,13 +782,13 @@ def test_the_avatar_sits_above_the_clock() -> None:
     assert "color: Theme.m3Primary" in meta
     # Avatar en el perfil compacto.
     assert "width: 64" in contents
-    assert "radius: width / 2" in contents
+    assert "radius: ShellLayout.retroRadius(width / 2)" in contents
     assert "width: 52" in contents
     assert "height: 30" in contents
     # Bordes bien redondos: ClippingRectangle recorta con el radio (un
     # Rectangle normal sólo recortaría al rectángulo y la carátula del
     # fondo se saldría por las esquinas).
-    assert "radius: 28" in contents
+    assert "retroRadius(28)" in contents
     # El recorte va en la tarjeta y en su fondo.
     assert contents.count("ClippingRectangle {") >= 2
 
@@ -1017,7 +1017,7 @@ def test_the_profile_card_has_the_audio_wave_behind() -> None:
     assert contents.index("id: cardWaves") < contents.index("id: userContent")
     # Y dentro del recorte con radio, para no salirse por las esquinas.
     assert contents.index("id: cardWaves") < contents.index("id: userContent")
-    assert "radius: 28" in contents
+    assert "retroRadius(28)" in contents
 
 
 def test_the_quick_settings_button_resolves_its_icon_by_theme_name() -> None:
@@ -1301,7 +1301,7 @@ def test_the_recording_control_is_a_discreet_corner_pill() -> None:
     assert "anchors.bottom: parent.bottom" in record
     assert "width: 52" in record
     assert "height: 30" in record
-    assert "radius: 15" in record
+    assert "retroRadius(15)" in record
     assert "anchors.leftMargin: 9" in record
     assert "implicitSize: 14" in record
     assert "anchors.rightMargin: 8" in record

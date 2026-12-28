@@ -1,11 +1,11 @@
-"""Contrato de los estilos Cápsula y del modo pegado/flotante.
+"""Contrato de la forma Cápsula y del modo pegado/flotante.
 
-Cápsula Borde y Cápsula Liso cambian sólo la forma de barra y dock a un
-rectángulo redondeado común; menús y tarjetas conservan su forma y el sufijo
-Borde mantiene el filo de énfasis. Cada pieza elige por separado si toca el
-filo (Pegada) o flota con un aire elegible (5, 10 o 15 px), y la elección se
-combina con la paleta de color activa sin selector propio. El dock conserva
-su alto de siempre; lo que se aprieta en Cápsula es el aire lateral.
+Cápsula (ShellLayout.shellShape) cambia sólo la forma de barra y dock a un
+rectángulo redondeado común; menús y tarjetas conservan su forma. El modo
+pegado/flotante aplica sólo a Cápsula y Retro: cada pieza elige por separado
+si toca el filo (Pegada) o flota con un aire elegible (5, 10 o 15 px).
+Caparazón siempre nace pegada al filo. El dock conserva su alto de siempre;
+lo que se aprieta en Cápsula es el aire lateral.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ def contents(path: Path) -> str:
 def test_the_theme_declares_capsule_radius_gap_and_side_pad() -> None:
     theme = contents(THEME)
 
-    assert "readonly property int capsuleRadius: 16" in theme
+    assert "readonly property int capsuleRadius: ShellLayout.shellRetro ? 0 : 16" in theme
     assert "readonly property int floatingGap: 10" in theme
     # El dock no crece en Cápsula: el alto es el de siempre en ambos
     # estilos (4 px de aire vertical alrededor de los iconos de 44 px).
@@ -39,18 +39,25 @@ def test_the_theme_declares_capsule_radius_gap_and_side_pad() -> None:
     assert "readonly property int dockPadCapsule: 14" in theme
 
 
-def test_capsule_styles_keep_legacy_keys_and_border_semantics() -> None:
+def test_legacy_style_keys_migrate_to_shape_and_border() -> None:
+    """display.json antiguo guardaba forma y filo en una sola clave
+    (shellStyle). Al cargar se parte en shellShape + shellBorder."""
     layout = contents(LAYOUT)
 
-    assert 'root.shellStyle === "capsula-borde"' in layout
-    assert 'root.shellStyle === "capsula-liso"' in layout
-    assert 'root.shellStyle === "borde"' in layout
-    assert '|| root.shellStyle === "capsula-borde"' in layout
     assert "readonly property bool shellCapsule" in layout
-    # Las claves de siempre siguen siendo válidas: display.json antiguo con
-    # "borde"/"liso" se lee como Caparazón Borde/Liso.
-    assert 'value === "borde" || value === "liso"' in layout
-    assert '|| value === "capsula-borde" || value === "capsula-liso"' in layout
+    assert 'root.shellShape === "capsula"' in layout
+    assert 'root.shellShape === "retro"' in layout
+    # Migración de las seis claves legadas a las tres formas nuevas.
+    assert "function legacyShellShape(style)" in layout
+    assert 'if (style === "borde")\n            return "caparazon";' in layout
+    assert 'if (style === "liso")\n            return "caparazon";' in layout
+    assert 'if (style === "capsula-borde")\n            return "capsula";' in layout
+    assert 'if (style === "capsula-liso")\n            return "capsula";' in layout
+    assert 'if (style === "retro-borde")\n            return "retro";' in layout
+    assert 'if (style === "retro-liso")\n            return "retro";' in layout
+    # El sufijo "borde" de la clave legada enciende el filo.
+    assert "function legacyShellBorder(style)" in layout
+    assert 'return style === "borde" || style === "capsula-borde"\n            || style === "retro-borde";' in layout
 
 
 def test_bar_and_dock_attachment_persist_separately() -> None:
@@ -88,22 +95,22 @@ def test_bar_and_dock_attachment_persist_separately() -> None:
     assert "root.validFloatingGap(adapter.dockFloatingGap)" in layout
 
 
-def test_the_panel_offers_four_shapes_and_a_separate_attachment_per_element() -> None:
+def test_the_panel_offers_three_shapes_and_a_separate_attachment_per_element() -> None:
     panel = contents(PANEL)
 
-    for key in ('key: "borde"', 'key: "liso"',
-                'key: "capsula-borde"', 'key: "capsula-liso"'):
+    for key in ('key: "caparazon"', 'key: "capsula"', 'key: "retro"'):
         assert key in panel
-    for label in ('label: "Caparazón Borde"', 'label: "Caparazón Liso"',
-                  'label: "Cápsula Borde"', 'label: "Cápsula Liso"'):
+    for label in ('label: "Caparazón"', 'label: "Cápsula"', 'label: "Retro"'):
         assert label in panel
-    for shape in ('shape: "caparazon"', 'shape: "capsula"'):
+    for shape in ('shape: "caparazon"', 'shape: "capsula"', 'shape: "retro"'):
         assert shape in panel
 
-    # Cuadrícula 2x2 para que los cuatro nombres quepan sin apretarse.
-    assert "columns: 2" in panel
-    # Label dinámico: al soltar la pieza la fila comparte ancho con el
-    # selector de aire y el texto se acorta para no elidirse.
+    # Fichas verticales en tres columnas: cada forma con su mini shell
+    # encima del nombre y las tres en una sola fila.
+    assert "columns: 3" in panel
+    assert "font.pixelSize: 9" in panel
+    # Pegar/flotar sólo existe en Cápsula y Retro: Caparazón siempre nace
+    # pegada al filo, así que el toggle vive detrás del gate de cápsula.
     assert 'label: attachRow.attached ? "Pegada al borde" : "Pegada"' in panel
     assert "visible: ShellLayout.shellCapsule" in panel
     assert "ShellLayout.barAttachedToEdge" in panel
@@ -145,7 +152,9 @@ def test_the_bar_floats_once_from_the_attached_edge_and_keeps_its_mask_at_the_ed
     bar = contents(BAR)
 
     assert "readonly property bool capsule: ShellLayout.shellCapsule && !bar.marea" in bar
-    assert "readonly property int capsuleGap: bar.capsule" in bar
+    # El aire sólo aplica a Cápsula y Retro: Caparazón siempre nace pegada
+    # al filo. Marea conserva su barra transparente a todo lo ancho.
+    assert "readonly property int capsuleGap: ShellLayout.shellCapsule && !bar.marea" in bar
     assert "&& !ShellLayout.barAttachedToEdge ? ShellLayout.barFloatingGap : 0" in bar
 
     # La ventana sólo crece en el eje corto; los márgenes laterales de la
@@ -168,7 +177,8 @@ def test_the_dock_floats_once_from_the_attached_edge_and_keeps_its_mask_at_the_e
     dock = contents(DOCK)
 
     assert "readonly property bool capsule: ShellLayout.shellCapsule" in dock
-    assert "readonly property int capsuleGap: dock.capsule" in dock
+    # El aire sólo aplica a Cápsula y Retro: Caparazón siempre nace pegada.
+    assert "readonly property int capsuleGap: ShellLayout.shellCapsule" in dock
     assert "&& !ShellLayout.dockAttachedToEdge ? ShellLayout.dockFloatingGap : 0" in dock
 
     assert "implicitWidth: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap" in dock

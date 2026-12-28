@@ -9,6 +9,7 @@ import "../../components"
 import "../appmenu"
 import "../secondmenu"
 import "../music"
+import "../dock"
 import "BarSmartHide.js" as BarSmartHide
 
 // Caparazón — barra superior.
@@ -29,6 +30,11 @@ PanelWindow {
     property var workspacesService: null
     property var musicSettings: null
     property string activeWindowAppId: ""
+    property var windowAppIds: []
+    // Barra dock: la barra absorbe lanzador, apps, música, reloj/avisos y
+    // bandeja en una sola pieza. El dock independiente desaparece mientras
+    // dura el modo (ShellLayout.dockScreens devuelve vacío).
+    readonly property bool barDock: ShellLayout.barDockActive
     // Apagada desde el panel: se oculta, no se destruye (sus menús siguen
     // disponibles desde el dock y los atajos).
     property bool shown: true
@@ -91,19 +97,49 @@ PanelWindow {
             powerMenuState.open(bar.screen);
     }
 
+    function openMusicMenu() {
+        closeTrayMenu();
+        if (!secondMenuState)
+            return;
+        if (secondMenuState.opened
+                && secondMenuState.category === "musica") {
+            secondMenuState.close();
+            return;
+        }
+        secondMenuState.open(bar.screen, "musica");
+    }
+
+    // Apps del dock compartido con la Barra dock. Vive aquí para que cada
+    // pantalla tenga su propia lectura de dock.json y resolución de ventanas.
+    DockApps {
+        id: barDockApps
+        activeAppId: bar.activeWindowAppId
+        windowAppIds: bar.windowAppIds
+    }
+
+    readonly property bool barDockPopupOpen:
+        (barDockHorizontal.item && barDockHorizontal.item.popupOpen)
+            || (barDockVertical.item && barDockVertical.item.popupOpen)
+    readonly property var barDockAppsApi: barDockApps
+
     // Barra FLOTANTE: no abarca todo el ancho. Márgenes laterales simétricos
     // => queda centrada y pegada al borde elegido (de ahí "nace"). El ancho
     // lo da ShellLayout.effectiveBarWidth (0.88 normal; 1.0 en Modo Marea).
-    readonly property int sideMargin: Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
+    // En "A todo lo ancho" el margen es el aire elegido (0 = exactamente de
+    // lado a lado; 5/10/15 = una separación mínima del filo).
+    readonly property int sideMargin: ShellLayout.barFullWidth
+        ? ShellLayout.barFullWidthGap
+        : Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
     // Modo Marea: barra a todo el ancho y fondo transparente para que se vea
     // el visualizador que va detrás.
     readonly property bool marea: ShellLayout.mareaActive
     // Estilo Cápsula: rectángulo redondeado común con el dock. El modo
     // Marea conserva su barra de fondo transparente (sin cápsula visible).
     readonly property bool capsule: ShellLayout.shellCapsule && !bar.marea
-    // Aire respecto al filo cuando la cápsula flota; 0 si está pegada. La
-    // distancia la elige el usuario (5, 10 o 15 px) por elemento.
-    readonly property int capsuleGap: bar.capsule
+    // Aire respecto al filo cuando la pieza flota; 0 si está pegada. Sólo
+    // Cápsula y Retro pueden despegarse del filo (Caparazón siempre nace
+    // pegada). Marea conserva su barra transparente a todo lo ancho.
+    readonly property int capsuleGap: ShellLayout.shellCapsule && !bar.marea
         && !ShellLayout.barAttachedToEdge ? ShellLayout.barFloatingGap : 0
 
     // Aire de los extremos en la barra horizontal: el labio del trazo deja
@@ -134,6 +170,7 @@ PanelWindow {
         || (powerMenuState && powerMenuState.opened)
         || (appMenuState && appMenuState.opened)
         || bar.activeTrayMenu !== null
+        || bar.barDockPopupOpen
     readonly property string smartState:
         BarSmartHide.stateFor(bar.anchored, bar.pointerOnBar)
     readonly property bool wantsReveal:
@@ -147,8 +184,12 @@ PanelWindow {
     // Cada orientación vive en su propio Loader: solo se instancia el grupo
     // que se ve. La bandeja activa se expone a través del item cargado.
     readonly property var activeTray: bar.vertical
-        ? (verticalContent.item ? verticalContent.item.trayV : trayFallback)
-        : (horizontalContent.item ? horizontalContent.item.tray : trayFallback)
+        ? (verticalContent.item
+            ? verticalContent.item.trayV
+            : (barDockVertical.item ? barDockVertical.item.tray : trayFallback))
+        : (horizontalContent.item
+            ? horizontalContent.item.tray
+            : (barDockHorizontal.item ? barDockHorizontal.item.tray : trayFallback))
 
     anchors {
         top: bar.vertical ? true : !bar.atBottom
@@ -552,7 +593,7 @@ PanelWindow {
                 strokeWidth: ShellLayout.shellAccentBorder
                     ? Theme.shellOutlineWidth : 0
                 strokeColor: ShellLayout.shellAccentBorder
-                    ? Theme.m3Primary : "transparent"
+                    ? Theme.shellOutlineColor : "transparent"
                 // Superficie Material 3 sólida (token surfaceContainer).
                 fillColor: Theme.surface
             }
@@ -561,7 +602,7 @@ PanelWindow {
         Loader {
             id: horizontalContent
             anchors.fill: parent
-            active: !bar.vertical
+            active: !bar.vertical && !bar.barDock
             sourceComponent: Component {
                 Item {
                     anchors.fill: parent
@@ -733,7 +774,7 @@ PanelWindow {
         Loader {
             id: verticalContent
             anchors.fill: parent
-            active: bar.vertical
+            active: bar.vertical && !bar.barDock
             sourceComponent: Component {
                 Item {
                     anchors.fill: parent
@@ -924,7 +965,31 @@ PanelWindow {
                 }
             }
         }
+
+        Loader {
+            id: barDockHorizontal
+            anchors.fill: parent
+            active: !bar.vertical && bar.barDock
+            sourceComponent: Component {
+                BarDockHorizontal {
+                    host: bar
+                    apps: barDockApps
+                }
+            }
         }
+
+        Loader {
+            id: barDockVertical
+            anchors.fill: parent
+            active: bar.vertical && bar.barDock
+            sourceComponent: Component {
+                BarDockVertical {
+                    host: bar
+                    apps: barDockApps
+                }
+            }
+        }
+    }
 
 
     // Barreras modales a los lados de la bandeja: mientras hay un menú
@@ -942,6 +1007,7 @@ PanelWindow {
             : hitArea.height
         z: 100
         enabled: bar.trayMenuState !== null && bar.trayMenuState.active !== null
+            && !bar.barDock
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: bar.closeTrayMenu()
     }
@@ -967,6 +1033,7 @@ PanelWindow {
             : hitArea.height
         z: 100
         enabled: bar.trayMenuState !== null && bar.trayMenuState.active !== null
+            && !bar.barDock
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: bar.closeTrayMenu()
     }
@@ -993,14 +1060,29 @@ PanelWindow {
                 height: bar.screen ? bar.screen.height : bar.height
 
                 Region {
-                    x: hitArea.x + bar.activeTray.mapToItem(hitArea, 0, 0).x
-                    y: bar.vertical
-                        ? hitArea.y + bar.activeTray.mapToItem(hitArea, 0, 0).y
-                        : (bar.atBottom
+                    x: bar.barDock
+                        ? (bar.atRight
+                            ? (bar.screen ? bar.screen.width : bar.width) - Theme.barHeight
+                            : 0)
+                        : hitArea.x + bar.activeTray.mapToItem(hitArea, 0, 0).x
+                    y: bar.barDock
+                        ? (bar.atBottom
                             ? (bar.screen ? bar.screen.height : bar.height) - Theme.barHeight
                             : 0)
-                    width: bar.activeTray.width
-                    height: bar.vertical ? bar.activeTray.height : Theme.barHeight
+                        : (bar.vertical
+                            ? hitArea.y + bar.activeTray.mapToItem(hitArea, 0, 0).y
+                            : (bar.atBottom
+                                ? (bar.screen ? bar.screen.height : bar.height) - Theme.barHeight
+                                : 0))
+                    width: bar.barDock
+                        ? (bar.vertical ? Theme.barHeight
+                            : (bar.screen ? bar.screen.width : bar.width))
+                        : bar.activeTray.width
+                    height: bar.barDock
+                        ? (bar.vertical
+                            ? (bar.screen ? bar.screen.height : bar.height)
+                            : Theme.barHeight)
+                        : (bar.vertical ? bar.activeTray.height : Theme.barHeight)
                     intersection: Intersection.Subtract
                 }
             }

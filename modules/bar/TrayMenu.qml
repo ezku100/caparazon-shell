@@ -26,6 +26,10 @@ PopupWindow {
     // altura del icono (derecha si la barra está a la izquierda y viceversa).
     property bool vertical: false
     property bool barAtLeft: false
+    // El icono vive dentro de la barra y el menú se ancla a su borde real.
+    // En la burbuja de bandeja el icono flota fuera de la barra y el menú
+    // se ancla al propio icono.
+    property bool anchorAtBarEdge: true
     property bool opened: false
     // El puntero está dentro de la burbuja; el icono de la bandeja lo usa
     // para no cerrar el menú al pasar del icono a la burbuja.
@@ -164,8 +168,12 @@ PopupWindow {
     // Menú raíz: punto central en el icono. Submenú: todo el alto del icono.
     anchor.rect.x: centerAnchor
         ? (root.vertical
-            ? Math.round(root.barInnerInItem
-                + (root.barAtLeft ? 6 : -6))
+            ? (root.anchorAtBarEdge
+                ? Math.round(root.barInnerInItem
+                    + (root.barAtLeft ? 6 : -6))
+                : (anchorItem
+                    ? (root.barAtLeft ? anchorItem.width + 6 : -6)
+                    : 0))
             : (anchorItem ? anchorItem.width / 2 : 0))
         : 0
     anchor.rect.y: centerAnchor
@@ -237,7 +245,7 @@ PopupWindow {
 
                 GlassCard {
                     anchors.fill: parent
-                    radius: 16
+                    radius: ShellLayout.retroRadius(16)
                     fill: Theme.surface
                 }
             }
@@ -287,7 +295,7 @@ PopupWindow {
                                 visible: !entry.separator
                                 anchors.fill: parent
                                 anchors.margins: 4
-                                radius: 8
+                                radius: ShellLayout.retroRadius(8)
                                 color: hover.hovered && entry.entryEnabled
                                     ? Theme.chipHover
                                     : "transparent"

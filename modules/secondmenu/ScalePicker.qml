@@ -65,7 +65,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             height: 6
-            radius: 3
+            radius: ShellLayout.retroRadius(3)
             color: Theme.chipHover
         }
 
@@ -73,7 +73,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, root.xForIndex(root.displayIndex) - 10)
             height: 6
-            radius: 3
+            radius: ShellLayout.retroRadius(3)
             color: Theme.m3Primary
         }
 
@@ -82,7 +82,7 @@ Rectangle {
             x: root.xForIndex(root.displayIndex) - width / 2
             width: 18
             height: 18
-            radius: 9
+            radius: ShellLayout.retroRadius(9)
             color: Theme.m3OnPrimary
             border.width: 3
             border.color: Theme.m3Primary

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "../../theme"
 import Quickshell.Widgets
 
 // Cassette para el modo compacto del panel de música.
@@ -175,7 +176,7 @@ Item {
             anchors.centerIn: parent
             width: reel.tapeRadius * 2 * root.u
             height: width
-            radius: width / 2
+            radius: ShellLayout.retroRadius(width / 2)
             color: root.tapeColor
         }
 
@@ -188,7 +189,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                radius: width / 2
+                radius: ShellLayout.retroRadius(width / 2)
                 color: root.cLight
             }
 
@@ -213,7 +214,7 @@ Item {
                 anchors.centerIn: parent
                 width: 7 * root.u
                 height: width
-                radius: width / 2
+                radius: ShellLayout.retroRadius(width / 2)
                 color: root.cDeep
             }
         }
@@ -223,7 +224,7 @@ Item {
     Rectangle {
         id: body
         anchors.fill: parent
-        radius: 14 * root.u
+        radius: ShellLayout.retroRadius(14) * root.u
         color: root.accent
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.18)
@@ -259,7 +260,7 @@ Item {
             y: 14 * root.u
             width: 282 * root.u
             height: 105 * root.u
-            radius: 9 * root.u
+            radius: ShellLayout.retroRadius(9) * root.u
             color: root.cLight
 
             Rectangle {
@@ -303,7 +304,7 @@ Item {
             y: 126 * root.u
             width: 192 * root.u
             height: 44 * root.u
-            radius: height / 2
+            radius: ShellLayout.retroRadius(height / 2)
             color: root.cDeep
 
             Reel {
@@ -358,7 +359,7 @@ Item {
                 y: 190 * root.u
                 width: 8 * root.u
                 height: width
-                radius: width / 2
+                radius: ShellLayout.retroRadius(width / 2)
                 color: root.cDeep
             }
         }
@@ -372,7 +373,7 @@ Item {
                 y: (modelData[1] - 4) * root.u
                 width: 8 * root.u
                 height: width
-                radius: width / 2
+                radius: ShellLayout.retroRadius(width / 2)
                 color: root.cDark
             }
         }

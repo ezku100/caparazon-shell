@@ -117,7 +117,7 @@ Item {
         anchors.centerIn: parent
         width: 26
         height: 26
-        radius: width / 2
+        radius: ShellLayout.retroRadius(width / 2)
         fill: Theme.chipHover
         active: root.tone >= 0.5
         hovered: hover.hovered

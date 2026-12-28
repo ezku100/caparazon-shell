@@ -220,7 +220,7 @@ Item {
                     height: (metricsColumn.height
                         - metricsColumn.spacing * (root.metrics.length - 1))
                         / root.metrics.length
-                    radius: 16
+                    radius: ShellLayout.retroRadius(16)
                     color: "transparent"
 
                     GlassCard {
@@ -415,7 +415,7 @@ Item {
                 id: chartCard
                 width: parent.width
                 height: parent.height - statsRow.height - rightColumn.spacing
-                radius: 16
+                radius: ShellLayout.retroRadius(16)
                 color: "transparent"
 
                 GlassCard {
@@ -497,7 +497,7 @@ Item {
                         anchors.bottom: parent.bottom
                         width: barButtonRow.implicitWidth + 22
                         height: 24
-                        radius: 12
+                        radius: ShellLayout.retroRadius(12)
                         color: root.barMenuOpen
                             ? Theme.chipHover
                             : (barButtonHover.hovered
@@ -631,7 +631,7 @@ Item {
                         id: lastDot
                         width: 7
                         height: 7
-                        radius: width / 2
+                        radius: ShellLayout.retroRadius(width / 2)
                         color: Theme.m3Primary
                         visible: root.series.length > 1
 
@@ -723,7 +723,7 @@ Item {
                         width: Math.floor((statsRow.width
                             - (statsRow.spacing * 3)) / 4)
                         height: statsRow.height
-                        radius: 16
+                        radius: ShellLayout.retroRadius(16)
                         color: "transparent"
 
                         GlassCard {
@@ -777,7 +777,7 @@ Item {
             height: barMenuContent.implicitHeight + 20
             x: Math.max(8, root.width - 16 - width)
             y: 92
-            radius: 16
+            radius: ShellLayout.retroRadius(16)
             color: "transparent"
 
             GlassCard {
@@ -827,7 +827,7 @@ Item {
 
                         width: parent.width
                         height: 30
-                        radius: 10
+                        radius: ShellLayout.retroRadius(10)
                         color: meterToggleHover.hovered
                             ? Theme.chipHover : "transparent"
 
@@ -843,7 +843,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 8
                                 height: 8
-                                radius: width / 2
+                                radius: ShellLayout.retroRadius(width / 2)
                                 color: meterToggle.shown
                                     ? Theme.m3Primary : "transparent"
                                 border.width: meterToggle.shown ? 0 : 1

@@ -87,7 +87,7 @@ def test_the_configs_panel_switches_between_bar_and_dock() -> None:
 
     assert "property string configuring" in contents
     assert "value: root.configuring" in contents
-    assert 'options: root.configuring === "bar"' in contents
+    assert 'options: root.configuring !== "dock"' in contents
     assert "ShellLayout.setBarPosition(key)" in contents
     assert "ShellLayout.setDockPosition(key)" in contents
 

@@ -142,7 +142,11 @@ Item {
     // pista de YouTube eso arrastra TLS y el decodificador de imágenes.
     property bool orientationActive: true
 
-    readonly property int cardHeight: 42
+    // Modo barra dock: cover más pequeño, sólo título (sin artista) y altura
+    // reducida para que quepa dentro de la barra de 40 px.
+    property bool barDock: false
+
+    readonly property int cardHeight: root.barDock ? 36 : 42
     readonly property int buttonsHeight: 76
 
     // Alto con los controles fuera: el dock usa `cardHeight` para calcular el
@@ -150,7 +154,7 @@ Item {
     readonly property int targetHeight: root.cardHeight
         + (root.compact && root.expanded ? root.buttonsHeight : 0)
 
-    implicitWidth: compact ? 44 : (hasPlayer ? 256 : 0)
+    implicitWidth: compact ? 44 : (barDock ? 220 : (hasPlayer ? 256 : 0))
     implicitHeight: root.cardHeight
     // En columna los controles se guardan dentro de la tarjeta al plegarse.
     clip: root.compact
@@ -222,7 +226,7 @@ Item {
         // En columna la tarjeta abraza sólo la carátula; los controles van
         // sueltos sobre el cristal.
         height: root.compact ? root.cardHeight : parent.height
-        radius: 12
+        radius: ShellLayout.retroRadius(12)
         fill: Theme.chip
     }
 
@@ -235,17 +239,19 @@ Item {
 
         // Cover circular con anillo de progreso y giro lento. En horizontal
         // se centra en la fila; en columna va arriba porque los controles
-        // se apilan debajo.
+        // se apilan debajo. En barra dock el cover es más pequeño.
         Item {
             id: coverBox
             y: root.compact ? 2 : Math.round((parent.height - height) / 2)
-            width: 38
-            height: 38
+            width: root.barDock ? 26 : 38
+            height: root.barDock ? 26 : 38
 
             ClippingRectangle {
                 anchors.centerIn: parent
-                width: 34
-                height: 34
+                width: root.barDock ? 22 : 34
+                height: root.barDock ? 22 : 34
+                // La carátula siempre es un círculo, también en Retro: la
+                // forma de la shell cuadra el cristal, no la portada.
                 radius: width / 2
                 color: Theme.chipHover
 
@@ -257,8 +263,8 @@ Item {
                     // decodificador de imágenes aunque no se vea.
                     source: root.hasPlayer && root.orientationActive
                         ? root.coverSource : ""
-                    sourceSize.width: 34
-                    sourceSize.height: 34
+                    sourceSize.width: root.barDock ? 22 : 34
+                    sourceSize.height: root.barDock ? 22 : 34
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     // Los navegadores reutilizan la misma ruta temporal para
@@ -347,7 +353,7 @@ Item {
         Column {
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.compact
-            width: 120
+            width: root.barDock ? 90 : 120
             spacing: 1
 
             Text {
@@ -355,7 +361,7 @@ Item {
                 text: root.trackTitle !== "" ? root.trackTitle : "Sin título"
                 color: Theme.text
                 font.family: Theme.fontUI
-                font.pixelSize: 12
+                font.pixelSize: root.barDock ? 11 : 12
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 maximumLineCount: 1
@@ -363,7 +369,8 @@ Item {
 
             Text {
                 width: parent.width
-                visible: root.trackArtist !== ""
+                // En barra dock sólo se muestra el título, no el artista.
+                visible: !root.barDock && root.trackArtist !== ""
                 text: root.trackArtist
                 color: Theme.textDim
                 font.family: Theme.fontUI
@@ -377,7 +384,7 @@ Item {
             id: controls
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.compact
-            width: 68
+            width: root.barDock ? 56 : 68
             spacing: 1
 
             MusicButton {

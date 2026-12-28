@@ -215,7 +215,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 24
                         height: 24
-                        radius: 12
+                        radius: ShellLayout.retroRadius(12)
                         color: "transparent"
                         border.width: 1
                         border.color: calendar.linked ? "#4285F4" : Theme.m3OutlineVariant
@@ -275,7 +275,7 @@ Item {
 
                             GlassCard {
                                 anchors.fill: parent
-                                radius: 12
+                                radius: ShellLayout.retroRadius(12)
                                 fill: Theme.chipHover
                                 hovered: todayHover.hovered
                                 bevel: 4
@@ -309,7 +309,7 @@ Item {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 12
+                                radius: ShellLayout.retroRadius(12)
                                 color: prevHover.hovered ? Theme.chipHover : "transparent"
                             }
 
@@ -341,7 +341,7 @@ Item {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 12
+                                radius: ShellLayout.retroRadius(12)
                                 color: nextHover.hovered ? Theme.chipHover : "transparent"
                             }
 
@@ -440,7 +440,7 @@ Item {
                                             id: cellBackground
                                             anchors.fill: parent
                                             anchors.margins: 2
-                                            radius: 10
+                                            radius: ShellLayout.retroRadius(10)
                                             fill: Theme.chipHover
                                             active: cellItem.selected
                                             hovered: cellHover.hovered
@@ -453,7 +453,7 @@ Item {
                                         Rectangle {
                                             anchors.fill: parent
                                             anchors.margins: 2
-                                            radius: 10
+                                            radius: ShellLayout.retroRadius(10)
                                             visible: cellItem.today && !cellItem.selected
                                             color: "transparent"
                                             border.width: 1
@@ -501,7 +501,7 @@ Item {
                                                 delegate: Rectangle {
                                                     width: 4
                                                     height: 4
-                                                    radius: 2
+                                                    radius: ShellLayout.retroRadius(2)
                                                     color: modelData
                                                 }
                                             }
@@ -519,7 +519,7 @@ Item {
                                             anchors.rightMargin: 6
                                             height: 14
                                             width: eventText.implicitWidth + 8
-                                            radius: 7
+                                            radius: ShellLayout.retroRadius(7)
                                             color: Qt.alpha(Theme.m3OnPrimary, 0.22)
                                             z: 2
 
@@ -640,7 +640,7 @@ Item {
 
                     GlassCard {
                         anchors.fill: parent
-                        radius: 15
+                        radius: ShellLayout.retroRadius(15)
                         fill: Theme.chipHover
                         active: true
                         bevel: 4
@@ -701,7 +701,7 @@ Item {
 
                             GlassCard {
                                 anchors.fill: parent
-                                radius: 12
+                                radius: ShellLayout.retroRadius(12)
                                 fill: Theme.chip
                                 active: viewButton.active
                                 hovered: viewHover.hovered

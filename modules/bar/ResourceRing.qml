@@ -221,7 +221,7 @@ Item {
                 GlassCard {
                     id: bubble
                     anchors.fill: parent
-                    radius: 16
+                    radius: ShellLayout.retroRadius(16)
                     fill: Theme.surface
                     bevel: 5
                 }

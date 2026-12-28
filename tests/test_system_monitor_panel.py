@@ -50,7 +50,7 @@ def test_the_panel_uses_the_same_card_style_as_the_other_panels() -> None:
     """Tarjetas Theme.chip con radio 16, como calendario y música."""
     contents = SYSTEM_PANEL.read_text(encoding="utf-8")
 
-    assert "radius: 16" in contents
+    assert "retroRadius(16)" in contents
     assert "color: Theme.chip" in contents
     assert "font.family: Theme.fontUI" in contents
 

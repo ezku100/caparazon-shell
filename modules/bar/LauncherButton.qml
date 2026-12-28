@@ -19,7 +19,7 @@ Item {
         anchors.centerIn: parent
         width: 26
         height: 26
-        radius: width / 2
+        radius: ShellLayout.retroRadius(width / 2)
         // Sólo al pasar el puntero: el kanji va sin fondo en ambas barras.
         fill: Theme.chipHover
         hovered: hover.hovered

@@ -6,6 +6,7 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 TRAY = REPOSITORY_ROOT / "modules" / "bar" / "Tray.qml"
+TRAY_ITEM = REPOSITORY_ROOT / "modules" / "bar" / "TrayItem.qml"
 BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 
 
@@ -27,9 +28,10 @@ def test_the_default_state_is_expanded() -> None:
 def test_collapsing_fades_the_icons_and_keeps_the_toggle() -> None:
     """Los iconos se funden (opacity 0) en vez de desaparecer de golpe."""
     contents = TRAY.read_text(encoding="utf-8")
+    item = TRAY_ITEM.read_text(encoding="utf-8")
 
-    assert "opacity: root.collapsed ? 0 : 1" in contents
-    assert "enabled: !root.collapsed" in contents
+    assert "opacity: root.inPopup || !root.collapsed ? 1 : 0" in item
+    assert "enabled: root.inPopup || !root.collapsed" in item
     assert "setCollapsed(!root.collapsed)" in contents
     assert "id: toggle" in contents
 
@@ -42,7 +44,8 @@ def test_folding_animates_the_capsule_and_the_icons() -> None:
     assert "clip: true" in contents
     assert "Behavior on open" in contents
     assert "anchors.rightMargin: root.capsulePad * root.open" in contents
-    assert "+ (rep.count - 1 - index) * 22" in contents
+    item = TRAY_ITEM.read_text(encoding="utf-8")
+    assert "+ (root.itemCount - 1 - root.index) * 22" in item
 
 
 def test_the_arrow_turns_around_when_collapsed() -> None:
@@ -146,3 +149,22 @@ def test_the_fold_chevron_is_drawn_instead_of_the_theme_icon() -> None:
     assert "ShapePath.RoundCap" in contents
     assert "startX: chevron.centerX - chevron.halfWidth" in contents
     assert "pan-end-symbolic" not in contents
+
+
+def test_the_vertical_tray_opens_a_bubble_when_the_layout_folds_it() -> None:
+    """Sin alto para la columna, el botón abre la burbuja hacia el interior.
+
+    El plegado que impone el layout dejaba el chevron muerto: setCollapsed
+    se niega a desplegar. En vertical ese clic abre un PopupWindow con los
+    iconos en cuadrícula, sin consumir alto de la barra.
+    """
+    contents = TRAY.read_text(encoding="utf-8")
+    item = TRAY_ITEM.read_text(encoding="utf-8")
+
+    assert "readonly property bool popupMode: root.vertical && root.layoutCollapsed" in contents
+    assert "root.togglePopup()" in contents
+    assert "PopupWindow {" in contents
+    assert "delegate: TrayItem {" in contents
+    assert "inPopup: true" in contents
+    assert "onChosen: root.closePopup()" in contents
+    assert "anchorAtBarEdge: !root.inPopup" in item

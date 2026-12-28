@@ -114,7 +114,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.vertical ? 26 : root.width
         height: root.vertical ? 26 : 30
-        radius: root.vertical ? width / 2 : 10
+        radius: ShellLayout.retroRadius(root.vertical ? width / 2 : 10)
         color: "transparent"
         clip: true
 

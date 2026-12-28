@@ -1133,7 +1133,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: width / 2
+            radius: ShellLayout.retroRadius(width / 2)
             color: btn.filled
                 ? Theme.m3Primary
                 : (hover.hovered && btn.available
@@ -1207,7 +1207,7 @@ Item {
 
         y: menu.above ? -menu.height - 6 : parent.height + 6
         height: holder.childrenRect.height + 16
-        radius: Theme.radius + 4
+        radius: ShellLayout.retroRadius(Theme.radius + 4)
         color: "transparent"
 
         GlassCard {
@@ -1273,7 +1273,7 @@ Item {
                     id: userCard
                     Layout.fillHeight: true
                     Layout.preferredWidth: Math.max(256, Math.min(300, content.width * 0.37))
-                    radius: 28
+                    radius: ShellLayout.retroRadius(28)
                     color: Theme.chip
                     z: root.recordOptionsOpen ? 30 : 0
 
@@ -1282,7 +1282,7 @@ Item {
                     // esquinas.
                     ClippingRectangle {
                         anchors.fill: parent
-                        radius: 28
+                        radius: ShellLayout.retroRadius(28)
                         color: "transparent"
 
                         Image {
@@ -1358,7 +1358,7 @@ Item {
                                 // y el avatar no queda con un aro irregular.
                                 Rectangle {
                                     anchors.fill: parent
-                                    radius: width / 2
+                                    radius: ShellLayout.retroRadius(width / 2)
                                     color: Theme.m3OnPrimary
                                     antialiasing: true
                                 }
@@ -1368,7 +1368,7 @@ Item {
                                     anchors.centerIn: parent
                                     width: parent.width - 4
                                     height: parent.height - 4
-                                    radius: width / 2
+                                    radius: ShellLayout.retroRadius(width / 2)
                                     color: Theme.m3Primary
 
                                     Image {
@@ -1424,7 +1424,7 @@ Item {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 6
                                         height: 6
-                                        radius: 3
+                                        radius: ShellLayout.retroRadius(3)
                                         color: Theme.m3Primary
                                     }
 
@@ -1618,7 +1618,7 @@ Item {
                                                     visible: modelData.isToday
                                                     width: 26
                                                     height: 32
-                                                    radius: 9
+                                                    radius: ShellLayout.retroRadius(9)
                                                     color: Theme.m3Primary
                                                 }
 
@@ -1778,7 +1778,7 @@ Item {
                                 Rectangle {
                                     width: 5
                                     height: 5
-                                    radius: 2.5
+                                    radius: ShellLayout.retroRadius(2.5)
                                     color: root.heroCardShowsRings
                                         ? Qt.alpha(Theme.m3OnSurface, 0.25)
                                         : Theme.m3Primary
@@ -1787,7 +1787,7 @@ Item {
                                 Rectangle {
                                     width: 5
                                     height: 5
-                                    radius: 2.5
+                                    radius: ShellLayout.retroRadius(2.5)
                                     color: root.heroCardShowsRings
                                         ? Theme.m3Primary
                                         : Qt.alpha(Theme.m3OnSurface, 0.25)
@@ -2004,7 +2004,7 @@ Item {
                                             anchors.verticalCenter: parent.verticalCenter
                                             width: 44
                                             height: 44
-                                            radius: 11
+                                            radius: ShellLayout.retroRadius(11)
                                             color: Theme.chip
 
                                             Image {
@@ -2117,7 +2117,7 @@ Item {
                                 Rectangle {
                                     width: 5
                                     height: 5
-                                    radius: 2.5
+                                    radius: ShellLayout.retroRadius(2.5)
                                     color: root.phraseCardShowsMusic
                                         ? Qt.alpha(Theme.m3OnSurface, 0.25)
                                         : Theme.m3Primary
@@ -2126,7 +2126,7 @@ Item {
                                 Rectangle {
                                     width: 5
                                     height: 5
-                                    radius: 2.5
+                                    radius: ShellLayout.retroRadius(2.5)
                                     color: root.phraseCardShowsMusic
                                         ? Theme.m3Primary
                                         : Qt.alpha(Theme.m3OnSurface, 0.25)
@@ -2163,7 +2163,7 @@ Item {
 
                             GlassCard {
                                 anchors.fill: parent
-                                radius: 15
+                                radius: ShellLayout.retroRadius(15)
                                 bevel: 6
                                 fill: root.recording
                                     ? Qt.alpha(Theme.m3ErrorContainer, 0.88)

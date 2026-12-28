@@ -31,7 +31,7 @@ ClippingRectangle {
 
     signal failed(string url)
 
-    radius: 14
+    radius: ShellLayout.retroRadius(14)
     color: Theme.m3SurfaceContainerLow
     border.width: 1
     border.color: Theme.m3OutlineVariant

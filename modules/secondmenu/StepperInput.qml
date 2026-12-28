@@ -23,7 +23,7 @@ Rectangle {
 
     implicitHeight: root.compact ? 24 : 30
     implicitWidth: root.compact ? 48 : 108
-    radius: root.compact ? 8 : 10
+    radius: ShellLayout.retroRadius(root.compact ? 8 : 10)
     color: "transparent"
 
     GlassCard {
@@ -121,7 +121,7 @@ Rectangle {
             anchors.fill: parent
             anchors.topMargin: 3
             anchors.bottomMargin: 3
-            radius: 4
+            radius: ShellLayout.retroRadius(4)
             fill: Theme.chip
             bevel: 3
         }

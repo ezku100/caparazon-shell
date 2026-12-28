@@ -31,7 +31,7 @@ ICON_FILES = [
     REPOSITORY_ROOT / "modules" / "bar" / "PowerMenu.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "PowerProfile.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "ResourceRing.qml",
-    REPOSITORY_ROOT / "modules" / "bar" / "Tray.qml",
+    REPOSITORY_ROOT / "modules" / "bar" / "TrayItem.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "VolumeChip.qml",
     REPOSITORY_ROOT / "modules" / "dock" / "DockApp.qml",
     REPOSITORY_ROOT / "modules" / "dock" / "MusicButton.qml",

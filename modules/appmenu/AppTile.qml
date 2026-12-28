@@ -78,7 +78,7 @@ Item {
         id: hoverPill
         anchors.fill: parent
         anchors.margins: 4
-        radius: 16
+        radius: ShellLayout.retroRadius(16)
         // El tono no se anima: en Qt "transparent" es negro con alfa 0, así que
         // interpolar el color hacia él pasa por tonos oscuros y el chip se ve
         // negro a mitad de fundido. Se anima la opacidad, que sí es lineal.

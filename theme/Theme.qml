@@ -93,8 +93,13 @@ QtObject {
     // superficie: se aplica con MultiEffect detrás de la barra.
     readonly property color shadowColor:   "#000000"
     readonly property real  shadowOpacity: 0.30
-    // Borde fino de los estilos de la shell (barra, dock, menú y submenú).
-    readonly property real  shellOutlineWidth: 1.5
+    // Filo de énfasis de la shell (barra, dock, menú y submenú): grosor y
+    // color se eligen en Configs (ShellLayout). Sin color propio, el acento
+    // de la paleta.
+    readonly property real  shellOutlineWidth: ShellLayout.shellBorderWidth
+    readonly property color shellOutlineColor:
+        ShellLayout.shellBorderCustomColor !== ""
+            ? ShellLayout.shellBorderCustomColor : m3Primary
     readonly property real  shadowBlur:    0.45   // 0..1 (MultiEffect)
     readonly property int   shadowOffsetY: 2
     // Aire extra de la ventana para que la sombra no se recorte. No se ve:
@@ -119,12 +124,15 @@ QtObject {
     readonly property int dockPadCapsule: 14
     readonly property int dockHotEdge: 6    // franja sensible en el borde inferior
     readonly property int barHotEdge: 6     // franja sensible de la barra dinámica
-    readonly property int radius:    16     // radio inferior (convexo)
+    // En el estilo Retro todo lleva esquinas rectas: los tokens de radio
+    // valen 0 (ShellLayout resuelve sin import, como MatugenPalette).
+    readonly property int radius:    ShellLayout.shellRetro ? 0 : 16
     readonly property int radiusTop: 18     // radio superior INVERTIDO (cóncavo): nace del borde
     // Estilos Cápsula: rectángulo redondeado común a barra y dock. Radio de
     // las cuatro esquinas y aire por defecto respecto al filo cuando flotan
     // (las opciones que se ofrecen viven en ShellLayout.floatingGapOptions).
-    readonly property int capsuleRadius: 16
+    // En Retro la silueta es la misma con las cuatro esquinas a 0.
+    readonly property int capsuleRadius: ShellLayout.shellRetro ? 0 : 16
     readonly property int floatingGap: 10
     readonly property int padH:      14     // padding lateral
     // Barra flotante: fracción del ancho del monitor que ocupa.

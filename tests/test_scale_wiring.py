@@ -19,7 +19,11 @@ GUARDIAN = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-guardian.sh"
 def test_the_panel_offers_the_scale_selector() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert 'title: "Escala"' in contents
+    # La escala se mudó a la tarjeta Shell (la de estilo ocupa su lugar).
+    assert 'title: "Shell"' in contents
+    assert 'title: "Estilo"' in contents
+    assert "Se aplica al reiniciar la shell." in contents
+    assert 'title: "Escala"' not in contents
     for key in (
         'key: "0.5"',
         'key: "0.75"',
@@ -48,10 +52,11 @@ def test_the_panel_writes_the_scale_file_and_restarts() -> None:
     assert '"setsid", "sh", "-c"' in contents
 
 
-def test_the_scale_sits_before_the_colour_style() -> None:
+def test_the_style_card_sits_before_the_palette_and_scale_lives_in_shell() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    assert contents.index('title: "Escala"') < contents.index('title: "Apariencia"')
+    assert contents.index('title: "Estilo"') < contents.index('title: "Apariencia"')
+    assert contents.index('title: "Shell"') < contents.index("model: root.scaleRows")
 
 
 def test_the_autostart_uses_the_launcher() -> None:

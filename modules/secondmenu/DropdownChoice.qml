@@ -113,7 +113,7 @@ Item {
         id: button
 
         anchors.fill: parent
-        radius: root.compact ? 8 : 10
+        radius: ShellLayout.retroRadius(root.compact ? 8 : 10)
         color: "transparent"
 
         GlassCard {
@@ -143,7 +143,7 @@ Item {
             }
             width: 14
             height: 14
-            radius: 4
+            radius: ShellLayout.retroRadius(4)
             color: root.currentSwatch.length > 0
                 ? root.currentSwatch
                 : "transparent"
@@ -270,7 +270,7 @@ Item {
 
                     width: parent.width
                     height: root.rowHeight
-                    radius: root.compact ? 7 : 9
+                    radius: ShellLayout.retroRadius(root.compact ? 7 : 9)
                     color: optionRow.current
                         ? Theme.m3Primary
                         : (optionMouse.containsMouse ? Theme.chipHover : "transparent")
@@ -286,7 +286,7 @@ Item {
                         }
                         width: 12
                         height: 12
-                        radius: 3
+                        radius: ShellLayout.retroRadius(3)
                         color: optionRow.swatchColor.length > 0
                             ? optionRow.swatchColor
                             : "transparent"
@@ -342,7 +342,7 @@ Item {
 
             GlassCard {
                 anchors.fill: parent
-                radius: 6
+                radius: ShellLayout.retroRadius(6)
                 fill: Theme.chipHover
                 bevel: 3
             }
@@ -379,7 +379,7 @@ Item {
 
             GlassCard {
                 anchors.fill: parent
-                radius: 6
+                radius: ShellLayout.retroRadius(6)
                 fill: Theme.chipHover
                 bevel: 3
             }

@@ -149,7 +149,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 11
             height: 12
-            radius: height / 2
+            radius: ShellLayout.retroRadius(height / 2)
             color: Theme.hairline
 
             // Relleno normal: hasta el 100 %.
@@ -157,7 +157,7 @@ Item {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 height: parent.height
-                radius: height / 2
+                radius: ShellLayout.retroRadius(height / 2)
                 width: Math.max(0, Math.min(root.shownValue, root.normalMaximum))
                     / root.maximum * parent.width
                 color: Theme.m3Primary
@@ -177,7 +177,7 @@ Item {
                 visible: root.maximum > root.normalMaximum
                 anchors.verticalCenter: parent.verticalCenter
                 height: parent.height
-                radius: height / 2
+                radius: ShellLayout.retroRadius(height / 2)
                 x: root.normalMaximum / root.maximum * parent.width
                 width: Math.max(0, root.shownValue - root.normalMaximum)
                     / root.maximum * parent.width
@@ -196,7 +196,7 @@ Item {
             Rectangle {
                 width: 16
                 height: 16
-                radius: width / 2
+                radius: ShellLayout.retroRadius(width / 2)
                 color: Theme.m3Primary
                 border.width: 2
                 border.color: Theme.surface

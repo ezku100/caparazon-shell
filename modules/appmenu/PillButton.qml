@@ -23,7 +23,7 @@ Item {
 
     GlassCard {
         anchors.fill: parent
-        radius: height / 2
+        radius: ShellLayout.retroRadius(height / 2)
         fill: root.primary ? Theme.m3Primary : Theme.chip
         active: root.primary
         hovered: !root.primary && root.enabled && hover.hovered

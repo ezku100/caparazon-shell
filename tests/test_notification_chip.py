@@ -29,7 +29,7 @@ def test_the_vertical_pill_is_a_centered_circle() -> None:
 
     assert "width: root.vertical ? 26 : root.width" in contents
     assert "height: root.vertical ? 26 : 28" in contents
-    assert "radius: root.vertical ? width / 2 : 9" in contents
+    assert "radius: ShellLayout.retroRadius(root.vertical ? width / 2 : 9)" in contents
     assert "anchors.horizontalCenter: parent.horizontalCenter" in contents
 
 

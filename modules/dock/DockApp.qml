@@ -151,7 +151,7 @@ function iconSourceFromCandidates() {
             : (root.atTop ? 0 : parent.height - height)
         width: 4
         height: 4
-        radius: width / 2
+        radius: ShellLayout.retroRadius(width / 2)
         color: root.dotColor
         opacity: root.focused ? 1.0 : 0.65
 
@@ -176,7 +176,7 @@ function iconSourceFromCandidates() {
         }
         width: 17
         height: 17
-        radius: width / 2
+        radius: ShellLayout.retroRadius(width / 2)
         color: Theme.m3Primary
         border.width: 2
         border.color: Theme.surface

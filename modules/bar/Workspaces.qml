@@ -67,7 +67,7 @@ Grid {
             // el escritorio activo se enciende con el acento claro.
             GlassCard {
                 anchors.fill: parent
-                radius: width / 2
+                radius: ShellLayout.retroRadius(width / 2)
                 fill: Theme.chipHover
                 active: pill.active && root.screenFocused
                 bevel: 5

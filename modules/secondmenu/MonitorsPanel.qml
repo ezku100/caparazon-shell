@@ -212,7 +212,7 @@ Item {
                 Layout.preferredWidth: 132
                 Layout.minimumWidth: 96
                 Layout.fillHeight: true
-                radius: 10
+                radius: ShellLayout.retroRadius(10)
                 // Algo más oscuro que la tarjeta (nunca negro puro).
                 color: Qt.darker(Theme.chip, 1.45)
                 clip: true
@@ -269,7 +269,7 @@ Item {
                                 ? landscapeWidth
                                 : landscapeHeight
                             Layout.alignment: Qt.AlignVCenter
-                            radius: 6
+                            radius: ShellLayout.retroRadius(6)
                             color: Theme.chipHover
                             border.width: selected ? 2 : 0
                             border.color: selected
@@ -418,7 +418,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 92
-                        radius: 8
+                        radius: ShellLayout.retroRadius(8)
                         color: applyButton.canApply
                             ? Theme.m3Primary
                             : Theme.chipHover
@@ -485,7 +485,7 @@ Item {
 
                     width: (parent.width - (total - 1) * 4) / total
                     height: parent.height
-                    radius: 9
+                    radius: ShellLayout.retroRadius(9)
                     color: selected ? Theme.m3Primary : Theme.chipHover
 
                     Text {

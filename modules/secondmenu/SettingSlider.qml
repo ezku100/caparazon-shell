@@ -62,7 +62,7 @@ Item {
     Rectangle {
         visible: !root.compact
         anchors.fill: parent
-        radius: 10
+        radius: ShellLayout.retroRadius(10)
         color: Theme.chipHover
     }
 
@@ -109,7 +109,7 @@ Item {
             verticalCenter: parent.verticalCenter
         }
         height: root.compact ? 4 : 6
-        radius: height / 2
+        radius: ShellLayout.retroRadius(height / 2)
         color: Theme.m3OutlineVariant
 
         // Pista activa y asa en el tono de énfasis del tema, también en
@@ -124,7 +124,7 @@ Item {
         Rectangle {
             width: root.compact ? 12 : 14
             height: width
-            radius: width / 2
+            radius: ShellLayout.retroRadius(width / 2)
             y: (parent.height - height) / 2
             x: Math.max(0, Math.min(parent.width - width,
                 root.ratio * parent.width - width / 2))

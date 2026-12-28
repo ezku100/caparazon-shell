@@ -2,6 +2,7 @@ import Quickshell
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
+import "../../components"
 
 /*
   Diseño — visualizadores de fondo del escritorio.
@@ -62,6 +63,11 @@ Flickable {
         return root.editingSecond
             ? s.desktopVisualizer2Secondary
             : s.desktopVisualizerSecondary;
+    }
+
+    readonly property bool mirrorFirst: {
+        const s = root.musicSettings;
+        return s ? s.desktopVisualizer2UseFirst === true : false;
     }
 
     readonly property int screenCount: ShellLayout.screens.length
@@ -226,62 +232,6 @@ Flickable {
         { key: "right", label: "Derecha" }
     ]
 
-    // Paleta de atajos para el color propio y utilidades de tono.
-    readonly property var customColorPresets: [
-        "#ff7a5c", "#ffd166", "#7bd88f", "#62d7ff",
-        "#8b7cff", "#ff6bd6", "#ffffff"
-    ]
-
-    function colorHue(value) {
-        const hex = String(value || "").replace("#", "");
-        if (hex.length !== 6)
-            return 0;
-        const r = parseInt(hex.substr(0, 2), 16) / 255;
-        const g = parseInt(hex.substr(2, 2), 16) / 255;
-        const b = parseInt(hex.substr(4, 2), 16) / 255;
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        if (max === min)
-            return 0;
-        let h = 0;
-        if (max === r)
-            h = ((g - b) / (max - min)) % 6;
-        else if (max === g)
-            h = (b - r) / (max - min) + 2;
-        else
-            h = (r - g) / (max - min) + 4;
-        h /= 6;
-        if (h < 0)
-            h += 1;
-        return Math.round(h * 360) % 360;
-    }
-
-    function hslToHex(hue, sat, light) {
-        const h = (((Number(hue) % 360) + 360) % 360) / 60;
-        const c = (1 - Math.abs(2 * light - 1)) * sat;
-        const x = c * (1 - Math.abs(h % 2 - 1));
-        let r = 0;
-        let g = 0;
-        let b = 0;
-        if (h < 1) {
-            r = c; g = x;
-        } else if (h < 2) {
-            r = x; g = c;
-        } else if (h < 3) {
-            g = c; b = x;
-        } else if (h < 4) {
-            g = x; b = c;
-        } else if (h < 5) {
-            r = x; b = c;
-        } else {
-            r = c; b = x;
-        }
-        const m = light - c / 2;
-        const channel = (v) => Math.round(
-            Math.max(0, Math.min(1, v + m)) * 255).toString(16).padStart(2, "0");
-        return "#" + channel(r) + channel(g) + channel(b);
-    }
-
     // Controles de apariencia del estilo activo. El valor visible es un
     // porcentaje; la transparencia se invierte al guardar (0 % = opaco,
     // 90 % = casi invisible). Las mejoras comunes (sensibilidad, ataque,
@@ -330,11 +280,12 @@ Flickable {
             note: "Usar un color propio en vez del tema.",
             value: useCustom
         }].concat(useCustom ? [
-            { kind: "swatches", key: "customColor", label: "Color",
-                value: customColor },
-            { kind: "hue", key: "customHue", label: "Tono",
-                from: 0, to: 359, step: 1, suffix: "°",
-                value: root.colorHue(customColor) }
+            // Selector de color propio: botón de fila completa que abre
+            // el ShellColorPicker dentro del panel (el mismo del filo de
+            // la shell), así sigue el tema y la forma activa. Ya no hay
+            // selector nativo ni atajos sueltos de tono.
+            { kind: "picker", key: "customColor", label: "Color",
+                value: customColor }
         ] : []);
 
         if (style === "bars") {
@@ -526,12 +477,10 @@ Flickable {
             setAppearance(row.key, value === true);
             return;
         }
-        if (row.kind === "swatches") {
-            setAppearance(row.key, String(value));
-            return;
-        }
-        if (row.kind === "hue") {
-            setAppearance("customColor", root.hslToHex(value, 0.75, 0.62));
+        if (row.kind === "picker") {
+            // El selector de color solo escribe el color propio del
+            // visualizador que se esté editando.
+            setAppearance("customColor", String(value));
             return;
         }
         if (row.key === "height") {
@@ -639,7 +588,7 @@ Flickable {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: 58
-                            radius: 14
+                            radius: ShellLayout.retroRadius(14)
                             color: styleOption.current
                                 ? Theme.m3Primary
                                 : Theme.chipHover
@@ -781,6 +730,26 @@ Flickable {
                     iconKind: root.iconFor(root.desktopVisualizerRows,
                         root.currentDesktopVisualizerMode)
 
+                    // Opción sólo para el visualizador 2: hereda en vivo
+                    // estilo, pantallas, altura y apariencia del primero;
+                    // la posición sigue siendo independiente.
+                    SettingSwitch {
+                        Layout.fillWidth: true
+                        compact: true
+                        visible: root.editingSecond
+                        label: "Usar ajustes del visualizador 1"
+                        note: root.mirrorFirst
+                            ? "Mismo estilo; sólo cambia la posición."
+                            : "Comparte estilo y ajustes del 1."
+                        value: root.mirrorFirst
+                        onToggled: {
+                            if (!root.musicSettings)
+                                return;
+                            root.musicSettings.setDesktopVisualizer2UseFirst(
+                                !root.mirrorFirst);
+                        }
+                    }
+
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
@@ -838,20 +807,17 @@ Flickable {
 
                                     readonly property bool isToggle:
                                         modelData.kind === "toggle"
-                                    readonly property bool isSwatches:
-                                        modelData.kind === "swatches"
-                                    readonly property bool isHue:
-                                        modelData.kind === "hue"
+                                    readonly property bool isPicker:
+                                        modelData.kind === "picker"
 
                                     width: adjustmentsColumn.width
-                                    implicitHeight: isToggle ? 30
-                                        : isSwatches ? 28
-                                        : isHue ? 23 : 23
+                                    implicitHeight:
+                                        (isToggle || isPicker) ? 30 : 23
 
                                     SettingSlider {
                                         anchors.fill: parent
                                         visible: !adjustmentRow.isToggle
-                                            && !adjustmentRow.isSwatches
+                                            && !adjustmentRow.isPicker
                                         compact: true
                                         label: adjustmentRow.modelData.label
                                         from: adjustmentRow.modelData.from !== undefined
@@ -881,46 +847,76 @@ Flickable {
                                             !(adjustmentRow.modelData.value === true))
                                     }
 
-                                    Row {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        visible: adjustmentRow.isSwatches
-                                        spacing: 5
+                                    // Selector de color propio: fila
+                                    // completa clicable que abre el
+                                    // ShellColorPicker dentro del panel.
+                                    Rectangle {
+                                        id: pickerButton
 
-                                        Text {
-                                            width: 40
-                                            text: adjustmentRow.modelData.label
-                                            color: Theme.text
-                                            font.family: Theme.fontUI
-                                            font.pixelSize: 11
-                                            font.weight: Font.DemiBold
-                                            elide: Text.ElideRight
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width
+                                        height: 28
+                                        visible: adjustmentRow.isPicker
+                                        radius: ShellLayout.retroRadius(10)
+                                        color: pickerMouse.containsMouse
+                                            ? Theme.chipHover : Theme.chip
+
+                                        Behavior on color {
+                                            ColorAnimation { duration: Theme.durFast }
                                         }
 
-                                        Repeater {
-                                            model: root.customColorPresets
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 8
+                                            anchors.rightMargin: 8
+                                            spacing: 6
 
-                                            delegate: Rectangle {
-                                                required property var modelData
-
-                                                readonly property bool selected:
-                                                    String(adjustmentRow.modelData.value)
-                                                        .toLowerCase()
-                                                    === String(modelData).toLowerCase()
-                                                width: 18
-                                                height: 18
-                                                radius: 9
-                                                color: modelData
-                                                border.width: selected ? 2 : 0
-                                                border.color: Theme.text
-
-                                                MouseArea {
-                                                    anchors.fill: parent
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: root.applyAdjustment(
-                                                        adjustmentRow.modelData,
-                                                        modelData)
-                                                }
+                                            Text {
+                                                Layout.preferredWidth: 40
+                                                text: adjustmentRow.modelData.label
+                                                color: Theme.text
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 11
+                                                font.weight: Font.DemiBold
+                                                elide: Text.ElideRight
                                             }
+
+                                            Rectangle {
+                                                Layout.preferredWidth: 30
+                                                Layout.preferredHeight: 14
+                                                radius: ShellLayout.retroRadius(3)
+                                                color: String(adjustmentRow.modelData.value)
+                                                border.width: 1
+                                                border.color: Theme.m3OutlineVariant
+                                            }
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: String(adjustmentRow.modelData.value)
+                                                    .toUpperCase()
+                                                color: Theme.textDim
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 10
+                                                elide: Text.ElideRight
+                                            }
+
+                                            Text {
+                                                text: "Elegir…"
+                                                color: Theme.m3Primary
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 10
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: pickerMouse
+
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: visualizerColorPicker.open(
+                                                String(adjustmentRow.modelData.value))
                                         }
                                     }
                                 }
@@ -929,6 +925,29 @@ Flickable {
                     }
                 }
             }
+        }
+    }
+
+    // Selector libre del color propio del visualizador: vive dentro del
+    // panel para no abrir una ventana nativa detrás de la shell. Al aceptar
+    // escribe customColor del visualizador que se esté editando
+    // (applyAdjustment resuelve principal o secundario).
+    Item {
+        id: pickerHost
+
+        x: root.contentX
+        y: root.contentY
+        width: root.width
+        height: root.height
+        z: 1000
+
+        ShellColorPicker {
+            id: visualizerColorPicker
+
+            anchors.fill: parent
+            title: "Color del visualizador"
+            onAccepted: (hex) => root.applyAdjustment(
+                { kind: "picker", key: "customColor" }, hex)
         }
     }
 }

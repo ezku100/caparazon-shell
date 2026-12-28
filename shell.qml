@@ -668,6 +668,7 @@ ShellRoot {
             trayMenuState: shellRoot.trayMenuState
             notificationServer: notifServer
             activeWindowAppId: activeWindowService.appId
+            windowAppIds: activeWindowService.windowAppIds
             musicSettings: musicSettingsStore
             cpuUsage: resourceService.cpu
             ramUsage: resourceService.ram

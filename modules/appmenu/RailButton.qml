@@ -29,7 +29,7 @@ Item {
     // oscuro; el hover, vidrio oscuro teñido. Misma capa para ambos.
     GlassCard {
         anchors.fill: parent
-        radius: 11
+        radius: ShellLayout.retroRadius(11)
         fill: Theme.chipHover
         active: root.selected && root.tint
         hovered: hover.hovered || (root.selected && !root.tint)

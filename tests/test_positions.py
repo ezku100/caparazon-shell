@@ -14,6 +14,7 @@ SHELL = REPOSITORY_ROOT / "shell.qml"
 PANEL = REPOSITORY_ROOT / "modules" / "secondmenu" / "ShellConfigPanel.qml"
 BAR = REPOSITORY_ROOT / "modules" / "bar" / "Bar.qml"
 TRAY = REPOSITORY_ROOT / "modules" / "bar" / "Tray.qml"
+TRAY_ITEM = REPOSITORY_ROOT / "modules" / "bar" / "TrayItem.qml"
 TRAY_MENU = REPOSITORY_ROOT / "modules" / "bar" / "TrayMenu.qml"
 DOCK = REPOSITORY_ROOT / "modules" / "dock" / "Dock.qml"
 MUSIC_WIDGET = REPOSITORY_ROOT / "modules" / "dock" / "MusicWidget.qml"
@@ -86,8 +87,9 @@ def test_the_tray_menus_open_away_from_the_edge() -> None:
 
     assert "property bool menusAbove: false" in tray
     assert "menusAbove: bar.atBottom" in bar
-    assert "root.menusAbove ? Edges.Bottom : Edges.Top" in tray
-    assert "root.menusAbove ? Edges.Top : Edges.Bottom" in tray
+    item = TRAY_ITEM.read_text(encoding="utf-8")
+    assert "root.menusAbove ? Edges.Bottom : Edges.Top" in item
+    assert "root.menusAbove ? Edges.Top : Edges.Bottom" in item
     # En vertical la bandeja abre su menú hacia el interior y sin cola.
     assert "menusAbove: true" in bar
     assert "vertical: true" in bar
