@@ -1,15 +1,17 @@
 import Quickshell
+import Quickshell.Widgets
 import Quickshell.Services.Pipewire
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import "../../theme"
 import "../../components"
 import "../icons"
 import "../icons/BarIcons.js" as BarIcons
 
-// Categoría de audio del submenú: volumen general, micrófono, cambio de
-// dispositivos de salida/entrada y volumen por aplicación, sin salir de
-// la shell ni abrir un mezclador externo.
+// Categoría de audio del submenú: tarjetas con sliders verticales para
+// salida, micrófono y cada aplicación que suena, con su icono. Cambio de
+// dispositivos desde los desplegables de las tarjetas principales.
 Item {
     id: root
 
@@ -57,7 +59,6 @@ Item {
         return copy;
     }
 
-    // Streams de reproducción por aplicación (salida), sin monitores.
     readonly property var appStreams: {
         const all = Pipewire.nodes ? Pipewire.nodes.values : [];
         return all.filter(function(node) {
@@ -73,6 +74,182 @@ Item {
             || node.description || node.name || "Aplicación");
     }
 
+    function appIcon(node) {
+        const props = node.properties || {};
+        const names = [];
+        if (props["application.icon_name"])
+            names.push(String(props["application.icon_name"]));
+        if (props["application.process.binary"])
+            names.push(String(props["application.process.binary"]));
+        names.push(root.appName(node).toLowerCase().replace(/\s+/g, "-"));
+        names.push("audio-volume-high", "audio-x-generic");
+        return IconResolver.firstOf(names);
+    }
+
+    // Slider vertical dentro de tarjeta, estilo del submenú.
+    component VolumeCard: Item {
+        id: card
+
+        property string label: ""
+        property string iconSource: ""
+        property real value: 0
+        property bool muted: false
+        property bool expandable: false
+        property bool expanded: false
+
+        signal moved(real value)
+        signal iconActivated()
+        signal toggled()
+
+        width: 92
+        height: 196
+
+        GlassCard {
+            anchors.fill: parent
+            radius: Theme.radius + 4
+            fill: Theme.chip
+            bevel: 6
+        }
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 6
+
+            Item {
+                width: parent.width
+                height: 30
+
+                IconImage {
+                    anchors.centerIn: parent
+                    implicitSize: 22
+                    source: card.iconSource
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        colorization: 1.0
+                        colorizationColor: card.muted
+                            ? Theme.textDim : Theme.iconTint
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: card.iconActivated()
+                }
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: Math.round(card.value * 100) + " %"
+                color: Theme.text
+                font.family: Theme.fontUI
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+            }
+
+            // Pista vertical: clic o arrastre, rueda para afinar.
+            Item {
+                id: track
+                width: 34
+                height: 92
+                anchors.horizontalCenter: parent.horizontalCenter
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 8
+                    height: parent.height
+                    radius: 4
+                    color: Theme.chipHover
+                    opacity: 0.55
+                }
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    width: 8
+                    height: parent.height
+                        * Math.max(0, Math.min(1, card.value / 1.5))
+                    radius: 4
+                    color: card.muted ? Theme.textDim : Theme.m3Primary
+                }
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height
+                        * (1 - Math.max(0, Math.min(1, card.value / 1.5)))
+                        - height / 2
+                    width: 18
+                    height: 18
+                    radius: 9
+                    color: Theme.m3Primary
+                    border.width: 2
+                    border.color: Theme.m3OnPrimary
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    function applyAt(y) {
+                        const ratio = 1 - Math.max(0,
+                            Math.min(1, y / track.height));
+                        card.moved(ratio * 1.5);
+                    }
+                    onPressed: (mouse) => applyAt(mouse.y)
+                    onPositionChanged: (mouse) => {
+                        if (pressed)
+                            applyAt(mouse.y);
+                    }
+                    onWheel: (wheel) => {
+                        const delta = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
+                        card.moved(Math.max(0,
+                            Math.min(1.5, card.value + delta)));
+                    }
+                }
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: card.label
+                color: Theme.textDim
+                font.family: Theme.fontUI
+                font.pixelSize: 10
+                elide: Text.ElideRight
+                maximumLineCount: 1
+            }
+        }
+
+        // Chevron para cambiar de dispositivo.
+        Item {
+            visible: card.expandable
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 4
+            width: 22
+            height: 22
+
+            IconImage {
+                anchors.centerIn: parent
+                implicitSize: 12
+                source: root.chevronIcon
+                rotation: card.expanded ? 180 : 0
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1.0
+                    colorizationColor: Theme.textDim
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: card.toggled()
+            }
+        }
+    }
+
     Flickable {
         anchors.fill: parent
         contentWidth: width
@@ -82,7 +259,7 @@ Item {
         ColumnLayout {
             id: column
             width: parent.width
-            spacing: 10
+            spacing: 12
 
             Text {
                 text: "Audio"
@@ -92,45 +269,69 @@ Item {
                 font.weight: Font.DemiBold
             }
 
-            // Volumen general y dispositivo de salida.
             Item {
                 Layout.fillWidth: true
-                height: volumeSlider.implicitHeight
-                z: root.showSinks ? 30 : 0
+                height: mainCards.height
+                z: (root.showSinks || root.showSources) ? 30 : 0
 
-                QuickSlider {
-                    id: volumeSlider
-                    width: parent.width
-                    label: "Volumen"
-                    value: root.sink && root.sink.audio
-                        ? root.sink.audio.volume : 0
-                    maximum: 1.5
-                    normalMaximum: 1
-                    iconSource: IconResolver.firstOf(BarIcons.volumeNames(
-                        root.sink && root.sink.audio
-                            ? root.sink.audio.muted : false,
-                        root.sink && root.sink.audio
-                            ? root.sink.audio.volume : 0, false))
-                    expandable: true
-                    expanded: root.showSinks
-                    chevronSource: root.chevronIcon
-                    onToggled: {
-                        root.showSinks = !root.showSinks;
-                        root.showSources = false;
+                Row {
+                    id: mainCards
+                    spacing: 10
+
+                    VolumeCard {
+                        label: "Volumen"
+                        value: root.sink && root.sink.audio
+                            ? root.sink.audio.volume : 0
+                        muted: root.sink && root.sink.audio
+                            ? root.sink.audio.muted : false
+                        iconSource: IconResolver.firstOf(
+                            BarIcons.volumeNames(muted, value, false))
+                        expandable: true
+                        expanded: root.showSinks
+                        onToggled: {
+                            root.showSinks = !root.showSinks;
+                            root.showSources = false;
+                        }
+                        onMoved: (value) => {
+                            if (root.sink && root.sink.audio)
+                                root.sink.audio.volume = value;
+                        }
+                        onIconActivated: {
+                            if (root.sink && root.sink.audio)
+                                root.sink.audio.muted = !root.sink.audio.muted;
+                        }
                     }
-                    onMoved: (value) => {
-                        if (root.sink && root.sink.audio)
-                            root.sink.audio.volume = value;
-                    }
-                    onIconActivated: {
-                        if (root.sink && root.sink.audio)
-                            root.sink.audio.muted = !root.sink.audio.muted;
+
+                    VolumeCard {
+                        visible: !!root.source
+                        label: "Micrófono"
+                        value: root.source && root.source.audio
+                            ? root.source.audio.volume : 0
+                        muted: root.source && root.source.audio
+                            ? root.source.audio.muted : false
+                        iconSource: IconResolver.firstOf(
+                            BarIcons.volumeNames(muted, value, true))
+                        expandable: true
+                        expanded: root.showSources
+                        onToggled: {
+                            root.showSources = !root.showSources;
+                            root.showSinks = false;
+                        }
+                        onMoved: (value) => {
+                            if (root.source && root.source.audio)
+                                root.source.audio.volume = value;
+                        }
+                        onIconActivated: {
+                            if (root.source && root.source.audio)
+                                root.source.audio.muted
+                                    = !root.source.audio.muted;
+                        }
                     }
                 }
 
                 FloatingMenu {
                     open: root.showSinks
-                    width: parent.width
+                    width: 320
 
                     AudioDeviceMenu {
                         width: parent.width
@@ -144,48 +345,11 @@ Item {
                         }
                     }
                 }
-            }
-
-            // Micrófono y dispositivo de entrada.
-            Item {
-                Layout.fillWidth: true
-                visible: !!root.source
-                height: visible ? micSlider.implicitHeight : 0
-                z: root.showSources ? 30 : 0
-
-                QuickSlider {
-                    id: micSlider
-                    width: parent.width
-                    label: "Micrófono"
-                    value: root.source && root.source.audio
-                        ? root.source.audio.volume : 0
-                    maximum: 1
-                    normalMaximum: 1
-                    iconSource: IconResolver.firstOf(BarIcons.volumeNames(
-                        root.source && root.source.audio
-                            ? root.source.audio.muted : false,
-                        root.source && root.source.audio
-                            ? root.source.audio.volume : 0, true))
-                    expandable: true
-                    expanded: root.showSources
-                    chevronSource: root.chevronIcon
-                    onToggled: {
-                        root.showSources = !root.showSources;
-                        root.showSinks = false;
-                    }
-                    onMoved: (value) => {
-                        if (root.source && root.source.audio)
-                            root.source.audio.volume = value;
-                    }
-                    onIconActivated: {
-                        if (root.source && root.source.audio)
-                            root.source.audio.muted = !root.source.audio.muted;
-                    }
-                }
 
                 FloatingMenu {
                     open: root.showSources
-                    width: parent.width
+                    x: 102
+                    width: 320
 
                     AudioDeviceMenu {
                         width: parent.width
@@ -207,7 +371,6 @@ Item {
                 font.family: Theme.fontUI
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
-                Layout.topMargin: 4
             }
 
             Text {
@@ -218,27 +381,28 @@ Item {
                 font.pixelSize: 12
             }
 
-            Repeater {
-                model: root.appStreams
+            Flow {
+                Layout.fillWidth: true
+                spacing: 10
 
-                delegate: QuickSlider {
-                    required property var modelData
+                Repeater {
+                    model: root.appStreams
 
-                    Layout.fillWidth: true
-                    label: root.appName(modelData)
-                    value: modelData.audio ? modelData.audio.volume : 0
-                    maximum: 1.5
-                    normalMaximum: 1
-                    iconSource: IconResolver.firstOf([
-                        "audio-volume-high", "audio-x-generic"
-                    ])
-                    onMoved: (value) => {
-                        if (modelData.audio)
-                            modelData.audio.volume = value;
-                    }
-                    onIconActivated: {
-                        if (modelData.audio)
-                            modelData.audio.muted = !modelData.audio.muted;
+                    delegate: VolumeCard {
+                        required property var modelData
+
+                        label: root.appName(modelData)
+                        iconSource: root.appIcon(modelData)
+                        value: modelData.audio ? modelData.audio.volume : 0
+                        muted: modelData.audio ? modelData.audio.muted : false
+                        onMoved: (value) => {
+                            if (modelData.audio)
+                                modelData.audio.volume = value;
+                        }
+                        onIconActivated: {
+                            if (modelData.audio)
+                                modelData.audio.muted = !modelData.audio.muted;
+                        }
                     }
                 }
             }

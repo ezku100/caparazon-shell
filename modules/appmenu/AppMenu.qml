@@ -1648,14 +1648,12 @@ PanelWindow {
 
         RectangularShadow {
             anchors.fill: parent
-            visible: (Theme.liquidGlass || Theme.comic)
+            visible: Theme.liquidGlass && !Theme.animeGlass
                 && !GameMode.active
             radius: ShellLayout.retroRadius(24)
-            // En Cómic la sombra es dura y desplazada, como en el papel.
-            blur: Theme.comic ? 10 : 32
-            offset: Theme.comic ? Qt.vector2d(4, 5) : Qt.vector2d(0, 16)
-            color: Theme.comic ? Qt.rgba(0, 0, 0, 0.45)
-                : Qt.rgba(0, 0, 0, 0.38)
+            blur: 32
+            offset: Qt.vector2d(0, 10)
+            color: Qt.rgba(0, 0, 0, 0.35)
         }
 
         // En Liquid Glass el MultiEffect se destruye: si apunta a la misma

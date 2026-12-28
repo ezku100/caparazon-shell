@@ -667,8 +667,8 @@ PanelWindow {
         // raya al compartir la textura).
         Shape {
             visible: Theme.comic && !GameMode.active
-            x: glass.x + (dock.atLeft ? 6 : (dock.atRight ? -6 : 0))
-            y: glass.y + (dock.atTop ? 6 : (dock.atBottom ? -6 : 0))
+            x: glass.x + (dock.atLeft ? 3 : (dock.atRight ? -3 : 0))
+            y: glass.y + (dock.atTop ? 3 : (dock.atBottom ? -3 : 0))
             width: glass.width
             height: glass.height
             antialiasing: true

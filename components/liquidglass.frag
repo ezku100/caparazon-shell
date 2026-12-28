@@ -288,8 +288,20 @@ void main() {
     float nearU = maskAt(v_uv - vec2(0.0, 2.0 * px.y));
     float nearD = maskAt(v_uv + vec2(0.0, 2.0 * px.y));
     float rimBand = clamp(1.0 - min(min(nearL, nearR), min(nearU, nearD)), 0.0, 1.0) * mask;
-    float la = uRim * (0.38 + 0.18 * hi) * (1.0 + 0.9 * animeK) * rimBand;
+    float la = uRim * (0.38 + 0.18 * hi) * (1.0 + 1.6 * animeK) * rimBand;
     col = over(vec4(lightCol * la, la), col);
+
+    // Anime: línea blanca pura y pronunciada pegada al borde, como el
+    // contorno dibujado de un cristal en anime, con una segunda línea
+    // interior más fina.
+    if (animeK > 0.001) {
+        float edgeLine = (1.0 - smoothstep(1.6, 2.6, dEdge)) * mask;
+        float ea = animeK * 0.85 * edgeLine;
+        col = over(vec4(vec3(ea), ea), col);
+        float innerLine = exp(-pow((dEdge - 5.0) / 1.1, 2.0)) * mask;
+        float ia = animeK * 0.35 * innerLine * (0.4 + 0.6 * hi);
+        col = over(vec4(vec3(ia), ia), col);
+    }
 
     // Dispersión de color: dos bandas finas, una rojiza y otra azulada.
     float w = bevelPx * 0.12 + 0.5;
@@ -317,16 +329,16 @@ void main() {
         float b2 = 1.0 - smoothstep(0.03 * m, 0.04 * m,
                                     abs(su - 1.22 * m));
         float deep = smoothstep(0.0, 3.0, dEdge - 2.0);
-        float ba = animeK * 0.20 * max(b1, b2 * 0.8) * deep;
+        float ba = animeK * 0.42 * max(b1, b2 * 0.85) * deep;
         col = over(vec4(vec3(ba), ba), col);
-        if (uW > 180.0 && uH > 90.0) {
+        if (uW > 120.0 && uH > 60.0) {
             vec2 sp = vec2(uW * 0.10, uH * 0.16);
             vec2 d = abs(pixel - sp);
-            float star = pow(max(0.0, 1.0 - d.x / 16.0), 3.0)
+            float star = pow(max(0.0, 1.0 - d.x / 22.0), 3.0)
                 * pow(max(0.0, 1.0 - d.y / 3.0), 2.0)
-                + pow(max(0.0, 1.0 - d.y / 16.0), 3.0)
+                + pow(max(0.0, 1.0 - d.y / 22.0), 3.0)
                 * pow(max(0.0, 1.0 - d.x / 3.0), 2.0);
-            float sta = animeK * 0.55 * clamp(star, 0.0, 1.0) * deep;
+            float sta = animeK * 0.9 * clamp(star, 0.0, 1.0) * deep;
             col = over(vec4(vec3(sta), sta), col);
         }
     }

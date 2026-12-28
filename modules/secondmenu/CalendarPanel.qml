@@ -938,7 +938,7 @@ Item {
                                 }
                             }
 
-                            Row {
+                            Flow {
                                 width: parent.width
                                 spacing: 6
 

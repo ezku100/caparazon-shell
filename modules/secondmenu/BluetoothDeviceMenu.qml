@@ -1,4 +1,5 @@
 import Quickshell.Bluetooth
+import Quickshell.Services.UPower
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
@@ -151,7 +152,9 @@ Item {
                     anchors.right: actionButton.left
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    text: BluetoothDevice.batteryText(row.modelData)
+                    text: BluetoothDevice.batteryText(row.modelData,
+                        UPower.devices
+                            ? UPower.devices.values : [])
                     visible: text.length > 0
                     color: Theme.textDim
                     font.family: Theme.fontUI

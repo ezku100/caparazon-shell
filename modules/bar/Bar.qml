@@ -563,9 +563,9 @@ PanelWindow {
         // negro, desplazada hacia dentro de la pantalla.
         Shape {
             visible: Theme.comic && !bar.marea && !GameMode.active
-            x: glass.x + (bar.atLeft ? 6 : (bar.atRight ? -6 : 0))
+            x: glass.x + (bar.atLeft ? 3 : (bar.atRight ? -3 : 0))
             y: glass.y + (bar.vertical ? 0
-                : (bar.atBottom ? -6 : 6))
+                : (bar.atBottom ? -3 : 3))
             width: glass.width
             height: glass.height
             antialiasing: true

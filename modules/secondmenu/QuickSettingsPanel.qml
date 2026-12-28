@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
@@ -498,7 +499,9 @@ Item {
             return "";
         if (root.bluetoothDevice) {
             const name = BluetoothDevice.deviceName(root.bluetoothDevice);
-            const battery = BluetoothDevice.batteryText(root.bluetoothDevice);
+            const battery = BluetoothDevice.batteryText(
+                root.bluetoothDevice,
+                UPower.devices ? UPower.devices.values : []);
             if (name.length === 0)
                 return "Conectado";
             return battery.length > 0 ? name + " · " + battery : name;

@@ -30,13 +30,30 @@ function iconNames(device) {
 
 // La batería sólo aparece si el dispositivo la publica (los navegadores y los
 // altavoces de escritorio no la tienen).
-function batteryText(device) {
-    if (!device || device.batteryAvailable !== true)
+function batteryText(device, upowerDevices) {
+    if (!device)
         return "";
-    var level = Math.round(Number(device.battery));
-    if (!isFinite(level) || level < 0 || level > 100)
+    if (device.batteryAvailable === true) {
+        var level = Math.round(Number(device.battery));
+        if (isFinite(level) && level >= 0 && level <= 100)
+            return level + " %";
+    }
+    // Respaldo UPower: el mando y otros dispositivos publican ahí su
+    // batería. La ruta nativa lleva la MAC con "o" por separador.
+    var address = String(device.address || "").toLowerCase()
+        .replace(/:/g, "o");
+    if (address.length === 0 || !upowerDevices)
         return "";
-    return level + " %";
+    for (var i = 0; i < upowerDevices.length; ++i) {
+        var item = upowerDevices[i];
+        var path = String((item && item.nativePath) || "").toLowerCase();
+        if (path.indexOf(address) >= 0) {
+            var pct = Math.round(Number(item.percentage) * 100);
+            if (isFinite(pct) && pct >= 0 && pct <= 100)
+                return pct + " %";
+        }
+    }
+    return "";
 }
 
 function deviceName(device) {
