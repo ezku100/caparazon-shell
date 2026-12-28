@@ -160,19 +160,21 @@ Item {
             // Punto de anclaje: centro horizontal del anillo en horizontal;
             // en vertical, el centro vertical del anillo pegado al costado
             // interior de la barra (con 6 px de aire).
-            anchor.rect.x: root.vertical
+            anchor.rect.x: (root.vertical
                 ? (root.barAtLeft
                     ? Math.round((Theme.barHeight + root.width) / 2 + 6)
                     : -Math.round((Theme.barHeight - root.width) / 2 + 6))
-                : Math.round(root.width / 2)
+                : Math.round(root.width / 2))
+                - ShellLayout.popupAnchorOffsetX(tip.screen)
             // Sin cola: la burbuja flota junto al borde de la barra. Arriba:
             // el borde inferior de la barra en coordenadas del anillo; abajo:
             // el superior (espejado). El +6 deja un aire mínimo contra la barra.
-            anchor.rect.y: root.vertical
+            anchor.rect.y: (root.vertical
                 ? Math.round(root.height / 2)
                 : (root.tipAbove
                     ? -(Theme.barHeight - root.height) / 2 - 6
-                    : Math.round((Theme.barHeight + root.height) / 2 + 6))
+                    : Math.round((Theme.barHeight + root.height) / 2 + 6)))
+                - ShellLayout.popupAnchorOffsetY(tip.screen)
             anchor.rect.width: 1
             anchor.rect.height: 1
 

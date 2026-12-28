@@ -169,7 +169,7 @@ PopupWindow {
     // Sin cola: la burbuja flota junto al borde real de la barra (el cuerpo
     // queda inset bleed por la sombra, igual que los globos de los anillos).
     // Menú raíz: punto central en el icono. Submenú: todo el alto del icono.
-    anchor.rect.x: centerAnchor
+    anchor.rect.x: (centerAnchor
         ? (root.vertical
             ? (root.anchorAtBarEdge
                 ? Math.round(root.barInnerInItem
@@ -180,14 +180,14 @@ PopupWindow {
                         : -root.anchorSideOffset)
                     : 0))
             : (anchorItem ? anchorItem.width / 2 : 0))
-        : 0
-    anchor.rect.y: centerAnchor
+        : 0) - ShellLayout.popupAnchorOffsetX(root.screen)
+    anchor.rect.y: (centerAnchor
         ? (root.vertical
             ? Math.round((anchorItem ? anchorItem.height : 0) / 2)
             : (menusAbove
                 ? -(Theme.barHeight - (anchorItem ? anchorItem.height : 0)) / 2 - 6
                 : barBottomInItem + 6))
-        : 0
+        : 0) - ShellLayout.popupAnchorOffsetY(root.screen)
     anchor.rect.width: centerAnchor ? 1 : (anchorItem ? anchorItem.width : 1)
     anchor.rect.height: centerAnchor ? 1 : (anchorItem ? anchorItem.height : 1)
 

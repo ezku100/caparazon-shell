@@ -164,20 +164,20 @@ PopupWindow {
         ? PopupAdjustment.SlideY
         : PopupAdjustment.SlideX
 
-    anchor.rect.x: !root.anchorItem
+    anchor.rect.x: (!root.anchorItem
         ? 0
         : root.side
             ? (root.atLeft
                 ? root.anchorItem.width - root.anchorInset
                 : root.anchorInset)
-            : root.anchorItem.width / 2
-    anchor.rect.y: !root.anchorItem
+            : root.anchorItem.width / 2) - ShellLayout.popupAnchorOffsetX(root.screen)
+    anchor.rect.y: (!root.anchorItem
         ? 0
         : root.side
             ? -root.anchorInset
             : (root.atTop
                 ? root.anchorItem.height - root.anchorInset
-                : root.anchorInset)
+                : root.anchorInset)) - ShellLayout.popupAnchorOffsetY(root.screen)
     anchor.rect.width: 1
     anchor.rect.height: 1
 

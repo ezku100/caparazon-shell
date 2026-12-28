@@ -60,6 +60,7 @@ Item {
 
     readonly property bool popupOpen: appMenu.opened || overflow.opened
         || musicVertical.controlsOpen || tray.popupOpened
+        || clockSlot.captureOpen
 
     function openContextMenu(app, anchor) {
         if (!app || !anchor || !root.apps)

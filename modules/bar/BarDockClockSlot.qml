@@ -22,6 +22,8 @@ Item {
     signal activated()
 
     readonly property bool notificationActive: chip.active
+    readonly property bool captureOpen: clock.captureMode
+        && clock.capturePopupMode
 
     // Medidas para el reparto de espacio: el reloj completo y el reducido
     // (sólo hora) se miden con copias ocultas para que el planificador sepa
@@ -49,6 +51,7 @@ Item {
         vertical: root.vertical
         tipAbove: root.tipAbove
         barAtLeft: root.barAtLeft
+        barDock: true
         onActivated: root.activated()
     }
 

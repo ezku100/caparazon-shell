@@ -240,3 +240,28 @@ def test_the_category_is_named_after_the_shell() -> None:
     assert "Configs de Caparazón Shell" in rail
     assert "Configs de la shell" not in rail
     assert "Configs de la shell" not in PANEL.read_text(encoding="utf-8")
+
+
+def test_floating_menus_compensate_the_secondary_screen_offset() -> None:
+    """Con QT_SCALE_FACTOR != 1, los PopupWindow se desplazan en pantallas
+    que no están en el origen (192 px en un segundo monitor a x=1920 con
+    escala 0.9). Cada menú flotante resta la compensación de ShellLayout
+    en su ancla para quedar pegado a la barra en cualquier pantalla.
+    """
+    layout = LAYOUT.read_text(encoding="utf-8")
+    assert "function popupAnchorOffsetX(screen)" in layout
+    assert "screen.x * (1 - root.uiScale)" in layout
+    assert "screen.y * (1 - root.uiScale)" in layout
+
+    for path in (
+        REPOSITORY_ROOT / "modules" / "bar" / "Tray.qml",
+        REPOSITORY_ROOT / "modules" / "bar" / "TrayMenu.qml",
+        REPOSITORY_ROOT / "modules" / "bar" / "Clock.qml",
+        REPOSITORY_ROOT / "modules" / "bar" / "ResourceRing.qml",
+        REPOSITORY_ROOT / "modules" / "bar" / "BarDockMusicControls.qml",
+        REPOSITORY_ROOT / "modules" / "bar" / "BarDockOverflowPopup.qml",
+        REPOSITORY_ROOT / "modules" / "dock" / "DockMenu.qml",
+    ):
+        contents = path.read_text(encoding="utf-8")
+        assert "ShellLayout.popupAnchorOffsetX(" in contents, path.name
+        assert "ShellLayout.popupAnchorOffsetY(" in contents, path.name

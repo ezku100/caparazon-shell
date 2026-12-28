@@ -23,3 +23,19 @@ def test_the_horizontal_clock_keeps_its_single_digit_hour() -> None:
     contents = CLOCK.read_text(encoding="utf-8")
 
     assert '"h:mm AP"' in contents
+
+
+def test_the_capture_pill_floats_in_a_bubble_in_the_vertical_bar_dock() -> None:
+    """La cápsula de captura/grabación es más alta que la ranura del reloj
+    y se encimaba sobre la columna; en la Barra dock vertical vive en una
+    burbuja hacia el interior, como la bandeja, y el reloj se queda.
+    """
+    contents = CLOCK.read_text(encoding="utf-8")
+
+    assert "readonly property bool capturePopupMode: root.vertical && root.barDock" in contents
+    assert "parent: root.capturePopupMode ? capturePopupBody : root" in contents
+    assert "visible: root.captureMode && root.capturePopupMode" in contents
+    slot = (REPOSITORY_ROOT / "modules" / "bar"
+            / "BarDockClockSlot.qml").read_text(encoding="utf-8")
+    assert "barDock: true" in slot
+    assert "captureOpen" in slot

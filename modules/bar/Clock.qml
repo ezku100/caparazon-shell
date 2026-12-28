@@ -21,6 +21,12 @@ Item {
     // Posición de la barra para orientar el globo de ayuda.
     property bool tipAbove: false
     property bool barAtLeft: false
+    // Barra dock: en vertical el modo captura no cabe en la ranura del
+    // reloj (la cápsula es mucho más alta que la hora apilada y se
+    // encimaba sobre lanzador, escritorios y música). Ahí la cápsula vive
+    // en una burbuja hacia el interior, como la bandeja.
+    property bool barDock: false
+    readonly property bool capturePopupMode: root.vertical && root.barDock
     // Modo captura: muestra los iconos de captura y grabación en lugar del reloj.
     property bool captureMode: false
     // Estado de la grabación en curso.
@@ -72,7 +78,8 @@ Item {
             : (root.captureMode ? capturePill.implicitWidth : row.implicitWidth))
     implicitHeight: root.vertical
         ? (root.showingToast ? toastPill.implicitHeight
-            : (root.captureMode ? capturePill.implicitHeight : column.implicitHeight))
+            : (root.captureMode && !root.capturePopupMode
+                ? capturePill.implicitHeight : column.implicitHeight))
         : Theme.barHeight
 
     readonly property var clockLocale: Qt.locale("es_MX")
@@ -301,8 +308,11 @@ Item {
     Column {
         id: column
         visible: root.vertical && opacity > 0
-        opacity: (root.captureMode || root.showingToast) ? 0 : 1
-        scale: (root.captureMode || root.showingToast) ? 0.94 : 1.0
+        // En burbuja el reloj se queda: la cápsula flota a su lado.
+        opacity: ((root.captureMode && !root.capturePopupMode)
+            || root.showingToast) ? 0 : 1
+        scale: ((root.captureMode && !root.capturePopupMode)
+            || root.showingToast) ? 0.94 : 1.0
         anchors.centerIn: parent
         spacing: 0
 
@@ -370,6 +380,9 @@ Item {
 
     Rectangle {
         id: capturePill
+        // En la Barra dock vertical la cápsula se muda a la burbuja; en el
+        // resto de posiciones sigue en su ranura, como siempre.
+        parent: root.capturePopupMode ? capturePopupBody : root
         anchors.centerIn: parent
         opacity: root.captureMode ? 1 : 0
         scale: root.captureMode ? 1.0 : 0.92
@@ -675,6 +688,95 @@ Item {
         }
     }
 
+    // Burbuja del modo captura en la Barra dock vertical: misma gramática
+    // que la bandeja —cristal anclado al reloj, 8 px de aire contra la
+    // barra y creciendo hacia el interior— para que la cápsula no se
+    // encime sobre los elementos vecinos de la columna.
+    PopupWindow {
+        id: capturePopup
+
+        readonly property int bleed: 12
+        readonly property int barGap: 8
+        readonly property int anchorInset: Math.max(0, bleed - barGap)
+        readonly property int anchorSideOffset:
+            Math.round((Theme.barHeight - root.width) / 2) + barGap - bleed
+
+        visible: root.captureMode && root.capturePopupMode
+        color: "transparent"
+        grabFocus: false
+
+        anchor.item: root
+        anchor.edges: root.barAtLeft
+            ? (Edges.Left | Edges.Top)
+            : (Edges.Right | Edges.Top)
+        anchor.gravity: root.barAtLeft
+            ? (Edges.Right | Edges.Bottom)
+            : (Edges.Left | Edges.Bottom)
+        anchor.adjustment: PopupAdjustment.SlideY
+        anchor.rect.x: (root.barAtLeft
+            ? root.width + capturePopup.anchorSideOffset
+            : -capturePopup.anchorSideOffset)
+            - ShellLayout.popupAnchorOffsetX(capturePopup.screen)
+        anchor.rect.y: -capturePopup.anchorInset
+            - ShellLayout.popupAnchorOffsetY(capturePopup.screen)
+        anchor.rect.width: 1
+        anchor.rect.height: 1
+
+        implicitWidth: capturePopupBody.width + bleed * 2
+        implicitHeight: capturePopupBody.height + bleed * 2
+        mask: Region { item: capturePopupBody }
+
+        Shortcut {
+            sequence: "Escape"
+            enabled: root.captureMode && root.capturePopupMode
+            onActivated: root.captureMode = false
+        }
+
+        Item {
+            anchors.fill: parent
+            opacity: root.captureMode ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
+            }
+
+            Item {
+                id: capturePopupBody
+                x: capturePopup.bleed
+                y: capturePopup.bleed
+                width: capturePill.implicitWidth + 12
+                height: capturePill.implicitHeight + 12
+
+                MultiEffect {
+                    source: captureBubble
+                    anchors.fill: captureBubble
+                    blurMax: 24
+                    shadowEnabled: true
+                    shadowColor: Theme.shadowColor
+                    shadowOpacity: 0.20
+                    shadowBlur: 0.32
+                    shadowHorizontalOffset: root.barAtLeft ? 3 : -3
+                    shadowVerticalOffset: 0
+                }
+
+                Rectangle {
+                    id: captureBubble
+                    anchors.fill: parent
+                    color: "transparent"
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: ShellLayout.retroRadius(16)
+                        fill: Theme.surface
+                    }
+                }
+
+                HoverHandler {
+                    onHoveredChanged: if (hovered) autoExit.restart()
+                }
+            }
+        }
+    }
+
     // ── Aviso efímero con acción ─────────────────────────────────────────
 
     Rectangle {
@@ -785,16 +887,22 @@ Item {
                 : (root.tipAbove ? Edges.Top : Edges.Bottom)
             anchor.adjustment: root.vertical
                 ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
-            anchor.rect.x: root.vertical
+            anchor.rect.x: (root.capturePopupMode
                 ? (root.barAtLeft
-                    ? Math.round((Theme.barHeight + optionsButton.width) / 2 + 6)
-                    : -Math.round((Theme.barHeight - optionsButton.width) / 2 + 6))
-                : Math.round(optionsButton.width / 2)
-            anchor.rect.y: root.vertical
+                    ? optionsButton.width + 9 + 6 - optionsPopup.bleed
+                    : -(9 + 6 - optionsPopup.bleed))
+                : root.vertical
+                    ? (root.barAtLeft
+                        ? Math.round((Theme.barHeight + optionsButton.width) / 2 + 6)
+                        : -Math.round((Theme.barHeight - optionsButton.width) / 2 + 6))
+                    : Math.round(optionsButton.width / 2))
+                - ShellLayout.popupAnchorOffsetX(optionsPopup.screen)
+            anchor.rect.y: (root.vertical
                 ? Math.round(optionsButton.height / 2)
                 : (root.tipAbove
                     ? -(Theme.barHeight - optionsButton.height) / 2 - 6
-                    : Math.round((Theme.barHeight + optionsButton.height) / 2 + 6))
+                    : Math.round((Theme.barHeight + optionsButton.height) / 2 + 6)))
+                - ShellLayout.popupAnchorOffsetY(optionsPopup.screen)
             anchor.rect.width: 1
             anchor.rect.height: 1
 
@@ -1010,16 +1118,22 @@ Item {
                 : (root.tipAbove ? Edges.Top : Edges.Bottom)
             anchor.adjustment: root.vertical
                 ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
-            anchor.rect.x: root.vertical
+            anchor.rect.x: (root.capturePopupMode
                 ? (root.barAtLeft
-                    ? Math.round((Theme.barHeight + root.tipTarget.width) / 2 + 6)
-                    : -Math.round((Theme.barHeight - root.tipTarget.width) / 2 + 6))
-                : Math.round(root.tipTarget.width / 2)
-            anchor.rect.y: root.vertical
+                    ? root.tipTarget.width + 9 + 6 - tip.bleed
+                    : -(9 + 6 - tip.bleed))
+                : root.vertical
+                    ? (root.barAtLeft
+                        ? Math.round((Theme.barHeight + root.tipTarget.width) / 2 + 6)
+                        : -Math.round((Theme.barHeight - root.tipTarget.width) / 2 + 6))
+                    : Math.round(root.tipTarget.width / 2))
+                - ShellLayout.popupAnchorOffsetX(tip.screen)
+            anchor.rect.y: (root.vertical
                 ? Math.round(root.tipTarget.height / 2)
                 : (root.tipAbove
                     ? -(Theme.barHeight - root.tipTarget.height) / 2 - 6
-                    : Math.round((Theme.barHeight + root.tipTarget.height) / 2 + 6))
+                    : Math.round((Theme.barHeight + root.tipTarget.height) / 2 + 6)))
+                - ShellLayout.popupAnchorOffsetY(tip.screen)
             anchor.rect.width: 1
             anchor.rect.height: 1
 

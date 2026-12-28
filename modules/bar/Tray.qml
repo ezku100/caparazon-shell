@@ -379,10 +379,12 @@ Item {
             ? (Edges.Right | Edges.Top)
             : (Edges.Left | Edges.Top)
         anchor.adjustment: PopupAdjustment.SlideY
-        anchor.rect.x: root.barAtLeft
+        anchor.rect.x: (root.barAtLeft
             ? root.width + trayPopup.anchorSideOffset
-            : -trayPopup.anchorSideOffset
+            : -trayPopup.anchorSideOffset)
+            - ShellLayout.popupAnchorOffsetX(trayPopup.screen)
         anchor.rect.y: root.height + trayPopup.anchorInset
+            - ShellLayout.popupAnchorOffsetY(trayPopup.screen)
         anchor.rect.width: 1
         anchor.rect.height: 1
 

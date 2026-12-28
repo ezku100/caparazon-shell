@@ -356,6 +356,26 @@ Item {
 
     readonly property var screens: Quickshell.screens
 
+    // Escala de la shell (QT_SCALE_FACTOR, elegida en el panel). Con una
+    // escala distinta de 1, Qt/Quickshell desplaza los PopupWindow de las
+    // pantallas que no están en el origen: el error es el desplazamiento
+    // físico de la pantalla por (1 - escala). En un segundo monitor a
+    // x=1920 con escala 0.9 son 192 px: los menús flotantes aparecían
+    // unos 20 cm lejos de la barra. Restar esta compensación del rect de
+    // ancla lo deja pegado a la barra en cualquier pantalla y posición.
+    readonly property real uiScale: {
+        const raw = parseFloat(Quickshell.env("QT_SCALE_FACTOR"));
+        return isFinite(raw) && raw > 0 ? raw : 1;
+    }
+
+    function popupAnchorOffsetX(screen) {
+        return screen ? Math.round(screen.x * (1 - root.uiScale)) : 0;
+    }
+
+    function popupAnchorOffsetY(screen) {
+        return screen ? Math.round(screen.y * (1 - root.uiScale)) : 0;
+    }
+
     readonly property var primaryScreen: {
         const list = root.screens;
         for (let i = 0; i < list.length; i++) {
