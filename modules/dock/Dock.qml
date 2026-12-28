@@ -631,7 +631,7 @@ PanelWindow {
         // instancia el efecto.
         Loader {
             id: elevation
-            active: !Theme.liquidGlass && !Theme.comic
+            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active
             x: glass.x
             y: glass.y
             width: glass.width
@@ -666,7 +666,7 @@ PanelWindow {
         // en negro desplazada, sin MultiEffect (encogía el shader a una
         // raya al compartir la textura).
         Shape {
-            visible: Theme.comic
+            visible: Theme.comic && !GameMode.active
             x: glass.x + (dock.atLeft ? 6 : (dock.atRight ? -6 : 0))
             y: glass.y + (dock.atTop ? 6 : (dock.atBottom ? -6 : 0))
             width: glass.width
@@ -688,7 +688,8 @@ PanelWindow {
             id: glass
             // En Liquid Glass la propia capa pinta el cristal, sin sombra
             // exterior que asome alrededor.
-            layer.enabled: Theme.liquidGlass || Theme.comic
+            layer.enabled: (Theme.liquidGlass || Theme.comic)
+                && !GameMode.active
             layer.effect: Theme.comic ? comicEffect : liquidEffect
 
             property Component comicEffect: Component {

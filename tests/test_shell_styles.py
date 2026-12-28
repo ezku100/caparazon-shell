@@ -285,13 +285,14 @@ def test_the_shell_card_offers_shapes_border_and_tint_chips() -> None:
 def test_liquid_glass_style_replaces_bar_dock_and_cards() -> None:
     for path in (BAR, DOCK, APP_MENU, SECOND_MENU):
         contents = path.read_text(encoding="utf-8")
-        assert "layer.enabled: Theme.liquidGlass || Theme.comic" in contents
+        assert "layer.enabled: (Theme.liquidGlass || Theme.comic)" in contents
+        assert "!GameMode.active" in contents
         assert "LiquidGlass {" in contents
         assert "ComicSurface {" in contents
     for path in (APP_MENU, SECOND_MENU):
         block = path.read_text(encoding="utf-8")
         block = block[block.index("id: cardSurface"):]
-        assert "visible: Theme.liquidGlass || Theme.comic" in block
+        assert "visible: Theme.liquidGlass || Theme.comic || GameMode.active" in block
 
 
 def test_comic_style_is_registered_everywhere() -> None:

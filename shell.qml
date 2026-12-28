@@ -59,7 +59,7 @@ ShellRoot {
     Variants {
         model: shellRoot.desktopVisualizer2Screens
         delegate: DesktopVisualizer {
-            enabled: musicSettingsStore.desktopVisualizer2
+            enabled: musicSettingsStore.desktopVisualizer2 && !GameMode.active
             visualizerStyle: musicSettingsStore.desktopVisualizer2Style
             visualizerPosition: musicSettingsStore.desktopVisualizer2Position
             visualizerHeight: musicSettingsStore.desktopVisualizer2Height
@@ -129,7 +129,7 @@ ShellRoot {
     Variants {
         model: shellRoot.desktopVisualizerScreens
         delegate: DesktopVisualizer {
-            enabled: musicSettingsStore.desktopVisualizer
+            enabled: musicSettingsStore.desktopVisualizer && !GameMode.active
             visualizerStyle: musicSettingsStore.desktopVisualizerStyle
             visualizerPosition: musicSettingsStore.desktopVisualizerPosition
             visualizerHeight: musicSettingsStore.desktopVisualizerHeight

@@ -118,8 +118,20 @@ function push() {
                 try { act.uuid = String(aw.internalId || ""); } catch (e2) {}
             }
         } catch (e) {}
+        var fullscreen = false;
+        try {
+            var all = windowList();
+            for (var f = 0; f < all.length; f++) {
+                var w = all[f];
+                if (w && w.normalWindow && !w.deleted && w.fullScreen) {
+                    fullscreen = true;
+                    break;
+                }
+            }
+        } catch (eFs) {}
         callDBus("org.ezku.Desktops", "/Desktops", "org.ezku.Desktops",
             "PushState", JSON.stringify({ current: cur, desktops: list, occupied: occ, active: act,
+                                          fullscreen: fullscreen,
                                           windows: windowAppIds(),
                                           perOutput: perOutput, focusedScreen: focusedScreen,
                                           occupiedPerOutput: occByOutput }));
@@ -183,6 +195,11 @@ function watchClient(c) {
     } catch (e) {}
     try {
         if (c.onAllDesktopsChanged && c.onAllDesktopsChanged.connect) { c.onAllDesktopsChanged.connect(push); }
+    } catch (e) {}
+    try {
+        if (c.fullScreenChanged && c.fullScreenChanged.connect) {
+            c.fullScreenChanged.connect(push);
+        }
     } catch (e) {}
     try {
         if (c.captionChanged && c.captionChanged.connect) {

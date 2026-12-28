@@ -20,8 +20,22 @@ Item {
 
     function acquire() {
         root.clients += 1;
-        if (root.clients === 1 && !feed.running)
+        if (root.clients === 1 && !feed.running && !GameMode.active)
             feed.running = true;
+    }
+
+    // Modo Gaming: el sampler se detiene aunque haya clientes, y vuelve
+    // solo al salir si alguien lo sigue necesitando.
+    Connections {
+        target: GameMode
+        function onActiveChanged() {
+            if (GameMode.active) {
+                if (!stopProcess.running)
+                    stopProcess.running = true;
+            } else if (root.clients > 0 && !feed.running) {
+                rearmTimer.restart();
+            }
+        }
     }
 
     function release() {
@@ -45,7 +59,7 @@ Item {
         // cruzarse el pkill de una recarga de la shell con el proceso
         // nuevo), se relanza solo: así los visualizadores no se congelan.
         onExited: {
-            if (root.clients > 0 && !rearmTimer.running)
+            if (root.clients > 0 && !GameMode.active && !rearmTimer.running)
                 rearmTimer.restart();
         }
     }
@@ -59,7 +73,7 @@ Item {
             // Si alguien pidió el sampler mientras se estaba deteniendo, se
             // vuelve a levantar tras dejar que el pkill termine de matar al
             // anterior: el disparo pudo alcanzarlo recién nacido.
-            if (root.clients > 0)
+            if (root.clients > 0 && !GameMode.active)
                 rearmTimer.restart();
         }
     }
@@ -71,7 +85,7 @@ Item {
         interval: 80
         repeat: false
         onTriggered: {
-            if (root.clients > 0 && !feed.running)
+            if (root.clients > 0 && !GameMode.active && !feed.running)
                 feed.running = true;
         }
     }

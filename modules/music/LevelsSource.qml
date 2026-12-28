@@ -95,7 +95,7 @@ Item {
     // ola o un campo de estrellas de fondo es de sobra y el resto de la
     // shell lo agradece. El Timer se pausa si la ventana no se ve.
     Timer {
-        running: root.active && root.visible
+        running: root.active && root.visible && !GameMode.active
         interval: root.interval
         repeat: true
         onTriggered: {

@@ -238,7 +238,8 @@ PanelWindow {
 
         RectangularShadow {
             anchors.fill: parent
-            visible: Theme.liquidGlass || Theme.comic
+            visible: (Theme.liquidGlass || Theme.comic)
+                && !GameMode.active
             radius: ShellLayout.retroRadius(24)
             // En Cómic la sombra es dura y desplazada, como en el papel.
             blur: Theme.comic ? 10 : 32
@@ -251,7 +252,7 @@ PanelWindow {
         // tarjeta que lleva el shader, comparte su textura y la encoge con
         // shadowScale (la tarjeta dejaría de cubrir su tamaño real).
         Loader {
-            active: !Theme.liquidGlass && !Theme.comic
+            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active
             anchors.fill: parent
 
             sourceComponent: Component {
@@ -284,8 +285,9 @@ PanelWindow {
             // Normal: la dibuja el MultiEffect con su sombra. Liquid Glass:
             // esta capa hace de máscara del shader y la sombra la pone
             // RectangularShadow.
-            visible: Theme.liquidGlass || Theme.comic
-            layer.enabled: Theme.liquidGlass || Theme.comic
+            visible: Theme.liquidGlass || Theme.comic || GameMode.active
+            layer.enabled: (Theme.liquidGlass || Theme.comic)
+                && !GameMode.active
             // Mipmaps: la tarjeta se escala al abrir (0.92 -> 1) y sin
             // ellos la máscara de las esquinas se aliasa y parece
             // recortada a mordiscos.

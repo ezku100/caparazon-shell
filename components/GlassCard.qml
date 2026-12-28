@@ -38,7 +38,7 @@ Rectangle {
     radius: Theme.radius
     // En Liquid Glass el relleno es la máscara alfa opaca del shader (su
     // color no se ve); el acento lo pone el propio shader.
-    color: root.glass
+    color: root.glass && !GameMode.active
         ? Theme.m3SurfaceContainer
         : (root.active ? Theme.m3Primary
             : (root.hovered ? Theme.chipHover : root.fill))
@@ -48,7 +48,7 @@ Rectangle {
         ColorAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
     }
 
-    layer.enabled: root.glass || root.comic
+    layer.enabled: (root.glass || root.comic) && !GameMode.active
     layer.effect: root.comic ? comicEffect : liquidEffect
 
     property Component comicEffect: Component {

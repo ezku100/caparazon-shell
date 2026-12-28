@@ -517,7 +517,7 @@ PanelWindow {
         // halo oscuro alrededor) y el Loader ni siquiera instancia el efecto.
         Loader {
             id: elevation
-            active: !Theme.liquidGlass && !Theme.comic
+            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active
             x: glass.x
             y: glass.y
             width: glass.width
@@ -562,7 +562,7 @@ PanelWindow {
         // así que en Cómic la sombra es la misma silueta Caparazón en
         // negro, desplazada hacia dentro de la pantalla.
         Shape {
-            visible: Theme.comic && !bar.marea
+            visible: Theme.comic && !bar.marea && !GameMode.active
             x: glass.x + (bar.atLeft ? 6 : (bar.atRight ? -6 : 0))
             y: glass.y + (bar.vertical ? 0
                 : (bar.atBottom ? -6 : 6))
@@ -604,7 +604,8 @@ PanelWindow {
             opacity: bar.marea ? 0 : 1
             // En Liquid Glass la propia capa pinta el cristal, sin sombra
             // exterior que asome alrededor.
-            layer.enabled: Theme.liquidGlass || Theme.comic
+            layer.enabled: (Theme.liquidGlass || Theme.comic)
+                && !GameMode.active
             layer.effect: Theme.comic ? comicEffect : liquidEffect
 
             property Component comicEffect: Component {

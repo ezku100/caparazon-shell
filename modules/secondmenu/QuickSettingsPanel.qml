@@ -2672,11 +2672,15 @@ Item {
                             Layout.fillHeight: true
                             Layout.minimumHeight: 56
                             iconSource: IconResolver.firstOf([
-                                "audio-waveform", "waveform", "audio-x-generic"
+                                "input-gaming", "applications-games",
+                                "games-config-options"
                             ])
-                            title: "Modo Marea"
-                            active: ShellLayout.mareaOn
-                            onActivated: ShellLayout.toggleMarea()
+                            title: "Modo Gaming"
+                            stateText: GameMode.fullscreen
+                                ? "Pantalla completa"
+                                : (GameMode.manual ? "Manual" : "")
+                            active: GameMode.active
+                            onActivated: GameMode.toggleManual()
                         }
 
                         QuickMiniTile {

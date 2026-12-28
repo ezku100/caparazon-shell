@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "../../theme"
 
 // Watcher único para toda la shell: caparazon-wm expone el estado de
 // ventanas (KWin vía script/journal o niri vía IPC) con el mismo shape.
@@ -21,6 +22,8 @@ Item {
             root.title = doc.title;
         if (Array.isArray(doc.appIds))
             root.windowAppIds = doc.appIds;
+        if (typeof doc.fullscreen === "boolean")
+            GameMode.fullscreen = doc.fullscreen;
     }
 
     Process {

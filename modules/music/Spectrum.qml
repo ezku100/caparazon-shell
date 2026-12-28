@@ -179,7 +179,7 @@ Item {
     // se integra igual. Una lectura por tick: el tick recarga él mismo
     // waves.json. El Timer se pausa si la ventana no se ve.
     Timer {
-        running: root.active && root.visible
+        running: root.active && root.visible && !GameMode.active
         interval: root.mareaStyle ? 50 : 33
         repeat: true
         onTriggered: {

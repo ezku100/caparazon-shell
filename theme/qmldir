@@ -4,3 +4,4 @@ singleton ThemeStyle 1.0 ThemeStyle.qml
 singleton UpdateStatus 1.0 UpdateStatus.qml
 singleton ShellLayout 1.0 ShellLayout.qml
 singleton SpectrumFeed 1.0 SpectrumFeed.qml
+singleton GameMode 1.0 GameMode.qml

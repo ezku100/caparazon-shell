@@ -149,8 +149,8 @@ QtObject {
     readonly property real barWidthFrac: 0.88
 
     // ── Animación ────────────────────────────────────────────────────────
-    readonly property int durFast: 130
-    readonly property int dur:     220
+    readonly property int durFast: GameMode.active ? 0 : 130
+    readonly property int dur:     GameMode.active ? 0 : 220
     // Milisegundos de gracia antes de volver a apartar el dock: para que no
     // se esconda mientras el ratón va hacia la barra.
     readonly property int dockHideGrace: 600
