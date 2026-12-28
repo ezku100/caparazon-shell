@@ -32,8 +32,10 @@ QtObject {
     readonly property bool liquidGlass: ThemeStyle.style === "liquid-glass"
         || ThemeStyle.style === "vidrio-mamba"
         || ThemeStyle.style === "cristal-anime"
+        || ThemeStyle.style === "mamba-anime"
     readonly property bool animeGlass:
         ThemeStyle.style === "cristal-anime"
+        || ThemeStyle.style === "mamba-anime"
     // Estilo cómic: tinta, trama de puntos y brillo por shader.
     readonly property bool comic: ThemeStyle.style === "comic"
         || ThemeStyle.style === "tinta-mamba"
