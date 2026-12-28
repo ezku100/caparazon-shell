@@ -98,6 +98,30 @@ Item {
         settings.setView(value);
     }
 
+    // Eventos locales del día, con la forma que espera DayEvents.
+    readonly property var localDayEvents: LocalEvents
+        .eventsForDay(root.selectedKey).map(function(event) {
+            return {
+                name: event.title,
+                start: root.selectedKey + "T"
+                    + (event.time || "00:00") + ":00",
+                all_day: !event.time,
+                calendar_name: event.yearly ? "Local · anual" : "Local",
+                color: Theme.m3Primary,
+                local_id: event.id
+            };
+        })
+
+    property int remindChoice: 0
+    readonly property var remindOptions: [
+        { label: "Sin aviso", minutes: -1 },
+        { label: "En el momento", minutes: 0 },
+        { label: "15 min antes", minutes: 15 },
+        { label: "1 h antes", minutes: 60 },
+        { label: "1 día antes", minutes: 1440 }
+    ]
+    property bool yearlyChoice: false
+
     function selectDay(year, month, day) {
         root.selectedDay = { year: year, month: month, day: day };
     }
@@ -429,6 +453,9 @@ Item {
                                         property var colors: Cal.colorsForDay(
                                             calendar.byDay, cell.year, cell.month,
                                             cell.day, calendar.calendarIds())
+                                        property bool hasLocal:
+                                            LocalEvents.hasEvents(Cal.dayKey(
+                                                cell.year, cell.month, cell.day))
                                         property var forecast: root.weatherByDay[
                                             Cal.dayKey(cell.year, cell.month, cell.day)]
                                             || null
@@ -489,7 +516,8 @@ Item {
                                             anchors.leftMargin: 8
                                             anchors.bottomMargin: 7
                                             spacing: 2
-                                            visible: cellItem.colors.length > 0
+                                            visible: (cellItem.colors.length > 0
+                                                || cellItem.hasLocal)
                                                 && !(cellItem.selected && cellItem.width >= 46)
                                             z: 2
 
@@ -504,6 +532,14 @@ Item {
                                                     radius: ShellLayout.retroRadius(2)
                                                     color: modelData
                                                 }
+                                            }
+
+                                            Rectangle {
+                                                visible: cellItem.hasLocal
+                                                width: 4
+                                                height: 4
+                                                radius: ShellLayout.retroRadius(2)
+                                                color: Theme.m3Primary
                                             }
                                         }
 
@@ -814,9 +850,219 @@ Item {
                             width: parent.width
                             height: parent.height - eventsHeader.height
                                 - (eventsHint.visible
-                                    ? eventsHint.height + 8 : 0) - 8
+                                    ? eventsHint.height + 8 : 0)
+                                - addForm.height - 16
                             showCard: false
-                            events: calendar.eventsForDay(root.selectedKey)
+                            events: root.localDayEvents.concat(
+                                calendar.eventsForDay(root.selectedKey))
+                            onDeleteRequested: (id) =>
+                                LocalEvents.removeEvent(id)
+                        }
+
+                        // Agregar un evento local al día seleccionado.
+                        Column {
+                            id: addForm
+                            width: parent.width
+                            spacing: 6
+
+                            Row {
+                                width: parent.width
+                                spacing: 6
+
+                                Rectangle {
+                                    width: parent.width - timeBox.width - 6
+                                    height: 30
+                                    radius: Theme.radius
+                                    color: Theme.chip
+                                    border.width: 1
+                                    border.color: Theme.m3OutlineVariant
+
+                                    TextInput {
+                                        id: titleInput
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+                                        verticalAlignment:
+                                            TextInput.AlignVCenter
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 12
+                                        clip: true
+
+                                        Text {
+                                            anchors.verticalCenter:
+                                                parent.verticalCenter
+                                            visible: titleInput.text.length === 0
+                                            text: "Nuevo evento local…"
+                                            color: Theme.textDim
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 12
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    id: timeBox
+                                    width: 64
+                                    height: 30
+                                    radius: Theme.radius
+                                    color: Theme.chip
+                                    border.width: 1
+                                    border.color: Theme.m3OutlineVariant
+
+                                    TextInput {
+                                        id: timeInput
+                                        anchors.fill: parent
+                                        horizontalAlignment:
+                                            TextInput.AlignHCenter
+                                        verticalAlignment:
+                                            TextInput.AlignVCenter
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 12
+                                        clip: true
+                                        validator: RegularExpressionValidator {
+                                            regularExpression:
+                                                /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/
+                                        }
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: timeInput.text.length === 0
+                                            text: "HH:MM"
+                                            color: Theme.textDim
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 11
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 6
+
+                                Item {
+                                    width: remindText.implicitWidth + 18
+                                    height: 26
+
+                                    GlassCard {
+                                        anchors.fill: parent
+                                        radius: Theme.radius
+                                        fill: Theme.chip
+                                        hovered: remindHover.hovered
+                                        bevel: 4
+                                    }
+
+                                    Text {
+                                        id: remindText
+                                        anchors.centerIn: parent
+                                        text: "Aviso: " + root.remindOptions[
+                                            root.remindChoice].label
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 11
+                                    }
+
+                                    HoverHandler {
+                                        id: remindHover
+                                        cursorShape: Qt.PointingHandCursor
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.remindChoice =
+                                            (root.remindChoice + 1)
+                                            % root.remindOptions.length
+                                    }
+                                }
+
+                                Item {
+                                    width: yearlyText.implicitWidth + 18
+                                    height: 26
+
+                                    GlassCard {
+                                        anchors.fill: parent
+                                        radius: Theme.radius
+                                        fill: Theme.chip
+                                        hovered: yearlyHover.hovered
+                                        active: root.yearlyChoice
+                                        bevel: 4
+                                    }
+
+                                    Text {
+                                        id: yearlyText
+                                        anchors.centerIn: parent
+                                        text: "Cada año"
+                                        color: root.yearlyChoice
+                                            ? Theme.m3OnPrimary : Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 11
+                                    }
+
+                                    HoverHandler {
+                                        id: yearlyHover
+                                        cursorShape: Qt.PointingHandCursor
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.yearlyChoice =
+                                            !root.yearlyChoice
+                                    }
+                                }
+
+                                Item {
+                                    width: 76
+                                    height: 26
+                                    opacity: titleInput.text.trim().length > 0
+                                        ? 1 : 0.5
+
+                                    GlassCard {
+                                        anchors.fill: parent
+                                        radius: Theme.radius
+                                        fill: Theme.chipHover
+                                        hovered: addHover.hovered
+                                        active: true
+                                        bevel: 4
+                                    }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Agregar"
+                                        color: Theme.m3OnPrimary
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    HoverHandler {
+                                        id: addHover
+                                        cursorShape: Qt.PointingHandCursor
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        enabled: titleInput.text.trim()
+                                            .length > 0
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            LocalEvents.addEvent(
+                                                titleInput.text,
+                                                root.selectedKey,
+                                                timeInput.acceptableInput
+                                                    ? timeInput.text : "",
+                                                root.remindOptions[
+                                                    root.remindChoice].minutes,
+                                                root.yearlyChoice);
+                                            titleInput.text = "";
+                                            timeInput.text = "";
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

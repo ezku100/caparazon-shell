@@ -29,6 +29,10 @@ ShellRoot {
         id: musicSettingsStore
     }
 
+    // Eventos locales: tocar el singleton lo mantiene vivo para que los
+    // recordatorios avisen aunque el calendario esté cerrado.
+    readonly property var localEvents: LocalEvents
+
     // Visualizador de audio de fondo: una ventana por monitor mientras está
     // activado en Configs > Diseño. Por defecto se crea en todos los monitores
     // (principal y secundarios); si el usuario apaga la opción de monitores
