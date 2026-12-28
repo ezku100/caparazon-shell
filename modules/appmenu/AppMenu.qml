@@ -1687,6 +1687,9 @@ PanelWindow {
         Rectangle {
             id: cardSurface
             anchors.fill: parent
+            // 2 px dentro: la textura de la capa del shader dejaba una
+            // línea recta en el borde derecho e inferior de la tarjeta.
+            anchors.margins: 2
             radius: ShellLayout.retroRadius(24)
             color: Theme.surface
             // El filo de énfasis lo pinta ShellOutline (trazo antialiased)
