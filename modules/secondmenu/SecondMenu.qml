@@ -202,8 +202,10 @@ PanelWindow {
         // Posición entera: centrar a medio píxel hacía que la textura de
         // la capa Liquid Glass se remuestreara torcida y las esquinas
         // redondeadas salieran a veces como mordidas.
-        x: Math.round((parent.width - width) / 2)
-        y: Math.round((parent.height - height) / 2)
+        x: Math.round((parent.width - width) / 2 * ShellLayout.uiScale)
+            / ShellLayout.uiScale
+        y: Math.round((parent.height - height) / 2 * ShellLayout.uiScale)
+            / ShellLayout.uiScale
         // Tamaño ajustado a la rejilla de píxeles físicos: a escala
         // fraccionaria un ancho que no cae en píxel entero hacía que la
         // textura de la capa del shader pintara una línea recta en un
