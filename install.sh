@@ -680,10 +680,16 @@ register_caparazon_theme() {
         --descriptor "$ACCENT_THEME_DESCRIPTOR_CRT"
     "$ACCENT_THEME_BIN" register --app caparazon-shell-tela \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_TELA"
-        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEBULA"
     "$ACCENT_THEME_BIN" register --app caparazon-shell-tela-mamba \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_TELA_MAMBA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-nebula \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEBULA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-nebula-mamba \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_NEBULA_MAMBA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-nevada \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEVADA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-nevada-mamba \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEVADA_MAMBA"
     "$ACCENT_THEME_BIN" generate
 }
 
