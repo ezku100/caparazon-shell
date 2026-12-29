@@ -36,8 +36,21 @@ if [ -n "$(git -C "$repo" status --porcelain --untracked-files=no 2>/dev/null)" 
 fi
 
 if ! git -C "$repo" pull --ff-only origin "$branch"; then
-    echo "el pull falló"
-    exit 4
+    # Historial divergente (p. ej. una reescritura con force-push en el
+    # remoto): el árbol ya se comprobó limpio arriba, así que el clon se
+    # pone sobre el remoto. Lo que hubiera en local no se pierde: queda
+    # en una rama de respaldo antes del reset.
+    echo "pull no fue fast-forward; intentando recuperación"
+    if ! git -C "$repo" fetch origin "$branch"; then
+        echo "el pull falló"
+        exit 4
+    fi
+    git -C "$repo" branch -f caparazon-respaldo-antes-de-actualizar HEAD
+    if ! git -C "$repo" reset --hard "origin/$branch"; then
+        echo "el pull falló"
+        exit 4
+    fi
+    echo "clon puesto sobre origin/$branch (respaldo: caparazon-respaldo-antes-de-actualizar)"
 fi
 
 if [ -x "$repo/install.sh" ]; then

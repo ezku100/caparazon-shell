@@ -244,3 +244,33 @@ def test_installer_registers_the_updater() -> None:
     assert "update.conf" in contents
     for key in ('"repo"', '"branch"', '"shell"'):
         assert key in contents
+
+
+def test_update_recovers_from_rewritten_history(tmp_path: Path) -> None:
+    """Un force-push en el remoto no debe dejar el actualizador tronado."""
+    seed, work = build_clone(tmp_path)
+    # Reescritura: el remoto reemplaza su historial por otro commit raíz.
+    run_git(seed, "checkout", "--orphan", "reescrita")
+    (seed / "dato.txt").write_text("reescrito\n", encoding="utf-8")
+    run_git(seed, "add", "dato.txt")
+    run_git(seed, "commit", "-m", "historial nuevo")
+    run_git(seed, "push", "--force", "origin", "reescrita:main")
+
+    env = os.environ | {"XDG_CACHE_HOME": str(tmp_path / "cache")}
+    result = subprocess.run(
+        ["bash", str(UPDATE_SCRIPT), str(work), "", "main"],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+    assert result.returncode == 0
+    assert (work / "dato.txt").read_text(encoding="utf-8") == "reescrito\n"
+    branches = subprocess.run(
+        ["git", "-C", str(work), "branch", "--list",
+         "caparazon-respaldo-antes-de-actualizar"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert "caparazon-respaldo-antes-de-actualizar" in branches
