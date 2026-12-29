@@ -41,7 +41,7 @@ HoverChip {
         source: IconResolver.firstOf(BarIcons.powerButtonNames())
         layer.enabled: true
         layer.effect: MultiEffect {
-            colorization: 1.0
+            colorization: ShellLayout.barIconTint ? 1.0 : 0.0
             colorizationColor: Theme.iconTint
         }
     }

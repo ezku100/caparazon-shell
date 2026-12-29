@@ -102,6 +102,11 @@ Flickable {
 
     readonly property var tintRows: [
         {
+            key: "bar",
+            label: "Barra",
+            iconKind: "bar"
+        },
+        {
             key: "dock",
             label: "Dock",
             iconKind: "dock"
@@ -926,9 +931,11 @@ Flickable {
                             required property var modelData
 
                             readonly property bool on:
-                                tintChip.modelData.key === "dock"
-                                    ? ShellLayout.dockIconTint
-                                    : ShellLayout.appMenuIconTint
+                                tintChip.modelData.key === "bar"
+                                    ? ShellLayout.barIconTint
+                                    : (tintChip.modelData.key === "dock"
+                                        ? ShellLayout.dockIconTint
+                                        : ShellLayout.appMenuIconTint)
 
                             Layout.fillWidth: true
                             Layout.preferredHeight: 28
@@ -967,7 +974,9 @@ Flickable {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (tintChip.modelData.key === "dock")
+                                    if (tintChip.modelData.key === "bar")
+                                        ShellLayout.setBarIconTint(!ShellLayout.barIconTint);
+                                    else if (tintChip.modelData.key === "dock")
                                         ShellLayout.setDockIconTint(!ShellLayout.dockIconTint);
                                     else
                                         ShellLayout.setAppMenuIconTint(!ShellLayout.appMenuIconTint);

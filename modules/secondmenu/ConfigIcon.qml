@@ -396,6 +396,18 @@ Canvas {
             ctx.lineTo(14.6, 12.4);
             ctx.stroke();
             ctx.globalAlpha = 1;
+        } else if (root.kind === "bar") {
+            // Barra: franja superior con sus puntos de estado.
+            ctx.strokeRect(2.6, 3.4, 12.8, 4.6);
+            ctx.beginPath();
+            ctx.arc(5.4, 5.7, 1.1, 0, Math.PI * 2);
+            ctx.arc(9, 5.7, 1.1, 0, Math.PI * 2);
+            ctx.arc(12.6, 5.7, 1.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(2.6, 13.8);
+            ctx.lineTo(15.4, 13.8);
+            ctx.stroke();
         } else if (root.kind === "dock") {
             // Dock: fila de apps y su línea base.
             ctx.beginPath();

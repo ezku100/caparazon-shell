@@ -182,7 +182,10 @@ Item {
     property int barFloatingGap: 10
     property int dockFloatingGap: 10
 
-    // Tintado de los iconos de apps en el dock y en el menú de apps.
+    // Tintado de iconos: los de la barra, los de apps en el dock y los
+    // del menú de apps. Los iconos de apps de la bandeja y de la ventana
+    // activa nunca se tiñen: conservan su color original.
+    property bool barIconTint: true
     property bool dockIconTint: true
     property bool appMenuIconTint: false
 
@@ -302,6 +305,13 @@ Item {
         if (root.dockFloatingGap === gap)
             return;
         root.dockFloatingGap = gap;
+    }
+
+    function setBarIconTint(value) {
+        const wanted = value === true;
+        if (root.barIconTint === wanted)
+            return;
+        root.barIconTint = wanted;
     }
 
     function setDockIconTint(value) {
@@ -549,6 +559,7 @@ Item {
     onDockAttachedToEdgeChanged: if (!root.syncing) root.save()
     onBarFloatingGapChanged: if (!root.syncing) root.save()
     onDockFloatingGapChanged: if (!root.syncing) root.save()
+    onBarIconTintChanged: if (!root.syncing) root.save()
     onDockIconTintChanged: if (!root.syncing) root.save()
     onAppMenuIconTintChanged: if (!root.syncing) root.save()
 
@@ -585,6 +596,7 @@ Item {
                 + (root.dockAttachedToEdge ? "true" : "false")
                 + ",\"barFloatingGap\":" + root.barFloatingGap
                 + ",\"dockFloatingGap\":" + root.dockFloatingGap
+                + ",\"barIconTint\":" + (root.barIconTint ? "true" : "false")
                 + ",\"dockIconTint\":" + (root.dockIconTint ? "true" : "false")
                 + ",\"appMenuIconTint\":" + (root.appMenuIconTint ? "true" : "false")
                 + "}",
@@ -629,7 +641,7 @@ Item {
                 + "\"shellBorderWidth\":1.5,\"shellBorderCustomColor\":\"\","
                 + "\"barAttachedToEdge\":true,\"dockAttachedToEdge\":true,"
                 + "\"barFloatingGap\":10,\"dockFloatingGap\":10,"
-                + "\"dockIconTint\":true,\"appMenuIconTint\":false}' > \"$2\"",
+                + "\"barIconTint\":true,\"dockIconTint\":true,\"appMenuIconTint\":false}' > \"$2\"",
             "bash",
             root.configDir,
             root.configPath
@@ -678,6 +690,7 @@ Item {
             property bool dockAttachedToEdge: true
             property int barFloatingGap: 10
             property int dockFloatingGap: 10
+            property bool barIconTint: true
             property bool dockIconTint: true
             property bool appMenuIconTint: false
         }
@@ -743,6 +756,7 @@ Item {
                 ? adapter.barFloatingGap : 10;
             root.dockFloatingGap = root.validFloatingGap(adapter.dockFloatingGap)
                 ? adapter.dockFloatingGap : 10;
+            root.barIconTint = adapter.barIconTint !== false;
             root.dockIconTint = adapter.dockIconTint !== false;
             root.appMenuIconTint = adapter.appMenuIconTint === true;
             root.syncing = false;

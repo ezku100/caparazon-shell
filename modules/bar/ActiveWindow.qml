@@ -95,11 +95,7 @@ Item {
                 anchors.centerIn: parent
                 implicitSize: 16
                 source: root.iconSource
-                layer.enabled: true
-                layer.effect: MultiEffect {
-                    colorization: 1.0
-                    colorizationColor: Theme.iconTintMuted
-                }
+                // Sin tinte: la app activa conserva su color original.
             }
         }
 

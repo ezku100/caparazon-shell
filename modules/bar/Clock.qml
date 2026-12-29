@@ -447,7 +447,7 @@ Item {
                         scale: captureMA.containsMouse ? 1.08 : 1.0
                         layer.enabled: true
                         layer.effect: MultiEffect {
-                            colorization: 1.0
+                            colorization: ShellLayout.barIconTint ? 1.0 : 0.0
                             colorizationColor: captureMA.containsMouse
                                 ? Theme.iconTint : Theme.iconTintMuted
                         }
@@ -495,7 +495,7 @@ Item {
                         scale: recordMA.containsMouse ? 1.08 : 1.0
                         layer.enabled: true
                         layer.effect: MultiEffect {
-                            colorization: 1.0
+                            colorization: ShellLayout.barIconTint ? 1.0 : 0.0
                             colorizationColor: root.recording
                                 ? Theme.m3Error
                                 : (recordMA.containsMouse
@@ -577,7 +577,7 @@ Item {
                         scale: pauseMA.containsMouse ? 1.08 : 1.0
                         layer.enabled: true
                         layer.effect: MultiEffect {
-                            colorization: 1.0
+                            colorization: ShellLayout.barIconTint ? 1.0 : 0.0
                             colorizationColor: pauseMA.containsMouse
                                 ? Theme.iconTint : Theme.iconTintMuted
                         }
@@ -632,7 +632,7 @@ Item {
                         scale: optionsMA.containsMouse ? 1.08 : 1.0
                         layer.enabled: true
                         layer.effect: MultiEffect {
-                            colorization: 1.0
+                            colorization: ShellLayout.barIconTint ? 1.0 : 0.0
                             colorizationColor: root.optionsOpen
                                 ? Theme.m3Primary
                                 : (optionsMA.containsMouse
@@ -841,7 +841,7 @@ Item {
                 visible: source !== ""
                 layer.enabled: true
                 layer.effect: MultiEffect {
-                    colorization: 1.0
+                    colorization: ShellLayout.barIconTint ? 1.0 : 0.0
                     colorizationColor: root.toastError
                         ? Theme.m3Error : Theme.iconTint
                 }

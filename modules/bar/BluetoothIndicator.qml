@@ -50,7 +50,7 @@ Item {
         source: root.iconSource
         layer.enabled: true
         layer.effect: MultiEffect {
-            colorization: 1.0
+            colorization: ShellLayout.barIconTint ? 1.0 : 0.0
             colorizationColor: root.active ? Theme.m3OnPrimary : Theme.iconTintMuted
         }
     }
