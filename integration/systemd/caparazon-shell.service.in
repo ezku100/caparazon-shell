@@ -8,6 +8,12 @@ Type=exec
 ExecStart=@SHELL_LAUNCHER@
 Environment=PATH=@BIN_DIR@:/usr/local/bin:/usr/bin:/bin
 Environment=QT_QPA_PLATFORMTHEME=kde
+# Que el asignador devuelva al sistema la memoria liberada al cerrar los
+# menús: sin esto, recorrer categorías suma ~40 MB por recorrido que se
+# quedan residentes aunque ya no se usen.
+Environment=MALLOC_ARENA_MAX=2
+Environment=MALLOC_TRIM_THRESHOLD_=65536
+Environment=MALLOC_MMAP_THRESHOLD_=65536
 Restart=on-failure
 RestartSec=2
 TimeoutStopSec=10

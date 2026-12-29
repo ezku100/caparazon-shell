@@ -17,6 +17,16 @@ import "theme"
 ShellRoot {
     id: shellRoot
 
+    // Al cerrar un menú su ventana se destruye, pero el motor QML retiene
+    // componentes, imágenes y shaders en caché y la RAM no baja (medido:
+    // recorrer las categorías del submenú suma ~40 MB que se quedan).
+    // gc() diferido, ya destruida la ventana, la devuelve.
+    Timer {
+        id: menuGcTimer
+        interval: 600
+        onTriggered: gc()
+    }
+
     // Watcher de la ventana activa: un solo journalctl para todas las barras.
     ActiveWindowService {
         id: activeWindowService
@@ -392,6 +402,7 @@ ShellRoot {
         function finishClose() {
             closing = false;
             activeScreen = null;
+            menuGcTimer.restart();
         }
     }
 
@@ -427,6 +438,7 @@ ShellRoot {
         function finishClose() {
             closing = false;
             activeScreen = null;
+            menuGcTimer.restart();
         }
     }
 
@@ -462,6 +474,7 @@ ShellRoot {
         function finishClose() {
             closing = false;
             activeScreen = null;
+            menuGcTimer.restart();
         }
     }
 
