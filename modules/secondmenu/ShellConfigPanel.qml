@@ -1053,7 +1053,8 @@ Flickable {
                         id: desktopPreview
 
                         Layout.preferredWidth: 170
-                        Layout.fillHeight: true
+                        Layout.preferredHeight: 150
+                        Layout.alignment: Qt.AlignTop
                         radius: ShellLayout.retroRadius(14)
                         color: Theme.m3SurfaceContainer
                         clip: true
