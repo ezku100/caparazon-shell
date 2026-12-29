@@ -34,14 +34,14 @@ Item {
                 readonly property bool isDefault: modelData.name === root.defaultName
 
                 width: list.width
-                height: 32
+                height: 38
 
                 GlassCard {
                     anchors.fill: parent
                     radius: Theme.radius
                     fill: Theme.chipHover
-                    hovered: hover.hovered
-                    opacity: hover.hovered ? 1 : 0
+                    hovered: hover.hovered || row.isDefault
+                    opacity: hover.hovered ? 1 : (row.isDefault ? 0.45 : 0)
                     visible: opacity > 0
                     bevel: 4
                 }
@@ -60,7 +60,7 @@ Item {
                     text: row.modelData.description || row.modelData.name
                     color: row.isDefault ? Theme.m3Primary : Theme.text
                     font.family: Theme.fontUI
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     font.weight: row.isDefault ? Font.DemiBold : Font.Normal
                     elide: Text.ElideRight
                 }

@@ -22,6 +22,10 @@ Rectangle {
     // Estados que las tarjetas planas ya reflejaban en su color.
     property bool active: false
     property bool hovered: false
+    // Excepción: superficie plana sin shader del estilo, para tarjetas
+    // con efecto propio (la de música lleva el fondo de la carátula y el
+    // shader encima no combina).
+    property bool plain: false
     // Velo extra para estados propios de quien usa la tarjeta.
     property real lift: 0.0
     // Cristal interior: bisel algo más fino que el exterior, brillo
@@ -34,8 +38,11 @@ Rectangle {
     property real tint: 0.32
     property real glassAlpha: 0.97
 
-    readonly property bool glass: Theme.liquidGlass
-    readonly property bool comic: Theme.comic
+    readonly property bool glass: Theme.liquidGlass && !root.plain
+    readonly property bool comic: Theme.comic && !root.plain
+    readonly property bool pixel: Theme.pixel
+    readonly property bool acuarela: Theme.acuarela
+    readonly property bool crt: Theme.crt
 
     radius: Theme.radius
     // En Liquid Glass el relleno es la máscara alfa opaca del shader (su
@@ -51,7 +58,10 @@ Rectangle {
     }
 
     layer.enabled: (root.glass || root.comic) && !GameMode.active
-    layer.effect: root.comic ? comicEffect : liquidEffect
+    layer.effect: root.pixel ? pixelEffect
+        : (root.acuarela ? acuarelaEffect
+            : (root.crt ? crtEffect
+                : (root.comic ? comicEffect : liquidEffect)))
 
     property Component comicEffect: Component {
         ComicSurface {
@@ -64,6 +74,46 @@ Rectangle {
             dotAmount: root.comicStrong ? 0.9 : 0.16
             shine: root.comicStrong ? 0.35 : 0.08
             tint: root.active ? 0.0 : (root.comicStrong ? 0.15 : 0.04)
+        }
+    }
+
+    property Component pixelEffect: Component {
+        PixelSurface {
+            uW: root.width
+            uH: root.height
+            fill: root.active ? Theme.m3Primary
+                : (root.hovered ? Theme.chipHover : root.fill)
+            outline: root.comicOutline
+            pixelSize: root.comicStrong ? 4 : 3
+            dither: root.comicStrong ? 0.9 : 0.45
+            tint: root.active ? 0.0 : (root.comicStrong ? 0.12 : 0.04)
+        }
+    }
+
+    property Component acuarelaEffect: Component {
+        AcuarelaSurface {
+            uW: root.width
+            uH: root.height
+            fill: root.active ? Theme.m3Primary
+                : (root.hovered ? Theme.chipHover : root.fill)
+            outline: root.comicOutline
+            wash: root.comicStrong ? 0.9 : 0.45
+            grain: 0.35
+            tint: root.active ? 0.0 : (root.comicStrong ? 0.15 : 0.05)
+        }
+    }
+
+    property Component crtEffect: Component {
+        CrtSurface {
+            uW: root.width
+            uH: root.height
+            fill: root.active ? Qt.darker(Theme.m3Primary, 3.2)
+                : (root.hovered ? "#101010" : "#000000")
+            outline: Math.max(1.5, root.comicOutline - 0.5)
+            scan: root.comicStrong ? 0.9 : 0.55
+            grille: root.comicStrong ? 0.75 : 0.45
+            glow: root.comicStrong ? 0.9 : 0.5
+            tint: root.active ? 0.6 : (root.comicStrong ? 0.4 : 0.25)
         }
     }
 

@@ -57,10 +57,11 @@ PanelWindow {
         root.armed = true;
         // Si la ventana se monta ya abierta, onOpenedChanged no dispara:
         // se aplica aquí el ajuste inicial que haría esa señal.
+        root.markVisited(root.displayedCategory);
         if (root.opened && root.category === "calendario"
-                && panelLoader.item
-                && typeof panelLoader.item.resetToToday === "function")
-            panelLoader.item.resetToToday();
+                && calendarLoader.item
+                && typeof calendarLoader.item.resetToToday === "function")
+            calendarLoader.item.resetToToday();
     })
     property bool overlayOpen: false
 
@@ -81,6 +82,19 @@ PanelWindow {
     // desde el lado hacia el que se avanzó en el rail.
     property string displayedCategory: "calendario"
     property int categoryDirection: 1
+    // Categorías ya visitadas en esta apertura. Cada panel se crea la
+    // primera vez que se selecciona y queda vivo (oculto) mientras el
+    // submenú siga abierto: antes un solo Loader destruía y recreaba el
+    // panel completo en cada cambio, y eso era la lentitud al moverse.
+    property var visitedCategories: ({})
+
+    function markVisited(key) {
+        if (root.visitedCategories[key])
+            return;
+        const next = Object.assign({}, root.visitedCategories);
+        next[key] = true;
+        root.visitedCategories = next;
+    }
 
     function categoryIndex(key) {
         for (let i = 0; i < root.categories.length; ++i) {
@@ -100,6 +114,8 @@ PanelWindow {
         root.categoryDirection =
             root.categoryIndex(root.category)
                 >= root.categoryIndex(root.displayedCategory) ? 1 : -1;
+        // El panel entrante empieza a crearse ya, en paralelo al fundido.
+        root.markVisited(root.category);
         categoryTransition.restart();
     }
 
@@ -163,8 +179,9 @@ PanelWindow {
             closeTimer.stop();
             categoryTransition.stop();
             root.displayedCategory = root.category;
-            if (root.category === "calendario" && panelLoader.item && typeof panelLoader.item.resetToToday === "function")
-                panelLoader.item.resetToToday();
+            root.markVisited(root.category);
+            if (root.category === "calendario" && calendarLoader.item && typeof calendarLoader.item.resetToToday === "function")
+                calendarLoader.item.resetToToday();
         } else {
             root.closing = true;
             closeTimer.restart();
@@ -296,7 +313,10 @@ PanelWindow {
             visible: Theme.liquidGlass || Theme.comic || GameMode.active
             layer.enabled: (Theme.liquidGlass || Theme.comic)
                 && !GameMode.active
-            layer.effect: Theme.comic ? comicEffect : liquidEffect
+            layer.effect: Theme.pixel ? pixelEffect
+                : (Theme.acuarela ? acuarelaEffect
+                    : (Theme.crt ? crtEffect
+                        : (Theme.comic ? comicEffect : liquidEffect)))
 
             property Component comicEffect: Component {
                 ComicSurface {
@@ -305,6 +325,37 @@ PanelWindow {
                     fill: Qt.darker(Theme.m3Primary, 2.3)
                     outline: 3.5
                     dotAmount: 0.4
+                }
+            }
+
+            property Component pixelEffect: Component {
+                PixelSurface {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    fill: Qt.darker(Theme.m3Primary, 2.3)
+                    outline: 3.5
+                    dither: 0.55
+                }
+            }
+
+            property Component acuarelaEffect: Component {
+                AcuarelaSurface {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    fill: Qt.darker(Theme.m3Primary, 2.3)
+                    outline: 3.5
+                    wash: 0.65
+                }
+            }
+
+            property Component crtEffect: Component {
+                CrtSurface {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    fill: "#000000"
+                    outline: 2.5
+                    scan: 0.7
+                    grille: 0.55
                 }
             }
 
@@ -329,10 +380,10 @@ PanelWindow {
             radius: ShellLayout.retroRadius(24)
             color: "transparent"
             readonly property bool compactAmbient: root.category === "musica"
-                && panelLoader.item && panelLoader.item.compact
+                && musicLoader.item && musicLoader.item.compact
             opacity: root.category === "musica"
-                && panelLoader.item
-                && panelLoader.item.ambientActive ? 1 : 0
+                && musicLoader.item
+                && musicLoader.item.ambientActive ? 1 : 0
 
             Behavior on opacity {
                 NumberAnimation {
@@ -347,8 +398,8 @@ PanelWindow {
                 id: musicAmbientImage
                 anchors.fill: parent
                 anchors.margins: -80
-                source: root.category === "musica" && panelLoader.item
-                    ? panelLoader.item.ambientSource : ""
+                source: root.category === "musica" && musicLoader.item
+                    ? musicLoader.item.ambientSource : ""
                 decodeSize: 320
                 duration: 520
                 opacity: Theme.lightSurface
@@ -551,51 +602,93 @@ PanelWindow {
                 anchors.fill: parent
                 transformOrigin: Item.Center
 
-                Loader {
-                id: panelLoader
-                anchors.fill: parent
-                active: root.active
-                // El panel acompana la tarjeta: fundido con lift propio;
-                // al cambiar de seccion el contenido ya esta asentado.
-                opacity: root.active ? 1 : 0
-                transform: Translate {
-                    y: root.active ? 0 : 16
-                    Behavior on y {
+                // El contenido acompana la tarjeta: fundido con lift
+                // propio al abrir; al cambiar de seccion ya esta asentado.
+                Item {
+                    id: panelHost
+                    anchors.fill: parent
+                    opacity: root.active ? 1 : 0
+                    transform: Translate {
+                        y: root.active ? 0 : 16
+                        Behavior on y {
+                            NumberAnimation {
+                                duration: root.active ? root.animOpen : root.animClose
+                                easing.type: root.active ? Easing.OutQuint : Easing.OutCubic
+                            }
+                        }
+                    }
+                    Behavior on opacity {
                         NumberAnimation {
                             duration: root.active ? root.animOpen : root.animClose
                             easing.type: root.active ? Easing.OutQuint : Easing.OutCubic
                         }
                     }
+
+                Loader {
+                    anchors.fill: parent
+                    asynchronous: true
+                    active: root.visitedCategories["rapidas"] === true
+                    visible: root.displayedCategory === "rapidas"
+                    sourceComponent: quickComponent
                 }
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: root.active ? root.animOpen : root.animClose
-                        easing.type: root.active ? Easing.OutQuint : Easing.OutCubic
-                    }
+                Loader {
+                    id: calendarLoader
+                    anchors.fill: parent
+                    asynchronous: true
+                    active: root.visitedCategories["calendario"] === true
+                    visible: root.displayedCategory === "calendario"
+                    sourceComponent: calendarComponent
                 }
-                sourceComponent: {
-                    if (root.displayedCategory === "rapidas")
-                        return quickComponent;
-                    if (root.displayedCategory === "niri-configs")
-                        return niriConfigsComponent;
-                    if (root.displayedCategory === "configs")
-                        return configComponent;
-                    if (root.displayedCategory === "diseno")
-                        return designComponent;
-                    if (root.displayedCategory === "musica")
-                        return musicComponent;
-                    if (root.displayedCategory === "audio")
-                        return audioComponent;
-                    if (root.displayedCategory === "sistema")
-                        return systemComponent;
-                    return calendarComponent;
+                Loader {
+                    id: musicLoader
+                    anchors.fill: parent
+                    asynchronous: true
+                    active: root.visitedCategories["musica"] === true
+                    visible: root.displayedCategory === "musica"
+                    sourceComponent: musicComponent
+                }
+                Loader {
+                    anchors.fill: parent
+                    asynchronous: true
+                    active: root.visitedCategories["audio"] === true
+                    visible: root.displayedCategory === "audio"
+                    sourceComponent: audioComponent
+                }
+                Loader {
+                    anchors.fill: parent
+                    asynchronous: true
+                    active: root.visitedCategories["diseno"] === true
+                    visible: root.displayedCategory === "diseno"
+                    sourceComponent: designComponent
+                }
+                Loader {
+                    anchors.fill: parent
+                    asynchronous: true
+                    active: root.visitedCategories["sistema"] === true
+                    visible: root.displayedCategory === "sistema"
+                    sourceComponent: systemComponent
+                }
+                Loader {
+                    anchors.fill: parent
+                    asynchronous: true
+                    active: root.visitedCategories["configs"] === true
+                    visible: root.displayedCategory === "configs"
+                    sourceComponent: configComponent
+                }
+                Loader {
+                    anchors.fill: parent
+                    asynchronous: true
+                    active: root.visitedCategories["niri-configs"] === true
+                    visible: root.displayedCategory === "niri-configs"
+                    sourceComponent: niriConfigsComponent
                 }
                 }
             }
 
             // Cambio de categoría: sale desvaneciéndose hacia el lado
             // contrario al avance y entra desde el lado del avance, con
-            // un respiro de escala. El fondo ambiental de Música ya se
+            // un respiro de escala. Corto a propósito (70 + 150 ms): a
+            // 340 ms se sentía lento. El fondo ambiental de Música ya se
             // desvanece por su cuenta en paralelo.
             SequentialAnimation {
                 id: categoryTransition
@@ -605,28 +698,28 @@ PanelWindow {
                         target: panelTransition
                         property: "opacity"
                         to: 0
-                        duration: 110
+                        duration: GameMode.active ? 0 : 70
                         easing.type: Easing.InCubic
                     }
                     NumberAnimation {
                         target: panelTransition
                         property: "x"
-                        to: -root.categoryDirection * 18
-                        duration: 110
+                        to: -root.categoryDirection * 14
+                        duration: GameMode.active ? 0 : 70
                         easing.type: Easing.InCubic
                     }
                     NumberAnimation {
                         target: panelTransition
                         property: "scale"
-                        to: 0.985
-                        duration: 110
+                        to: 0.99
+                        duration: GameMode.active ? 0 : 70
                         easing.type: Easing.InCubic
                     }
                 }
                 ScriptAction {
                     script: {
                         root.displayedCategory = root.category;
-                        panelTransition.x = root.categoryDirection * 22;
+                        panelTransition.x = root.categoryDirection * 16;
                     }
                 }
                 ParallelAnimation {
@@ -634,22 +727,22 @@ PanelWindow {
                         target: panelTransition
                         property: "opacity"
                         to: 1
-                        duration: 230
-                        easing.type: Easing.OutQuint
+                        duration: GameMode.active ? 0 : 150
+                        easing.type: Easing.OutCubic
                     }
                     NumberAnimation {
                         target: panelTransition
                         property: "x"
                         to: 0
-                        duration: 230
-                        easing.type: Easing.OutQuint
+                        duration: GameMode.active ? 0 : 150
+                        easing.type: Easing.OutCubic
                     }
                     NumberAnimation {
                         target: panelTransition
                         property: "scale"
                         to: 1
-                        duration: 230
-                        easing.type: Easing.OutQuint
+                        duration: GameMode.active ? 0 : 150
+                        easing.type: Easing.OutCubic
                     }
                 }
             }
@@ -659,7 +752,7 @@ PanelWindow {
                 QuickSettingsPanel {
                     anchors.fill: parent
                     quickState: root.quickState
-                    active: root.active
+                    active: root.active && root.displayedCategory === "rapidas"
                     cpuUsage: root.cpuUsage
                     ramUsage: root.ramUsage
                     gpuUsage: root.gpuUsage
@@ -693,6 +786,7 @@ PanelWindow {
                 MusicPanel {
                     anchors.fill: parent
                     musicSettings: root.musicSettings
+                    active: root.active && root.displayedCategory === "musica"
                 }
             }
 

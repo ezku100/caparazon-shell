@@ -614,7 +614,10 @@ PanelWindow {
             // exterior que asome alrededor.
             layer.enabled: (Theme.liquidGlass || Theme.comic)
                 && !GameMode.active
-            layer.effect: Theme.comic ? comicEffect : liquidEffect
+            layer.effect: Theme.pixel ? pixelEffect
+                : (Theme.acuarela ? acuarelaEffect
+                    : (Theme.crt ? crtEffect
+                        : (Theme.comic ? comicEffect : liquidEffect)))
 
             property Component comicEffect: Component {
                 ComicSurface {
@@ -624,6 +627,41 @@ PanelWindow {
                     // el texto claro conserva contraste encima.
                     fill: Qt.darker(Theme.m3Primary, 1.9)
                     outline: 3
+                }
+            }
+
+            property Component pixelEffect: Component {
+                PixelSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    // Acento oscurecido, igual que en Cómic: la pieza
+                    // entera se lee pixel y el texto claro conserva
+                    // contraste encima.
+                    fill: Qt.darker(Theme.m3Primary, 1.9)
+                    outline: 3
+                }
+            }
+
+            property Component acuarelaEffect: Component {
+                AcuarelaSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    // Acento oscurecido, igual que en Cómic y Pixel:
+                    // el lavado se lee acuarela y el texto claro
+                    // conserva contraste encima.
+                    fill: Qt.darker(Theme.m3Primary, 2.0)
+                    outline: 3
+                }
+            }
+
+            property Component crtEffect: Component {
+                CrtSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    // Fondo negro de terminal; el fósforo del
+                    // borde y el glow siguen el énfasis OLED.
+                    fill: "#000000"
+                    outline: 2.5
                 }
             }
 

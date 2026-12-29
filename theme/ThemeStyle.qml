@@ -22,7 +22,8 @@ Item {
     readonly property var styles: [
         "material", "oled", "perla", "ghost", "mamba-negra",
         "liquid-glass", "comic", "vidrio-mamba", "tinta-mamba",
-        "cristal-anime", "mamba-anime", "neon"
+        "cristal-anime", "mamba-anime", "neon", "pixel", "pixel-mamba",
+        "acuarela", "acuarela-mamba", "crt"
     ]
     readonly property string configDir: Quickshell.env("HOME") + "/.config/caparazon"
     readonly property string configPath: configDir + "/style.json"
@@ -60,6 +61,16 @@ Item {
             return "colors-mamba-anime.json";
         if (root.style === "neon")
             return "colors-neon.json";
+        if (root.style === "pixel")
+            return "colors-pixel.json";
+        if (root.style === "pixel-mamba")
+            return "colors-pixel-mamba.json";
+        if (root.style === "acuarela")
+            return "colors-acuarela.json";
+        if (root.style === "acuarela-mamba")
+            return "colors-acuarela-mamba.json";
+        if (root.style === "crt")
+            return "colors-crt.json";
         return "colors.json";
     }
 
@@ -86,6 +97,16 @@ Item {
             return root.paletteCacheDir + "/colors-mamba-anime.json";
         if (name === "neon")
             return root.paletteCacheDir + "/colors-neon.json";
+        if (name === "pixel")
+            return root.paletteCacheDir + "/colors-pixel.json";
+        if (name === "pixel-mamba")
+            return root.paletteCacheDir + "/colors-pixel-mamba.json";
+        if (name === "acuarela")
+            return root.paletteCacheDir + "/colors-acuarela.json";
+        if (name === "acuarela-mamba")
+            return root.paletteCacheDir + "/colors-acuarela-mamba.json";
+        if (name === "crt")
+            return root.paletteCacheDir + "/colors-crt.json";
         return root.paletteCacheDir + "/colors.json";
     }
 

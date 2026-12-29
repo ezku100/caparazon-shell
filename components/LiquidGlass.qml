@@ -88,12 +88,6 @@ ShaderEffect {
     property real uAccentFill: accentFill
     property real uAnime: Theme.animeGlass ? 1.0 : 0.0
     property real uNeon: Theme.neonGlass ? 1.0 : 0.0
-    property real uTime: 0
-    NumberAnimation on uTime {
-        from: 0; to: 600; duration: 600000
-        loops: Animation.Infinite
-        running: Theme.neonGlass && !GameMode.active
-    }
 
     vertexShader: Qt.resolvedUrl("liquidglass.vert.qsb")
     fragmentShader: Qt.resolvedUrl("liquidglass.frag.qsb")

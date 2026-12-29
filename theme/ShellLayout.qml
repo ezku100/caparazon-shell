@@ -86,6 +86,12 @@ Item {
         && ThemeStyle.style !== "tinta-mamba"
         && ThemeStyle.style !== "cristal-anime"
         && ThemeStyle.style !== "mamba-anime"
+        && ThemeStyle.style !== "pixel"
+        && ThemeStyle.style !== "pixel-mamba"
+        && ThemeStyle.style !== "neon"
+        && ThemeStyle.style !== "acuarela"
+        && ThemeStyle.style !== "acuarela-mamba"
+        && ThemeStyle.style !== "crt"
     readonly property bool shellAccentBorder: root.shellBorder
         && root.shellBorderAllowed
 

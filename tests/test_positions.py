@@ -157,7 +157,7 @@ def test_the_compact_music_tile_keeps_only_the_cover() -> None:
     )
 
     assert "property bool compact: false" in contents
-    assert "implicitWidth: compact ? 44" in contents
+    assert "implicitWidth: compact ? 40" in contents
     assert contents.count("visible: !root.compact") == 2
 
 
@@ -189,22 +189,22 @@ def test_the_vertical_buttons_expand_inside_the_card() -> None:
     widget = MUSIC_WIDGET.read_text(encoding="utf-8")
 
     # El despliegue lo decide el hover de la propia tarjeta, sin temporizador.
-    assert "readonly property bool musicExpanded: dock.vertical && musicTile.hovering" in contents
-    assert "expanded: dock.musicExpanded" in contents
+    assert "readonly property bool musicPopupOpen: dock.vertical" in contents
+    assert "opened: dock.musicPopupOpen" in contents
     assert "musicDeployOpen" not in contents
 
     # El cristal se calcula con el largo plegado y sigue al contenido animado.
     assert "readonly property int restContent: dock.vertical" in contents
     assert "readonly property int collapsedLength: Math.max(308," in contents
-    assert "dock.deployAnimating" in contents
+    assert "musicPopupGrace" in contents
     assert "parent.height\n                - (dock.collapsedLength + 2 * dock.lengthPad)) / 2" in contents
 
-    # La tarjeta lleva sus tres botones dentro y se pliega con la altura.
+    # La tarjeta lleva el mini visualizador; los botones van en el popup.
     assert "property bool expanded: false" in widget
-    assert "readonly property int buttonsHeight: 76" in widget
+    assert "LevelsSource" in widget and "miniBands" in widget
     assert "Behavior on height {" in widget
-    # Tres en la fila horizontal y los mismos tres apilados en la columna.
-    assert widget.count("MusicButton {") == 6
+    # Sólo la fila horizontal lleva botones; en columna van en el popup.
+    assert widget.count("MusicButton {") == 3
     assert contents.count("MusicButton {") == 0
 
 

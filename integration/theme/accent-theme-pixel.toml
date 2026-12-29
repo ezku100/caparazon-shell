@@ -1,0 +1,3 @@
+name = "caparazon-shell-pixel"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-pixel/quickshell-pixel.json"
+output_path = "~/.cache/caparazon/colors-pixel.json"

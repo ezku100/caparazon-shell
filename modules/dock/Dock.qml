@@ -7,6 +7,7 @@ import QtQuick.Shapes
 import "../../theme"
 import "../../components"
 import "../icons"
+import "../bar"
 import "DockEntries.js" as DockEntries
 import "DockSmartHide.js" as DockSmartHide
 
@@ -192,9 +193,13 @@ PanelWindow {
     }
 
     // Largo del contenido por su eje: la fila de siempre o la columna nueva.
+    // En horizontal se usa el ancho real de la tarjeta de música, no su
+    // implícito: al crecer al hover, el cristal la acompaña fotograma a
+    // fotograma en vez de saltar al tamaño final.
     readonly property int contentLength: dock.vertical
         ? dockColumn.implicitHeight
-        : dockRow.implicitWidth
+        : dockRow.implicitWidth - musicWidget.implicitWidth
+            + musicWidget.width
 
     // En columna, el contenido sin los botones desplegados: el cristal se
     // calcula con esto para que su borde superior no se mueva al desplegar (si
@@ -243,13 +248,27 @@ PanelWindow {
         }
     }
 
-    onTargetWidthChanged: {
-        if (!widthReady) {
-            dockWidth = targetWidth;
-            return;
+    // Mientras la tarjeta de música crece o se encoge, el cristal sigue
+    // al contenido tal cual: el rebote de siempre desincronizaría las dos
+    // animaciones y se vería tembloroso.
+    property bool musicAnimating: false
+
+    Timer {
+        id: musicAnimSettle
+        interval: 300
+        onTriggered: dock.musicAnimating = false
+    }
+
+    Connections {
+        target: musicWidget
+        function onHoveringChanged() {
+            dock.musicAnimating = true;
+            musicAnimSettle.restart();
         }
-        if (dock.deployAnimating) {
-            // El contenido ya viene animado: seguirlo tal cual.
+    }
+
+    onTargetWidthChanged: {
+        if (!widthReady || dock.musicAnimating) {
             widthBounce.stop();
             dockWidth = targetWidth;
             return;
@@ -289,24 +308,37 @@ PanelWindow {
     // Con un menú abierto el dock no se esconde, aunque el ratón salga de él.
     readonly property bool menuOpen: appMenu.opened || dock.trayMenuState > 0 || secondMenuState.opened
 
-    // En columna la tarjeta del reproductor se estira al pasar el puntero y
-    // vuelve a su sitio al salir: el despliegue va dentro del cristal, así que
-    // no hay hueco que cruzar ni hace falta temporizador de gracia.
-    readonly property bool musicExpanded: dock.vertical && musicTile.hovering
-
-    // Mientras se despliega el largo del cristal sigue al contenido sin rebote:
-    // el rebote se reiniciaría en cada fotograma y se vería tembloroso.
-    property bool deployAnimating: false
-
-    onMusicExpandedChanged: {
-        dock.deployAnimating = true;
-        deploySettle.restart();
-    }
+    // En columna los controles ya no despliegan la tarjeta hacia abajo:
+    // salen en un popup hacia el interior, con el fondo de la carátula.
+    // La gracia cubre el hueco entre la tarjeta y el popup.
+    readonly property bool musicPopupOpen: dock.vertical
+        && musicTile.hasPlayer
+        && (musicTile.hovering || musicPopup.hovered || musicPopupGrace.running)
 
     Timer {
-        id: deploySettle
-        interval: 420
-        onTriggered: dock.deployAnimating = false
+        id: musicPopupGrace
+        interval: 160
+        repeat: false
+    }
+
+    Connections {
+        target: musicTile
+        function onHoveringChanged() {
+            if (musicTile.hovering || musicPopup.hovered)
+                musicPopupGrace.stop();
+            else if (dock.vertical)
+                musicPopupGrace.restart();
+        }
+    }
+
+    Connections {
+        target: musicPopup
+        function onHoveredChanged() {
+            if (musicTile.hovering || musicPopup.hovered)
+                musicPopupGrace.stop();
+            else if (dock.vertical)
+                musicPopupGrace.restart();
+        }
     }
 
     // Al cerrar el menú el ratón ya no está sobre el dock: sin esta pauta
@@ -698,7 +730,10 @@ PanelWindow {
             // exterior que asome alrededor.
             layer.enabled: (Theme.liquidGlass || Theme.comic)
                 && !GameMode.active
-            layer.effect: Theme.comic ? comicEffect : liquidEffect
+            layer.effect: Theme.pixel ? pixelEffect
+                : (Theme.acuarela ? acuarelaEffect
+                    : (Theme.crt ? crtEffect
+                        : (Theme.comic ? comicEffect : liquidEffect)))
 
             property Component comicEffect: Component {
                 ComicSurface {
@@ -708,6 +743,41 @@ PanelWindow {
                     // el texto claro conserva contraste encima.
                     fill: Qt.darker(Theme.m3Primary, 1.9)
                     outline: 3
+                }
+            }
+
+            property Component pixelEffect: Component {
+                PixelSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    // Acento oscurecido, igual que en Cómic: la pieza
+                    // entera se lee pixel y el texto claro conserva
+                    // contraste encima.
+                    fill: Qt.darker(Theme.m3Primary, 1.9)
+                    outline: 3
+                }
+            }
+
+            property Component acuarelaEffect: Component {
+                AcuarelaSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    // Acento oscurecido, igual que en Cómic y Pixel:
+                    // el lavado se lee acuarela y el texto claro
+                    // conserva contraste encima.
+                    fill: Qt.darker(Theme.m3Primary, 2.0)
+                    outline: 3
+                }
+            }
+
+            property Component crtEffect: Component {
+                CrtSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    // Fondo negro de terminal; el fósforo del
+                    // borde y el glow siguen el énfasis OLED.
+                    fill: "#000000"
+                    outline: 2.5
                 }
             }
 
@@ -751,6 +821,10 @@ PanelWindow {
             Row {
                 id: dockRow
                 visible: !dock.vertical
+                // Ancho real del contenido: si la fila usara su implícito,
+                // las apps saltarían al tamaño final mientras la tarjeta
+                // de música todavía crece.
+                width: dock.contentLength
                 anchors.verticalCenter: parent.verticalCenter
                 // Centrada en el cristal: el recorte mide dockWidth + el aire
                 // de la sombra, y centrar sobre dockWidth dejaba el margen
@@ -801,12 +875,11 @@ PanelWindow {
                     : 0
                 spacing: 6
 
-                // En columna no cabe el reproductor entero: sólo la carátula,
-                // que se estira con los controles al pasar el puntero.
+                // En columna: carátula y mini visualizador de barritas;
+                // los controles salen en popup al pasar el puntero.
                 MusicWidget {
                     id: musicTile
                     compact: true
-                    expanded: dock.musicExpanded
                     orientationActive: dock.vertical
                     x: Math.round((dockColumn.width - width) / 2)
                     onActivated: dock.openMusicMenu()
@@ -1133,6 +1206,17 @@ PanelWindow {
         // rutas de aplicaciones y le pasa la ruta completa.
         if (app.entryId)
             Quickshell.execDetached([dock.openAppScript, app.entryId]);
+    }
+
+    BarDockMusicControls {
+        id: musicPopup
+        anchorItem: musicTile
+        placement: dock.atLeft ? "left" : "right"
+        player: musicTile.player
+        coverSource: musicTile.coverSource
+        trackTitle: musicTile.trackTitle
+        trackArtist: musicTile.trackArtist
+        opened: dock.musicPopupOpen
     }
 
     // Capa modal a pantalla completa para cerrar el menú al pulsar fuera.

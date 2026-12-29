@@ -174,6 +174,31 @@ Flickable {
             label: "Neón",
             note: "Cristal con borde luminoso del acento de KDE."
         },
+        {
+            key: "pixel",
+            label: "Pixel 8 Bits",
+            note: "Contorno escalonado, bisel y tramado retro."
+        },
+        {
+            key: "pixel-mamba",
+            label: "Pixel Mamba",
+            note: "Pixel 8 Bits con el acento saturado de Mamba Negra."
+        },
+        {
+            key: "acuarela",
+            label: "Tinta Acuarela",
+            note: "Lavado de pigmento, grano de papel y tinta."
+        },
+        {
+            key: "acuarela-mamba",
+            label: "Acuarela Mamba",
+            note: "Tinta Acuarela con el acento saturado de Mamba Negra."
+        },
+        {
+            key: "crt",
+            label: "Terminal CRT",
+            note: "Fósforo, scanlines y rejilla RGB de tubo."
+        },
     ]
 
     readonly property var availablePalettes: {
@@ -200,7 +225,18 @@ Flickable {
             list.push("cristal-anime");
         if (mambaAnimeFile.loaded)
             list.push("mamba-anime");
-        list.push("neon");
+        if (neonFile.loaded)
+            list.push("neon");
+        if (pixelFile.loaded)
+            list.push("pixel");
+        if (pixelMambaFile.loaded)
+            list.push("pixel-mamba");
+        if (acuarelaFile.loaded)
+            list.push("acuarela");
+        if (acuarelaMambaFile.loaded)
+            list.push("acuarela-mamba");
+        if (crtFile.loaded)
+            list.push("crt");
         return list;
     }
 
@@ -217,6 +253,12 @@ Flickable {
     property bool tintaMambaFailed: false
     property bool cristalAnimeFailed: false
     property bool mambaAnimeFailed: false
+    property bool neonFailed: false
+    property bool pixelFailed: false
+    property bool pixelMambaFailed: false
+    property bool acuarelaFailed: false
+    property bool acuarelaMambaFailed: false
+    property bool crtFailed: false
 
     readonly property bool palettesSettled:
         (materialFile.loaded || root.materialFailed)
@@ -230,6 +272,12 @@ Flickable {
             && (tintaMambaFile.loaded || root.tintaMambaFailed)
             && (cristalAnimeFile.loaded || root.cristalAnimeFailed)
             && (mambaAnimeFile.loaded || root.mambaAnimeFailed)
+            && (neonFile.loaded || root.neonFailed)
+            && (pixelFile.loaded || root.pixelFailed)
+            && (pixelMambaFile.loaded || root.pixelMambaFailed)
+            && (acuarelaFile.loaded || root.acuarelaFailed)
+            && (acuarelaMambaFile.loaded || root.acuarelaMambaFailed)
+            && (crtFile.loaded || root.crtFailed)
 
     // La tarjeta de cada estilo enseña las muestras de su propia paleta. Se
     // resuelve con una función para que el Repeater no se reconstruya cada
@@ -255,6 +303,18 @@ Flickable {
             return cristalAnimeAdapter;
         if (key === "mamba-anime")
             return mambaAnimeAdapter;
+        if (key === "neon")
+            return neonAdapter;
+        if (key === "pixel")
+            return pixelAdapter;
+        if (key === "pixel-mamba")
+            return pixelMambaAdapter;
+        if (key === "acuarela")
+            return acuarelaAdapter;
+        if (key === "acuarela-mamba")
+            return acuarelaMambaAdapter;
+        if (key === "crt")
+            return crtAdapter;
         return materialAdapter;
     }
 
@@ -462,6 +522,16 @@ Flickable {
                 return rows[i].note;
         }
         return "";
+    }
+
+    function shortLabel(label) {
+        const words = String(label || "").trim().split(/\s+/);
+        if (words.length < 2)
+            return words[0] || "";
+        const initials = words.slice(1).map(function(word) {
+            return word.charAt(0).toUpperCase();
+        }).join("");
+        return words[0] + " " + initials;
     }
 
     function labelFor(rows, key) {
@@ -771,9 +841,17 @@ Flickable {
                     Layout.preferredHeight: 28
                     label: ShellLayout.shellBorderAllowed
                         ? "Filo de énfasis"
-                        : (Theme.comic
-                            ? "Filo de énfasis (no en Cómic)"
-                            : "Filo de énfasis (no en Liquid Glass)")
+                        : (Theme.neonGlass
+                            ? "Filo de énfasis (no en Neón)"
+                            : (Theme.acuarela
+                            ? "Filo de énfasis (no en Acuarela)"
+                            : (Theme.crt
+                            ? "Filo de énfasis (no en CRT)"
+                            : (Theme.pixel
+                            ? "Filo de énfasis (no en Pixel)"
+                            : (Theme.comic
+                                ? "Filo de énfasis (no en Cómic)"
+                                : "Filo de énfasis (no en Liquid Glass)")))))
                     value: ShellLayout.shellAccentBorder
                     available: ShellLayout.shellBorderAllowed
                     onToggled: ShellLayout.setShellBorder(!ShellLayout.shellBorder)
@@ -913,11 +991,12 @@ Flickable {
                 iconKind: "palette"
                 headerAction: modeSegmented
 
-                // Once estilos: rejilla de 4 (4+4+3).
+                // Diecisiete estilos: rejilla de 6 (6+6+5), para que las
+                // paletitas no se achiquen ni pierdan forma al crecer.
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 4
+                    columns: 6
                     columnSpacing: 6
                     rowSpacing: 6
 
@@ -1002,14 +1081,15 @@ Flickable {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: row.modelData.label
+                                    text: root.shortLabel(row.modelData.label)
                                     color: Theme.text
                                     font.family: Theme.fontUI
                                     font.pixelSize: 9
                                     font.weight: row.current ? Font.DemiBold : Font.Normal
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
-                                    wrapMode: Text.WordWrap
+                                    wrapMode: Text.NoWrap
+                                    maximumLineCount: 1
                                     elide: Text.ElideRight
                                 }
                             }
@@ -1897,6 +1977,144 @@ Flickable {
 
         JsonAdapter {
             id: mambaAnimeAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: neonFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("neon")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.neonFailed = true
+
+        JsonAdapter {
+            id: neonAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: pixelFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("pixel")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.pixelFailed = true
+
+        JsonAdapter {
+            id: pixelAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: pixelMambaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("pixel-mamba")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.pixelMambaFailed = true
+
+        JsonAdapter {
+            id: pixelMambaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: acuarelaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("acuarela")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.acuarelaFailed = true
+
+        JsonAdapter {
+            id: acuarelaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: acuarelaMambaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("acuarela-mamba")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.acuarelaMambaFailed = true
+
+        JsonAdapter {
+            id: acuarelaMambaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: crtFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("crt")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.crtFailed = true
+
+        JsonAdapter {
+            id: crtAdapter
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"

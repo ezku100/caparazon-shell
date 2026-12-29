@@ -34,6 +34,9 @@ Item {
         anchorItem: widget
         placement: root.barAtLeft ? "left" : "right"
         player: widget.player
+        coverSource: widget.coverSource
+        trackTitle: widget.trackTitle
+        trackArtist: widget.trackArtist
         opened: widget.hovering || controls.hovered || closeGrace.running
     }
 

@@ -206,7 +206,7 @@ Item {
     Timer {
         interval: root.hasSynced ? 150 : 500
         repeat: true
-        running: root.playing
+        running: root.playing && root.active
         // MPRIS no emite la posición sola: hay que pedirla.
         onTriggered: if (root.player) root.player.positionChanged()
     }
@@ -530,6 +530,8 @@ Item {
     // visualizador de fondo para que todos lean y escriban la misma
     // preferencia.
     property var musicSettings: null
+    // Solo la categoría visible trabaja; oculta no pide posición.
+    property bool active: true
 
     readonly property bool compact: musicSettings ? musicSettings.compact : false
     readonly property string visualizer: musicSettings ? musicSettings.visualizer : "vinyl"

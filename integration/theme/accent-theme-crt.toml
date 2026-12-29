@@ -1,0 +1,3 @@
+name = "caparazon-shell-crt"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-crt/quickshell-crt.json"
+output_path = "~/.cache/caparazon/colors-crt.json"

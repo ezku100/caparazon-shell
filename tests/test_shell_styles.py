@@ -329,6 +329,119 @@ def test_comic_style_is_registered_everywhere() -> None:
         assert "{{colors.primary.light.hex}}" in template
 
 
+def test_pixel_style_is_registered_everywhere() -> None:
+    """Pixel 8 Bits y Pixel Mamba: paleta propia, selector, ciclo
+    rápido, instalador y shader de contorno escalonado por máscara,
+    aplicado en barra, dock, menú, submenú y tarjetas.
+    """
+    style = contents(REPOSITORY_ROOT / "theme" / "ThemeStyle.qml")
+    assert '"pixel"' in style
+    assert '"pixel-mamba"' in style
+    assert "colors-pixel.json" in style
+    assert "colors-pixel-mamba.json" in style
+    theme = contents(THEME)
+    assert 'readonly property bool pixel: ThemeStyle.style === "pixel"' in theme
+    panel = contents(PANEL)
+    assert 'key: "pixel"' in panel
+    assert 'label: "Pixel 8 Bits"' in panel
+    assert 'label: "Pixel Mamba"' in panel
+    cycle = contents(REPOSITORY_ROOT / "modules" / "secondmenu"
+                     / "StyleCycle.js")
+    assert 'pixel: "Pixel 8 Bits"' in cycle
+    frag = contents(REPOSITORY_ROOT / "components" / "pixel.frag")
+    assert "uDither" in frag
+    assert "uPixel" in frag
+    assert (REPOSITORY_ROOT / "components" / "pixel.frag.qsb").exists()
+    assert (REPOSITORY_ROOT / "components" / "PixelSurface.qml").exists()
+    for path in (BAR, DOCK, APP_MENU, SECOND_MENU):
+        assert "PixelSurface {" in path.read_text(encoding="utf-8")
+    assert (REPOSITORY_ROOT / "integration" / "theme"
+            / "quickshell-pixel.json").exists()
+    installer = contents(REPOSITORY_ROOT / "install.sh")
+    assert "caparazon-shell-pixel" in installer
+    template = contents(REPOSITORY_ROOT / "integration" / "theme"
+                        / "quickshell-pixel-mamba.json")
+    assert "{{colors.primary.light.hex}}" in template
+
+
+def test_neon_palette_is_registered_for_accent_changes() -> None:
+    """Neón sigue el énfasis de color: su paleta se registra en
+    accent-theme (instalador) y en el tema de apps, como las demás;
+    sin eso colors-neon.json quedaba congelada en el acento viejo.
+    """
+    installer = contents(REPOSITORY_ROOT / "install.sh")
+    assert "caparazon-shell-neon" in installer
+    assert "colors-neon.json" in installer
+    wm = contents(REPOSITORY_ROOT / "integration" / "bin" / "caparazon-wm.py")
+    assert '"neon": "colors-neon.json"' in wm
+    panel = contents(PANEL)
+    assert 'palettePathFor("neon")' in panel
+
+
+def test_acuarela_style_is_registered_everywhere() -> None:
+    """Tinta Acuarela y Acuarela Mamba: paleta propia registrada para
+    seguir el énfasis, selector, ciclo rápido, instalador y shader
+    de lavado por máscara en barra, dock, menú, submenú y tarjetas.
+    """
+    style = contents(REPOSITORY_ROOT / "theme" / "ThemeStyle.qml")
+    assert '"acuarela"' in style
+    assert '"acuarela-mamba"' in style
+    assert "colors-acuarela.json" in style
+    assert "colors-acuarela-mamba.json" in style
+    theme = contents(THEME)
+    assert 'readonly property bool acuarela: ThemeStyle.style === "acuarela"' in theme
+    panel = contents(PANEL)
+    assert 'key: "acuarela"' in panel
+    assert 'label: "Tinta Acuarela"' in panel
+    assert 'label: "Acuarela Mamba"' in panel
+    cycle = contents(REPOSITORY_ROOT / "modules" / "secondmenu"
+                     / "StyleCycle.js")
+    assert 'acuarela: "Tinta Acuarela"' in cycle
+    frag = contents(REPOSITORY_ROOT / "components" / "acuarela.frag")
+    assert "uWash" in frag
+    assert "uGrain" in frag
+    assert (REPOSITORY_ROOT / "components" / "acuarela.frag.qsb").exists()
+    assert (REPOSITORY_ROOT / "components" / "AcuarelaSurface.qml").exists()
+    for path in (BAR, DOCK, APP_MENU, SECOND_MENU):
+        assert "AcuarelaSurface {" in path.read_text(encoding="utf-8")
+    installer = contents(REPOSITORY_ROOT / "install.sh")
+    assert "caparazon-shell-acuarela" in installer
+    template = contents(REPOSITORY_ROOT / "integration" / "theme"
+                        / "quickshell-acuarela-mamba.json")
+    assert "{{colors.primary.light.hex}}" in template
+
+
+def test_crt_style_is_registered_everywhere() -> None:
+    """Terminal CRT, estilo único con énfasis OLED: paleta registrada para seguir
+    el énfasis, selector, ciclo rápido, instalador y shader de
+    fósforo/scanlines por máscara en barra, dock, menú y tarjetas.
+    """
+    style = contents(REPOSITORY_ROOT / "theme" / "ThemeStyle.qml")
+    assert '"crt"' in style
+    assert '"crt-mamba"' not in style
+    assert "colors-crt.json" in style
+    theme = contents(THEME)
+    assert 'readonly property bool crt: ThemeStyle.style === "crt"' in theme
+    panel = contents(PANEL)
+    assert 'key: "crt"' in panel
+    assert 'label: "Terminal CRT"' in panel
+    cycle = contents(REPOSITORY_ROOT / "modules" / "secondmenu"
+                     / "StyleCycle.js")
+    assert 'crt: "Terminal CRT"' in cycle
+    frag = contents(REPOSITORY_ROOT / "components" / "crt.frag")
+    assert "uScan" in frag
+    assert "uGrille" in frag
+    assert (REPOSITORY_ROOT / "components" / "crt.frag.qsb").exists()
+    assert (REPOSITORY_ROOT / "components" / "CrtSurface.qml").exists()
+    for path in (BAR, DOCK, APP_MENU, SECOND_MENU):
+        assert "CrtSurface {" in path.read_text(encoding="utf-8")
+    installer = contents(REPOSITORY_ROOT / "install.sh")
+    assert "caparazon-shell-crt" in installer
+    template = contents(REPOSITORY_ROOT / "integration" / "theme"
+                        / "quickshell-crt.json")
+    assert "{{colors.primary.dark.hex}}" in template
+
+
 def test_liquid_glass_inner_cards_are_slightly_translucent() -> None:
     theme = contents(THEME)
 
@@ -369,5 +482,5 @@ def test_liquid_glass_corners_are_not_bitten() -> None:
     for name in ("modules/secondmenu/SecondMenu.qml",
                  "modules/appmenu/AppMenu.qml"):
         menu = (REPOSITORY_ROOT / name).read_text(encoding="utf-8")
-        assert "x: Math.round((parent.width - width) / 2)" in menu
-        assert "layer.mipmap: true" in menu
+        assert "x: Math.round((parent.width - width) / 2 * ShellLayout.uiScale)" in menu
+        assert "layer.mipmap" not in menu

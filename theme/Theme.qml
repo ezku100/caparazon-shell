@@ -39,9 +39,21 @@ QtObject {
     readonly property bool animeGlass:
         ThemeStyle.style === "cristal-anime"
         || ThemeStyle.style === "mamba-anime"
-    // Estilo cómic: tinta, trama de puntos y brillo por shader.
+    // Estilo pixel: contorno escalonado, bisel y tramado por shader.
+    readonly property bool pixel: ThemeStyle.style === "pixel"
+        || ThemeStyle.style === "pixel-mamba"
+    // Estilo acuarela: lavado, pigmento y tinta por shader.
+    readonly property bool acuarela: ThemeStyle.style === "acuarela"
+        || ThemeStyle.style === "acuarela-mamba"
+    // Estilo terminal CRT: fósforo, scanlines y rejilla por shader.
+    readonly property bool crt: ThemeStyle.style === "crt"
+    // Familia opaca con contorno (Cómic, Pixel, Acuarela y CRT): sombra dura, tarjetas
+    // opacas y sin filo de énfasis. El shader concreto lo elige cada
+    // superficie mirando `pixel` antes que `comic`.
     readonly property bool comic: ThemeStyle.style === "comic" || ThemeStyle.style === "tinta-mamba"
-        || ThemeStyle.style === "tinta-mamba"
+        || ThemeStyle.style === "pixel" || ThemeStyle.style === "pixel-mamba"
+        || ThemeStyle.style === "acuarela" || ThemeStyle.style === "acuarela-mamba"
+        || ThemeStyle.style === "crt"
 
     // Alias que usan los widgets
     readonly property color surface:  m3SurfaceContainer   // relleno de la barra

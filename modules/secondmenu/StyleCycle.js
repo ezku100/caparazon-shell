@@ -39,6 +39,11 @@ function label(key) {
         "cristal-anime": "Cristal Anime",
         "mamba-anime": "Mamba Anime",
         neon: "Neón",
+        pixel: "Pixel 8 Bits",
+        "pixel-mamba": "Pixel Mamba",
+        acuarela: "Tinta Acuarela",
+        "acuarela-mamba": "Acuarela Mamba",
+        crt: "Terminal CRT",
     };
     const value = String(key || "");
     return names[value] !== undefined ? names[value] : value;

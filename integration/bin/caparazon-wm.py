@@ -4558,6 +4558,12 @@ APP_THEME_STYLES: Final[tuple[str, ...]] = (
     "tinta-mamba",
     "cristal-anime",
     "mamba-anime",
+    "pixel",
+    "pixel-mamba",
+    "neon",
+    "acuarela",
+    "acuarela-mamba",
+    "crt",
 )
 # Los hex pueden venir en mayúsculas: las paletas con superficies fijas
 # (#FAF9F6, #0F0F0F...) las escribe el motor tal cual.
@@ -4618,6 +4624,12 @@ def app_theme_paths(environ: Mapping[str, str]) -> AppThemePaths:
         "tinta-mamba": "colors-tinta-mamba.json",
         "cristal-anime": "colors-cristal-anime.json",
         "mamba-anime": "colors-mamba-anime.json",
+        "pixel": "colors-pixel.json",
+        "pixel-mamba": "colors-pixel-mamba.json",
+        "neon": "colors-neon.json",
+        "acuarela": "colors-acuarela.json",
+        "acuarela-mamba": "colors-acuarela-mamba.json",
+        "crt": "colors-crt.json",
     }[style]
     return AppThemePaths(
         home=home,

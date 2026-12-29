@@ -1048,6 +1048,13 @@ PanelWindow {
     // cuál de los dos lo manda, así que el último dispositivo usado toma el
     // control y el otro deja de robar la selección.
     property var selector: InputMode.initial()
+    // El puntero está sobre una tarjeta de Recientes: ella lleva la
+    // tarjetita de hover y la cuadrícula apaga la suya, para que nunca
+    // haya dos iluminadas a la vez.
+    property bool recentHovered: false
+    // Fila de resultados bajo el puntero, aunque el teclado mande: al
+    // volver el ratón a mandar, la selección pasa a ella.
+    property int hoveredSpotlightIndex: -1
     readonly property int selectedIndex: root.selector.cursor
     readonly property int appCount: root.filteredApps.length
     readonly property int safeIndex: Math.max(0,
@@ -1075,6 +1082,11 @@ PanelWindow {
         root.selector = InputMode.transition(root.selector,
             { type: "pointer", x: x, y: y });
         root.syncGridCursor();
+        // Si el ratón volvió a mandar sobre los resultados de búsqueda,
+        // la selección pasa a la fila que el puntero señala.
+        if (root.selector.mode === "mouse" && root.spotlightActive
+                && root.hoveredSpotlightIndex >= 0)
+            root.spotlightIndex = root.hoveredSpotlightIndex;
     }
 
     // El puntero ha entrado en una tarjeta: con el ratón mandando el cursor
@@ -1131,6 +1143,7 @@ PanelWindow {
     function moveSpotlight(direction) {
         if (root.spotlightCount === 0)
             return;
+        root.selector = InputMode.transition(root.selector, { type: "key" });
         const step = direction === "up" ? -1 : 1;
         root.spotlightIndex = Math.max(0,
             Math.min(root.spotlightIndex + step, root.spotlightCount - 1));
@@ -1709,7 +1722,10 @@ PanelWindow {
             visible: Theme.liquidGlass || Theme.comic || GameMode.active
             layer.enabled: (Theme.liquidGlass || Theme.comic)
                 && !GameMode.active
-            layer.effect: Theme.comic ? comicEffect : liquidEffect
+            layer.effect: Theme.pixel ? pixelEffect
+                : (Theme.acuarela ? acuarelaEffect
+                    : (Theme.crt ? crtEffect
+                        : (Theme.comic ? comicEffect : liquidEffect)))
 
             property Component comicEffect: Component {
                 ComicSurface {
@@ -1718,6 +1734,37 @@ PanelWindow {
                     fill: Qt.darker(Theme.m3Primary, 2.3)
                     outline: 3.5
                     dotAmount: 0.4
+                }
+            }
+
+            property Component pixelEffect: Component {
+                PixelSurface {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    fill: Qt.darker(Theme.m3Primary, 2.3)
+                    outline: 3.5
+                    dither: 0.55
+                }
+            }
+
+            property Component acuarelaEffect: Component {
+                AcuarelaSurface {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    fill: Qt.darker(Theme.m3Primary, 2.3)
+                    outline: 3.5
+                    wash: 0.65
+                }
+            }
+
+            property Component crtEffect: Component {
+                CrtSurface {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    fill: "#000000"
+                    outline: 2.5
+                    scan: 0.7
+                    grille: 0.55
                 }
             }
 
@@ -2285,11 +2332,14 @@ PanelWindow {
                                         height: 100
 
                                         AppTile {
+                                            id: recentTile
                                             anchors.fill: parent
                                             entry: modelData
-                                            selected: false
+                                            selected: recentTile.hovered
                                             dimmed: root.isHidden(modelData)
                                             onActivated: root.launchEntry(modelData)
+                                            onHoverEntered: root.recentHovered = true
+                                            onHoverExited: root.recentHovered = false
                                             onContextRequested: root.openTileMenu(modelData, recentCell)
                                         }
                                     }
@@ -2399,6 +2449,7 @@ PanelWindow {
                                 width: Math.min(146, parent.width - 8)
                                 entry: modelData
                                 selected: root.safeIndex === index
+                                    && !root.recentHovered
                                 dimmed: root.isHidden(modelData)
                                 onActivated: root.launchEntry(modelData)
                                 onHoverEntered: root.noteHover(index)
@@ -3247,8 +3298,18 @@ PanelWindow {
                                 id: spotHover
                                 cursorShape: Qt.PointingHandCursor
                                 onHoveredChanged: {
-                                    if (hovered)
-                                        root.spotlightIndex = index;
+                                    // Al escribir, la lista se reconstruye y
+                                    // la fila que queda bajo el puntero quieto
+                                    // recibe hover sin que el ratón se mueva:
+                                    // sólo selecciona si el ratón manda, si
+                                    // no Enter abriría esa y no lo buscado.
+                                    if (hovered) {
+                                        root.hoveredSpotlightIndex = index;
+                                        if (root.selector.mode === "mouse")
+                                            root.spotlightIndex = index;
+                                    } else if (root.hoveredSpotlightIndex === index) {
+                                        root.hoveredSpotlightIndex = -1;
+                                    }
                                 }
                             }
 

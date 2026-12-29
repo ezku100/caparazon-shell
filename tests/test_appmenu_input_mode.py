@@ -95,3 +95,22 @@ def test_reset_returns_the_cursor_to_the_first_app() -> None:
     cases = run_cases()
     assert_case(cases, "reset_returns_cursor_to_first_app")
     assert_case(cases, "initial_state")
+
+
+def test_spotlight_hover_only_selects_while_the_mouse_is_active() -> None:
+    """Al buscar, la fila bajo el puntero quieto no roba la selección."""
+    menu = (REPOSITORY_ROOT / "modules" / "appmenu" / "AppMenu.qml").read_text(
+        encoding="utf-8"
+    )
+    assert "root.hoveredSpotlightIndex = index" in menu
+    assert 'if (root.selector.mode === "mouse")' in menu
+    assert "root.spotlightIndex = root.hoveredSpotlightIndex" in menu
+
+
+def test_recent_tiles_show_the_hover_card_like_the_grid() -> None:
+    """Recientes lleva la misma tarjetita de hover que Todas."""
+    menu = (REPOSITORY_ROOT / "modules" / "appmenu" / "AppMenu.qml").read_text(
+        encoding="utf-8"
+    )
+    assert "selected: recentTile.hovered" in menu
+    assert "&& !root.recentHovered" in menu

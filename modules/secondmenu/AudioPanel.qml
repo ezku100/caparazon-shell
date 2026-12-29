@@ -227,20 +227,18 @@ Item {
         }
     }
 
-    Flickable {
+    // Las dos tarjetas se reparten toda la altura del panel y todo cabe
+    // fijo: en el submenú nada se desplaza, sin scroll ni sliders.
+    ColumnLayout {
+        id: column
         anchors.fill: parent
-        contentWidth: width
-        contentHeight: column.implicitHeight
-        clip: true
-        interactive: contentHeight > height
-
-        ColumnLayout {
-            id: column
-            width: parent.width
-            spacing: 12
+        spacing: 12
 
             Item {
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                Layout.verticalStretchFactor: 3
                 implicitHeight: mainColumn.implicitHeight + 24
 
                 GlassCard {
@@ -252,9 +250,8 @@ Item {
 
             ColumnLayout {
                 id: mainColumn
-                x: 12
-                y: 12
-                width: parent.width - 24
+                anchors.fill: parent
+                anchors.margins: 12
                 spacing: 10
 
                 Text {
@@ -267,13 +264,16 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
+                Layout.fillHeight: true
                 spacing: 14
 
                 Row {
                     id: mainCards
+                    Layout.fillHeight: true
                     spacing: 10
 
                     VolumeCard {
+                        height: mainCards.height
                         label: "Volumen"
                         value: root.sink && root.sink.audio
                             ? root.sink.audio.volume : 0
@@ -296,6 +296,7 @@ Item {
                     }
 
                     VolumeCard {
+                        height: mainCards.height
                         visible: !!root.source
                         label: "Micrófono"
                         value: root.source && root.source.audio
@@ -328,6 +329,8 @@ Item {
 
                     ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    Layout.alignment: Qt.AlignTop
                     spacing: 6
 
                     Text {
@@ -340,7 +343,8 @@ Item {
 
                     Item {
                         Layout.fillWidth: true
-                        height: sinkList.implicitHeight + 16
+                        Layout.preferredHeight: sinkList.implicitHeight + 16
+                        Layout.minimumHeight: sinkList.implicitHeight + 16
 
                         GlassCard {
                             anchors.fill: parent
@@ -367,6 +371,8 @@ Item {
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    Layout.alignment: Qt.AlignTop
                     spacing: 6
 
                     Text {
@@ -379,7 +385,8 @@ Item {
 
                     Item {
                         Layout.fillWidth: true
-                        height: sourceList.implicitHeight + 16
+                        Layout.preferredHeight: sourceList.implicitHeight + 16
+                        Layout.minimumHeight: sourceList.implicitHeight + 16
 
                         GlassCard {
                             anchors.fill: parent
@@ -411,6 +418,9 @@ Item {
 
             Item {
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                Layout.verticalStretchFactor: 2
                 implicitHeight: appsColumn.implicitHeight + 24
 
                 GlassCard {
@@ -422,9 +432,8 @@ Item {
 
             ColumnLayout {
                 id: appsColumn
-                x: 12
-                y: 12
-                width: parent.width - 24
+                anchors.fill: parent
+                anchors.margins: 12
                 spacing: 10
 
             Text {
@@ -444,7 +453,10 @@ Item {
             }
 
             Flow {
+                id: appsFlow
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.alignment: Qt.AlignTop
                 spacing: 10
 
                 Repeater {
@@ -453,6 +465,16 @@ Item {
                     delegate: VolumeCard {
                         required property var modelData
 
+                        // Altura según las filas que salgan: con muchas
+                        // aplicaciones se achican y todo sigue cabiendo.
+                        height: {
+                            const perRow = Math.max(1,
+                                Math.floor((appsFlow.width + 10) / 94));
+                            const rows = Math.max(1, Math.ceil(
+                                root.appStreams.length / perRow));
+                            return Math.max(72, Math.min(158,
+                                (appsFlow.height - (rows - 1) * 10) / rows));
+                        }
                         label: root.appName(modelData)
                         iconSource: root.appIcon(modelData)
                         value: modelData.audio ? modelData.audio.volume : 0
@@ -470,6 +492,5 @@ Item {
             }
             }
             }
-        }
     }
 }

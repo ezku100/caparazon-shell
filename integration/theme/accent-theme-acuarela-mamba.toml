@@ -1,0 +1,3 @@
+name = "caparazon-shell-acuarela-mamba"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-acuarela-mamba/quickshell-acuarela-mamba.json"
+output_path = "~/.cache/caparazon/colors-acuarela-mamba.json"

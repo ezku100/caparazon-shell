@@ -5,6 +5,7 @@ import QtQuick.Effects
 import "../../theme"
 import "../../components"
 import "../dock"
+import "../music"
 
 // Controles de música que se despliegan hacia el interior de la pantalla
 // desde la carátula compacta de la Barra dock vertical. Mismo gesto visual
@@ -19,6 +20,10 @@ PopupWindow {
     property var player: null
     property bool opened: false
     property bool hovered: false
+    // Carátula y pista para el fondo difuminado y el encabezado.
+    property string coverSource: ""
+    property string trackTitle: ""
+    property string trackArtist: ""
 
     readonly property bool atLeft: placement === "left"
     readonly property bool atRight: placement === "right"
@@ -62,8 +67,8 @@ PopupWindow {
             id: body
             x: root.bleed
             y: root.bleed
-            width: row.implicitWidth + 14
-            height: 38
+            width: Math.max(row.implicitWidth, titleColumn.implicitWidth) + 28
+            height: contentColumn.implicitHeight + 16
 
             MultiEffect {
                 source: bubble
@@ -86,6 +91,40 @@ PopupWindow {
                     anchors.fill: parent
                     radius: ShellLayout.retroRadius(14)
                     fill: Theme.surface
+                    // Igual que la tarjeta: sin shader, manda la carátula.
+                    plain: true
+                }
+
+                // Fondo de carátula difuminada, como el widget y la
+                // categoría Música, con velo para leer el texto.
+                ClippingRectangle {
+                    anchors.fill: parent
+                    radius: ShellLayout.retroRadius(14)
+                    color: "transparent"
+                    opacity: ambientImage.hasImage ? 1 : 0
+
+                    CrossfadeImage {
+                        id: ambientImage
+                        anchors.fill: parent
+                        anchors.margins: -36
+                        source: root.opened ? root.coverSource : ""
+                        decodeSize: 160
+                        duration: 520
+                        opacity: 0.85
+                        layer.enabled: parent.opacity > 0
+                        layer.effect: MultiEffect {
+                            blurEnabled: true
+                            blur: 1.0
+                            blurMax: 72
+                            saturation: 0.45
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#000000"
+                        opacity: 0.38
+                    }
                 }
             }
 
@@ -94,9 +133,46 @@ PopupWindow {
                 onHoveredChanged: root.hovered = hovered
             }
 
+            Column {
+                id: contentColumn
+                anchors.centerIn: parent
+                spacing: 4
+
+            Column {
+                id: titleColumn
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.trackTitle !== ""
+                spacing: 0
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(implicitWidth, 170)
+                    text: root.trackTitle
+                    color: ambientImage.hasImage ? "#ffffff" : Theme.text
+                    font.family: Theme.fontUI
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(implicitWidth, 170)
+                    visible: root.trackArtist !== ""
+                    text: root.trackArtist
+                    color: ambientImage.hasImage
+                        ? Qt.rgba(1, 1, 1, 0.75) : Theme.textDim
+                    font.family: Theme.fontUI
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                }
+            }
+
             Row {
                 id: row
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 2
 
                 MusicButton {
@@ -118,6 +194,7 @@ PopupWindow {
                     available: root.player !== null && root.player.canGoNext
                     onActivated: if (root.player) root.player.next()
                 }
+            }
             }
         }
     }

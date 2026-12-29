@@ -126,14 +126,14 @@ def test_los_tiles_del_menu_de_apps_entran_en_ola_con_micro_pop() -> None:
 
 def test_el_menu_de_sesion_conserva_su_scrim_fuerte_y_farewell() -> None:
     text = source(POWERMENU)
-    assert "scrim.opacity = 0.52" in text, "el scrim 0.52 del farewell no se toca"
+    assert "scrim.opacity = 0.66" in text, "el scrim fuerte del menu de sesion"
     assert "farewellHold" in text, "el menu de sesion conserva su farewell"
 
 
 def test_el_submenu_acompana_con_rail_y_panel() -> None:
     text = source(SECONDMENU)
     assert f"index * {RAIL_STEP_MS}" in text, "falta el desfase del rail"
-    assert "panelLoader" in text, "el panel debe tener lift propio"
+    assert "panelHost" in text, "el panel debe tener lift propio"
     assert re.search(r"y: root\.active \? 0 : 16\b", text), (
         "el panel se asienta desde 16 px"
     )
