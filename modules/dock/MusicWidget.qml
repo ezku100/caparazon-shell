@@ -449,6 +449,9 @@ Item {
                         font.pixelSize: root.smallCard ? 11 : 12
                         font.weight: Font.DemiBold
                         maximumLineCount: 1
+                        // Pista nueva: la marquesina arranca desde el
+                        // principio, no desde donde iba la anterior.
+                        onTextChanged: titleScroll.x = 0
                     }
 
                     Text {
@@ -462,6 +465,11 @@ Item {
                     SequentialAnimation on x {
                         running: titleScroll.overflow > 0 && root.hasPlayer
                         loops: Animation.Infinite
+                        // Al parar (el título ya cabe tras cambiar de
+                        // estilo o de pista) la animación dejaba x en
+                        // negativo y el título quedaba fuera del
+                        // recorte, invisible hasta recrear el widget.
+                        onRunningChanged: if (!running) titleScroll.x = 0
                         PauseAnimation { duration: 1200 }
                         NumberAnimation {
                             from: 0
