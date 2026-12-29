@@ -233,6 +233,7 @@ Distribuciones de referencia:
 | [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Probada | Probada |
 | Otras Ubuntu 26.10 con Plasma 6 | Ubuntu 26.10 | Potencialmente compatible | Potencialmente compatible |
 | [CachyOS](https://cachyos.org/) (edición KDE) | Arch | En pruebas | Potencialmente compatible |
+| [Fedora](https://fedoraproject.org/) 45 (edición KDE Plasma) | Fedora | Probada | Potencialmente compatible |
 
 - **Probada**: la shell se instala y ejecuta en esa base tal como documenta
   este README.
@@ -338,6 +339,24 @@ Este apartado documenta la instalación de la **implementación principal:
 KDE Plasma**. La implementación para niri es independiente y tiene requisitos
 propios: ver [Caparazón Shell for Niri — Alpha](#10-caparazón-shell-for-niri--alpha).
 
+### Instalación rápida (recomendada)
+
+Un solo comando para Debian, Ubuntu, Arch/CachyOS y Fedora:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ezku100/caparazon-shell/main/get.sh | bash
+```
+
+El script ([`get.sh`](get.sh), legible en el repo) detecta tu distro,
+instala solo las dependencias que faltan —incluido el repositorio que
+aporta Quickshell 0.3+ y matugen en cada base—, clona el proyecto en
+`~/Proyectos/caparazon-shell` y corre el mismo `./install.sh` de la
+instalación manual. El resultado es exactamente el mismo: si ya tenías
+la shell instalada, actualiza tu clon existente y el actualizador
+integrado sigue funcionando igual. Nada que borrar ni reconfigurar.
+
+Si prefieres hacerlo a mano, sigue con las secciones siguientes.
+
 ### 7.1 Repositorios de paquetes necesarios
 
 **Quickshell** y **matugen** se obtienen del repositorio de **Dux Labs**
@@ -349,6 +368,9 @@ propios: ver [Caparazón Shell for Niri — Alpha](#10-caparazón-shell-for-niri
 - **Ubuntu 26.10 / Kubuntu 26.10**: PPA `ppa:duxlabs/dux-repo`.
 - **CachyOS / Arch**: no hace falta ninguno — `quickshell` y `matugen`
   están en los repositorios oficiales (extra).
+- **Fedora**: COPR `avengemedia/danklinux` — el `quickshell` oficial de
+  Fedora (0.2.x) no carga la shell; el COPR aporta Quickshell 0.3+ y
+  matugen.
 
 La grabación de pantalla usa **GPU Screen Recorder** desde Flathub
 (`com.dec05eba.gpu_screen_recorder`).
@@ -510,7 +532,37 @@ Notas:
 - Para la sesión niri añade `playerctl`, `wlsunset` y
   `power-profiles-daemon`.
 
-### 7.6 Instalar Caparazón Shell
+### 7.6 Preparar la base: Fedora 45 (edición KDE Plasma)
+
+Probada en Fedora 45 KDE (Plasma 6.8, Qt 6.12). El Quickshell oficial
+de Fedora es 0.2.x y no carga la shell: hace falta el COPR
+`avengemedia/danklinux`, que también aporta matugen.
+
+```bash
+# 1) COPR con Quickshell 0.3+ y matugen
+sudo dnf -y copr enable avengemedia/danklinux
+
+# 2) Todo lo que necesita Caparazón Shell en Fedora
+sudo dnf -y install \
+  quickshell matugen \
+  qt6-qtdeclarative kf6-kconfig kf6-kservice libkscreen \
+  wl-clipboard python3 python3-dateutil python3-gobject \
+  inotify-tools util-linux git curl xdg-utils xdg-user-dirs procps-ng \
+  ddcutil cava mpv flatpak \
+  NetworkManager bluez pipewire wireplumber \
+  google-noto-sans-fonts google-noto-sans-cjk-fonts \
+  dbus-tools glib2
+
+# 3) Fedora no trae qdbus6: enlace local a qdbus-qt6
+mkdir -p ~/.local/bin
+ln -sf "$(command -v qdbus-qt6)" ~/.local/bin/qdbus6
+
+# 4) Grabadora de pantalla (Flatpak)
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user -y flathub com.dec05eba.gpu_screen_recorder
+```
+
+### 7.7 Instalar Caparazón Shell
 
 Con los requisitos listos, la instalación es un solo comando:
 
