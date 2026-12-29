@@ -459,7 +459,7 @@ def test_tela_style_is_registered_everywhere() -> None:
     assert 'key: "tela"' in panel
     assert 'label: "Tela"' in panel
     assert 'label: "Tela Mamba"' in panel
-    assert "columns: 7" in panel
+    assert "columns: 8" in panel
     cycle = contents(REPOSITORY_ROOT / "modules" / "secondmenu"
                      / "StyleCycle.js")
     assert 'tela: "Tela"' in cycle
@@ -494,7 +494,7 @@ def test_nebula_style_is_registered_everywhere() -> None:
     assert 'key: "nebula"' in panel
     assert 'label: "Nebulosa"' in panel
     assert 'label: "Nebulosa Mamba"' in panel
-    assert "columns: 7" in panel
+    assert "columns: 8" in panel
     cycle = contents(REPOSITORY_ROOT / "modules" / "secondmenu"
                      / "StyleCycle.js")
     assert 'nebula: "Nebulosa"' in cycle
@@ -510,6 +510,40 @@ def test_nebula_style_is_registered_everywhere() -> None:
     assert "caparazon-shell-nebula" in installer
     template = contents(REPOSITORY_ROOT / "integration" / "theme"
                         / "quickshell-nebula-mamba.json")
+    assert "{{colors.primary.light.hex}}" in template
+
+
+def test_nevada_style_is_registered_everywhere() -> None:
+    """Nevada y Nevada Mamba: paleta propia registrada para seguir el
+    énfasis, selector, ciclo rápido, instalador y shader animado de
+    copos por máscara en barra, dock, menú, submenú y tarjetas.
+    """
+    style = contents(REPOSITORY_ROOT / "theme" / "ThemeStyle.qml")
+    assert '"nevada"' in style
+    assert '"nevada-mamba"' in style
+    assert "colors-nevada.json" in style
+    assert "colors-nevada-mamba.json" in style
+    theme = contents(THEME)
+    assert 'readonly property bool nevada: ThemeStyle.style === "nevada"' in theme
+    panel = contents(PANEL)
+    assert 'key: "nevada"' in panel
+    assert 'label: "Nevada"' in panel
+    assert 'label: "Nevada Mamba"' in panel
+    assert "columns: 8" in panel
+    cycle = contents(REPOSITORY_ROOT / "modules" / "secondmenu"
+                     / "StyleCycle.js")
+    assert 'nevada: "Nevada"' in cycle
+    frag = contents(REPOSITORY_ROOT / "components" / "nevada.frag")
+    assert "uSnowAmt" in frag
+    assert "uTime" in frag
+    assert (REPOSITORY_ROOT / "components" / "nevada.frag.qsb").exists()
+    assert (REPOSITORY_ROOT / "components" / "NevadaSurface.qml").exists()
+    for path in (BAR, DOCK, APP_MENU, SECOND_MENU):
+        assert "NevadaSurface {" in path.read_text(encoding="utf-8")
+    installer = contents(REPOSITORY_ROOT / "install.sh")
+    assert "caparazon-shell-nevada" in installer
+    template = contents(REPOSITORY_ROOT / "integration" / "theme"
+                        / "quickshell-nevada-mamba.json")
     assert "{{colors.primary.light.hex}}" in template
 
 

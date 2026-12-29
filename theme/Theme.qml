@@ -53,6 +53,9 @@ QtObject {
     // Estilo nebulosa: gas y estrellas por shader.
     readonly property bool nebula: ThemeStyle.style === "nebula"
         || ThemeStyle.style === "nebula-mamba"
+    // Estilo nevada: copos animados y escarcha por shader.
+    readonly property bool nevada: ThemeStyle.style === "nevada"
+        || ThemeStyle.style === "nevada-mamba"
     // Familia opaca con contorno (Cómic, Pixel, Acuarela, CRT y Tela): sombra dura, tarjetas
     // opacas y sin filo de énfasis. El shader concreto lo elige cada
     // superficie mirando `pixel` antes que `comic`.
@@ -62,6 +65,7 @@ QtObject {
         || ThemeStyle.style === "crt"
         || ThemeStyle.style === "tela" || ThemeStyle.style === "tela-mamba"
         || ThemeStyle.style === "nebula" || ThemeStyle.style === "nebula-mamba"
+        || ThemeStyle.style === "nevada" || ThemeStyle.style === "nevada-mamba"
 
     // Alias que usan los widgets
     readonly property color surface:  m3SurfaceContainer   // relleno de la barra

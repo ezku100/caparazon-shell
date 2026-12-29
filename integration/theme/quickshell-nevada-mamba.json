@@ -1,0 +1,19 @@
+{
+  "surface": "{{colors.surface.dark.hex}}",
+  "surfaceContainerLowest": "{{colors.surface_container_lowest.dark.hex}}",
+  "surfaceContainerLow": "{{colors.surface_container_low.dark.hex}}",
+  "surfaceContainer": "{{colors.surface_container.dark.hex}}",
+  "surfaceContainerHigh": "{{colors.surface_container_high.dark.hex}}",
+  "surfaceContainerHighest": "{{colors.surface_container_highest.dark.hex}}",
+  "fgSurface": "{{colors.on_surface.dark.hex}}",
+  "fgSurfaceVariant": "{{colors.on_surface_variant.dark.hex}}",
+  "outline": "{{colors.outline.dark.hex}}",
+  "outlineVariant": "{{colors.outline_variant.dark.hex}}",
+  "primary": "{{colors.primary.light.hex}}",
+  "fgPrimary": "{{colors.on_primary.light.hex}}",
+  "secondary": "{{colors.secondary.light.hex}}",
+  "tertiary": "{{colors.tertiary.light.hex}}",
+  "error": "{{colors.error.light.hex}}",
+  "errorContainer": "{{colors.error_container.light.hex}}",
+  "fgErrorContainer": "{{colors.on_error_container.light.hex}}"
+}

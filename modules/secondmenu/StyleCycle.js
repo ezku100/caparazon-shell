@@ -48,6 +48,8 @@ function label(key) {
         "tela-mamba": "Tela Mamba",
         nebula: "Nebulosa",
         "nebula-mamba": "Nebulosa Mamba",
+        nevada: "Nevada",
+        "nevada-mamba": "Nevada Mamba",
     };
     const value = String(key || "");
     return names[value] !== undefined ? names[value] : value;

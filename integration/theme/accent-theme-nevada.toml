@@ -1,0 +1,3 @@
+name = "caparazon-shell-nevada"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-nevada/quickshell-nevada.json"
+output_path = "~/.cache/caparazon/colors-nevada.json"

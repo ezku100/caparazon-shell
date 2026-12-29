@@ -224,6 +224,16 @@ Flickable {
             label: "Nebulosa Mamba",
             note: "Nebulosa con el acento saturado de Mamba Negra."
         },
+        {
+            key: "nevada",
+            label: "Nevada",
+            note: "Copos cayendo, escarcha y carámbanos."
+        },
+        {
+            key: "nevada-mamba",
+            label: "Nevada Mamba",
+            note: "Nevada con el acento saturado de Mamba Negra."
+        },
     ]
 
     readonly property var availablePalettes: {
@@ -270,6 +280,10 @@ Flickable {
             list.push("nebula");
         if (nebulaMambaFile.loaded)
             list.push("nebula-mamba");
+        if (nevadaFile.loaded)
+            list.push("nevada");
+        if (nevadaMambaFile.loaded)
+            list.push("nevada-mamba");
         return list;
     }
 
@@ -296,6 +310,8 @@ Flickable {
     property bool telaMambaFailed: false
     property bool nebulaFailed: false
     property bool nebulaMambaFailed: false
+    property bool nevadaFailed: false
+    property bool nevadaMambaFailed: false
 
     readonly property bool palettesSettled:
         (materialFile.loaded || root.materialFailed)
@@ -319,6 +335,8 @@ Flickable {
             && (telaMambaFile.loaded || root.telaMambaFailed)
             && (nebulaFile.loaded || root.nebulaFailed)
             && (nebulaMambaFile.loaded || root.nebulaMambaFailed)
+            && (nevadaFile.loaded || root.nevadaFailed)
+            && (nevadaMambaFile.loaded || root.nevadaMambaFailed)
 
     // La tarjeta de cada estilo enseña las muestras de su propia paleta. Se
     // resuelve con una función para que el Repeater no se reconstruya cada
@@ -364,6 +382,10 @@ Flickable {
             return nebulaAdapter;
         if (key === "nebula-mamba")
             return nebulaMambaAdapter;
+        if (key === "nevada")
+            return nevadaAdapter;
+        if (key === "nevada-mamba")
+            return nevadaMambaAdapter;
         return materialAdapter;
     }
 
@@ -894,8 +916,8 @@ Flickable {
                             ? "Filo de énfasis (no en Neón)"
                             : (Theme.acuarela
                             ? "Filo de énfasis (no en Acuarela)"
-                            : (Theme.tela || Theme.nebula
-                            ? "Filo de énfasis (no en Tela ni Nebulosa)"
+                            : (Theme.tela || Theme.nebula || Theme.nevada
+                            ? "Filo de énfasis (no en Tela, Nebulosa ni Nevada)"
                             : (Theme.crt
                             ? "Filo de énfasis (no en CRT)"
                             : (Theme.pixel
@@ -1046,12 +1068,12 @@ Flickable {
                 iconKind: "palette"
                 headerAction: modeSegmented
 
-                // Veintiún estilos: rejilla de 7 (7+7+7), para que las
+                // Veintitrés estilos: rejilla de 8 (8+8+7), para que las
                 // paletitas no se achiquen ni pierdan forma al crecer.
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 7
+                    columns: 8
                     columnSpacing: 6
                     rowSpacing: 6
 
@@ -2226,6 +2248,29 @@ Flickable {
     }
 
     FileView {
+        id: nevadaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("nevada")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.nevadaFailed = true
+
+        JsonAdapter {
+            id: nevadaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
         id: telaMambaFile
         preload: false
         blockAllReads: true
@@ -2262,6 +2307,29 @@ Flickable {
 
         JsonAdapter {
             id: nebulaMambaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: nevadaMambaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("nevada-mamba")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.nevadaMambaFailed = true
+
+        JsonAdapter {
+            id: nevadaMambaAdapter
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
