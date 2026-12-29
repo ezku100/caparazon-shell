@@ -2487,9 +2487,10 @@ Item {
                         }
                     }
 
-                    // Tres filas de cuatro columnas que se reparten todo el
-                    // alto que dejan los sliders. Bluetooth y Red ocupan dos
-                    // columnas cada una.
+                    // Cuatro filas de cuatro columnas que se reparten todo
+                    // el alto que dejan los sliders. Bluetooth y Red ocupan
+                    // dos columnas cada una y Marea y Gaming se reparten
+                    // la ultima fila a mitades.
                     GridLayout {
                         id: tilesGrid
                         Layout.fillWidth: true
@@ -2505,7 +2506,7 @@ Item {
                             Layout.columnSpan: 2
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 56
+                            Layout.minimumHeight: 48
                             z: root.bluetoothMenuOpen ? 30 : 0
 
                             QuickTile {
@@ -2550,7 +2551,7 @@ Item {
                             Layout.columnSpan: 2
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 56
+                            Layout.minimumHeight: 48
                             z: root.networkMenuOpen ? 30 : 0
 
                             QuickTile {
@@ -2597,7 +2598,7 @@ Item {
                         QuickMiniTile {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 56
+                            Layout.minimumHeight: 48
                             iconSource: IconResolver.firstOf([
                                 "preferences-desktop-theme", "applications-graphics"
                             ])
@@ -2609,7 +2610,7 @@ Item {
                         QuickMiniTile {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 56
+                            Layout.minimumHeight: 48
                             available: root.powerChoices.length > 0
                             iconSource: IconResolver.firstOf(
                                 BarIcons.powerProfileNames(root.powerProfile))
@@ -2622,7 +2623,7 @@ Item {
                         QuickMiniTile {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 56
+                            Layout.minimumHeight: 48
                             available: root.hasWifi || root.hasBluetooth
                             iconSource: IconResolver.firstOf([
                                 "airplane-mode", "network-offline"
@@ -2635,7 +2636,7 @@ Item {
                         QuickMiniTile {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 56
+                            Layout.minimumHeight: 48
                             iconSource: IconResolver.firstOf([
                                 "preferences-desktop-screensaver", "video-keep-on"
                             ])
@@ -2647,7 +2648,7 @@ Item {
                         QuickMiniTile {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 56
+                            Layout.minimumHeight: 48
                             iconSource: IconResolver.firstOf(BarIcons.nightLightNames())
                             title: "Luz nocturna"
                             stateText: root.nightLightShortState()
@@ -2661,7 +2662,7 @@ Item {
                         QuickMiniTile {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 56
+                            Layout.minimumHeight: 48
                             iconSource: IconResolver.firstOf([
                                 "notification-disabled", "do-not-disturb"
                             ])
@@ -2670,10 +2671,52 @@ Item {
                             onActivated: root.toggleDoNotDisturb()
                         }
 
+
                         QuickMiniTile {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.minimumHeight: 56
+                            Layout.minimumHeight: 48
+                            iconSource: IconResolver.firstOf([
+                                "system-shutdown", "preferences-system-power"
+                            ])
+                            title: "Sesión"
+                            onActivated: root.powerRequested()
+                        }
+
+                        QuickMiniTile {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 48
+                            iconSource: IconResolver.firstOf([
+                                "preferences-system", "systemsettings",
+                                "configure"
+                            ])
+                            title: "Preferencias"
+                            stateText: "KDE"
+                            onActivated: Quickshell.execDetached(
+                                ["systemsettings"])
+                        }
+
+                        QuickMiniTile {
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 48
+                            iconSource: IconResolver.firstOf([
+                                "kwave", "audio-volume-high"
+                            ])
+                            title: "Modo Marea"
+                            stateText: ShellLayout.mareaOn
+                                ? ShellLayout.mareaEffect : ""
+                            active: ShellLayout.mareaOn
+                            onActivated: ShellLayout.toggleMarea()
+                        }
+
+                        QuickMiniTile {
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 48
                             iconSource: IconResolver.firstOf([
                                 "input-gaming", "applications-games",
                                 "games-config-options"
@@ -2684,17 +2727,6 @@ Item {
                                 : (GameMode.manual ? "Manual" : "")
                             active: GameMode.active
                             onActivated: GameMode.toggleManual()
-                        }
-
-                        QuickMiniTile {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.minimumHeight: 56
-                            iconSource: IconResolver.firstOf([
-                                "system-shutdown", "preferences-system-power"
-                            ])
-                            title: "Sesión"
-                            onActivated: root.powerRequested()
                         }
                     }
 
