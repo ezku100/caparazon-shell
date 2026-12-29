@@ -168,7 +168,12 @@ Flickable {
             key: "mamba-anime",
             label: "Mamba Anime",
             note: "Cristal anime con el acento saturado de Mamba Negra."
-        }
+        },
+        {
+            key: "neon",
+            label: "Neón",
+            note: "Cristal con borde luminoso del acento de KDE."
+        },
     ]
 
     readonly property var availablePalettes: {
@@ -195,6 +200,7 @@ Flickable {
             list.push("cristal-anime");
         if (mambaAnimeFile.loaded)
             list.push("mamba-anime");
+        list.push("neon");
         return list;
     }
 

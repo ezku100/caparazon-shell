@@ -50,6 +50,7 @@ layout(std140, binding = 0) uniform buf {
     float uGrain;     // amplitud del grano fino del vidrio
     float uAccentFill; // pieza activa: velo de acento claro (texto oscuro)
     float uAnime;      // cristal anime: luces blancas puras y cel shading
+    float uNeon;       // neón: borde luminoso con el acento
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -290,6 +291,20 @@ void main() {
     float rimBand = clamp(1.0 - min(min(nearL, nearR), min(nearU, nearD)), 0.0, 1.0) * mask;
     float la = uRim * (0.38 + 0.18 * hi) * (1.0 + 1.6 * animeK) * rimBand;
     col = over(vec4(lightCol * la, la), col);
+
+    // Neón: borde luminoso con el acento de la paleta y halo suave.
+    if (uNeon > 0.001) {
+        float edgeLine = (1.0 - smoothstep(1.2, 2.4, dEdge)) * mask;
+        float halo = (1.0 - smoothstep(2.0, 9.0, dEdge)) * mask;
+        float sweep = 0.5 + 0.5 * sin((v_uv.x + v_uv.y) * 6.2831);
+        vec3 oledCol = clamp(uPrimary.rgb * 1.6, 0.0, 1.0);
+        vec3 mambaCol = clamp(uPrimary.rgb * 0.55, 0.0, 1.0);
+        vec3 neonCol = mix(mambaCol, oledCol, sweep);
+        float ea = uNeon * 0.95 * edgeLine;
+        col = over(vec4(neonCol * ea, ea), col);
+        float ha = uNeon * 0.35 * halo;
+        col = over(vec4(neonCol * ha, ha), col);
+    }
 
     // Anime: línea blanca pura y pronunciada pegada al borde, como el
     // contorno dibujado de un cristal en anime, con una segunda línea

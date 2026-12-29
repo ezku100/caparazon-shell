@@ -22,7 +22,7 @@ Item {
     readonly property var styles: [
         "material", "oled", "perla", "ghost", "mamba-negra",
         "liquid-glass", "comic", "vidrio-mamba", "tinta-mamba",
-        "cristal-anime", "mamba-anime"
+        "cristal-anime", "mamba-anime", "neon"
     ]
     readonly property string configDir: Quickshell.env("HOME") + "/.config/caparazon"
     readonly property string configPath: configDir + "/style.json"
@@ -58,6 +58,8 @@ Item {
             return "colors-cristal-anime.json";
         if (root.style === "mamba-anime")
             return "colors-mamba-anime.json";
+        if (root.style === "neon")
+            return "colors-neon.json";
         return "colors.json";
     }
 
@@ -82,6 +84,8 @@ Item {
             return root.paletteCacheDir + "/colors-cristal-anime.json";
         if (name === "mamba-anime")
             return root.paletteCacheDir + "/colors-mamba-anime.json";
+        if (name === "neon")
+            return root.paletteCacheDir + "/colors-neon.json";
         return root.paletteCacheDir + "/colors.json";
     }
 

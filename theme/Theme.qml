@@ -33,6 +33,9 @@ QtObject {
         || ThemeStyle.style === "vidrio-mamba"
         || ThemeStyle.style === "cristal-anime"
         || ThemeStyle.style === "mamba-anime"
+        || ThemeStyle.style === "neon"
+    readonly property bool neonGlass:
+        ThemeStyle.style === "neon"
     readonly property bool animeGlass:
         ThemeStyle.style === "cristal-anime"
         || ThemeStyle.style === "mamba-anime"
