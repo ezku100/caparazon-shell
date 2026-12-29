@@ -617,8 +617,9 @@ PanelWindow {
             layer.effect: Theme.pixel ? pixelEffect
                 : (Theme.acuarela ? acuarelaEffect
                     : (Theme.crt ? crtEffect
-                        : (Theme.tela ? telaEffect
-                            : (Theme.comic ? comicEffect : liquidEffect))))
+                        : (Theme.nebula ? nebulaEffect
+                    : (Theme.tela ? telaEffect
+                        : (Theme.comic ? comicEffect : liquidEffect)))))
 
             property Component comicEffect: Component {
                 ComicSurface {
@@ -675,6 +676,18 @@ PanelWindow {
                     // contraste encima.
                     fill: Qt.darker(Theme.m3Primary, 2.0)
                     outline: 3
+                }
+            }
+
+            property Component nebulaEffect: Component {
+                NebulaSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    // Acento oscurecido, igual que en Cómic y Pixel:
+                    // el gas se lee profundo y el texto claro conserva
+                    // contraste encima.
+                    fill: Qt.darker(Theme.m3Primary, 2.0)
+                    outline: 1.6
                 }
             }
 

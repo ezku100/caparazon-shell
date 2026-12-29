@@ -50,6 +50,9 @@ QtObject {
     // Estilo tela: tejido, acolchado y costura por shader.
     readonly property bool tela: ThemeStyle.style === "tela"
         || ThemeStyle.style === "tela-mamba"
+    // Estilo nebulosa: gas y estrellas por shader.
+    readonly property bool nebula: ThemeStyle.style === "nebula"
+        || ThemeStyle.style === "nebula-mamba"
     // Familia opaca con contorno (Cómic, Pixel, Acuarela, CRT y Tela): sombra dura, tarjetas
     // opacas y sin filo de énfasis. El shader concreto lo elige cada
     // superficie mirando `pixel` antes que `comic`.
@@ -58,6 +61,7 @@ QtObject {
         || ThemeStyle.style === "acuarela" || ThemeStyle.style === "acuarela-mamba"
         || ThemeStyle.style === "crt"
         || ThemeStyle.style === "tela" || ThemeStyle.style === "tela-mamba"
+        || ThemeStyle.style === "nebula" || ThemeStyle.style === "nebula-mamba"
 
     // Alias que usan los widgets
     readonly property color surface:  m3SurfaceContainer   // relleno de la barra

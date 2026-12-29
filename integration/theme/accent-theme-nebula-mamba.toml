@@ -1,0 +1,3 @@
+name = "caparazon-shell-nebula-mamba"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-nebula-mamba/quickshell-nebula-mamba.json"
+output_path = "~/.cache/caparazon/colors-nebula-mamba.json"

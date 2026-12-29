@@ -478,6 +478,41 @@ def test_tela_style_is_registered_everywhere() -> None:
     assert "{{colors.primary.light.hex}}" in template
 
 
+def test_nebula_style_is_registered_everywhere() -> None:
+    """Nebulosa y Nebulosa Mamba: paleta propia registrada para seguir
+    el énfasis, selector, ciclo rápido, instalador y shader de gas y
+    estrellas por máscara en barra, dock, menú, submenú y tarjetas.
+    """
+    style = contents(REPOSITORY_ROOT / "theme" / "ThemeStyle.qml")
+    assert '"nebula"' in style
+    assert '"nebula-mamba"' in style
+    assert "colors-nebula.json" in style
+    assert "colors-nebula-mamba.json" in style
+    theme = contents(THEME)
+    assert 'readonly property bool nebula: ThemeStyle.style === "nebula"' in theme
+    panel = contents(PANEL)
+    assert 'key: "nebula"' in panel
+    assert 'label: "Nebulosa"' in panel
+    assert 'label: "Nebulosa Mamba"' in panel
+    assert "columns: 7" in panel
+    cycle = contents(REPOSITORY_ROOT / "modules" / "secondmenu"
+                     / "StyleCycle.js")
+    assert 'nebula: "Nebulosa"' in cycle
+    frag = contents(REPOSITORY_ROOT / "components" / "nebula.frag")
+    assert "uGas" in frag
+    assert "uStars" in frag
+    assert "uGlow" in frag
+    assert (REPOSITORY_ROOT / "components" / "nebula.frag.qsb").exists()
+    assert (REPOSITORY_ROOT / "components" / "NebulaSurface.qml").exists()
+    for path in (BAR, DOCK, APP_MENU, SECOND_MENU):
+        assert "NebulaSurface {" in path.read_text(encoding="utf-8")
+    installer = contents(REPOSITORY_ROOT / "install.sh")
+    assert "caparazon-shell-nebula" in installer
+    template = contents(REPOSITORY_ROOT / "integration" / "theme"
+                        / "quickshell-nebula-mamba.json")
+    assert "{{colors.primary.light.hex}}" in template
+
+
 def test_liquid_glass_inner_cards_are_slightly_translucent() -> None:
     theme = contents(THEME)
 

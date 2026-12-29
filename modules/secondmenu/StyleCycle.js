@@ -46,6 +46,8 @@ function label(key) {
         crt: "Terminal CRT",
         tela: "Tela",
         "tela-mamba": "Tela Mamba",
+        nebula: "Nebulosa",
+        "nebula-mamba": "Nebulosa Mamba",
     };
     const value = String(key || "");
     return names[value] !== undefined ? names[value] : value;

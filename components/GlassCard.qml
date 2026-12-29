@@ -44,6 +44,7 @@ Rectangle {
     readonly property bool acuarela: Theme.acuarela
     readonly property bool crt: Theme.crt
     readonly property bool tela: Theme.tela
+    readonly property bool nebula: Theme.nebula
 
     radius: Theme.radius
     // En Liquid Glass el relleno es la máscara alfa opaca del shader (su
@@ -62,8 +63,9 @@ Rectangle {
     layer.effect: root.pixel ? pixelEffect
         : (root.acuarela ? acuarelaEffect
             : (root.crt ? crtEffect
-                : (root.tela ? telaEffect
-                    : (root.comic ? comicEffect : liquidEffect))))
+                : (root.nebula ? nebulaEffect
+                    : (root.tela ? telaEffect
+                        : (root.comic ? comicEffect : liquidEffect)))))
 
     property Component comicEffect: Component {
         ComicSurface {
@@ -129,6 +131,19 @@ Rectangle {
             weave: root.comicStrong ? 0.95 : 0.65
             quilt: root.comicStrong ? 0.9 : 0.55
             stitch: root.comicStrong ? 1.0 : 0.3
+            tint: root.active ? 0.0 : (root.comicStrong ? 0.15 : 0.05)
+        }
+    }
+
+    property Component nebulaEffect: Component {
+        NebulaSurface {
+            uW: root.width
+            uH: root.height
+            fill: root.active ? Theme.m3Primary
+                : (root.hovered ? Theme.chipHover : root.fill)
+            outline: root.comicOutline
+            gas: root.comicStrong ? 0.95 : 0.6
+            stars: root.comicStrong ? 0.9 : 0.45
             tint: root.active ? 0.0 : (root.comicStrong ? 0.15 : 0.05)
         }
     }

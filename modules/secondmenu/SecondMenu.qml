@@ -316,8 +316,9 @@ PanelWindow {
             layer.effect: Theme.pixel ? pixelEffect
                 : (Theme.acuarela ? acuarelaEffect
                     : (Theme.crt ? crtEffect
-                        : (Theme.tela ? telaEffect
-                            : (Theme.comic ? comicEffect : liquidEffect))))
+                        : (Theme.nebula ? nebulaEffect
+                    : (Theme.tela ? telaEffect
+                        : (Theme.comic ? comicEffect : liquidEffect)))))
 
             property Component comicEffect: Component {
                 ComicSurface {
@@ -366,6 +367,15 @@ PanelWindow {
                     uH: cardSurface.height
                     fill: Qt.darker(Theme.m3Primary, 2.3)
                     outline: 3.5
+                }
+            }
+
+            property Component nebulaEffect: Component {
+                NebulaSurface {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    fill: Qt.darker(Theme.m3Primary, 2.3)
+                    outline: 1.8
                 }
             }
 

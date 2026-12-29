@@ -94,6 +94,8 @@ Item {
         && ThemeStyle.style !== "crt"
         && ThemeStyle.style !== "tela"
         && ThemeStyle.style !== "tela-mamba"
+        && ThemeStyle.style !== "nebula"
+        && ThemeStyle.style !== "nebula-mamba"
     readonly property bool shellAccentBorder: root.shellBorder
         && root.shellBorderAllowed
 

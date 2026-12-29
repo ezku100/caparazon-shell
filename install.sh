@@ -42,7 +42,9 @@ ACCENT_THEME_DESCRIPTOR_ACUARELA="$REPO/integration/theme/accent-theme-acuarela.
 ACCENT_THEME_DESCRIPTOR_ACUARELA_MAMBA="$REPO/integration/theme/accent-theme-acuarela-mamba.toml"
 ACCENT_THEME_DESCRIPTOR_CRT="$REPO/integration/theme/accent-theme-crt.toml"
 ACCENT_THEME_DESCRIPTOR_TELA="$REPO/integration/theme/accent-theme-tela.toml"
+ACCENT_THEME_DESCRIPTOR_NEBULA="$REPO/integration/theme/accent-theme-nebula.toml"
 ACCENT_THEME_DESCRIPTOR_TELA_MAMBA="$REPO/integration/theme/accent-theme-tela-mamba.toml"
+ACCENT_THEME_DESCRIPTOR_NEBULA_MAMBA="$REPO/integration/theme/accent-theme-nebula-mamba.toml"
 ACCENT_THEME_TOKENS="$REPO/integration/theme/required-tokens.txt"
 ACCENT_THEME_TEMPLATE_DIR="$CONFIG_HOME/accent-theme/templates/caparazon-shell"
 ACCENT_THEME_TEMPLATE_DIR_OLED="$CONFIG_HOME/accent-theme/templates/caparazon-shell-oled"
@@ -62,7 +64,9 @@ ACCENT_THEME_TEMPLATE_DIR_ACUARELA="$CONFIG_HOME/accent-theme/templates/caparazo
 ACCENT_THEME_TEMPLATE_DIR_ACUARELA_MAMBA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-acuarela-mamba"
 ACCENT_THEME_TEMPLATE_DIR_CRT="$CONFIG_HOME/accent-theme/templates/caparazon-shell-crt"
 ACCENT_THEME_TEMPLATE_DIR_TELA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-tela"
+ACCENT_THEME_TEMPLATE_DIR_NEBULA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-nebula"
 ACCENT_THEME_TEMPLATE_DIR_TELA_MAMBA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-tela-mamba"
+ACCENT_THEME_TEMPLATE_DIR_NEBULA_MAMBA="$CONFIG_HOME/accent-theme/templates/caparazon-shell-nebula-mamba"
 ACCENT_THEME_INSTALLED_DESCRIPTOR="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_OLED="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-oled.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_PERLA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-perla.toml"
@@ -81,7 +85,9 @@ ACCENT_THEME_INSTALLED_DESCRIPTOR_ACUARELA="$CONFIG_HOME/accent-theme/templates.
 ACCENT_THEME_INSTALLED_DESCRIPTOR_ACUARELA_MAMBA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-acuarela-mamba.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_CRT="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-crt.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_TELA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-tela.toml"
+ACCENT_THEME_INSTALLED_DESCRIPTOR_NEBULA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-nebula.toml"
 ACCENT_THEME_INSTALLED_DESCRIPTOR_TELA_MAMBA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-tela-mamba.toml"
+ACCENT_THEME_INSTALLED_DESCRIPTOR_NEBULA_MAMBA="$CONFIG_HOME/accent-theme/templates.d/caparazon-shell-nebula-mamba.toml"
 ACCENT_THEME_PALETTES=(
     "$HOME/.cache/caparazon/colors.json"
     "$HOME/.cache/caparazon/colors-oled.json"
@@ -668,8 +674,10 @@ register_caparazon_theme() {
         --descriptor "$ACCENT_THEME_DESCRIPTOR_CRT"
     "$ACCENT_THEME_BIN" register --app caparazon-shell-tela \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_TELA"
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEBULA"
     "$ACCENT_THEME_BIN" register --app caparazon-shell-tela-mamba \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_TELA_MAMBA"
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEBULA_MAMBA"
     "$ACCENT_THEME_BIN" generate
 }
 
@@ -762,7 +770,9 @@ remove_caparazon_theme() {
         "$ACCENT_THEME_INSTALLED_DESCRIPTOR_ACUARELA_MAMBA" \
         "$ACCENT_THEME_INSTALLED_DESCRIPTOR_CRT" \
         "$ACCENT_THEME_INSTALLED_DESCRIPTOR_TELA" \
+        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_NEBULA" \
         "$ACCENT_THEME_INSTALLED_DESCRIPTOR_TELA_MAMBA"
+        "$ACCENT_THEME_INSTALLED_DESCRIPTOR_NEBULA_MAMBA"
     rm -rf "$ACCENT_THEME_TEMPLATE_DIR" \
         "$ACCENT_THEME_TEMPLATE_DIR_OLED" \
         "$ACCENT_THEME_TEMPLATE_DIR_PERLA" \
@@ -781,7 +791,9 @@ remove_caparazon_theme() {
         "$ACCENT_THEME_TEMPLATE_DIR_ACUARELA_MAMBA" \
         "$ACCENT_THEME_TEMPLATE_DIR_CRT" \
         "$ACCENT_THEME_TEMPLATE_DIR_TELA" \
+        "$ACCENT_THEME_TEMPLATE_DIR_NEBULA" \
         "$ACCENT_THEME_TEMPLATE_DIR_TELA_MAMBA"
+        "$ACCENT_THEME_TEMPLATE_DIR_NEBULA_MAMBA"
     rm -rf "$APP_THEME_CONFIG_DIR"
     rm -f "$CONFIG_HOME/caparazon/app-theme.json"
     rm -f "${ACCENT_THEME_PALETTES[@]}"

@@ -214,6 +214,16 @@ Flickable {
             label: "Tela Mamba",
             note: "Tela con el acento saturado de Mamba Negra."
         },
+        {
+            key: "nebula",
+            label: "Nebulosa",
+            note: "Gas de colores y estrellas sobre fondo profundo."
+        },
+        {
+            key: "nebula-mamba",
+            label: "Nebulosa Mamba",
+            note: "Nebulosa con el acento saturado de Mamba Negra."
+        },
     ]
 
     readonly property var availablePalettes: {
@@ -256,6 +266,10 @@ Flickable {
             list.push("tela");
         if (telaMambaFile.loaded)
             list.push("tela-mamba");
+        if (nebulaFile.loaded)
+            list.push("nebula");
+        if (nebulaMambaFile.loaded)
+            list.push("nebula-mamba");
         return list;
     }
 
@@ -280,6 +294,8 @@ Flickable {
     property bool crtFailed: false
     property bool telaFailed: false
     property bool telaMambaFailed: false
+    property bool nebulaFailed: false
+    property bool nebulaMambaFailed: false
 
     readonly property bool palettesSettled:
         (materialFile.loaded || root.materialFailed)
@@ -301,6 +317,8 @@ Flickable {
             && (crtFile.loaded || root.crtFailed)
             && (telaFile.loaded || root.telaFailed)
             && (telaMambaFile.loaded || root.telaMambaFailed)
+            && (nebulaFile.loaded || root.nebulaFailed)
+            && (nebulaMambaFile.loaded || root.nebulaMambaFailed)
 
     // La tarjeta de cada estilo enseña las muestras de su propia paleta. Se
     // resuelve con una función para que el Repeater no se reconstruya cada
@@ -342,6 +360,10 @@ Flickable {
             return telaAdapter;
         if (key === "tela-mamba")
             return telaMambaAdapter;
+        if (key === "nebula")
+            return nebulaAdapter;
+        if (key === "nebula-mamba")
+            return nebulaMambaAdapter;
         return materialAdapter;
     }
 
@@ -872,8 +894,8 @@ Flickable {
                             ? "Filo de énfasis (no en Neón)"
                             : (Theme.acuarela
                             ? "Filo de énfasis (no en Acuarela)"
-                            : (Theme.tela
-                            ? "Filo de énfasis (no en Tela)"
+                            : (Theme.tela || Theme.nebula
+                            ? "Filo de énfasis (no en Tela ni Nebulosa)"
                             : (Theme.crt
                             ? "Filo de énfasis (no en CRT)"
                             : (Theme.pixel
@@ -1024,7 +1046,7 @@ Flickable {
                 iconKind: "palette"
                 headerAction: modeSegmented
 
-                // Diecinueve estilos: rejilla de 7 (7+7+5), para que las
+                // Veintiún estilos: rejilla de 7 (7+7+7), para que las
                 // paletitas no se achiquen ni pierdan forma al crecer.
                 GridLayout {
                     Layout.fillWidth: true
@@ -2181,6 +2203,29 @@ Flickable {
     }
 
     FileView {
+        id: nebulaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("nebula")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.nebulaFailed = true
+
+        JsonAdapter {
+            id: nebulaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
         id: telaMambaFile
         preload: false
         blockAllReads: true
@@ -2194,6 +2239,29 @@ Flickable {
 
         JsonAdapter {
             id: telaMambaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: nebulaMambaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("nebula-mamba")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.nebulaMambaFailed = true
+
+        JsonAdapter {
+            id: nebulaMambaAdapter
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
