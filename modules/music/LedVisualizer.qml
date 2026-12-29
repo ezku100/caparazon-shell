@@ -98,15 +98,21 @@ Item {
     Connections {
         target: feed
         function onLevelsChanged() {
-            root.tick();
+            // Sólo repinta mientras hay música: evita que un cambio de
+            // niveles (aunque sea a cero) despierte al visualizador en
+            // silencio y dispare un repintado de la escena.
+            if (root.playing)
+                root.tick();
         }
     }
 
-    // Bucle propio a 30 fps: pausado si el visualizador no se ve.
+    // Bucle propio a 24 fps: pausado si el visualizador no se ve o no hay
+    // música reproducándose. Así no gasta CPU en silencio ni con la
+    // reproducción en pausa (antes el timer corría sólo con active && visible).
     Timer {
-        interval: 33
+        interval: 42
         repeat: true
-        running: root.active && root.visible
+        running: root.active && root.visible && root.playing
         onTriggered: root.tick()
     }
 

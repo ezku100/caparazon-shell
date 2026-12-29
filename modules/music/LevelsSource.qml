@@ -29,7 +29,7 @@ Item {
     property real gain: 1.0
     property real attack: SpectrumMath.ATTACK
     property real release: SpectrumMath.RELEASE
-    property int interval: 50
+    property int interval: 42
 
     property list<real> levels: []
 
@@ -75,8 +75,14 @@ Item {
     // Los bytes que publica el sampler. `list<int>` y no `var`: con `var`
     // el JsonAdapter entrega una QVariantList y al convertirla a JavaScript
     // Quickshell 0.3.2 revienta al recargar la shell.
+    // El bucle sólo corre mientras hay música reproducándose. Sin música no
+    // hay nada que muestrear: dejarlo corriendo encadenaba SharedLevels →
+    // levelsChanged → tick() del visualizador y repintaba la escena a 24 fps
+    // en silencio. Todos los visualizadores ya exponen `playing`, así que
+    // apagarlo aquí duerme toda la cadena (el visualizador va oculto de
+    // todas formas porque su opacidad depende de `playing`).
     Timer {
-        running: root.active && root.visible && !GameMode.active
+        running: root.active && root.visible && root.playing && !GameMode.active
         interval: root.interval
         repeat: true
         onTriggered: {

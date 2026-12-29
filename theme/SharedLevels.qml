@@ -24,7 +24,7 @@ QtObject {
     }
     property Timer timer: Timer {
         running: clients > 0 && !GameMode.active
-        interval: 33
+        interval: 42
         repeat: true
         onTriggered: {
             waves.reload();

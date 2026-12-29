@@ -38,7 +38,14 @@ ShaderEffect {
     // Brillo suave de la parte de arriba (0..1).
     property real gloss: Theme.animeGlass ? 1.5 : 1.0
     // Intensidad del reflejo que cruza la pieza: 0 deja el shader estático.
-    property real shimmer: Theme.animeGlass ? 0.35 : 0
+    // Estático a propósito: el reflejo animado encendía un Timer de 40 ms en
+    // cada superficie (barra, dock, menús y cada GlassCard) que repintaba el
+    // shader continuamente, y con varios monitores el consumo de CPU y RAM se
+    // disparaba. El resto del look anime (cel-shading, filos, destellos,
+    // luces blancas) no depende del tiempo y se conserva intacto.
+    // Para reactivar el shimmer animado, devuelve el valor condicional:
+    //     property real shimmer: Theme.animeGlass ? 0.35 : 0
+    property real shimmer: 0
     // Volumen 3D: inclinación del chaflán (normal), oclusión ambiental
     // interior, luz acumulada (cáustica falsa), relleno frío, grosor
     // direccional y brillo en esquinas. Todos se pueden afinar aquí.

@@ -22,7 +22,7 @@ import time
 # 128 bandas: el modo compacto las agrupa en sus 32 barras y el visualizador
 # de fondo sólido usa una por barra, sin interpolar.
 BARS = 128
-RATE = 30
+RATE = 24
 # cava mide la salida real, así que con el volumen bajo el espectro se encoge.
 # Se normaliza contra un pico de referencia que se mueve despacio en los dos
 # sentidos (12 % por frame): el nivel se ve lleno a cualquier volumen sin
