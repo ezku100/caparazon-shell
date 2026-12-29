@@ -103,7 +103,8 @@ Item {
         source: root.resolvedIconSource
         layer.enabled: true
         layer.effect: MultiEffect {
-            colorization: ShellLayout.barIconTint ? 1.0 : 0.0
+            // Tinte fijo: el interruptor de la barra no toca los anillos.
+            colorization: 1.0
             colorizationColor: Theme.iconTint
         }
     }

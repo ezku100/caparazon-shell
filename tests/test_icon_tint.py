@@ -149,12 +149,19 @@ def test_the_active_states_keep_the_ink_of_the_accent() -> None:
     assert "readonly property color m3OnPrimary:" in contents
 
 
-def test_app_icons_in_tray_and_active_window_are_never_tinted() -> None:
-    """Bandeja y ventana activa conservan el color original de cada app."""
+def test_app_icons_in_tray_and_active_window_follow_the_bar_tint() -> None:
+    """Bandeja y ventana activa se tiñen y destiñen con la barra."""
     for name in ("TrayItem.qml", "ActiveWindow.qml"):
         contents = (REPOSITORY_ROOT / "modules" / "bar" / name).read_text(
             encoding="utf-8")
-        assert "colorization" not in contents, name
+        assert "ShellLayout.barIconTint ? 1.0 : 0.0" in contents, name
+
+
+def test_resource_rings_ignore_the_bar_tint_switch() -> None:
+    """Los anillos de rendimiento conservan su tinte siempre."""
+    contents = (REPOSITORY_ROOT / "modules" / "bar"
+                / "ResourceRing.qml").read_text(encoding="utf-8")
+    assert "barIconTint" not in contents
 
 
 def test_the_bar_has_its_own_icon_tint_switch() -> None:

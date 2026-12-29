@@ -119,7 +119,12 @@ HoverChip {
             NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
         }
 
-        // Sin tinte: las apps de la bandeja conservan su color original.
+        // El tinte de la barra manda sobre las apps de la bandeja.
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            colorization: ShellLayout.barIconTint ? 1.0 : 0.0
+            colorizationColor: Theme.iconTint
+        }
     }
 
     SequentialAnimation {

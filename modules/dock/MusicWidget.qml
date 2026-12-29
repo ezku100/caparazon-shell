@@ -151,7 +151,7 @@ Item {
 
     // En los estilos con shader la tarjeta grande se superpone al
     // efecto: usa el tamaño chico de la barra dock.
-    readonly property bool smallCard: root.barDock || Theme.comic
+    readonly property bool smallCard: root.barDock || Theme.comic || Theme.pixel || Theme.acuarela || Theme.crt || Theme.tela
 
     // En vertical la tarjeta crece un poco para que quepan la carátula y
     // las barritas del mini visualizador.
@@ -235,10 +235,12 @@ Item {
         id: card
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: root.barDock && root.smallCard ? 8 : (root.compact && root.smallCard ? 4 : 0)
+        anchors.rightMargin: root.barDock && root.smallCard ? 8 : (root.compact && root.smallCard ? 4 : 0)
         // En columna la tarjeta abraza sólo la carátula; los controles van
         // sueltos sobre el cristal.
         height: root.compact ? root.cardHeight
-            : (root.smallCard ? 36 : parent.height)
+            : (root.barDock && root.smallCard ? 28 : (root.smallCard ? 36 : parent.height))
         y: Math.round((parent.height - height) / 2)
         radius: ShellLayout.retroRadius(12)
         fill: Theme.chip
@@ -251,6 +253,8 @@ Item {
         id: ambient
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: root.barDock && root.smallCard ? 8 : (root.compact && root.smallCard ? 4 : 0)
+        anchors.rightMargin: root.barDock && root.smallCard ? 8 : (root.compact && root.smallCard ? 4 : 0)
         height: card.height
         y: card.y
         radius: ShellLayout.retroRadius(12)
@@ -294,7 +298,7 @@ Item {
         anchors.right: parent.right
         height: card.height
         y: card.y
-        anchors.leftMargin: root.compact ? 1 : 8
+        anchors.leftMargin: root.compact ? (root.smallCard ? 7 : 1) : 8
         anchors.rightMargin: root.compact ? 1 : 8
         spacing: root.compact ? 0 : 7
 
@@ -303,6 +307,7 @@ Item {
         // se apilan debajo. En barra dock el cover es más pequeño.
         Item {
             id: coverBox
+            x: root.compact ? Math.round((parent.width - width) / 2) : 0
             y: root.compact ? 6 : Math.round((parent.height - height) / 2)
             width: root.smallCard ? 26 : 38
             height: root.smallCard ? 26 : 38
@@ -419,40 +424,50 @@ Item {
             width: root.smallCard ? 90 : 120
             spacing: 1
 
-            // Título en marquesina: si no cabe, se desplaza de ida y
-            // vuelta en vez de cortarse con puntos suspensivos.
+            // Título en marquesina: si no cabe, gira en loop infinito
+            // con dos copias del texto, sin retroceder.
             Item {
                 id: titleClip
                 width: parent.width
-                height: titleText.implicitHeight
+                height: root.smallCard ? 14 : 15
                 clip: true
 
-                Text {
-                    id: titleText
-                    text: root.trackTitle !== "" ? root.trackTitle : "Sin título"
-                    color: ambientImage.hasImage ? "#ffffff" : Theme.text
-                    font.family: Theme.fontUI
-                    font.pixelSize: root.smallCard ? 11 : 12
-                    font.weight: Font.DemiBold
-                    maximumLineCount: 1
+                Row {
+                    id: titleScroll
+                    spacing: 28
 
                     readonly property real overflow:
-                        Math.max(0, implicitWidth - titleClip.width)
+                        Math.max(0, titleText.implicitWidth - titleClip.width)
+                    readonly property real loopWidth:
+                        titleText.implicitWidth + spacing
+
+                    Text {
+                        id: titleText
+                        text: root.trackTitle !== "" ? root.trackTitle : "Sin título"
+                        color: ambientImage.hasImage ? "#ffffff" : Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: root.smallCard ? 11 : 12
+                        font.weight: Font.DemiBold
+                        maximumLineCount: 1
+                    }
+
+                    Text {
+                        visible: titleScroll.overflow > 0
+                        text: titleText.text
+                        color: titleText.color
+                        font: titleText.font
+                        maximumLineCount: 1
+                    }
 
                     SequentialAnimation on x {
-                        running: titleText.overflow > 0 && root.hasPlayer
+                        running: titleScroll.overflow > 0 && root.hasPlayer
                         loops: Animation.Infinite
-                        PauseAnimation { duration: 1400 }
+                        PauseAnimation { duration: 1200 }
                         NumberAnimation {
-                            to: -titleText.overflow
-                            duration: Math.max(600, titleText.overflow * 28)
-                            easing.type: Easing.InOutCubic
-                        }
-                        PauseAnimation { duration: 1400 }
-                        NumberAnimation {
-                            to: 0
-                            duration: Math.max(600, titleText.overflow * 28)
-                            easing.type: Easing.InOutCubic
+                            from: 0
+                            to: -titleScroll.loopWidth
+                            duration: Math.max(600, titleScroll.loopWidth * 28)
+                            easing.type: Easing.Linear
                         }
                     }
                 }

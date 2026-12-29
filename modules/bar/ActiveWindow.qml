@@ -95,7 +95,12 @@ Item {
                 anchors.centerIn: parent
                 implicitSize: 16
                 source: root.iconSource
-                // Sin tinte: la app activa conserva su color original.
+                // El tinte de la barra manda sobre la app activa.
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: ShellLayout.barIconTint ? 1.0 : 0.0
+                    colorizationColor: Theme.iconTint
+                }
             }
         }
 
