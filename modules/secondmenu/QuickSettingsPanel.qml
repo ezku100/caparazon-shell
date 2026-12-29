@@ -487,7 +487,10 @@ Item {
     // Cambiar de estilo con un toque: al siguiente disponible.
     function cycleStyle() {
         ThemeStyle.setAutoStyle(false);
-        ThemeStyle.setStyle(StyleCycle.next(ThemeStyle.style, ThemeStyle.styles));
+        // En Marea el ciclo solo pasa por los estilos normales.
+        ThemeStyle.setStyle(StyleCycle.next(ThemeStyle.style,
+            ShellLayout.mareaActive ? ThemeStyle.normalStyles
+                : ThemeStyle.styles));
     }
 
     function toggleBluetooth() {

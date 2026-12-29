@@ -182,6 +182,7 @@ PanelWindow {
     readonly property bool wantsReveal:
         bar.shown && (bar.anchored || bar.smartState === "revealed")
             && !ShellLayout.mareaSwitching
+            && !ShellLayout.barSwitching
 
     readonly property bool atBottom: bar.position === "bottom"
     readonly property bool atLeft: bar.position === "left"

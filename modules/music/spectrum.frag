@@ -159,7 +159,7 @@ vec4 drawSolid(vec2 pc) {
     return vec4(col * cov, cov);
 }
 
-// ── Modo Marea (siete efectos) ──────────────────────────────────────
+// ── Modo Marea (ocho efectos) ──────────────────────────────────────
 float mareaCurve(float t, float phase) {
     float minH = clamp(uMinH, 0.0, uH);
     float maxH = max(minH, clamp(uMaxH, 0.0, uH));
@@ -181,6 +181,40 @@ vec4 strokeOver(vec4 acc, float dist, float width, vec3 col, float alpha) {
     float halfW = width * 0.5;
     float cov = clamp(halfW + 0.5 - abs(dist), 0.0, 1.0) * alpha;
     return vec4(col * cov, cov) + acc * (1.0 - cov);
+}
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+// Copo de nieve: estrella de seis puntas con ramitas, en su celda.
+float flakeShape(vec2 p, float radius) {
+    float r = length(p);
+    float ang = atan(p.y, p.x);
+    float arm = abs(sin(ang * 3.0));
+    float star = smoothstep(radius, radius * 0.55,
+        r * (0.55 + 0.45 * arm));
+    float core = smoothstep(radius * 0.38, radius * 0.12, r);
+    return clamp(star * 0.85 + core, 0.0, 1.0);
+}
+
+// Copos cayendo hacia abajo: rejilla con deriva, tres capas.
+float snowLayer(vec2 pc, float scale, float speed, float radius) {
+    vec2 g = pc / scale;
+    g.y -= uPhase * speed;
+    g.x += sin(uPhase * 0.7 + g.y * 1.7) * 0.18;
+    vec2 id = floor(g);
+    vec2 f = fract(g) - 0.5;
+    float rnd = hash21(id);
+    vec2 off = vec2(hash21(id + 7.1), hash21(id + 3.7)) - 0.5;
+    vec2 local = (f - off * 0.6) * scale;
+    float rot = rnd * 6.2831 + uPhase * (0.25 + rnd * 0.4);
+    float cs = cos(rot);
+    float sn = sin(rot);
+    local = mat2(cs, -sn, sn, cs) * local;
+    return flakeShape(local, radius) * step(0.45, rnd);
 }
 
 vec4 drawMarea(vec2 pc) {
@@ -253,6 +287,36 @@ vec4 drawMarea(vec2 pc) {
         acc = strokeOver(acc, pc.y - yc, uEdgeW, edgeCol, 1.0);
     } else if (uEffect == 2) {
         acc = strokeOver(acc, pc.y - yc, uEdgeW, edgeCol, 1.0);
+    }
+
+    if (uEffect == 7) {
+        // Nieve: velo de invierno, copos dentro de la ola, escarcha en
+        // la cresta y bolitas cayendo bajo la curva difuminandose.
+        vec3 winter = mix(uMareaColor.rgb, vec3(0.82, 0.90, 1.0), 0.35);
+        acc = vec4(winter * fillMask, fillMask);
+        float flakes = snowLayer(pc, 26.0, 0.16, 2.6) * 0.95
+            + snowLayer(pc, 17.0, 0.24, 1.8) * 0.8
+            + snowLayer(pc, 11.0, 0.34, 1.2) * 0.65;
+        flakes = clamp(flakes, 0.0, 1.0) * fillMask;
+        acc = vec4(vec3(1.0) * flakes, flakes) + acc * (1.0 - flakes);
+        // Escarcha: borde blanco difuminado sobre la cresta.
+        acc = strokeOver(acc, pc.y - yc, uGlowW * 1.6,
+            vec3(0.90, 0.96, 1.0), 0.35);
+        acc = strokeOver(acc, pc.y - yc, uEdgeW,
+            vec3(1.0), 0.95);
+        // Bolitas de nieve cayendo bajo la cresta, difuminandose con
+        // la distancia para que no se note un corte recto.
+        float balls = snowLayer(pc, 30.0, 0.26, 3.4) * 0.9
+            + snowLayer(pc, 20.0, 0.38, 2.4) * 0.75;
+        float below = clamp((pc.y - yc) / 26.0, 0.0, 1.0);
+        float fade = (1.0 - below) * (1.0 - below);
+        // Y se apaga antes del borde inferior de la ventana, para que
+        // nunca se vea el corte de la superficie.
+        float edgeFade = clamp((uH - pc.y) / 18.0, 0.0, 1.0);
+        fade *= edgeFade * edgeFade;
+        balls = clamp(balls, 0.0, 1.0) * fade
+            * clamp(pc.y - yc + 0.5, 0.0, 1.0);
+        acc = vec4(vec3(1.0) * balls, balls) + acc * (1.0 - balls);
     }
     return acc;
 }

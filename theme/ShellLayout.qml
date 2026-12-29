@@ -212,6 +212,8 @@ Item {
     // con Oleaje en el espacio restante).
     property string mareaEffect: "ola"
     property string savedBarPosition: "top"
+    // Estilo previo a Marea, para restaurarlo al salir si era con shader.
+    property string savedStyle: ""
     property string savedDockPosition: "bottom"
     property real savedBarWidth: 0.88
     // Ancho normal de la barra como fracción del monitor; el Modo Marea lo
@@ -249,6 +251,12 @@ Item {
     // así el salto no se ve y el cambio se siente como una transición.
     property bool mareaSwitching: false
     property bool pendingMareaActive: false
+    // Cambio de borde de barra/dock con repliegue, como en Marea: se
+    // pliega, se aplica la posicion nueva y se despliega.
+    property bool barSwitching: false
+    property bool dockSwitching: false
+    property string pendingBarPosition: ""
+    property string pendingDockPosition: ""
 
     // Posiciones y ancho efectivos que consumen Bar.qml y Dock.qml.
     readonly property string effectiveBarPosition:
@@ -338,7 +346,7 @@ Item {
         return value === "ola" || value === "bajamar"
             || value === "orilla" || value === "bicolor"
             || value === "pulso" || value === "halo"
-            || value === "rompeolas";
+            || value === "rompeolas" || value === "nieve";
     }
 
     // display.json antiguo guardaba "actual"/"bajo"/"borde": se traducen a
@@ -379,7 +387,20 @@ Item {
             root.savedBarPosition = root.barPosition;
             root.savedDockPosition = root.dockPosition;
             root.savedBarWidth = root.barWidth;
+            // Marea solo admite estilos normales, sin shader: si el
+            // activo lleva shader se guarda y se pone su equivalente.
+            if (!ThemeStyle.isNormalStyle(ThemeStyle.style)) {
+                root.savedStyle = ThemeStyle.style;
+                ThemeStyle.setStyle(
+                    ThemeStyle.normalEquivalent(ThemeStyle.style));
+            } else {
+                root.savedStyle = "";
+            }
         } else {
+            if (root.savedStyle.length > 0) {
+                ThemeStyle.setStyle(root.savedStyle);
+                root.savedStyle = "";
+            }
             // Restaura las posiciones y el ancho previos a la entrada.
             root.syncing = true;
             root.barPosition = root.savedBarPosition;
@@ -521,9 +542,11 @@ Item {
         if (value !== "top" && value !== "bottom"
                 && value !== "left" && value !== "right")
             return;
-        if (root.barPosition === value)
+        if (root.barPosition === value && !root.barSwitching)
             return;
-        root.barPosition = value;
+        root.pendingBarPosition = value;
+        root.barSwitching = true;
+        barApply.restart();
     }
 
     function setDockPosition(value) {
@@ -534,9 +557,31 @@ Item {
         // puede pedirlo hasta salir del modo.
         if (root.mareaActive && value === "top")
             return;
-        if (root.dockPosition === value)
+        if (root.dockPosition === value && !root.dockSwitching)
             return;
-        root.dockPosition = value;
+        root.pendingDockPosition = value;
+        root.dockSwitching = true;
+        dockApply.restart();
+    }
+
+    Timer {
+        id: barApply
+        interval: 240
+        repeat: false
+        onTriggered: {
+            root.barPosition = root.pendingBarPosition;
+            root.barSwitching = false;
+        }
+    }
+
+    Timer {
+        id: dockApply
+        interval: 240
+        repeat: false
+        onTriggered: {
+            root.dockPosition = root.pendingDockPosition;
+            root.dockSwitching = false;
+        }
     }
 
     function refreshPrimary() {

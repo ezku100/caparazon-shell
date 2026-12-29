@@ -446,6 +446,10 @@ PanelWindow {
         function onMareaSwitchingChanged() {
             dock.reveal = ShellLayout.mareaSwitching ? 0 : 1;
         }
+
+        function onDockSwitchingChanged() {
+            dock.reveal = ShellLayout.dockSwitching ? 0 : 1;
+        }
     }
 
     Component.onCompleted: {
@@ -456,7 +460,8 @@ PanelWindow {
 
     Behavior on reveal {
         NumberAnimation {
-            duration: ShellLayout.mareaSwitching ? Theme.dur : 460
+            duration: ShellLayout.mareaSwitching || ShellLayout.dockSwitching
+                ? Theme.dur : 460
             easing.type: Easing.OutCubic
         }
     }

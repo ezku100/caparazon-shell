@@ -26,6 +26,25 @@ Item {
         "acuarela", "acuarela-mamba", "crt", "tela", "tela-mamba",
         "nebula", "nebula-mamba", "nevada", "nevada-mamba"
     ]
+    // Estilos normales, sin shader: los unicos que admite el Modo Marea.
+    readonly property var normalStyles: [
+        "material", "oled", "perla", "ghost", "mamba-negra"
+    ]
+
+    function isNormalStyle(value) {
+        return root.normalStyles.indexOf(value) !== -1;
+    }
+
+    // Equivalente normal de un estilo con shader para entrar a Marea:
+    // las variantes Mamba caen en Mamba Negra y el resto en Material.
+    function normalEquivalent(value) {
+        if (root.isNormalStyle(value))
+            return value;
+        if (value.indexOf("mamba") !== -1 || value === "neon")
+            return "mamba-negra";
+        return "material";
+    }
+
     readonly property string configDir: Quickshell.env("HOME") + "/.config/caparazon"
     readonly property string configPath: configDir + "/style.json"
 

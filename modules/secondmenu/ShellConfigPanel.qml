@@ -1089,6 +1089,8 @@ Flickable {
                                 ThemeStyle.style === row.modelData.key
                             readonly property bool available:
                                 root.availablePalettes.indexOf(row.modelData.key) !== -1
+                                && (!ShellLayout.mareaActive
+                                    || ThemeStyle.isNormalStyle(row.modelData.key))
 
                             Layout.fillWidth: true
                             Layout.fillHeight: true
