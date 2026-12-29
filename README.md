@@ -233,6 +233,7 @@ Distribuciones de referencia:
 | [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Probada | Probada |
 | Otras Ubuntu 26.10 con Plasma 6 | Ubuntu 26.10 | Potencialmente compatible | Potencialmente compatible |
 | [CachyOS](https://cachyos.org/) (edición KDE) | Arch | En pruebas | Potencialmente compatible |
+| [Fedora KDE](https://fedoraproject.org/kde/) 45 | Fedora | En pruebas | Sin probar |
 
 - **Probada**: la shell se instala y ejecuta en esa base tal como documenta
   este README.
@@ -347,6 +348,8 @@ propios: ver [Caparazón Shell for Niri — Alpha](#10-caparazón-shell-for-niri
   (`matugen`; en Debian Testing `quickshell` ya está en los repos oficiales).
   En PikaOS están en sus propios repositorios.
 - **Ubuntu 26.10 / Kubuntu 26.10**: PPA `ppa:duxlabs/dux-repo`.
+- **Fedora**: COPR `duxlabs/dux-repo` (ver
+  [7.9](#79-preparar-la-base-fedora-kde)).
 - **CachyOS / Arch**: no hace falta ninguno — `quickshell` y `matugen`
   están en los repositorios oficiales (extra).
 
@@ -624,6 +627,41 @@ quickshell -p ~/.config/quickshell/caparazon ipc call menu toggle
   monitor externo…): revisa la tabla de
   [dependencias funcionales](#dependencias-funcionales); cada fila dice qué
   herramienta habilita qué.
+
+### 7.9 Preparar la base: Fedora KDE
+
+**En pruebas**: un colaborador la usa en Fedora 45 con Plasma 6. Fedora trae versiones
+anteriores de Quickshell (0.2) y Matugen (3); la shell necesita Quickshell 0.3
+y Matugen 4, que están en el COPR de Dux Labs.
+
+```bash
+# 1) COPR de Dux Labs (aporta quickshell y matugen)
+sudo dnf copr enable duxlabs/dux-repo
+
+# 2) Todo lo que necesita Caparazón Shell en KDE Plasma
+sudo dnf install \
+  quickshell matugen qt6-qtdeclarative \
+  dbus-tools glib2 wl-clipboard \
+  python3 python3-dateutil python3-gobject \
+  inotify-tools util-linux git curl \
+  xdg-utils xdg-user-dirs procps-ng \
+  kf6-kconfig kf6-kservice libkscreen qt6-qttools \
+  ddcutil cava mpv flatpak \
+  google-noto-sans-fonts google-noto-serif-fonts google-noto-sans-cjk-vf-fonts
+
+# 3) Grabadora de pantalla (Flatpak)
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install -y flathub com.dec05eba.gpu_screen_recorder
+```
+
+Después sigue en [7.6](#76-instalar-caparazón-shell).
+
+Notas:
+
+- Matugen 4 cambia su salida respecto a la 3: si tienes scripts propios que lo
+  usan, revísalos antes de actualizar.
+- En Fedora `qdbus6` se llama `qdbus-qt6` (paquete `qt6-qttools`); la shell
+  reconoce los dos nombres.
 
 ## 8. Personalización y configuración
 

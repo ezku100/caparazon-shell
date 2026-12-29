@@ -119,6 +119,9 @@ ACCENT_THEME_PALETTES=(
 REQUIRED_THEME_DEPENDENCIES=(matugen python3 inotifywait flock git)
 # kreadconfig6 viene de KDE Frameworks: solo se exige en sesiones Plasma.
 KDE_ONLY_THEME_DEPENDENCIES=(kreadconfig6)
+# Fedora trae quickshell y matugen anteriores a los que pide la shell.
+FEDORA_COPR="duxlabs/dux-repo"
+THEME_DNF_PACKAGES="matugen python3 inotify-tools util-linux kf6-kconfig git"
 THEME_APT_PACKAGES="matugen python3 inotify-tools util-linux libkf6config-bin git"
 CALENDAR_APT_PACKAGES="python3 python3-dateutil"
 NIRI_RUNTIME_APT_PACKAGES="playerctl"
@@ -196,6 +199,7 @@ require_quickshell() {
         echo "AVISO: quickshell no esta en el PATH." >&2
         echo "       En PikaOS/Debian/Ubuntu: sudo apt install quickshell" >&2
         echo "       En CachyOS/Arch: sudo pacman -S quickshell" >&2
+        echo "       En Fedora: sudo dnf copr enable $FEDORA_COPR && sudo dnf install quickshell" >&2
         echo "       Continuando con la instalacion de archivos." >&2
     fi
 }
@@ -221,6 +225,7 @@ require_theme_dependencies() {
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "ERROR: faltan dependencias del tema: ${missing[*]}" >&2
         echo "       En PikaOS: sudo apt install $THEME_APT_PACKAGES" >&2
+        echo "       En Fedora: sudo dnf copr enable $FEDORA_COPR && sudo dnf install $THEME_DNF_PACKAGES" >&2
         exit 1
     fi
 }
@@ -234,6 +239,7 @@ require_kde_theme_dependencies() {
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "ERROR: faltan dependencias de KDE para el tema: ${missing[*]}" >&2
         echo "       En PikaOS: sudo apt install $THEME_APT_PACKAGES" >&2
+        echo "       En Fedora: sudo dnf copr enable $FEDORA_COPR && sudo dnf install $THEME_DNF_PACKAGES" >&2
         exit 1
     fi
 }
@@ -242,6 +248,7 @@ require_calendar_dependencies() {
     if ! python3 -c "import dateutil" >/dev/null 2>&1; then
         echo "ERROR: falta python3-dateutil para el calendario de Google." >&2
         echo "       En PikaOS: sudo apt install $CALENDAR_APT_PACKAGES" >&2
+        echo "       En Fedora: sudo dnf install $CALENDAR_APT_PACKAGES" >&2
         exit 1
     fi
 }
@@ -252,6 +259,7 @@ require_niri_runtime_dependencies() {
     if ! command -v playerctl >/dev/null 2>&1; then
         echo "AVISO: las teclas multimedia de niri necesitan playerctl."
         echo "       En PikaOS: sudo apt install $NIRI_RUNTIME_APT_PACKAGES"
+        echo "       En Fedora: sudo dnf install $NIRI_RUNTIME_APT_PACKAGES"
     fi
     if ! command -v waywallen-layer-shell >/dev/null 2>&1; then
         echo "AVISO: el fondo de pantalla de Waywallen en niri necesita waywallen-layer-shell."
