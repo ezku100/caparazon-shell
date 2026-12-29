@@ -1,0 +1,3 @@
+name = "caparazon-shell-tela-mamba"
+input_path = "~/.config/accent-theme/templates/caparazon-shell-tela-mamba/quickshell-tela-mamba.json"
+output_path = "~/.cache/caparazon/colors-tela-mamba.json"

@@ -44,6 +44,8 @@ function label(key) {
         acuarela: "Tinta Acuarela",
         "acuarela-mamba": "Acuarela Mamba",
         crt: "Terminal CRT",
+        tela: "Tela",
+        "tela-mamba": "Tela Mamba",
     };
     const value = String(key || "");
     return names[value] !== undefined ? names[value] : value;

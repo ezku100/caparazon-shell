@@ -733,7 +733,8 @@ PanelWindow {
             layer.effect: Theme.pixel ? pixelEffect
                 : (Theme.acuarela ? acuarelaEffect
                     : (Theme.crt ? crtEffect
-                        : (Theme.comic ? comicEffect : liquidEffect)))
+                        : (Theme.tela ? telaEffect
+                            : (Theme.comic ? comicEffect : liquidEffect))))
 
             property Component comicEffect: Component {
                 ComicSurface {
@@ -778,6 +779,18 @@ PanelWindow {
                     // borde y el glow siguen el énfasis OLED.
                     fill: "#000000"
                     outline: 2.5
+                }
+            }
+
+            property Component telaEffect: Component {
+                TelaSurface {
+                    uW: glass.width
+                    uH: glass.height
+                    // Acento oscurecido, igual que en Cómic y Pixel:
+                    // la tela se lee cosida y el texto claro conserva
+                    // contraste encima.
+                    fill: Qt.darker(Theme.m3Primary, 2.0)
+                    outline: 3
                 }
             }
 

@@ -316,7 +316,8 @@ PanelWindow {
             layer.effect: Theme.pixel ? pixelEffect
                 : (Theme.acuarela ? acuarelaEffect
                     : (Theme.crt ? crtEffect
-                        : (Theme.comic ? comicEffect : liquidEffect)))
+                        : (Theme.tela ? telaEffect
+                            : (Theme.comic ? comicEffect : liquidEffect))))
 
             property Component comicEffect: Component {
                 ComicSurface {
@@ -356,6 +357,15 @@ PanelWindow {
                     outline: 2.5
                     scan: 0.7
                     grille: 0.55
+                }
+            }
+
+            property Component telaEffect: Component {
+                TelaSurface {
+                    uW: cardSurface.width
+                    uH: cardSurface.height
+                    fill: Qt.darker(Theme.m3Primary, 2.3)
+                    outline: 3.5
                 }
             }
 

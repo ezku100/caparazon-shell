@@ -23,7 +23,7 @@ Item {
         "material", "oled", "perla", "ghost", "mamba-negra",
         "liquid-glass", "comic", "vidrio-mamba", "tinta-mamba",
         "cristal-anime", "mamba-anime", "neon", "pixel", "pixel-mamba",
-        "acuarela", "acuarela-mamba", "crt"
+        "acuarela", "acuarela-mamba", "crt", "tela", "tela-mamba"
     ]
     readonly property string configDir: Quickshell.env("HOME") + "/.config/caparazon"
     readonly property string configPath: configDir + "/style.json"
@@ -71,6 +71,10 @@ Item {
             return "colors-acuarela-mamba.json";
         if (root.style === "crt")
             return "colors-crt.json";
+        if (root.style === "tela")
+            return "colors-tela.json";
+        if (root.style === "tela-mamba")
+            return "colors-tela-mamba.json";
         return "colors.json";
     }
 
@@ -107,6 +111,10 @@ Item {
             return root.paletteCacheDir + "/colors-acuarela-mamba.json";
         if (name === "crt")
             return root.paletteCacheDir + "/colors-crt.json";
+        if (name === "tela")
+            return root.paletteCacheDir + "/colors-tela.json";
+        if (name === "tela-mamba")
+            return root.paletteCacheDir + "/colors-tela-mamba.json";
         return root.paletteCacheDir + "/colors.json";
     }
 

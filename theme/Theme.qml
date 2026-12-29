@@ -47,13 +47,17 @@ QtObject {
         || ThemeStyle.style === "acuarela-mamba"
     // Estilo terminal CRT: fósforo, scanlines y rejilla por shader.
     readonly property bool crt: ThemeStyle.style === "crt"
-    // Familia opaca con contorno (Cómic, Pixel, Acuarela y CRT): sombra dura, tarjetas
+    // Estilo tela: tejido, acolchado y costura por shader.
+    readonly property bool tela: ThemeStyle.style === "tela"
+        || ThemeStyle.style === "tela-mamba"
+    // Familia opaca con contorno (Cómic, Pixel, Acuarela, CRT y Tela): sombra dura, tarjetas
     // opacas y sin filo de énfasis. El shader concreto lo elige cada
     // superficie mirando `pixel` antes que `comic`.
     readonly property bool comic: ThemeStyle.style === "comic" || ThemeStyle.style === "tinta-mamba"
         || ThemeStyle.style === "pixel" || ThemeStyle.style === "pixel-mamba"
         || ThemeStyle.style === "acuarela" || ThemeStyle.style === "acuarela-mamba"
         || ThemeStyle.style === "crt"
+        || ThemeStyle.style === "tela" || ThemeStyle.style === "tela-mamba"
 
     // Alias que usan los widgets
     readonly property color surface:  m3SurfaceContainer   // relleno de la barra

@@ -204,6 +204,16 @@ Flickable {
             label: "Terminal CRT",
             note: "Fósforo, scanlines y rejilla RGB de tubo."
         },
+        {
+            key: "tela",
+            label: "Tela",
+            note: "Tejido acolchado con costura de hilo crema."
+        },
+        {
+            key: "tela-mamba",
+            label: "Tela Mamba",
+            note: "Tela con el acento saturado de Mamba Negra."
+        },
     ]
 
     readonly property var availablePalettes: {
@@ -242,6 +252,10 @@ Flickable {
             list.push("acuarela-mamba");
         if (crtFile.loaded)
             list.push("crt");
+        if (telaFile.loaded)
+            list.push("tela");
+        if (telaMambaFile.loaded)
+            list.push("tela-mamba");
         return list;
     }
 
@@ -264,6 +278,8 @@ Flickable {
     property bool acuarelaFailed: false
     property bool acuarelaMambaFailed: false
     property bool crtFailed: false
+    property bool telaFailed: false
+    property bool telaMambaFailed: false
 
     readonly property bool palettesSettled:
         (materialFile.loaded || root.materialFailed)
@@ -283,6 +299,8 @@ Flickable {
             && (acuarelaFile.loaded || root.acuarelaFailed)
             && (acuarelaMambaFile.loaded || root.acuarelaMambaFailed)
             && (crtFile.loaded || root.crtFailed)
+            && (telaFile.loaded || root.telaFailed)
+            && (telaMambaFile.loaded || root.telaMambaFailed)
 
     // La tarjeta de cada estilo enseña las muestras de su propia paleta. Se
     // resuelve con una función para que el Repeater no se reconstruya cada
@@ -320,6 +338,10 @@ Flickable {
             return acuarelaMambaAdapter;
         if (key === "crt")
             return crtAdapter;
+        if (key === "tela")
+            return telaAdapter;
+        if (key === "tela-mamba")
+            return telaMambaAdapter;
         return materialAdapter;
     }
 
@@ -850,13 +872,15 @@ Flickable {
                             ? "Filo de énfasis (no en Neón)"
                             : (Theme.acuarela
                             ? "Filo de énfasis (no en Acuarela)"
+                            : (Theme.tela
+                            ? "Filo de énfasis (no en Tela)"
                             : (Theme.crt
                             ? "Filo de énfasis (no en CRT)"
                             : (Theme.pixel
                             ? "Filo de énfasis (no en Pixel)"
                             : (Theme.comic
                                 ? "Filo de énfasis (no en Cómic)"
-                                : "Filo de énfasis (no en Liquid Glass)")))))
+                                : "Filo de énfasis (no en Liquid Glass)"))))))
                     value: ShellLayout.shellAccentBorder
                     available: ShellLayout.shellBorderAllowed
                     onToggled: ShellLayout.setShellBorder(!ShellLayout.shellBorder)
@@ -1000,12 +1024,12 @@ Flickable {
                 iconKind: "palette"
                 headerAction: modeSegmented
 
-                // Diecisiete estilos: rejilla de 6 (6+6+5), para que las
+                // Diecinueve estilos: rejilla de 7 (7+7+5), para que las
                 // paletitas no se achiquen ni pierdan forma al crecer.
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 6
+                    columns: 7
                     columnSpacing: 6
                     rowSpacing: 6
 
@@ -2124,6 +2148,52 @@ Flickable {
 
         JsonAdapter {
             id: crtAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: telaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("tela")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.telaFailed = true
+
+        JsonAdapter {
+            id: telaAdapter
+            property string surface: "#141218"
+            property string surfaceContainer: "#211f26"
+            property string surfaceContainerHigh: "#2b2930"
+            property string primary: "#d0bcff"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+        }
+    }
+
+    FileView {
+        id: telaMambaFile
+        preload: false
+        blockAllReads: true
+        blockWrites: true
+        Component.onCompleted: data()
+        path: ThemeStyle.palettePathFor("tela-mamba")
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: root.telaMambaFailed = true
+
+        JsonAdapter {
+            id: telaMambaAdapter
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"

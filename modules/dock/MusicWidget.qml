@@ -149,15 +149,19 @@ Item {
     // reducida para que quepa dentro de la barra de 40 px.
     property bool barDock: false
 
+    // En los estilos con shader la tarjeta grande se superpone al
+    // efecto: usa el tamaño chico de la barra dock.
+    readonly property bool smallCard: root.barDock || Theme.comic
+
     // En vertical la tarjeta crece un poco para que quepan la carátula y
     // las barritas del mini visualizador.
     readonly property int cardHeight: root.compact ? 72
-        : (root.barDock ? 36 : 42)
+        : (root.smallCard ? 36 : 42)
 
     readonly property int targetHeight: root.cardHeight
 
     implicitWidth: compact ? 40
-        : (barDock ? (root.hovering ? 216 : 172)
+        : (smallCard ? (root.hovering ? 216 : 172)
             : (hasPlayer ? (root.hovering ? 258 : 214) : 0))
 
     Behavior on width {
@@ -233,18 +237,22 @@ Item {
         anchors.right: parent.right
         // En columna la tarjeta abraza sólo la carátula; los controles van
         // sueltos sobre el cristal.
-        height: root.compact ? root.cardHeight : parent.height
+        height: root.compact ? root.cardHeight
+            : (root.smallCard ? 36 : parent.height)
+        y: Math.round((parent.height - height) / 2)
         radius: ShellLayout.retroRadius(12)
         fill: Theme.chip
         // Sin shader del estilo: el fondo de la carátula es su efecto.
         plain: true
     }
 
+
     ClippingRectangle {
         id: ambient
         anchors.left: parent.left
         anchors.right: parent.right
         height: card.height
+        y: card.y
         radius: ShellLayout.retroRadius(12)
         color: "transparent"
         opacity: ambientImage.hasImage ? 1 : 0
@@ -279,9 +287,13 @@ Item {
         }
     }
 
+
     Row {
         id: row
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: card.height
+        y: card.y
         anchors.leftMargin: root.compact ? 1 : 8
         anchors.rightMargin: root.compact ? 1 : 8
         spacing: root.compact ? 0 : 7
@@ -292,13 +304,13 @@ Item {
         Item {
             id: coverBox
             y: root.compact ? 6 : Math.round((parent.height - height) / 2)
-            width: root.barDock ? 26 : 38
-            height: root.barDock ? 26 : 38
+            width: root.smallCard ? 26 : 38
+            height: root.smallCard ? 26 : 38
 
             ClippingRectangle {
                 anchors.centerIn: parent
-                width: root.barDock ? 22 : 34
-                height: root.barDock ? 22 : 34
+                width: root.smallCard ? 22 : 34
+                height: root.smallCard ? 22 : 34
                 // La carátula siempre es un círculo, también en Retro: la
                 // forma de la shell cuadra el cristal, no la portada.
                 radius: width / 2
@@ -312,8 +324,8 @@ Item {
                     // decodificador de imágenes aunque no se vea.
                     source: root.hasPlayer && root.orientationActive
                         ? root.coverSource : ""
-                    sourceSize.width: root.barDock ? 22 : 34
-                    sourceSize.height: root.barDock ? 22 : 34
+                    sourceSize.width: root.smallCard ? 22 : 34
+                    sourceSize.height: root.smallCard ? 22 : 34
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     // Los navegadores reutilizan la misma ruta temporal para
@@ -404,7 +416,7 @@ Item {
             visible: !root.compact
             // El título conserva siempre su espacio: quien crece al
             // aparecer Anterior/Siguiente es la tarjeta entera.
-            width: root.barDock ? 90 : 120
+            width: root.smallCard ? 90 : 120
             spacing: 1
 
             // Título en marquesina: si no cabe, se desplaza de ida y
@@ -420,7 +432,7 @@ Item {
                     text: root.trackTitle !== "" ? root.trackTitle : "Sin título"
                     color: ambientImage.hasImage ? "#ffffff" : Theme.text
                     font.family: Theme.fontUI
-                    font.pixelSize: root.barDock ? 11 : 12
+                    font.pixelSize: root.smallCard ? 11 : 12
                     font.weight: Font.DemiBold
                     maximumLineCount: 1
 
@@ -449,7 +461,7 @@ Item {
             Text {
                 width: parent.width
                 // En barra dock sólo se muestra el título, no el artista.
-                visible: !root.barDock && root.trackArtist !== ""
+                visible: !root.smallCard && root.trackArtist !== ""
                 text: root.trackArtist
                 color: ambientImage.hasImage
                     ? Qt.rgba(1, 1, 1, 0.75) : Theme.textDim

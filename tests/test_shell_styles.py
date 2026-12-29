@@ -442,6 +442,42 @@ def test_crt_style_is_registered_everywhere() -> None:
     assert "{{colors.primary.dark.hex}}" in template
 
 
+def test_tela_style_is_registered_everywhere() -> None:
+    """Tela y Tela Mamba: paleta propia registrada para seguir el
+    énfasis, selector, ciclo rápido, instalador y shader de tejido
+    acolchado con costura por máscara en barra, dock, menú, submenú
+    y tarjetas.
+    """
+    style = contents(REPOSITORY_ROOT / "theme" / "ThemeStyle.qml")
+    assert '"tela"' in style
+    assert '"tela-mamba"' in style
+    assert "colors-tela.json" in style
+    assert "colors-tela-mamba.json" in style
+    theme = contents(THEME)
+    assert 'readonly property bool tela: ThemeStyle.style === "tela"' in theme
+    panel = contents(PANEL)
+    assert 'key: "tela"' in panel
+    assert 'label: "Tela"' in panel
+    assert 'label: "Tela Mamba"' in panel
+    assert "columns: 7" in panel
+    cycle = contents(REPOSITORY_ROOT / "modules" / "secondmenu"
+                     / "StyleCycle.js")
+    assert 'tela: "Tela"' in cycle
+    frag = contents(REPOSITORY_ROOT / "components" / "tela.frag")
+    assert "uWeave" in frag
+    assert "uQuilt" in frag
+    assert "uThread" in frag
+    assert (REPOSITORY_ROOT / "components" / "tela.frag.qsb").exists()
+    assert (REPOSITORY_ROOT / "components" / "TelaSurface.qml").exists()
+    for path in (BAR, DOCK, APP_MENU, SECOND_MENU):
+        assert "TelaSurface {" in path.read_text(encoding="utf-8")
+    installer = contents(REPOSITORY_ROOT / "install.sh")
+    assert "caparazon-shell-tela" in installer
+    template = contents(REPOSITORY_ROOT / "integration" / "theme"
+                        / "quickshell-tela-mamba.json")
+    assert "{{colors.primary.light.hex}}" in template
+
+
 def test_liquid_glass_inner_cards_are_slightly_translucent() -> None:
     theme = contents(THEME)
 
