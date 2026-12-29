@@ -1020,6 +1020,27 @@ def test_power_profile_sets_solid(tmp_path: Path) -> None:
     assert "setProfile performance" in log.read_text(encoding="utf-8")
 
 
+def test_power_profile_uses_solid_with_the_fedora_qdbus(tmp_path: Path) -> None:
+    """En Fedora qdbus6 se llama qdbus-qt6: Solid debe seguir disponible."""
+    log = tmp_path / "qdbus.log"
+    bare = Path(_bare_path(tmp_path))
+    _write_exec(bare / "qdbus-qt6", FAKE_QDBUS_SOLID)
+
+    result = _run_cli(["power-profile"], path=str(bare))
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["backend"] == "solid"
+    assert doc["profile"] == "performance"
+
+    result = _run_cli(
+        ["power-profile", "--set", "performance"],
+        env_extra={"FAKE_QDBUS_LOG": str(log)},
+        path=str(bare),
+    )
+    assert result.returncode == 0, result.stderr
+    assert "setProfile performance" in log.read_text(encoding="utf-8")
+
+
 def test_power_profile_prefers_solid_on_kwin() -> None:
     result = _run_cli(
         ["power-profile"],

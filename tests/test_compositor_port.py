@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
 from pathlib import Path
+
+import pytest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CLI = REPOSITORY_ROOT / "integration" / "bin" / "caparazon-wm.py"
@@ -131,3 +134,127 @@ esac
     assert result.returncode == 0, result.stderr
     assert niri_log.exists()
     assert "quit" in niri_log.read_text(encoding="utf-8")
+
+
+# --- nombre de qdbus según la distro ------------------------------------------
+
+
+def _logging_qdbus(log: Path, name: str) -> str:
+    """Qdbus falso: apunta su nombre y sus argumentos, y sale con éxito."""
+    return f"#!/bin/sh\necho \"{name} $*\" >> '{log}'\n"
+
+
+def _isolated_bin(tmp_path: Path, tools: tuple[str, ...]) -> Path:
+    """PATH cerrado: sólo las herramientas pedidas, nunca el qdbus real."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for tool in tools:
+        real = shutil.which(tool)
+        assert real is not None, f"falta {tool}"
+        (bindir / tool).symlink_to(real)
+    return bindir
+
+
+def _run_isolated(
+    command: list[str], bindir: Path, home: Path
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        [str(bindir / command[0]), *command[1:]],
+        capture_output=True,
+        text=True,
+        env={
+            "PATH": str(bindir),
+            "HOME": str(home),
+            # Sin esto, el CLI buscaría un niri abierto en /run/user.
+            "XDG_RUNTIME_DIR": str(home),
+        },
+        timeout=30,
+        check=False,
+    )
+
+
+QDBUS_NAMES = [
+    pytest.param(("qdbus6",), "qdbus6", id="debian"),
+    pytest.param(("qdbus-qt6",), "qdbus-qt6", id="fedora"),
+    pytest.param(("qdbus6", "qdbus-qt6"), "qdbus6", id="ambos"),
+]
+
+
+@pytest.mark.parametrize(("installed", "expected"), QDBUS_NAMES)
+@pytest.mark.parametrize(
+    ("args", "call"),
+    [
+        (["logout"], "org.kde.Shutdown /Shutdown org.kde.Shutdown.logout"),
+        (
+            ["workspace-switch", "2"],
+            "org.kde.KWin /KWin org.kde.KWin.setCurrentDesktop 2",
+        ),
+    ],
+)
+def test_cli_accepts_either_qdbus_name(
+    tmp_path: Path,
+    installed: tuple[str, ...],
+    expected: str,
+    args: list[str],
+    call: str,
+) -> None:
+    log = tmp_path / "qdbus.log"
+    bindir = _isolated_bin(tmp_path, ("python3",))
+    for name in installed:
+        _write_exec(bindir / name, _logging_qdbus(log, name))
+
+    result = _run_isolated(["python3", str(CLI), *args], bindir, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert log.read_text(encoding="utf-8").splitlines() == [f"{expected} {call}"]
+
+
+@pytest.mark.parametrize("args", [["logout"], ["workspace-switch", "2"]])
+def test_cli_fails_without_any_qdbus(tmp_path: Path, args: list[str]) -> None:
+    bindir = _isolated_bin(tmp_path, ("python3",))
+
+    result = _run_isolated(["python3", str(CLI), *args], bindir, tmp_path)
+
+    assert result.returncode == 1
+
+
+def _bootstrap_bin(tmp_path: Path, sleep_log: Path) -> Path:
+    """Entorno del bootstrap en Plasma, con el demonio ya en marcha."""
+    bindir = _isolated_bin(tmp_path, ("bash", "seq", "grep"))
+    _write_exec(bindir / "pgrep", "#!/bin/sh\nexit 0\n")
+    _write_exec(bindir / "caparazon-wm", "#!/bin/sh\necho kwin\n")
+    _write_exec(bindir / "sleep", f"#!/bin/sh\necho \"$*\" >> '{sleep_log}'\n")
+    return bindir
+
+
+@pytest.mark.parametrize(("installed", "expected"), QDBUS_NAMES)
+def test_bootstrap_accepts_either_qdbus_name(
+    tmp_path: Path, installed: tuple[str, ...], expected: str
+) -> None:
+    log = tmp_path / "qdbus.log"
+    sleep_log = tmp_path / "sleep.log"
+    bindir = _bootstrap_bin(tmp_path, sleep_log)
+    for name in installed:
+        _write_exec(bindir / name, _logging_qdbus(log, name))
+
+    result = _run_isolated(["bash", str(BOOTSTRAP)], bindir, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert [call.split()[0] for call in calls] == [expected] * 4
+    assert "isScriptLoaded" in calls[1]
+    assert "loadScript" in calls[2]
+    assert calls[3].endswith("Scripting.start")
+    assert not sleep_log.exists()
+
+
+def test_bootstrap_does_not_wait_without_qdbus(tmp_path: Path) -> None:
+    """Sin qdbus la espera de 30 s no puede terminar bien: se sale avisando."""
+    sleep_log = tmp_path / "sleep.log"
+    bindir = _bootstrap_bin(tmp_path, sleep_log)
+
+    result = _run_isolated(["bash", str(BOOTSTRAP)], bindir, tmp_path)
+
+    assert result.returncode == 1
+    assert "qdbus-qt6" in result.stderr
+    assert not sleep_log.exists()

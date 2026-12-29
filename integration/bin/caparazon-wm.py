@@ -886,6 +886,15 @@ def window_action(active: str, candidates: list[str]) -> int:
 # --- sesión ------------------------------------------------------------------
 
 
+def qdbus_tool() -> str | None:
+    """Ruta del qdbus de Qt 6, o None si no está.
+
+    El nombre depende de la distro: `qdbus6` en Debian y Arch, `qdbus-qt6`
+    en Fedora. Si están los dos, manda `qdbus6`.
+    """
+    return shutil.which("qdbus6") or shutil.which("qdbus-qt6")
+
+
 def workspace_switch(index: int) -> int:
     """Cambia al escritorio N (1-based, como el pos+1 del pager)."""
     if index < 1:
@@ -895,7 +904,7 @@ def workspace_switch(index: int) -> int:
         if not niri:
             return 1
         return run([niri, "msg", "action", "focus-workspace", str(index)]).returncode
-    qdbus = shutil.which("qdbus6")
+    qdbus = qdbus_tool()
     if not qdbus:
         return 1
     return run(
@@ -915,7 +924,7 @@ def logout() -> int:
         if not niri:
             return 1
         return run([niri, "msg", "action", "quit"]).returncode
-    qdbus = shutil.which("qdbus6")
+    qdbus = qdbus_tool()
     if not qdbus:
         return 1
     return run(
@@ -1022,14 +1031,14 @@ class SolidPowerProfile:
     INTERFACE = "org.kde.Solid.PowerManagement.Actions.PowerProfile"
 
     def available(self) -> bool:
-        return shutil.which("qdbus6") is not None
+        return qdbus_tool() is not None
 
     def _call(
         self,
         method: str,
         *args: str,
     ) -> subprocess.CompletedProcess[str] | None:
-        tool = shutil.which("qdbus6")
+        tool = qdbus_tool()
         if tool is None:
             return None
         return run(

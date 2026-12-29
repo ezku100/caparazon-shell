@@ -15,12 +15,19 @@ if [ "$COMPOSITOR" != "kwin" ]; then
     exit 0
 fi
 
+# El qdbus de Qt 6 se llama qdbus6 en Debian y Arch, y qdbus-qt6 en Fedora.
+# Sin ninguno no hay forma de hablar con KWin: esperar al demonio no serviría.
+QDBUS="$(command -v qdbus6 || command -v qdbus-qt6)" || {
+    echo "ezku-desktops: falta qdbus6 (o qdbus-qt6); no se carga el script de KWin" >&2
+    exit 1
+}
+
 for _ in $(seq 1 30); do
-    qdbus6 --session org.ezku.Desktops /Desktops org.ezku.Desktops.GetState >/dev/null 2>&1 && break
+    "$QDBUS" --session org.ezku.Desktops /Desktops org.ezku.Desktops.GetState >/dev/null 2>&1 && break
     sleep 1
 done
 
-if ! qdbus6 --session org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded ezkudesktops 2>/dev/null | grep -qi true; then
-    qdbus6 --session org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$SCRIPT" ezkudesktops >/dev/null 2>&1
-    qdbus6 --session org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1
+if ! "$QDBUS" --session org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded ezkudesktops 2>/dev/null | grep -qi true; then
+    "$QDBUS" --session org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$SCRIPT" ezkudesktops >/dev/null 2>&1
+    "$QDBUS" --session org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1
 fi
