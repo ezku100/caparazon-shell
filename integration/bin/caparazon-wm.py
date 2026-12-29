@@ -14,7 +14,8 @@ Subcomandos estables (el QML sólo invoca estos):
   window-action    ciclo del dock: enfoca / minimiza / restaura
   workspace-switch cambia al escritorio N (1-based)
   power-profile    perfil energético actual (JSON) y --set para aplicarlo
-  brightness       brillo DDC/CI actual (JSON) y --set para aplicarlo
+  brightness       brillo de la pantalla integrada o, si no la hay, del monitor
+                   externo por DDC/CI (JSON) y --set para aplicarlo
   screenshot       captura de pantalla en ~/Pictures/Capturas (full|window|region)
   record           start|stop|pause|resume|status de GPU Screen Recorder
   open             abre un archivo local con la aplicación predeterminada
@@ -1171,7 +1172,7 @@ class BrightnessDisplay:
 
 @dataclass(frozen=True, slots=True)
 class BrightnessState:
-    """Estado del brillo DDC/CI del primer monitor válido."""
+    """Estado del brillo de la pantalla integrada o del monitor externo."""
 
     available: bool
     value: int | None
@@ -1198,6 +1199,7 @@ class BrightnessState:
 def _brightness_unavailable(
     error: str,
     display: str = "",
+    backend: str = "ddcutil",
 ) -> BrightnessState:
     return BrightnessState(
         available=False,
@@ -1205,7 +1207,7 @@ def _brightness_unavailable(
         max_value=None,
         percent=None,
         display=display,
-        backend="ddcutil",
+        backend=backend,
         error=error,
     )
 
@@ -1282,7 +1284,118 @@ def _ddc_read_brightness(
     return int(match.group(1)), int(match.group(2))
 
 
+@dataclass(frozen=True)
+class Backlight:
+    """Retroiluminación de la pantalla integrada, publicada por el kernel."""
+
+    path: Path
+    connector: str
+
+    def read(self) -> tuple[int, int] | None:
+        try:
+            value = int((self.path / "brightness").read_text(encoding="ascii"))
+            maximum = int((self.path / "max_brightness").read_text(encoding="ascii"))
+        except (OSError, ValueError):
+            return None
+        return (value, maximum) if maximum > 0 else None
+
+
+def _active_backlight() -> Backlight | None:
+    """La retroiluminación cuya pantalla está conectada y encendida.
+
+    En un portátil con dos gráficas hay una por cada una, y sólo la que cuelga
+    del conector en uso cambia algo. Con la tapa cerrada no hay ninguna activa
+    y el brillo pasa al monitor externo.
+    """
+    root = Path(os.environ.get("CAPARAZON_BACKLIGHT_DIR") or "/sys/class/backlight")
+    # Algunos drivers cuelgan la retroiluminación de la tarjeta y no del
+    # conector: no se sabe a qué pantalla va, así que es el segundo plato.
+    unbound: Backlight | None = None
+    try:
+        entries = sorted(root.iterdir())
+    except OSError:
+        return None
+    for entry in entries:
+        connector = (entry / "device").resolve()
+        backlight = Backlight(path=entry, connector=connector.name)
+        if backlight.read() is None:
+            continue
+        try:
+            status = (connector / "status").read_text(encoding="ascii").strip()
+            enabled = (connector / "enabled").read_text(encoding="ascii").strip()
+        except OSError:
+            unbound = unbound or replace(backlight, connector=entry.name)
+            continue
+        if status == "connected" and enabled == "enabled":
+            return backlight
+    return unbound
+
+
+def _backlight_state(backlight: Backlight) -> BrightnessState:
+    values = backlight.read()
+    if values is None:
+        return _brightness_unavailable(
+            "no se pudo leer el brillo de la pantalla",
+            backlight.connector,
+            backend="backlight",
+        )
+    value, max_value = values
+    return BrightnessState(
+        available=True,
+        value=value,
+        max_value=max_value,
+        percent=round(value * 100 / max_value),
+        display=backlight.connector,
+        backend="backlight",
+        error=None,
+    )
+
+
+def _backlight_apply(backlight: Backlight, percent: int) -> int:
+    """Escribe por logind, que deja al usuario de la sesión sin ser root."""
+    state = _backlight_state(backlight)
+    if state.max_value is None:
+        sys.stderr.write(f"brightness: {state.error}\n")
+        return 1
+    busctl = shutil.which("busctl")
+    if busctl is None:
+        sys.stderr.write("brightness: busctl no está instalado\n")
+        return 1
+    # El 0 apaga del todo algunos paneles y dejaría al usuario a oscuras.
+    raw = max(1, round(percent * state.max_value / 100))
+    applied = run(
+        [
+            busctl,
+            "call",
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1/session/auto",
+            "org.freedesktop.login1.Session",
+            "SetBrightness",
+            "ssu",
+            "backlight",
+            backlight.path.name,
+            str(raw),
+        ],
+    )
+    if applied.returncode != 0:
+        detail = applied.stderr.strip() or "logind rechazó el cambio"
+        sys.stderr.write(f"brightness: {detail}\n")
+        return 1
+    after = _backlight_state(backlight)
+    if after.value != raw:
+        sys.stderr.write(
+            "brightness: la pantalla ignoró el cambio "
+            f"(leído {after.value}, esperado {raw})\n",
+        )
+        return 1
+    print(after.to_json())
+    return 0
+
+
 def brightness_state() -> BrightnessState:
+    backlight = _active_backlight()
+    if backlight is not None:
+        return _backlight_state(backlight)
     tool = shutil.which("ddcutil")
     if tool is None:
         return _brightness_unavailable("ddcutil no está instalado")
@@ -1322,6 +1435,10 @@ def brightness_apply(percent_text: str) -> int:
     if not 0 <= percent <= 100:
         sys.stderr.write("brightness: el porcentaje debe estar entre 0 y 100\n")
         return 2
+
+    backlight = _active_backlight()
+    if backlight is not None:
+        return _backlight_apply(backlight, percent)
 
     state = brightness_state()
     if not state.available or state.max_value is None:

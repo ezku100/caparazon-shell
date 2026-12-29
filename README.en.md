@@ -940,7 +940,7 @@ caparazon-wm primary-output    # primary monitor
 caparazon-wm window-action …   # dock click: focus / minimize / restore
 caparazon-wm monitors          # output status; --apply persists changes
 caparazon-wm power-profile     # power profile
-caparazon-wm brightness        # external monitor DDC/CI brightness
+caparazon-wm brightness        # laptop or external monitor (DDC/CI) brightness
 caparazon-wm nightlight        # night light
 caparazon-wm screenshot        # screenshot (native niri / spectacle)
 caparazon-wm record            # recording with GPU Screen Recorder (Flatpak)

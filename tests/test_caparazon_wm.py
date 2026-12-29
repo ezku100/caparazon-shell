@@ -59,6 +59,8 @@ def _run_cli(
 ) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env.pop("NIRI_SOCKET", None)
+    # Sin esto los tests leerían (y cambiarían) el brillo real del portátil.
+    env["CAPARAZON_BACKLIGHT_DIR"] = "/nonexistent"
     if env_extra:
         env.update(env_extra)
     path_prepend = ""
@@ -1584,6 +1586,105 @@ def test_brightness_set_reports_a_monitor_that_ignores_the_write(tmp_path: Path)
     assert result.returncode == 1
     assert "ignoró" in result.stderr
     assert value_file.read_text(encoding="utf-8").strip() == "100"
+
+
+def _fake_backlights(tmp_path: Path, *, panel_enabled: bool = True) -> Path:
+    """Dos gráficas, como en un portátil híbrido: sólo eDP-1 tiene pantalla."""
+    root = tmp_path / "backlight"
+    connectors = {
+        "a_unused": ("card0-eDP-2", "disconnected", "disabled"),
+        "intel_backlight": (
+            "card1-eDP-1",
+            "connected",
+            "enabled" if panel_enabled else "disabled",
+        ),
+    }
+    for name, (connector, status, enabled) in connectors.items():
+        device = tmp_path / "drm" / connector
+        device.mkdir(parents=True)
+        (device / "status").write_text(f"{status}\n", encoding="ascii")
+        (device / "enabled").write_text(f"{enabled}\n", encoding="ascii")
+        entry = root / name
+        entry.mkdir(parents=True)
+        (entry / "device").symlink_to(device)
+        (entry / "brightness").write_text("100\n", encoding="ascii")
+        (entry / "max_brightness").write_text("400\n", encoding="ascii")
+    return root
+
+
+# Los tres últimos argumentos de SetBrightness: subsistema, dispositivo, valor.
+FAKE_BUSCTL_LOGIND = """#!/bin/sh
+case "$*" in
+  *"SetBrightness ssu backlight "*) ;;
+  *) exit 1 ;;
+esac
+while [ $# -gt 2 ]; do shift; done
+[ -n "$FAKE_LOGIND_IGNORE" ] || echo "$2" > "$CAPARAZON_BACKLIGHT_DIR/$1/brightness"
+"""
+
+
+def test_brightness_reads_the_backlight_of_the_screen_in_use(tmp_path: Path) -> None:
+    root = _fake_backlights(tmp_path)
+    result = _run_cli(
+        ["brightness"],
+        env_extra={"CAPARAZON_BACKLIGHT_DIR": str(root)},
+        fake_bin={"ddcutil": FAKE_DDCUTIL},
+    )
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["available"] is True
+    assert doc["percent"] == 25
+    assert doc["display"] == "card1-eDP-1"
+    assert doc["backend"] == "backlight"
+
+
+def test_brightness_uses_ddc_when_the_laptop_screen_is_off(tmp_path: Path) -> None:
+    root = _fake_backlights(tmp_path, panel_enabled=False)
+    result = _run_cli(
+        ["brightness"],
+        env_extra={"CAPARAZON_BACKLIGHT_DIR": str(root)},
+        fake_bin={"ddcutil": FAKE_DDCUTIL},
+    )
+
+    assert json.loads(result.stdout)["backend"] == "ddcutil"
+
+
+def test_brightness_set_writes_the_backlight_through_logind(tmp_path: Path) -> None:
+    root = _fake_backlights(tmp_path)
+    # El 0 se queda en 1 para no apagar el panel.
+    for percent, raw in (("50", "200"), ("0", "1")):
+        result = _run_cli(
+            ["brightness", "--set", percent],
+            env_extra={"CAPARAZON_BACKLIGHT_DIR": str(root)},
+            fake_bin={"busctl": FAKE_BUSCTL_LOGIND},
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert (root / "intel_backlight" / "brightness").read_text().strip() == raw
+        assert (root / "a_unused" / "brightness").read_text().strip() == "100"
+        assert json.loads(result.stdout)["percent"] == int(percent)
+
+
+def test_brightness_set_reports_backlight_failures(tmp_path: Path) -> None:
+    root = _fake_backlights(tmp_path)
+    environ = {"CAPARAZON_BACKLIGHT_DIR": str(root)}
+
+    rejected = _run_cli(
+        ["brightness", "--set", "50"],
+        env_extra=environ,
+        fake_bin={"busctl": FAKE_BUSCTL_FAIL},
+    )
+    ignored = _run_cli(
+        ["brightness", "--set", "50"],
+        env_extra={**environ, "FAKE_LOGIND_IGNORE": "1"},
+        fake_bin={"busctl": FAKE_BUSCTL_LOGIND},
+    )
+
+    assert rejected.returncode == 1
+    assert "logind" in rejected.stderr
+    assert ignored.returncode == 1
+    assert "ignoró" in ignored.stderr
 
 
 # --- captura ------------------------------------------------------------------
