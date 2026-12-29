@@ -14,7 +14,7 @@ Subcomandos estables (el QML sólo invoca estos):
   window-action    ciclo del dock: enfoca / minimiza / restaura
   workspace-switch cambia al escritorio N (1-based)
   power-profile    perfil energético actual (JSON) y --set para aplicarlo
-  brightness       brillo DDC/CI actual (JSON) y --set para aplicarlo
+  brightness       brillo actual (JSON) y --set; DDC/CI o servicio KDE
   screenshot       captura de pantalla en ~/Pictures/Capturas (full|window|region)
   record           start|stop|pause|resume|status de GPU Screen Recorder
   open             abre un archivo local con la aplicación predeterminada
@@ -1171,6 +1171,8 @@ class BrightnessState:
     display: str
     backend: str
     error: str | None
+    display_id: str = ""
+    displays: tuple[dict[str, Any], ...] = ()
 
     def to_json(self) -> str:
         return json.dumps(
@@ -1182,6 +1184,8 @@ class BrightnessState:
                 "display": self.display,
                 "backend": self.backend,
                 "error": self.error,
+                "id": self.display_id,
+                "displays": list(self.displays),
             }
         )
 
@@ -1273,38 +1277,111 @@ def _ddc_read_brightness(
     return int(match.group(1)), int(match.group(2))
 
 
-def brightness_state() -> BrightnessState:
+def _kde_brightness_states() -> list[BrightnessState]:
+    """Brillo vía el servicio de KDE (org.kde.ScreenBrightness).
+
+    En portátiles y en distros donde ddcutil no reconoce el panel
+    (reportado en CachyOS), KDE sí expone el brillo por D-Bus.
+    """
+    tool = shutil.which("busctl")
+    if tool is None:
+        return []
+    names = run([
+        tool, "--user", "get-property", "org.kde.ScreenBrightness",
+        "/org/kde/ScreenBrightness", "org.kde.ScreenBrightness",
+        "DisplaysDBusNames",
+    ])
+    if names.returncode != 0:
+        return []
+    states: list[BrightnessState] = []
+    for name in re.findall(r'"(display\d+)"', names.stdout):
+        path = f"/org/kde/ScreenBrightness/{name}"
+        props = run([
+            tool, "--user", "get-property", "org.kde.ScreenBrightness",
+            path, "org.kde.ScreenBrightness.Display",
+            "Brightness", "MaxBrightness", "Label",
+        ])
+        if props.returncode != 0:
+            continue
+        lines = props.stdout.splitlines()
+        if len(lines) < 3:
+            continue
+        try:
+            value = int(lines[0].split()[1])
+            max_value = int(lines[1].split()[1])
+        except (IndexError, ValueError):
+            continue
+        if max_value <= 0:
+            continue
+        label_match = re.search(r'"(.*)"', lines[2])
+        label = label_match.group(1) if label_match else name
+        states.append(BrightnessState(
+            available=True,
+            value=value,
+            max_value=max_value,
+            percent=round(value * 100 / max_value),
+            display=label,
+            backend="kde",
+            error=None,
+            display_id=f"kde:{name}",
+        ))
+    return states
+
+
+def _brightness_displays() -> list[BrightnessState]:
+    """Pantallas con brillo controlable: KDE si expone, si no DDC/CI."""
+    kde = _kde_brightness_states()
+    if kde:
+        return kde
     tool = shutil.which("ddcutil")
     if tool is None:
-        return _brightness_unavailable("ddcutil no está instalado")
-    display = _first_ddc_display(tool)
-    if display is None:
+        return []
+    probe = run([tool, "detect"])
+    if probe.returncode != 0:
+        return []
+    states: list[BrightnessState] = []
+    for display in _ddc_displays(probe.stdout):
+        values = _ddc_read_brightness(tool, display)
+        if values is None:
+            continue
+        value, max_value = values
+        if max_value <= 0:
+            continue
+        states.append(BrightnessState(
+            available=True,
+            value=value,
+            max_value=max_value,
+            percent=round(value * 100 / max_value),
+            display=display.label,
+            backend="ddcutil",
+            error=None,
+            display_id=f"ddc:{display.bus_number}",
+        ))
+    return states
+
+
+def brightness_state(display_id: str = "") -> BrightnessState:
+    displays = _brightness_displays()
+    if not displays:
+        if shutil.which("ddcutil") is None:
+            return _brightness_unavailable("ddcutil no está instalado")
         return _brightness_unavailable("no hay un monitor DDC/CI válido")
-    values = _ddc_read_brightness(tool, display)
-    if values is None:
-        return _brightness_unavailable(
-            "no se pudo leer el brillo por DDC/CI",
-            display.label,
-        )
-    value, max_value = values
-    if max_value <= 0:
-        return _brightness_unavailable(
-            "el monitor devolvió un máximo de brillo inválido",
-            display.label,
-        )
-    percent = round(value * 100 / max_value)
-    return BrightnessState(
-        available=True,
-        value=value,
-        max_value=max_value,
-        percent=percent,
-        display=display.label,
-        backend="ddcutil",
-        error=None,
+    chosen = next(
+        (d for d in displays if d.display_id == display_id), displays[0]
     )
+    listing = tuple(
+        {
+            "id": d.display_id,
+            "label": d.display,
+            "percent": d.percent,
+            "backend": d.backend,
+        }
+        for d in displays
+    )
+    return replace(chosen, displays=listing)
 
 
-def brightness_apply(percent_text: str) -> int:
+def brightness_apply(percent_text: str, display_id: str = "") -> int:
     try:
         percent = int(percent_text)
     except ValueError:
@@ -1314,16 +1391,25 @@ def brightness_apply(percent_text: str) -> int:
         sys.stderr.write("brightness: el porcentaje debe estar entre 0 y 100\n")
         return 2
 
-    state = brightness_state()
+    state = brightness_state(display_id)
     if not state.available or state.max_value is None:
         sys.stderr.write(f"brightness: {state.error or 'no disponible'}\n")
         return 1
+
+    if state.backend == "kde":
+        return _kde_brightness_apply(percent, state)
 
     tool = shutil.which("ddcutil")
     if tool is None:
         sys.stderr.write("brightness: ddcutil no está instalado\n")
         return 1
-    display = _first_ddc_display(tool)
+    probe = run([tool, "detect"])
+    candidates = _ddc_displays(probe.stdout) if probe.returncode == 0 else []
+    display = next(
+        (d for d in candidates
+         if f"ddc:{d.bus_number}" == state.display_id),
+        candidates[0] if candidates else None,
+    )
     if display is None:
         sys.stderr.write("brightness: no hay un monitor DDC/CI válido\n")
         return 1
@@ -1343,7 +1429,7 @@ def brightness_apply(percent_text: str) -> int:
         sys.stderr.write("brightness: el monitor rechazó el cambio\n")
         return 1
 
-    after = brightness_state()
+    after = brightness_state(state.display_id)
     if not after.available or after.value is None:
         sys.stderr.write(f"brightness: {after.error or 'no se pudo verificar'}\n")
         return 1
@@ -1357,6 +1443,32 @@ def brightness_apply(percent_text: str) -> int:
     print(after.to_json())
     return 0
 
+
+def _kde_brightness_apply(percent: int, state: BrightnessState) -> int:
+    tool = shutil.which("busctl")
+    if tool is None or state.max_value is None:
+        sys.stderr.write("brightness: busctl no está instalado\n")
+        return 1
+    name = state.display_id.removeprefix("kde:")
+    if not re.fullmatch(r"display\d+", name):
+        sys.stderr.write("brightness: KDE no expone pantallas\n")
+        return 1
+    raw = round(percent * state.max_value / 100)
+    applied = run([
+        tool, "--user", "call", "org.kde.ScreenBrightness",
+        f"/org/kde/ScreenBrightness/{name}",
+        "org.kde.ScreenBrightness.Display", "SetBrightness",
+        "iu", str(raw), "1",
+    ])
+    if applied.returncode != 0:
+        sys.stderr.write("brightness: KDE rechazó el cambio\n")
+        return 1
+    after = brightness_state(state.display_id)
+    if not after.available:
+        sys.stderr.write("brightness: no se pudo verificar\n")
+        return 1
+    print(after.to_json())
+    return 0
 
 # --- captura de pantalla ------------------------------------------------------
 
@@ -5185,15 +5297,23 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write("uso: caparazon-wm power-profile [--set <perfil>]\n")
         return 2
     if cmd == "brightness":
-        if not rest:
-            print(brightness_state().to_json())
-            return 0
-        if rest[0] == "--set":
-            if len(rest) < 2:
-                sys.stderr.write("uso: caparazon-wm brightness --set <0-100>\n")
+        display_id = ""
+        args_b = list(rest)
+        if "--display" in args_b:
+            idx = args_b.index("--display")
+            if idx + 1 >= len(args_b):
+                sys.stderr.write("uso: caparazon-wm brightness --display <id>\n")
                 return 2
-            return brightness_apply(rest[1])
-        sys.stderr.write("uso: caparazon-wm brightness [--set <0-100>]\n")
+            display_id = args_b[idx + 1]
+            del args_b[idx:idx + 2]
+        if not args_b:
+            print(brightness_state(display_id).to_json())
+            return 0
+        if args_b[0] == "--set" and len(args_b) >= 2:
+            return brightness_apply(args_b[1], display_id)
+        sys.stderr.write(
+            "uso: caparazon-wm brightness [--display <id>] [--set <0-100>]\n"
+        )
         return 2
     if cmd == "nightlight":
         if not rest:

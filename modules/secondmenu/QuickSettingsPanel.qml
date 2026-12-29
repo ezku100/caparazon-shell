@@ -336,6 +336,9 @@ Item {
     property bool brightnessAvailable: false
     property real brightnessPercent: 0
     property real brightnessPending: 0
+    property bool showBrightness: false
+    property var brightnessDisplays: []
+    property string brightnessDisplayId: ""
 
     // ── Perfil de energía (CLI) ───────────────────────────────────────
     property string powerProfile: ""
@@ -571,9 +574,11 @@ Item {
         if (!root.brightnessAvailable)
             return;
         const value = Math.max(0, Math.min(100, Math.round(percent)));
-        brightnessSet.command = [
-            "caparazon-wm", "brightness", "--set", String(value)
-        ];
+        const cmd = ["caparazon-wm", "brightness"];
+        if (root.brightnessDisplayId)
+            cmd.push("--display", root.brightnessDisplayId);
+        cmd.push("--set", String(value));
+        brightnessSet.command = cmd;
         brightnessSet.running = true;
     }
 
@@ -612,6 +617,10 @@ Item {
         if (!payload || typeof payload !== "object")
             return;
         root.brightnessAvailable = payload.available === true;
+        if (Array.isArray(payload.displays))
+            root.brightnessDisplays = payload.displays;
+        if (typeof payload.id === "string" && payload.id)
+            root.brightnessDisplayId = payload.id;
         // Una lectura anterior a la última escritura devolvería el valor
         // viejo y el asa daría un salto atrás: se ignora mientras se
         // arrastra o hay una escritura pendiente. La lectura posterior a la
@@ -688,7 +697,7 @@ Item {
     // ── Lecturas por CLI ──────────────────────────────────────────────
     Process {
         id: brightnessQuery
-        command: ["caparazon-wm", "brightness"]
+        command: root.brightnessDisplayId ? ["caparazon-wm", "brightness", "--display", root.brightnessDisplayId] : ["caparazon-wm", "brightness"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const raw = String(text || "").trim();
@@ -1085,12 +1094,14 @@ Item {
     // Sólo hay uno abierto a la vez. Se pintan encima del resto sin
     // empujarlo, así que la rejilla conserva siempre su tamaño.
     readonly property bool anyMenuOpen: root.showSinks || root.showSources
+        || root.showBrightness
         || root.bluetoothMenuOpen || root.networkMenuOpen
         || root.recordOptionsOpen
 
     function closeMenus() {
         root.showSinks = false;
         root.showSources = false;
+        root.showBrightness = false;
         root.bluetoothMenuOpen = false;
         root.networkMenuOpen = false;
         root.recordOptionsOpen = false;
@@ -1099,6 +1110,7 @@ Item {
     function toggleMenu(name) {
         const wasOpen = name === "sinks" ? root.showSinks
             : name === "sources" ? root.showSources
+            : name === "brightness" ? root.showBrightness
             : name === "bluetooth" ? root.bluetoothMenuOpen
             : name === "network" ? root.networkMenuOpen
             : root.recordOptionsOpen;
@@ -1109,6 +1121,10 @@ Item {
             root.showSinks = true;
         } else if (name === "sources") {
             root.showSources = true;
+        } else if (name === "brightness") {
+            root.showBrightness = true;
+            if (!brightnessQuery.running)
+                brightnessQuery.running = true;
         } else if (name === "bluetooth") {
             root.bluetoothMenuOpen = true;
             // Al abrir se escanea: si no, la lista sale vacía porque BlueZ
@@ -2318,7 +2334,7 @@ Item {
                         id: slidersColumn
                         Layout.fillWidth: true
                         spacing: 8
-                        z: (root.showSinks || root.showSources) ? 30 : 0
+                        z: (root.showSinks || root.showSources || root.showBrightness) ? 30 : 0
 
                         // Volumen
                         Item {
@@ -2419,7 +2435,12 @@ Item {
                         }
 
                         // Brillo
-                        QuickSlider {
+                        Item {
+                            width: parent.width
+                            height: brightnessSlider.implicitHeight
+                            z: root.showBrightness ? 30 : 0
+
+                            QuickSlider {
                             id: brightnessSlider
                             width: parent.width
                             label: "Brillo"
@@ -2431,12 +2452,37 @@ Item {
                             iconSource: IconResolver.firstOf([
                                 "display-brightness", "brightness"
                             ])
+                            expandable: root.brightnessDisplays.length > 1
+                            expanded: root.showBrightness
+                            chevronSource: root.chevronIcon
+                            onToggled: root.toggleMenu("brightness")
                             onMoved: (value) => {
                                 // Optimista: el asa ya está donde el puntero, así que
                                 // al soltar no tiene que saltar a la lectura vieja.
                                 root.brightnessPercent = value;
                                 root.brightnessPending = value;
                                 brightnessDebounce.restart();
+                            }
+                            }
+
+                            FloatingMenu {
+                                open: root.showBrightness
+                                width: parent.width
+
+                                BrightnessDisplayMenu {
+                                    width: parent.width
+                                    displays: root.brightnessDisplays
+                                    selectedId: root.brightnessDisplayId
+                                    checkSource: root.checkIcon
+                                    onSelected: (display) => {
+                                        root.brightnessDisplayId = display.id;
+                                        if (typeof display.percent === "number")
+                                            root.brightnessPercent = display.percent;
+                                        root.showBrightness = false;
+                                        if (!brightnessQuery.running)
+                                            brightnessQuery.running = true;
+                                    }
+                                }
                             }
                         }
                     }
