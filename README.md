@@ -15,6 +15,26 @@ sin reemplazar el escritorio Plasma.**
 
 ---
 
+## Instalación fácil
+
+Copia y pega esto en tu terminal y listo: con eso ya vas a tener
+Caparazón Shell.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ezku100/caparazon-shell/main/get.sh | bash
+```
+
+Funciona en **Debian, Ubuntu, Arch y Fedora** (y sus derivadas, como
+Soplos, PikaOS, Kubuntu, CachyOS o Garuda) con KDE Plasma 6 en Wayland.
+El instalador detecta tu distro, resuelve las dependencias solo y deja
+la shell arrancando con tu sesión. Si ya la tenías instalada, actualiza
+tu copia y el actualizador integrado sigue funcionando igual.
+
+¿Prefieres instalar a mano o ver qué hace cada paso? Está todo en la
+sección [7. Instalación](#7-instalación).
+
+---
+
 ## Índice
 
 1. [¿Qué es Caparazón Shell?](#1-qué-es-caparazón-shell)
@@ -339,17 +359,13 @@ Este apartado documenta la instalación de la **implementación principal:
 KDE Plasma**. La implementación para niri es independiente y tiene requisitos
 propios: ver [Caparazón Shell for Niri — Alpha](#10-caparazón-shell-for-niri--alpha).
 
-### Instalación rápida (recomendada)
+### Instalación fácil (recomendada)
 
-Un solo comando para Debian, Ubuntu, Arch/CachyOS y Fedora:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ezku100/caparazon-shell/main/get.sh | bash
-```
-
-El script ([`get.sh`](get.sh), legible en el repo) detecta tu distro,
-instala solo las dependencias que faltan —incluido el repositorio que
-aporta Quickshell 0.3+ y matugen en cada base—, clona el proyecto en
+La forma recomendada es el comando único del
+[inicio de este README](#instalación-fácil). El script
+([`get.sh`](get.sh), legible en el repo) detecta tu distro, instala solo
+las dependencias que faltan —incluido el repositorio que aporta
+Quickshell 0.3+ y matugen en cada base—, clona el proyecto en
 `~/Proyectos/caparazon-shell` y corre el mismo `./install.sh` de la
 instalación manual. El resultado es exactamente el mismo: si ya tenías
 la shell instalada, actualiza tu clon existente y el actualizador
