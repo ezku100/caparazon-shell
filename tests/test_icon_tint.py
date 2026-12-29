@@ -24,14 +24,12 @@ THEME = REPOSITORY_ROOT / "theme" / "Theme.qml"
 ICON_FILES = [
     REPOSITORY_ROOT / "modules" / "appmenu" / "AppMenu.qml",
     REPOSITORY_ROOT / "modules" / "appmenu" / "RailButton.qml",
-    REPOSITORY_ROOT / "modules" / "bar" / "ActiveWindow.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "BluetoothIndicator.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "Network.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "PowerButton.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "PowerMenu.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "PowerProfile.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "ResourceRing.qml",
-    REPOSITORY_ROOT / "modules" / "bar" / "TrayItem.qml",
     REPOSITORY_ROOT / "modules" / "bar" / "VolumeChip.qml",
     REPOSITORY_ROOT / "modules" / "dock" / "DockApp.qml",
     REPOSITORY_ROOT / "modules" / "dock" / "MusicButton.qml",
@@ -149,3 +147,27 @@ def test_the_active_states_keep_the_ink_of_the_accent() -> None:
     contents = theme_contents()
 
     assert "readonly property color m3OnPrimary:" in contents
+
+
+def test_app_icons_in_tray_and_active_window_are_never_tinted() -> None:
+    """Bandeja y ventana activa conservan el color original de cada app."""
+    for name in ("TrayItem.qml", "ActiveWindow.qml"):
+        contents = (REPOSITORY_ROOT / "modules" / "bar" / name).read_text(
+            encoding="utf-8")
+        assert "colorization" not in contents, name
+
+
+def test_the_bar_has_its_own_icon_tint_switch() -> None:
+    """El tinte de la barra se prende y apaga como el del dock y el menú."""
+    layout = (REPOSITORY_ROOT / "theme" / "ShellLayout.qml").read_text(
+        encoding="utf-8")
+    panel = (REPOSITORY_ROOT / "modules" / "secondmenu"
+             / "ShellConfigPanel.qml").read_text(encoding="utf-8")
+
+    assert "property bool barIconTint: true" in layout
+    assert "setBarIconTint" in layout
+    assert 'key: "bar"' in panel
+    for name in ("BluetoothIndicator.qml", "Network.qml", "VolumeChip.qml"):
+        contents = (REPOSITORY_ROOT / "modules" / "bar" / name).read_text(
+            encoding="utf-8")
+        assert "ShellLayout.barIconTint ? 1.0 : 0.0" in contents, name
