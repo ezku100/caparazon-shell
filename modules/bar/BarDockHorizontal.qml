@@ -232,6 +232,9 @@ Item {
             height: Theme.barHeight
             width: musicFull.implicitWidth
             clip: true
+            // Si el plan elige música mini u oculta, este recorte no debe
+            // seguir reservando el ancho de la tarjeta completa en la fila.
+            visible: root.plan.music === "complete" && musicFull.hasPlayer
 
             MusicWidget {
                 id: musicFull

@@ -38,9 +38,14 @@ def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
         'title: "Apariencia"',
         'title: "Barra y dock"',
         'title: "Estilo"',
-        'title: "Shell"',
     ):
         assert block in contents
+
+    # La pestaña Shell va sin cabecera de tarjeta: su hero (emblema,
+    # versión y estado) hace de cabecera; la categoría sigue etiquetada
+    # en la pestaña superior.
+    assert 'label: "Shell"' in contents
+    assert "showHeader: false" in contents
 
     # La tarjeta Música se retiró por ahora: el visualizador compacto queda
     # en vinilo por defecto y el de fondo sigue en la categoría Diseño.
@@ -59,9 +64,9 @@ def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
     assert "desktopVisualizer" not in contents
     assert 'text: "Compacto"' not in contents
 
-    # La tarjeta Estilo acoge las formas, el filo de énfasis y el tinte de
-    # iconos con chips compactos, sin descripciones largas; la escala vive
-    # ahora en la tarjeta Shell junto a actualización y sonidos.
+    # La tarjeta Estilo acoge las formas, el filo de énfasis, el tinte de
+    # iconos, la escala y los sonidos; la tarjeta Shell queda dedicada a
+    # las actualizaciones con su estado y acción principal.
     assert "property var shellShapeRows" in contents
     assert "ShellLayout.setShellShape(shellStyleChip.modelData.key)" in contents
     assert "ShellLayout.setShellBorder(!ShellLayout.shellBorder)" in contents
@@ -73,6 +78,52 @@ def test_the_dashboard_keeps_the_existing_functional_blocks() -> None:
     assert "ShellLayout.setAppMenuIconTint(!ShellLayout.appMenuIconTint)" in contents
     assert "shellBorderWidthRows" in contents
     assert 'text: "Tinte"' in contents
+
+
+def test_the_panel_uses_four_filling_tabs_without_sliders() -> None:
+    contents = PANEL.read_text(encoding="utf-8")
+
+    for tab in ('label: "Colores"', 'label: "Estilo"',
+                'label: "Barra y dock"', 'label: "Shell"'):
+        assert tab in contents
+    assert 'property string tab: "colores"' in contents
+    assert "root.tab === " in contents
+    assert "readonly property real dashboardHeight" in contents
+    assert "SettingSlider" not in contents
+    assert "QuickSlider" not in contents
+
+
+def test_the_shell_tab_uses_the_split_update_layout() -> None:
+    """La pestaña Shell es un split 40/60: a la izquierda el hero con su
+    anillo de progreso con glow y las acciones; a la derecha la información
+    del sistema, el historial reciente y las opciones de actualización."""
+    contents = PANEL.read_text(encoding="utf-8")
+
+    # Columna izquierda: hero al 40% con anillo de progreso y glow.
+    assert "* 0.40)" in contents
+    assert "id: emblemRing" in contents
+    assert "shadowBlur" in contents
+    assert "ringSweep" in contents
+    # Metadatos clave y acciones.
+    assert 'text: "Caparazón Shell v"' in contents
+    assert '"Sistema actualizado"' in contents
+    assert '"Registro de cambios"' in contents
+
+    # Columna derecha: los tres paneles con sus datos en vivo.
+    assert 'text: "Información del sistema"' in contents
+    assert 'text: "Historial reciente"' in contents
+    assert 'text: "Opciones de actualización"' in contents
+    assert "UpdateStatus.setAutoCheck" in contents
+    assert "UpdateStatus.setBackgroundDownload" in contents
+    assert "UpdateStatus.setChannel" in contents
+    assert "root.shellChannelRows" in contents
+
+    # Los paneles miden lo que su contenido necesita y la columna se
+    # desplaza si el submenú fuese más bajo que la pila: las tarjetas
+    # nunca recortan su contenido.
+    assert "contentHeight: shellRightColumn.implicitHeight" in contents
+    for content in ("systemInfoContent", "historyContent", "optionsContent"):
+        assert f"{content}.implicitHeight + 20" in contents
 
 
 def test_the_design_category_moves_the_background_visualizer_settings() -> None:
@@ -93,14 +144,15 @@ def test_the_dashboard_uses_theme_tokens_instead_of_the_proposal_palette() -> No
     assert "Theme.m3Primary" in contents
     assert "Theme.m3SurfaceContainer" in contents
     assert "Theme.textDim" in contents
-    assert "color: Theme.chip" in CARD.read_text(encoding="utf-8")
+    card = CARD.read_text(encoding="utf-8")
+    assert "fill: Theme.chip" in card
     for hard_coded_color in ("#9333ea", "#a855f7", "#121214", "#1b1b1f"):
         assert hard_coded_color not in contents
 
 
 def test_the_new_components_are_small_and_reusable() -> None:
     # ConfigIcon creció al añadir los iconos de los cuatro estilos nuevos.
-    for component, limit in ((CARD, 12_000), (ICON, 16_000),
+    for component, limit in ((CARD, 12_000), (ICON, 17_000),
                              (TOGGLE, 12_000), (POSITION, 12_000),
                              (SCALE, 12_000)):
         assert component.is_file()

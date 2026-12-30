@@ -137,6 +137,10 @@ def test_horizontal_order_and_center_strip() -> None:
     assert "BarDockLayout.plan({" in contents
     assert "visibleApps" in contents
     assert 'visible: root.plan.music === "complete" && musicFull.hasPlayer' in contents
+    # El recorte de la tarjeta completa también se oculta con mini/oculta:
+    # si no, reserva su ancho en la fila y pisa la tira de apps en compacto.
+    assert contents.count(
+        'visible: root.plan.music === "complete" && musicFull.hasPlayer') >= 2
     assert 'visible: root.plan.music === "mini" && musicMini.hasTrack' in contents
     assert "openContextMenu" in contents
     assert "openMusicMenu()" in contents

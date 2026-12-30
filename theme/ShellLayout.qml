@@ -193,7 +193,7 @@ Item {
     // Aire (px) de la pieza suelta del filo. Theme.floatingGap (10) es el
     // valor por defecto; las opciones viven aquí porque ShellLayout valida
     // y persiste la elección.
-    readonly property var floatingGapOptions: [5, 10, 15]
+    readonly property var floatingGapOptions: [5, 10, 15, 20]
     property int barFloatingGap: 10
     property int dockFloatingGap: 10
 
@@ -233,6 +233,20 @@ Item {
     // su fracción de siempre (0.88). Sólo aplica a la barra horizontal.
     function setBarFullWidth(full) {
         const width = full === true ? 1.0 : 0.88;
+        if (root.barWidth === width)
+            return;
+        root.barWidth = width;
+    }
+
+    // Presets de ancho de la barra que se ofrecen junto al interruptor:
+    // Automático (0.88), Compacto (0.72) y Completo (1.0, a todo lo ancho).
+    readonly property string barWidthPreset: root.barWidth >= 0.999
+        ? "full"
+        : (root.barWidth <= 0.80 ? "compact" : "auto")
+
+    function setBarWidthPreset(preset) {
+        const width = preset === "full" ? 1.0
+            : (preset === "compact" ? 0.72 : 0.88);
         if (root.barWidth === width)
             return;
         root.barWidth = width;
