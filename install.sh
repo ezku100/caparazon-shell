@@ -125,6 +125,8 @@ NIRI_RUNTIME_APT_PACKAGES="playerctl"
 WAYWALLEN_LAYER_SHELL_RELEASES="https://github.com/waywallen/waywallen-display/releases/latest"
 MENU_SHORTCUT_ID="net.local.quickshell-2"
 MENU_SHORTCUT_KEY="Meta"
+# 1 solo si KGlobalAccel confirma en vivo que Meta es de Caparazon.
+META_SHORTCUT_VERIFIED=0
 MENU_SHORTCUT_SECTION="[services][${MENU_SHORTCUT_ID}.desktop]"
 MENU_SHORTCUT_PATTERN="^\[services\]\[${MENU_SHORTCUT_ID//./\\.}\.desktop\]$"
 
@@ -541,14 +543,24 @@ install_shortcut() {
     local desktop="$applications/$MENU_SHORTCUT_ID.desktop"
     echo "Instalando el atajo global del menu"
     mkdir -p "$applications"
+    # Ruta absoluta: el demonio de atajos puede no heredar el PATH de la
+    # sesion (pasa en KDE recien instalado sobre Mint) y el Exec pelado
+    # "quickshell" no resolveria al apretar Meta.
+    local qs_bin
+    qs_bin="$(command -v quickshell 2>/dev/null || printf 'quickshell')"
     sed -e "s|@SHELL_PATH@|$shell_path|g" \
+        -e "s|^Exec=quickshell |Exec=$qs_bin |" \
         "$REPO/integration/shortcuts/caparazon-menu.desktop.in" \
         > "$desktop"
     chmod 644 "$desktop"
-    if is_kde_session; then
-        bind_shortcut_key
-        refresh_service_cache
-    else
+    # El enlace en kglobalshortcutsrc se escribe siempre, aunque la
+    # instalacion corra desde Cinnamon u otra sesion: al entrar a Plasma
+    # el atajo ya existe. El registro en caliente solo aplica en Plasma.
+    bind_shortcut_key
+    refresh_service_cache
+    if ! is_kde_session; then
+        echo "       OJO: esta sesion no es Plasma; Meta quedo enlazado en el"
+        echo "       archivo y respondera al entrar en sesion Plasma (Wayland)."
         echo "       En niri los atajos los aporta el bloque binds de ~/.config/niri/config.kdl"
     fi
 }
@@ -564,6 +576,9 @@ refresh_service_cache() {
 }
 
 refresh_shortcut_hint() {
+    if [ "$META_SHORTCUT_VERIFIED" = "1" ]; then
+        return 0
+    fi
     if pgrep -x kwin_wayland >/dev/null 2>&1; then
         echo "       El atajo global se activa al reiniciar el compositor"
         echo "       (o al cerrar y abrir la sesion)."
@@ -571,10 +586,6 @@ refresh_shortcut_hint() {
 }
 
 bind_shortcut_key() {
-    # El atajo global de KDE solo aplica a Plasma; en niri manda el binds.
-    if ! is_kde_session; then
-        return 0
-    fi
     local file="$CONFIG_HOME/kglobalshortcutsrc"
     mkdir -p "$CONFIG_HOME"
     touch "$file"
@@ -586,7 +597,10 @@ bind_shortcut_key() {
             >> "$file"
     fi
     free_meta_for_caparazon "$file"
-    apply_meta_shortcut_hot
+    if is_kde_session; then
+        apply_meta_shortcut_hot || true
+    fi
+    return 0
 }
 
 # Forzar Meta en caliente: escribir el archivo no basta en muchas distros,
@@ -594,22 +608,65 @@ bind_shortcut_key() {
 # y el .desktop nuevo aun no esta en la cache de servicios. Se refresca la
 # cache, se registra la accion y se asigna la tecla Super (16777250) por
 # D-Bus, para que el menu responda sin cerrar sesion ni hacerlo a mano.
+# Verificacion real: KGlobalAccel dice que nuestra accion tiene Meta y
+# que Meta no quedo en manos de otra accion (plasmashell).
+meta_shortcut_registered() {
+    local action="['$MENU_SHORTCUT_ID.desktop','_launch','Caparazon Menu','']"
+    local keys owner
+    keys="$(gdbus call --timeout 5 --session \
+        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.shortcutKeys \
+        "$action" 2>/dev/null)" || return 1
+    printf '%s' "$keys" | grep -q "16777250" || return 1
+    owner="$(gdbus call --timeout 5 --session \
+        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.action \
+        16777250 2>/dev/null)" || return 1
+    printf '%s' "$owner" | grep -q "$MENU_SHORTCUT_ID"
+}
+
 apply_meta_shortcut_hot() {
-    if command -v kbuildsycoca6 >/dev/null 2>&1; then
-        kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
-    fi
     if ! command -v gdbus >/dev/null 2>&1; then
-        return 0
+        echo "       AVISO: falta gdbus (paquete libglib2.0-bin en Debian/Ubuntu/Mint,"
+        echo "       glib2 en Arch/Fedora) y no se pudo registrar Meta en caliente."
+        echo "       El enlace quedo en kglobalshortcutsrc: cierra sesion, entra en"
+        echo "       sesion Plasma y Meta deberia abrir el menu."
+        return 1
+    fi
+    # En KDE recien instalado el demonio puede no estar corriendo aun.
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user start plasma-kglobalaccel.service >/dev/null 2>&1 || true
     fi
     local action="['$MENU_SHORTCUT_ID.desktop','_launch','Caparazon Menu','']"
-    gdbus call --session \
-        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
-        --method org.kde.KGlobalAccel.doRegister \
-        "$action" >/dev/null 2>&1 || true
-    gdbus call --session \
-        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
-        --method org.kde.KGlobalAccel.setShortcutKeys \
-        "$action" "[([16777250,0,0,0],)]" 4 >/dev/null 2>&1 || true
+    local intento
+    for intento in 1 2 3; do
+        if command -v kbuildsycoca6 >/dev/null 2>&1; then
+            kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+        fi
+        gdbus call --timeout 5 --session \
+            --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.doRegister \
+            "$action" >/dev/null 2>&1 || true
+        gdbus call --timeout 5 --session \
+            --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.setShortcutKeys \
+            "$action" "[([16777250,0,0,0],)]" 4 >/dev/null 2>&1 || true
+        if meta_shortcut_registered; then
+            META_SHORTCUT_VERIFIED=1
+            echo "       Atajo Meta verificado en vivo con KGlobalAccel."
+            return 0
+        fi
+        sleep 1
+    done
+    echo "       AVISO: Meta quedo enlazado en los ajustes pero KGlobalAccel no"
+    echo "       confirmo el registro en caliente. Para activarlo:"
+    echo "       1. Cierra sesion y entra en sesion Plasma (Wayland), no Cinnamon."
+    echo "       2. Si sigue sin responder: Ajustes del sistema > Atajos >"
+    echo "          Caparazon Menu debe decir Meta, y el lanzador de plasmashell"
+    echo "          NO debe tener Meta (dejalo en Alt+F1); dos acciones con la"
+    echo "          misma tecla hacen que no dispare ninguna."
+    echo "       3. Prueba el comando: quickshell -p ${ACTIVE_SHELL_DIR:-$HOME/.config/quickshell/caparazon} ipc call menu toggle"
+    return 1
 }
 
 # KGlobalAccel no dispara ninguna de las dos acciones cuando dos comparten el
@@ -628,8 +685,8 @@ free_meta_for_caparazon() {
         sed -i 's|^\(activate application launcher=\)[^,]*|\1Alt+F1|' "$file"
     fi
     # Aplicarlo en caliente evita reiniciar KWin o cerrar la sesión.
-    if command -v gdbus >/dev/null 2>&1; then
-        gdbus call --session \
+    if is_kde_session && command -v gdbus >/dev/null 2>&1; then
+        gdbus call --timeout 5 --session \
             --dest org.kde.kglobalaccel --object-path /kglobalaccel \
             --method org.kde.KGlobalAccel.setShortcutKeys \
             "['plasmashell','activate application launcher','','']" \
@@ -1079,8 +1136,11 @@ case "$COMMAND" in
         echo "  quickshell -p $ACTIVE_SHELL_DIR"
         echo
         echo "En el siguiente inicio de sesion arrancara sola."
-        if is_kde_session; then
-            echo "Atajo global: $MENU_SHORTCUT_KEY abre el menu central."
+        if is_kde_session && [ "$META_SHORTCUT_VERIFIED" = "1" ]; then
+            echo "Atajo global: $MENU_SHORTCUT_KEY abre el menu central (verificado)."
+        elif is_kde_session; then
+            echo "Atajo global: $MENU_SHORTCUT_KEY quedo enlazado pero sin verificar"
+            echo "en caliente; cierra sesion y entra en Plasma para activarlo."
         else
             echo "Atajos: Mod+Space (menu central) y Mod+Shift+E (energia) en ~/.config/niri/config.kdl"
         fi
