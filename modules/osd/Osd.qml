@@ -282,7 +282,7 @@ Item {
                     ? root.targetScreen === modelData
                     : modelData === ShellLayout.primaryScreen)
             anchors { bottom: true; left: true; right: true }
-            implicitHeight: 140
+            implicitHeight: 164
             exclusiveZone: -2
             aboveWindows: true
             focusable: false
@@ -298,7 +298,7 @@ Item {
                 height: 56
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: root.shown ? 64 : 44
+                anchors.bottomMargin: root.shown ? 88 : 68
                 opacity: root.shown ? 1 : 0
 
                 Behavior on opacity {
