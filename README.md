@@ -265,9 +265,10 @@ Distribuciones de referencia:
   pero la base todavía se está testeando de primera mano.
 - **Experimental** (Mint 27): el instalador fuerza el repositorio Dux Labs
   al canal de Ubuntu 26.04 y pide confirmación explícita. Mint trae
-  Cinnamon de fábrica y la shell es para KDE Plasma 6, así que puede
-  requerir instalar KDE encima; puede romperse en actualizaciones y no
-  hay soporte garantizado. Mint anterior a 27 no está soportado.
+  Cinnamon de fábrica y la shell es para KDE Plasma 6: **tienes que tener
+  KDE Plasma 6 instalado y entrar en sesión Plasma**; en Cinnamon no va a
+  funcionar. Puede romperse en actualizaciones y no hay soporte
+  garantizado. Mint anterior a 27 no está soportado.
 - **Potencialmente compatible**: cumple los requisitos (Qt 6, Quickshell 0.3+,
   Plasma 6 o niri 26.04) pero no se ha verificado de primera mano.
 
