@@ -35,6 +35,7 @@ case " $ID $ID_LIKE " in
         if ! command -v matugen >/dev/null 2>&1; then
             echo "==> Anadiendo el repositorio de Dux Labs (matugen)"
             if [ "$ID" = "ubuntu" ] || [ "$ID" = "kubuntu" ]; then
+                sudo add-apt-repository -y universe || true
                 sudo add-apt-repository -y ppa:duxlabs/dux-repo
             else
                 channel="Debian_Testing"

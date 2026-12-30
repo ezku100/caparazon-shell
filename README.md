@@ -251,6 +251,7 @@ Distribuciones de referencia:
 | [PikaOS](https://www.pikaos.com/) 4 | Debian Sid | Probada | Probada |
 | Otras Debian Sid con Plasma 6 | Debian Sid | Potencialmente compatible | Potencialmente compatible |
 | [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Probada | Probada |
+| [Kubuntu 26.04 LTS](https://kubuntu.org/) | Ubuntu 26.04 LTS | Probada | Probada |
 | Otras Ubuntu 26.10 con Plasma 6 | Ubuntu 26.10 | Potencialmente compatible | Potencialmente compatible |
 | [CachyOS](https://cachyos.org/) (edición KDE) | Arch | En pruebas | Potencialmente compatible |
 | [Fedora](https://fedoraproject.org/) 45 (edición KDE Plasma) | Fedora | Probada | Potencialmente compatible |
@@ -464,9 +465,9 @@ sudo apt install -y \
 flatpak install -y flathub com.dec05eba.gpu_screen_recorder
 ```
 
-### 7.4 Preparar la base: Ubuntu 26.10 (Kubuntu 26.10 y derivadas)
+### 7.4 Preparar la base: Ubuntu 26.04 LTS / 26.10 (Kubuntu 26.04 LTS, 26.10 y derivadas)
 
-Probada sobre Kubuntu 26.10 con KDE Plasma y con la sesión niri de la
+Probada sobre Kubuntu 26.04 LTS y 26.10 con KDE Plasma y con la sesión niri de la
 [sección 10](#10-caparazón-shell-for-niri--alpha).
 
 ```bash
