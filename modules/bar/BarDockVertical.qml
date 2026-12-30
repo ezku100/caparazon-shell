@@ -74,7 +74,7 @@ Item {
     readonly property var islandYs: [
         topCluster.y + launcher.y - islandPad,
         topCluster.y + workspaces.y - islandPad,
-        topCluster.y + clockSlot.y - islandPad,
+        topCluster.y + clockSlot.y - islandPad - 6,
         topCluster.y + musicVertical.y - islandPad,
         centerStrip.y - islandPad,
         bottomCluster.y + tray.y - islandPad,
@@ -84,7 +84,7 @@ Item {
     readonly property var islandHs: [
         launcher.height + islandPad * 2,
         workspaces.height + islandPad * 2,
-        clockSlot.height + islandPad * 2,
+        clockSlot.height + islandPad * 2 + 12,
         musicVertical.height + islandPad * 2,
         centerStrip.height + islandPad * 2,
         tray.height + islandPad * 2,
@@ -147,11 +147,11 @@ Item {
             width: Theme.barHeight
             height: root.islandHs[index]
             Behavior on y {
-                enabled: index !== 5
+                enabled: index !== 5 && index !== 3
                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
             }
             Behavior on height {
-                enabled: index !== 5
+                enabled: index !== 5 && index !== 3
                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
             }
         }
@@ -164,7 +164,7 @@ Item {
         width: Theme.barHeight
         x: Math.round(root.centerX - width / 2)
         y: root.endMargin
-        spacing: root.islands ? 20 : 14
+        spacing: root.islands ? 24 : 14
 
         LauncherButton {
             id: launcher
