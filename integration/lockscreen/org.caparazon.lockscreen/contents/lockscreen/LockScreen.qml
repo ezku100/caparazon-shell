@@ -260,11 +260,25 @@ Item {
 
     // ── Autenticación ───────────────────────────────────────────────
     property string errorText: ""
+    // En CachyOS (Plasma mas nuevo) startAuthenticating() al crear el
+    // componente puede correr antes de que el greeter este listo y el
+    // prompt de PAM nunca llega: respond() se ignora y ni Enter ni el
+    // boton desbloquean. Por eso: se arranca al hacerse visible y al
+    // primer tecleo/clic, y si se envia sin prompt activo la contrasena
+    // queda en cola y se responde en cuanto el prompt aparece.
+    property bool promptReady: false
+    property string pendingPassword: ""
+    function ensureAuthenticating() {
+        if (!root.promptReady)
+            authenticator.startAuthenticating();
+    }
     Connections {
         target: authenticator
         function onFailed(kind) {
             if (kind !== 0) return;
             root.errorText = "Contraseña incorrecta";
+            root.promptReady = false;
+            root.pendingPassword = "";
             shake.start();
             graceTimer.restart();
         }
@@ -285,7 +299,13 @@ Item {
                 root.notification = authenticator.prompt;
         }
         function onPromptForSecretChanged() {
+            root.promptReady = true;
             passwordField.forceActiveFocus();
+            if (root.pendingPassword !== "") {
+                const pw = root.pendingPassword;
+                root.pendingPassword = "";
+                authenticator.respond(pw);
+            }
         }
     }
     Timer {
@@ -970,7 +990,15 @@ Item {
         if (passwordField.text === "")
             return;
         root.errorText = "";
-        authenticator.respond(passwordField.text);
+        if (root.promptReady) {
+            authenticator.respond(passwordField.text);
+        } else {
+            // Sin prompt activo respond() se pierde (bug CachyOS):
+            // encola y arranca la autenticacion; onPromptForSecretChanged
+            // responde en cuanto PAM pida la contrasena.
+            root.pendingPassword = passwordField.text;
+            authenticator.startAuthenticating();
+        }
     }
 
     // ── Abajo a la derecha: suspender / apagar ───────────────────────
@@ -1015,6 +1043,7 @@ Item {
 
     // Capturar teclas para mantener el foco en la contraseña
     Keys.onPressed: event => {
+        root.ensureAuthenticating();
         if (!passwordField.activeFocus)
             passwordField.forceActiveFocus();
         event.accepted = false;

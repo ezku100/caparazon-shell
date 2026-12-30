@@ -10,6 +10,7 @@ import "modules/appmenu"
 import "modules/dock"
 import "modules/icons"
 import "modules/music"
+import "modules/osd"
 import "theme"
 
 // Caparazón — punto de entrada.
@@ -45,6 +46,13 @@ ShellRoot {
 
     // Caratula de la pantalla de bloqueo al dia con la pista actual.
     readonly property var lockScreenSync: LockScreenSync
+
+    // OSD propio (píldora flotante): sustituye al de KDE, que el
+    // instalador apaga en plasmarc para que no haya doble aviso.
+    Osd {
+        secondMenuState: shellRoot.secondMenuState
+        appMenuState: shellRoot.appMenuState
+    }
 
     // Visualizador de audio de fondo: una ventana por monitor mientras está
     // activado en Configs > Diseño. Por defecto se crea en todos los monitores

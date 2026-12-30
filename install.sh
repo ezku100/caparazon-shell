@@ -884,6 +884,26 @@ install_lockscreen() {
     fi
 }
 
+# OSD propio: la píldora de Caparazón sustituye a la de KDE. Sin apagar
+# la de Plasma saldrían dos avisos a la vez con las teclas multimedia.
+install_osd() {
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file plasmarc --group OSD --key Enabled false
+        echo "OSD de KDE apagado: manda el de Caparazon"
+        # plasmashell puede cachear el ajuste; reiniciarlo lo aplica sin
+        # esperar al siguiente inicio de sesión.
+        if systemctl --user is-active plasma-plasmashell.service >/dev/null 2>&1; then
+            systemctl --user try-restart plasma-plasmashell.service >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+remove_osd() {
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file plasmarc --group OSD --key Enabled --delete
+    fi
+}
+
 remove_lockscreen() {
     rm -rf "$DATA_HOME/plasma/shells/org.kde.plasma.desktop"
     rm -rf "$DATA_HOME/plasma/look-and-feel/org.caparazon.lockscreen"
@@ -995,6 +1015,7 @@ uninstall() {
     rm -rf "$HOME/.local/share/kwin/scripts/ezkudesktops"
     remove_shortcut
     remove_lockscreen
+    remove_osd
     remove_sddm
     uninstall_theme
     echo "Listo. El proceso de Quickshell sigue vivo: cierralo con"
@@ -1050,6 +1071,7 @@ case "$COMMAND" in
         install_niri_icon_theme
         install_updater "$ACTIVE_SHELL_DIR"
         install_lockscreen
+        install_osd
         install_sddm
         install_theme
         echo
