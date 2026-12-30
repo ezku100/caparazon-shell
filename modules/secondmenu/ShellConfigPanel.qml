@@ -427,16 +427,22 @@ Flickable {
         },
         {
             key: "bottom",
+            // En Modo Marea la barra y la barra dock viven arriba.
+            disabled: ShellLayout.mareaActive,
             label: "Abajo",
             note: "Espejada: nace del borde inferior, con la sombra hacia arriba."
         },
         {
             key: "left",
+            // En Modo Marea la barra y la barra dock viven arriba.
+            disabled: ShellLayout.mareaActive,
             label: "Izquierda",
             note: "Vertical: todo el alto del monitor y el mismo grosor que la horizontal."
         },
         {
             key: "right",
+            // En Modo Marea la barra y la barra dock viven arriba.
+            disabled: ShellLayout.mareaActive,
             label: "Derecha",
             note: "Vertical espejada: nace del borde derecho."
         }
@@ -1450,20 +1456,6 @@ Flickable {
                             }
                         }
 
-                        // Aviso de las restricciones del Modo Marea mientras
-                        // está activo: la barra va anclada arriba y el
-                        // dock no puede ir arriba.
-                        Text {
-                            visible: ShellLayout.mareaActive
-                            text: root.configuring !== "dock"
-                                ? "En Modo Marea la barra va anclada arriba: la opción Dinámica está desactivada hasta desactivar el modo."
-                                : "En Modo Marea el dock no puede ir arriba: ese borde es de la barra."
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 10
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
 
                         // Máximo de apps en la tira de la Barra dock:
                         // automático (las que quepan, encogiendo iconos

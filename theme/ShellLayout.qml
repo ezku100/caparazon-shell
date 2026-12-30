@@ -542,6 +542,9 @@ Item {
         if (value !== "top" && value !== "bottom"
                 && value !== "left" && value !== "right")
             return;
+        // En Modo Marea la barra y la barra dock viven arriba.
+        if (root.mareaActive && value !== "top")
+            return;
         if (root.barPosition === value && !root.barSwitching)
             return;
         root.pendingBarPosition = value;
