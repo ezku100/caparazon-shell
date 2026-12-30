@@ -1001,7 +1001,60 @@ Item {
         }
     }
 
-    // ── Abajo a la derecha: suspender / apagar ───────────────────────
+    // ── Abajo a la derecha: suspender / cambiar usuario / apagar ───
+    // Aviso visible de la accion en curso: antes los botones no decian
+    // nada al clic y parecia que no servian.
+    property string sessionStatus: ""
+    property string shutdownArmed: ""
+    Timer {
+        id: sessionStatusTimer
+        interval: 4000
+        onTriggered: { root.sessionStatus = ""; root.shutdownArmed = ""; }
+    }
+    function sessionAction(action) {
+        if (action === "suspend") {
+            root.sessionStatus = "Suspendiendo…";
+            sessionStatusTimer.restart();
+            sessionManagement.suspend();
+        } else if (action === "switch") {
+            root.sessionStatus = "Cambiando de usuario…";
+            sessionStatusTimer.restart();
+            sessionManagement.switchUser();
+        } else if (root.shutdownArmed !== "shutdown") {
+            // Primer clic: confirmar. El dialogo de KDE no puede salir
+            // sobre el bloqueo, por eso requestShutdown() a secas no
+            // hacia nada visible.
+            root.shutdownArmed = "shutdown";
+            root.sessionStatus = "Toca otra vez para apagar";
+            sessionStatusTimer.restart();
+        } else {
+            root.shutdownArmed = "";
+            root.sessionStatus = "Apagando…";
+            sessionStatusTimer.restart();
+            // ConfirmationMode.Skip = 1: sin dialogo, ya confirmamos aqui.
+            sessionManagement.requestShutdown(1);
+        }
+    }
+    Rectangle {
+        visible: root.sessionStatus !== ""
+        anchors {
+            horizontalCenter: parent.horizontalCenter
+            bottom: parent.bottom
+            bottomMargin: 104
+        }
+        width: sessionStatusText.implicitWidth + 36
+        height: 40; radius: 20
+        color: Qt.rgba(0, 0, 0, 0.55)
+        border.color: root.accent
+        Text {
+            id: sessionStatusText
+            anchors.centerIn: parent
+            text: root.sessionStatus
+            color: "#ffffff"
+            font.pixelSize: 15
+            font.bold: true
+        }
+    }
     Row {
         anchors {
             right: parent.right
@@ -1016,26 +1069,44 @@ Item {
                 { icon: "system-switch-user", label: "Cambiar usuario", action: "switch" },
                 { icon: "system-shutdown", label: "Apagar", action: "shutdown" }
             ]
-            delegate: Rectangle {
+            delegate: Item {
                 visible: modelData.action === "suspend" ? sessionManagement.canSuspend
                     : modelData.action === "switch" ? sessionManagement.canSwitchUser
-                    : true
-                width: 52; height: 52; radius: 26
-                color: Qt.rgba(0, 0, 0, 0.40)
-                border.color: Qt.rgba(1,1,1,0.16)
-                Kirigami.Icon {
-                    anchors.centerIn: parent
-                    width: 24; height: 24
-                    source: modelData.icon
+                    : sessionManagement.canShutdown
+                width: 52; height: 52
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 26
+                    color: root.shutdownArmed === modelData.action
+                        ? root.accent : Qt.rgba(0, 0, 0, 0.40)
+                    border.color: Qt.rgba(1,1,1,0.16)
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        width: 24; height: 24
+                        source: modelData.icon
+                        color: "#ffffff"
+                    }
+                }
+                Text {
+                    visible: buttonMouse.containsMouse
+                    anchors {
+                        horizontalCenter: parent.horizontalCenter
+                        bottom: parent.top
+                        bottomMargin: 8
+                    }
+                    text: modelData.label
                     color: "#ffffff"
+                    font.pixelSize: 13
+                    font.bold: true
+                    style: Text.Outline
+                    styleColor: Qt.rgba(0,0,0,0.7)
                 }
                 MouseArea {
+                    id: buttonMouse
                     anchors.fill: parent
-                    onClicked: {
-                        if (modelData.action === "suspend") sessionManagement.suspend();
-                        else if (modelData.action === "switch") sessionManagement.switchUser();
-                        else sessionManagement.requestShutdown();
-                    }
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.sessionAction(modelData.action)
                 }
             }
         }
