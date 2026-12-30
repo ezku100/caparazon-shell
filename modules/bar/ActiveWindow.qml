@@ -18,6 +18,12 @@ Item {
     property bool vertical: false
 
     readonly property bool isDesktop: root.appId === "plasmashell"
+    // La ventana de la propia shell se presenta como Caparazón Shell,
+    // no como Quickshell.
+    readonly property bool isOwnShell: {
+        const id = root.appId.toLowerCase();
+        return id.indexOf("quickshell") !== -1 || id.indexOf("caparazon") !== -1;
+    }
 
     readonly property var entry: {
         if (!root.appId || root.isDesktop)
@@ -31,8 +37,11 @@ Item {
     }
 
     readonly property string appName: {
+        if (root.isOwnShell)
+            return "猫 Caparazón Shell";
+
         if (root.isDesktop)
-            return "Desktop";
+            return "Escritorio";
 
         if (root.entry && root.entry.name)
             return displayName(root.entry.name);
@@ -52,13 +61,39 @@ Item {
         return name;
     }
 
-    readonly property string iconName: root.isDesktop
-        ? "emblem-pika"
-        : (root.entry && root.entry.icon ? root.entry.icon : root.appId)
+    // Icono de la distro para el escritorio: primer nombre que exista en
+    // el tema; si ninguno existe, el circulito pinta el kanji 猫.
+    readonly property string distroIcon: root.findIcon([
+        "soplos", "distributor-logo-soplos", "emblem-soplos",
+        "distributor-logo-pikaos", "distributor-logo-pika-os",
+        "pikaos", "pika-os", "pikaos-logo", "emblem-pika",
+        "distributor-logo-debian", "emblem-debian",
+        "distributor-logo-archlinux", "distributor-logo-arch",
+        "distributor-logo-fedora", "distributor-logo-opensuse",
+        "distributor-logo-kubuntu", "distributor-logo-ubuntu",
+        "distributor-logo-cachyos", "distributor-logo-bazzite"
+    ])
+    readonly property bool showKanji: root.isOwnShell
+        || (root.isDesktop && root.distroIcon === "")
 
-    readonly property string iconSource: root.appId !== ""
-        ? IconResolver.source(root.iconName, "application-x-executable")
-        : ""
+    function findIcon(names) {
+        for (let i = 0; i < names.length; ++i) {
+            const path = IconResolver.resolved(names[i]);
+            if (path && path.length > 0)
+                return path;
+        }
+        return "";
+    }
+
+    readonly property string iconName: root.entry && root.entry.icon
+        ? root.entry.icon
+        : root.appId
+
+    readonly property string iconSource: root.isDesktop
+        ? root.distroIcon
+        : (root.appId !== ""
+            ? IconResolver.source(root.iconName, "application-x-executable")
+            : "")
 
     function prettyAppId(id) {
         if (!id)
@@ -91,8 +126,18 @@ Item {
                 bevel: 5
             }
 
+            Text {
+                anchors.centerIn: parent
+                visible: root.showKanji
+                text: "猫"
+                color: Theme.text
+                font.pixelSize: 13
+                font.weight: Font.Bold
+            }
+
             IconImage {
                 anchors.centerIn: parent
+                visible: !root.showKanji
                 implicitSize: 16
                 source: root.iconSource
                 // El tinte de la barra manda sobre la app activa.

@@ -48,12 +48,17 @@ PanelWindow {
     // borde del menú o sube railWidth para hacerla más ancha.
     readonly property int railWidth: 60
     readonly property int railInset: 8
-    // Icono de la distro (PikaOS). Se usa el primer nombre que exista en el
-    // tema de iconos; si ninguno existe se queda el icono genérico.
+    // Icono de la distro. Se usa el primer nombre que exista en el tema de
+    // iconos; si ninguno existe, el rail pinta el kanji 猫 como respaldo.
     readonly property string distroIcon: root.findIcon([
+        "soplos", "distributor-logo-soplos", "emblem-soplos",
         "distributor-logo-pikaos", "distributor-logo-pika-os",
-        "pikaos", "pika-os", "pikaos-logo",
-        "distributor-logo", "start-here"
+        "pikaos", "pika-os", "pikaos-logo", "emblem-pika",
+        "distributor-logo-debian", "emblem-debian",
+        "distributor-logo-archlinux", "distributor-logo-arch",
+        "distributor-logo-fedora", "distributor-logo-opensuse",
+        "distributor-logo-kubuntu", "distributor-logo-ubuntu",
+        "distributor-logo-cachyos", "distributor-logo-bazzite"
     ])
     readonly property int contentWidth: root.cardWidth - root.railWidth - 40
     // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
@@ -117,7 +122,8 @@ PanelWindow {
     readonly property int emojiCellHeight: 52
 
     readonly property var categories: [
-        { key: "all",         icon: root.distroIcon || "applications-all",
+        { key: "all",         icon: root.distroIcon,
+          glyph: root.distroIcon === "" ? "猫" : "",
           tint: root.distroIcon === "", label: "Todas" },
         { key: "development", icon: "applications-development", label: "Desarrollo" },
         { key: "graphics",    icon: "applications-graphics",    label: "Gráficos" },
@@ -1905,6 +1911,7 @@ PanelWindow {
                     model: root.categories
                     delegate: RailButton {
                         icon: modelData.icon
+                        glyph: modelData.glyph || ""
                         tint: modelData.tint !== false
                         selected: root.mode === "apps"
                             && root.category === modelData.key
