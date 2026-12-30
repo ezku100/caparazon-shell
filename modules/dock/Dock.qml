@@ -404,7 +404,9 @@ PanelWindow {
 
     implicitWidth: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap
     implicitHeight: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap
-    exclusiveZone: DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
+    visible: !GameMode.fullscreen
+    exclusiveZone: GameMode.fullscreen ? 0
+        : DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
     color: "transparent"
 
     mask: Region { item: hitArea }

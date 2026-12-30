@@ -194,7 +194,8 @@ PanelWindow {
     readonly property string smartState:
         BarSmartHide.stateFor(bar.anchored, bar.pointerOnBar)
     readonly property bool wantsReveal:
-        bar.shown && (bar.anchored || bar.smartState === "revealed")
+        bar.shown && !GameMode.fullscreen
+            && (bar.anchored || bar.smartState === "revealed")
             && !ShellLayout.mareaSwitching
             && !ShellLayout.barSwitching
 
@@ -235,7 +236,7 @@ PanelWindow {
     // Acabado SÓLIDO tipo Material 3 (sin blur ni borde): superficie opaca.
     // El alto incluye el aire inferior de la sombra; exclusiveZone reserva
     // sólo la franja de la barra para el resto de ventanas.
-    visible: bar.shown
+    visible: bar.shown && !GameMode.fullscreen
     // Horizontal: 40 px de alto más el aire de la sombra. Vertical: 40 px de
     // ancho (mismo grosor) y todo el alto del monitor.
     implicitWidth: bar.vertical
@@ -250,7 +251,7 @@ PanelWindow {
             : bar.thickness + Theme.shadowPad + bar.capsuleGap)
     // Dinámica y oculta no reserva franja: las ventanas llegan al borde.
     // Con la cápsula flotante anclada se reserva también su aire.
-    exclusiveZone: bar.shown
+    exclusiveZone: bar.shown && !GameMode.fullscreen
         ? BarSmartHide.exclusiveZone(bar.anchored, bar.thickness)
             + (bar.anchored ? bar.capsuleGap : 0)
         : 0
