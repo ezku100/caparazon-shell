@@ -60,6 +60,44 @@ Item {
     // imagen en Preferencias de KDE; aqui se sondea el mas nuevo.
     property string wallpaperSource: "wallpaper.jpg"
     property real wallpaperMtime: 0
+    // Carrusel: la shell sincroniza la carpeta completa al paquete
+    // (slide-*.jpg + slideshow.json) y aqui se rota solo estando
+    // bloqueado, con el intervalo de KDE y fundido suave. Antes la
+    // rotacion dependia de la shell desbloqueada y habia que
+    // desbloquear y bloquear para ver la imagen nueva.
+    property var slideFiles: []
+    property int slideInterval: 900
+    property string wallpaperPrev: ""
+    property real wallpaperBlend: 1
+    function setWallpaper(file) {
+        if (!file || file === root.wallpaperSource)
+            return;
+        root.wallpaperPrev = root.wallpaperSource;
+        root.wallpaperSource = file;
+        blendAnim.restart();
+    }
+    function updateSlide() {
+        if (root.slideFiles.length > 1 && root.slideInterval > 0) {
+            const idx = Math.floor(Date.now() / 1000 / root.slideInterval)
+                % root.slideFiles.length;
+            root.setWallpaper(root.slideFiles[idx]);
+        }
+    }
+    NumberAnimation {
+        id: blendAnim
+        target: root
+        property: "wallpaperBlend"
+        from: 0
+        to: 1
+        duration: 900
+        easing.type: Easing.InOutQuad
+    }
+    Timer {
+        interval: 1000
+        running: root.viewVisible && root.slideFiles.length > 1
+        repeat: true
+        onTriggered: root.updateSlide()
+    }
     // Avatar sincronizado dentro del paquete (el greeter bloquea file://
     // fuera de el); nombre unico al cambiar la foto de cuenta.
     property string avatarSource: ""
@@ -99,10 +137,17 @@ Item {
                 root.coverMtime = p.coverMtime;
                 root.coverSource = p.coverFile;
             }
-            if (p.wallpaperFile && p.wallpaperMtime
+            if (p.slideFiles !== undefined) {
+                root.slideFiles = p.slideFiles || [];
+                if (p.slideInterval)
+                    root.slideInterval = p.slideInterval;
+                root.updateSlide();
+            }
+            if (root.slideFiles.length <= 1 && p.wallpaperFile
+                    && p.wallpaperMtime
                     && p.wallpaperMtime !== root.wallpaperMtime) {
                 root.wallpaperMtime = p.wallpaperMtime;
-                root.wallpaperSource = p.wallpaperFile;
+                root.setWallpaper(p.wallpaperFile);
             }
             if (p.avatarFile !== undefined && p.avatarMtime !== undefined
                     && p.avatarMtime !== root.avatarMtime) {
@@ -140,8 +185,10 @@ Item {
             + "wm,wf=max(ws) if ws else (0,'wallpaper.jpg');"
             + "av=[(os.path.getmtime(f),os.path.basename(f)) for f in glob.glob(d+'avatar-*.jpg')];"
             + "am,af=max(av) if av else (0,'');"
+            + "sl=json.load(open(d+'slideshow.json')) if os.path.exists(d+'slideshow.json') else {};"
             + "print(json.dumps({'style':st,'palette':pal,'coverFile':cf,'coverMtime':cm,"
-            + "'wallpaperFile':wf,'wallpaperMtime':wm,'avatarFile':af,'avatarMtime':am}))\" # lockpalette");
+            + "'wallpaperFile':wf,'wallpaperMtime':wm,'avatarFile':af,'avatarMtime':am,"
+            + "'slideFiles':sl.get('files',[]),'slideInterval':sl.get('interval',900)}))\" # lockpalette");
     }
 
     function fetchCover(url) {
@@ -315,6 +362,22 @@ Item {
     // ── Fondo: wallpaper difuminado, teñido por la carátula ─────────
     Rectangle { anchors.fill: parent; color: root.surface }
     Image {
+        id: bgWallpaperPrev
+        anchors.fill: parent
+        source: root.wallpaperPrev
+        fillMode: Image.PreserveAspectCrop
+        visible: false
+    }
+    MultiEffect {
+        anchors.fill: parent
+        source: bgWallpaperPrev
+        blurEnabled: true
+        blur: 1.0
+        blurMax: 64
+        saturation: 0.25
+        opacity: (root.musicPlaying ? 0.35 : 0.8) * (1 - root.wallpaperBlend)
+    }
+    Image {
         id: bgWallpaper
         anchors.fill: parent
         source: root.wallpaperSource
@@ -328,8 +391,8 @@ Item {
         blur: 1.0
         blurMax: 64
         saturation: 0.25
-        opacity: root.musicPlaying ? 0.35 : 0.8
-        Behavior on opacity { NumberAnimation { duration: 700 } }
+        opacity: (root.musicPlaying ? 0.35 : 0.8)
+            * (root.wallpaperPrev === "" ? 1 : root.wallpaperBlend)
     }
     Image {
         id: bgCover
@@ -672,10 +735,23 @@ Item {
             Image {
                 anchors.fill: parent
                 anchors.margins: -48
+                source: root.wallpaperPrev
+                fillMode: Image.PreserveAspectCrop
+                opacity: (root.musicPlaying ? 0.35 : 0.9)
+                    * (1 - root.wallpaperBlend)
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    blurEnabled: true; blur: 1.0; blurMax: 72
+                    saturation: 0.35
+                }
+            }
+            Image {
+                anchors.fill: parent
+                anchors.margins: -48
                 source: root.wallpaperSource
                 fillMode: Image.PreserveAspectCrop
-                opacity: root.musicPlaying ? 0.35 : 0.9
-                Behavior on opacity { NumberAnimation { duration: 700 } }
+                opacity: (root.musicPlaying ? 0.35 : 0.9)
+                    * (root.wallpaperPrev === "" ? 1 : root.wallpaperBlend)
                 layer.enabled: true
                 layer.effect: MultiEffect {
                     blurEnabled: true; blur: 1.0; blurMax: 72

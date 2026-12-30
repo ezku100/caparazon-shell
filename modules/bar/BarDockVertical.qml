@@ -68,6 +68,29 @@ Item {
         || musicVertical.controlsOpen || tray.popupOpened
         || clockSlot.captureOpen
 
+    readonly property bool islands: ShellLayout.shellIslands
+    readonly property real islandPad: 6
+    readonly property real musicEnd: musicVertical.visible
+        ? musicVertical.y + musicVertical.height
+        : clockSlot.y + clockSlot.height
+    readonly property var islandYs: [
+        topCluster.y + launcher.y - islandPad,
+        topCluster.y + clockSlot.y - islandPad,
+        centerStrip.y - islandPad,
+        bottomCluster.y + tray.y - islandPad,
+        bottomCluster.y + statusIcons.y - islandPad
+    ]
+    readonly property var islandHs: [
+        workspaces.y + workspaces.height - launcher.y + islandPad * 2,
+        musicEnd - clockSlot.y + islandPad * 2,
+        centerStrip.height + islandPad * 2,
+        tray.height + islandPad * 2,
+        statusIcons.height + islandPad * 2
+    ]
+    readonly property var islandShown: [
+        true, true, root.centerCount > 0, tray.itemCount > 0, true
+    ]
+
     function openContextMenu(app, anchor) {
         if (!app || !anchor || !root.apps)
             return;
@@ -104,6 +127,30 @@ Item {
         root.apps.launch(app, newInstance);
     }
 
+    // Islas: menú+escritorios, hora+música, apps, bandeja y sistema.
+    Repeater {
+        model: root.islands ? 5 : 0
+        GlassCard {
+            required property int index
+            visible: root.islandShown[index]
+            radius: Theme.capsuleRadius
+            comicStrong: true
+            fill: Theme.comic ? Qt.darker(Theme.m3Primary, 1.9) : Theme.surface
+            x: root.centerX - Theme.barHeight / 2
+            y: root.islandYs[index]
+            width: Theme.barHeight
+            height: root.islandHs[index]
+            Behavior on y {
+                enabled: index !== 3
+                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            }
+            Behavior on height {
+                enabled: index !== 3
+                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            }
+        }
+    }
+
     // ── Arriba ───────────────────────────────────────────────────────────
     Column {
         id: topCluster
@@ -111,7 +158,7 @@ Item {
         width: Theme.barHeight
         x: Math.round(root.centerX - width / 2)
         y: root.endMargin
-        spacing: 14
+        spacing: root.islands ? 20 : 14
 
         LauncherButton {
             id: launcher
@@ -199,7 +246,7 @@ Item {
         width: Theme.barHeight
         x: Math.round(root.centerX - width / 2)
         y: parent.height - root.endMargin - height
-        spacing: 16
+        spacing: root.islands ? 20 : 16
 
         Tray {
             id: tray

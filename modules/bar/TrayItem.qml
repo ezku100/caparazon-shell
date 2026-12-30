@@ -86,8 +86,9 @@ HoverChip {
         NumberAnimation {
             // Sin `delay` en Qt Quick: el escalón va en la
             // duración, así el último icono de la fila se va antes.
-            duration: root.foldDuration - 140
-                + (root.itemCount - 1 - root.index) * 22
+            duration: Math.min(root.foldDuration - 20,
+                root.foldDuration - 140
+                + (root.itemCount - 1 - root.index) * 22)
             easing.type: Easing.OutCubic
         }
     }
@@ -96,8 +97,9 @@ HoverChip {
         NumberAnimation {
             // Sin `delay` en Qt Quick: el escalón va en la
             // duración, así el último icono de la fila se va antes.
-            duration: root.foldDuration - 140
-                + (root.itemCount - 1 - root.index) * 22
+            duration: Math.min(root.foldDuration - 20,
+                root.foldDuration - 140
+                + (root.itemCount - 1 - root.index) * 22)
             easing.type: Easing.OutCubic
         }
     }

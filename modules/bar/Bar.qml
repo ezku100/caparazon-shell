@@ -142,10 +142,10 @@ PanelWindow {
     // Estilo Cápsula: rectángulo redondeado común con el dock. El modo
     // Marea conserva su barra de fondo transparente (sin cápsula visible).
     readonly property bool capsule: ShellLayout.shellCapsule && !bar.marea
-    // Islas: la cápsula se divide en capsulitas por grupos. En Marea y
-    // Barra dock se conserva la superficie única de siempre.
+    // Islas: la cápsula se divide en capsulitas por grupos, también en
+    // Barra dock. Solo Marea conserva su superficie transparente.
     readonly property bool islands: ShellLayout.shellIslands
-        && !bar.marea && !bar.barDock
+        && !bar.marea
     // Aire respecto al filo cuando la pieza flota; 0 si está pegada. Sólo
     // Cápsula y Retro pueden despegarse del filo (Caparazón siempre nace
     // pegada). Marea conserva su barra transparente a todo lo ancho.

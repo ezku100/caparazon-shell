@@ -76,6 +76,11 @@ Flickable {
             key: "islas",
             label: "Islas",
             shape: "islas"
+        },
+        {
+            key: "islas-retro",
+            label: "Islas Retro",
+            shape: "islas-retro"
         }
     ]
 
@@ -829,7 +834,7 @@ Flickable {
 
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 4
+                    columns: 3
                     columnSpacing: 5
                     rowSpacing: 5
 
@@ -845,7 +850,7 @@ Flickable {
                                 ShellLayout.shellShape === shellStyleChip.modelData.key
 
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 46
+                            Layout.preferredHeight: 42
                             radius: ShellLayout.retroRadius(11)
                             color: shellStyleChip.current
                                 ? Theme.m3Primary
@@ -869,7 +874,8 @@ Flickable {
                                     radius: shellStyleChip.modelData.shape === "capsula"
                                         || shellStyleChip.modelData.shape === "islas"
                                         ? 6
-                                        : (shellStyleChip.modelData.shape === "retro" ? 1 : 3)
+                                        : (shellStyleChip.modelData.shape === "retro"
+                                            || shellStyleChip.modelData.shape === "islas-retro" ? 1 : 3)
                                     color: Theme.surface
 
                                     Rectangle {
@@ -1569,7 +1575,7 @@ Flickable {
                 // reparte el ancho de la tarjeta.
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 4
+                    columns: 3
                     columnSpacing: 6
                     rowSpacing: 6
 

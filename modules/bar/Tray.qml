@@ -242,6 +242,20 @@ Item {
         }
     }
 
+    // Recorte del pliegue: la fila vive fuera de la cápsula (que sólo
+    // pinta el fondo), así que sin este clip los iconos rezagados del
+    // fundido escalonado se veían unos ms fuera de la isla ya plegada.
+    // El clip sigue el ancho/alto animado de la bandeja cuadro a cuadro.
+    Item {
+        id: trayClip
+        clip: true
+        anchors.verticalCenter: root.vertical ? undefined : parent.verticalCenter
+        anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
+        anchors.right: root.vertical ? undefined : parent.right
+        anchors.bottom: root.vertical ? parent.bottom : undefined
+        width: root.vertical ? 26 : root.width
+        height: root.vertical ? root.height : 26
+
     Grid {
         id: trayRow
         // Una fila en horizontal; una columna en vertical.
@@ -296,6 +310,7 @@ Item {
             }
         }
 
+    }
     }
 
     // Chevron dibujado en vez del icono del tema: el glifo traía aire
