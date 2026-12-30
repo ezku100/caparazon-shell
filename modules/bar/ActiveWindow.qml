@@ -25,9 +25,50 @@ Item {
         return id.indexOf("quickshell") !== -1 || id.indexOf("caparazon") !== -1;
     }
 
+    // Juegos de Steam: la ventana se llama steam_app_<appid> y su
+    // .desktop no siempre se llama igual (BLOODSTRIKE.desktop), así
+    // que se busca por el rungameid del Exec o el icono steam_icon_.
+    readonly property string steamAppId: {
+        const m = root.appId.toLowerCase().match(/steam[_-]app[_-](\d+)/);
+        return m ? m[1] : "";
+    }
+
+    property int entriesRevision: 0
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() {
+            root.entriesRevision += 1;
+        }
+    }
+
+    readonly property var steamEntry: {
+        root.entriesRevision;
+        if (!root.steamAppId)
+            return null;
+        const byName = DesktopEntries.byId("steam_app_" + root.steamAppId + ".desktop");
+        if (byName)
+            return byName;
+        const entries = DesktopEntries.applications
+            ? DesktopEntries.applications.values : [];
+        for (let i = 0; i < entries.length; ++i) {
+            const e = entries[i];
+            if (!e)
+                continue;
+            const exec = String(e.execString || "");
+            const icon = String(e.icon || "");
+            if (exec.indexOf("rungameid/" + root.steamAppId) !== -1
+                    || icon === "steam_icon_" + root.steamAppId)
+                return e;
+        }
+        return null;
+    }
+
     readonly property var entry: {
         if (!root.appId || root.isDesktop)
             return null;
+
+        if (root.steamEntry)
+            return root.steamEntry;
 
         const id = root.appId.endsWith(".desktop")
             ? root.appId
@@ -44,9 +85,25 @@ Item {
             return "Escritorio";
 
         if (root.entry && root.entry.name)
-            return displayName(root.entry.name);
+            return root.steamAppId
+                ? steamDisplayName(root.entry.name)
+                : displayName(root.entry.name);
+
+        if (root.steamAppId)
+            return "Steam";
 
         return prettyAppId(root.appId);
+    }
+
+    // Steam pone nombres en mayúsculas (BLOODSTRIKE): se presentan
+    // con capitalización normal sin tocar nombres ya mixtos.
+    function steamDisplayName(name) {
+        if (name === name.toUpperCase() && /[A-Z]/.test(name)) {
+            return name.toLowerCase().replace(/\w/g, function(c) {
+                return c.toUpperCase();
+            });
+        }
+        return name;
     }
 
     function displayName(name) {
@@ -87,7 +144,7 @@ Item {
 
     readonly property string iconName: root.entry && root.entry.icon
         ? root.entry.icon
-        : root.appId
+        : (root.steamAppId ? "steam_icon_" + root.steamAppId : root.appId)
 
     readonly property string iconSource: root.isDesktop
         ? root.distroIcon
