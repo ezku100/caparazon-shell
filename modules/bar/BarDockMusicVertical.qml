@@ -14,7 +14,7 @@ Item {
 
     readonly property bool hasTrack: widget.hasPlayer
     readonly property var player: widget.player
-    readonly property bool controlsOpen: controls.opened
+    readonly property bool controlsOpen: controls.visible
 
     implicitWidth: 40
     implicitHeight: 38

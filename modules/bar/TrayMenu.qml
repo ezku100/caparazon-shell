@@ -74,6 +74,8 @@ PopupWindow {
     function open() {
         if (opened || !menuHandle)
             return;
+        if (!parentMenu)
+            FloatingMenus.activate(root);
         if (menuState && typeof menuState.activate === "function")
             menuState.activate(root);
         opened = true;
@@ -90,6 +92,7 @@ PopupWindow {
             return;
         opened = false;
         menuHovered = false;
+        FloatingMenus.deactivate(root);
         if (menuState && typeof menuState.deactivate === "function")
             menuState.deactivate(root);
         notifyClosed(menuHandle);

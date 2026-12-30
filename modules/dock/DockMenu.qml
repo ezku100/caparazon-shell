@@ -32,12 +32,16 @@ PopupWindow {
     // que la burbuja se ve a la misma distancia del cristal en los cuatro
     // bordes.
     readonly property int bleed: 14
-    // Separación visible entre el cristal del dock y la burbuja.
-    readonly property int gap: 6
-    // Punto de anclaje: se mete dentro del icono lo que sobra después de
-    // descontar `bleed`, y así la burbuja queda a `gap` del cristal en vez
-    // de a `bleed + gap`.
-    readonly property int anchorInset: Math.max(0, bleed - gap)
+    // Separación entre la celda del icono y la burbuja; como la celda
+    // ya va dentro del cristal, el aire visible sobre el dock queda en
+    // unos 12 px y la burbuja deja de chocar con él.
+    readonly property int gap: 16
+    // Punto de anclaje: bleed - gap puede salir negativo cuando el
+    // aire pedido supera el margen de sombra; eso empuja el ancla
+    // hacia el interior y la burbuja queda a gap de la celda. En
+    // laterales la alineacion vertical conserva su inset de siempre.
+    readonly property int anchorInset: bleed - gap
+    readonly property int sideAlignInset: bleed - 6
 
     readonly property bool atTop: placement === "top"
     readonly property bool atLeft: placement === "left"
@@ -92,6 +96,7 @@ PopupWindow {
     function open() {
         if (opened || !anchorItem)
             return;
+        FloatingMenus.activate(root);
         if (menuState && typeof menuState.activate === "function")
             menuState.activate(root);
         opened = true;
@@ -101,6 +106,7 @@ PopupWindow {
         if (!opened)
             return;
         opened = false;
+        FloatingMenus.deactivate(root);
         if (menuState && typeof menuState.deactivate === "function")
             menuState.deactivate(root);
     }
@@ -174,7 +180,7 @@ PopupWindow {
     anchor.rect.y: (!root.anchorItem
         ? 0
         : root.side
-            ? -root.anchorInset
+            ? -root.sideAlignInset
             : (root.atTop
                 ? root.anchorItem.height - root.anchorInset
                 : root.anchorInset)) - ShellLayout.popupAnchorOffsetY(root.screen)

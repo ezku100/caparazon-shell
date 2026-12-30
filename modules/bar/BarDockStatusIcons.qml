@@ -13,6 +13,8 @@ Grid {
     property bool hideInactive: false
     // En Islas la sesión va en su capsulita: aire extra antes del botón.
     property bool separatedPower: false
+    property bool showStatus: true
+    property bool showSession: true
     readonly property real powerX: powerSlot.x + powerButton.x
     readonly property real powerY: powerSlot.y + powerButton.y
     readonly property real powerWidth: powerButton.width
@@ -25,7 +27,7 @@ Grid {
     // Cuántos indicadores se ven con el grupo completo y cuántos quedan
     // cuando se ocultan los inactivos. El reparto de espacio usa ambos.
     readonly property int allStatusCount: 5
-        + (batteryIcon.hasBattery ? 1 : 0)
+        + (batteryIcon.present ? 1 : 0)
         + (bluetoothIcon.available ? 1 : 0)
         + (micIcon.micActive ? 1 : 0)
     readonly property int activeStatusCount: 3
@@ -39,37 +41,40 @@ Grid {
     columnSpacing: 4
     rowSpacing: 4
 
-    BatteryRing {
-        id: batteryIcon
-    }
-
     Network {
         id: networkIcon
-        visible: !root.hideInactive || networkIcon.kind !== "off"
+        visible: root.showStatus && (!root.hideInactive || networkIcon.kind !== "off")
     }
 
     PowerProfile {
         id: powerProfileIcon
-        visible: !root.hideInactive || powerProfileIcon.supported
+        visible: root.showStatus && (!root.hideInactive || powerProfileIcon.supported)
     }
 
     BluetoothIndicator {
         id: bluetoothIcon
-        visible: bluetoothIcon.available
+        visible: root.showStatus && bluetoothIcon.available
             && (!root.hideInactive || bluetoothIcon.active)
+    }
+
+    BatteryRing {
+        id: batteryIcon
+        shown: root.showStatus
     }
 
     MicVolume {
         onActivated: root.audioRequested()
         id: micIcon
-        visible: micIcon.micActive
+        visible: root.showStatus && micIcon.micActive
     }
 
     Volume {
+        visible: root.showStatus
         onActivated: root.audioRequested()
     }
 
     QuickSettingsButton {
+        visible: root.showStatus
         onActivated: root.quickSettingsRequested()
     }
 
@@ -82,6 +87,7 @@ Grid {
 
         PowerButton {
             id: powerButton
+            visible: root.showSession
             anchors.right: root.vertical ? undefined : parent.right
             anchors.bottom: root.vertical ? parent.bottom : undefined
             anchors.horizontalCenter: root.vertical

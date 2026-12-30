@@ -3,6 +3,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import "../../theme"
+import "../../components"
 import "../icons"
 
 Item {
@@ -199,6 +200,7 @@ function iconSourceFromCandidates() {
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: function(mouse) {
+            root.hideTip();
             if (mouse.button === Qt.RightButton) {
                 root.menuRequested(root);
                 return;
@@ -215,9 +217,105 @@ function iconSourceFromCandidates() {
             if (hovered) {
                 resetTilt.stop();
                 hoverWobble.restart();
+                if (root.tipText !== "")
+                    tipTimer.restart();
             } else {
                 hoverWobble.stop();
                 resetTilt.start();
+                root.hideTip();
+            }
+        }
+    }
+
+    // Nombre de la app al pasar el puntero, igual que los iconitos
+    // extra: mismo estilo, mismo aire y mismo retraso ligero.
+    readonly property string tipText: root.app && root.app.name
+        ? String(root.app.name) : ""
+    property bool tipVisible: false
+
+    function hideTip() {
+        tipTimer.stop();
+        root.tipVisible = false;
+    }
+
+    Timer {
+        id: tipTimer
+        interval: 900
+        onTriggered: {
+            if (hover.hovered && root.tipText !== "")
+                root.tipVisible = true;
+        }
+    }
+
+    Loader {
+        active: root.tipVisible && root.tipText !== ""
+        sourceComponent: PopupWindow {
+            id: tipPopup
+
+            readonly property int bleed: 14
+            readonly property int gap: 16
+            readonly property int anchorInset: bleed - gap
+            readonly property int sideAlignInset: bleed - 6
+
+            visible: true
+            color: "transparent"
+            grabFocus: false
+            anchor.item: root
+            anchor.edges: root.atTop
+                ? Edges.Top
+                : root.side
+                    ? (root.atLeft
+                        ? (Edges.Left | Edges.Top)
+                        : (Edges.Right | Edges.Top))
+                    : Edges.Bottom
+            anchor.gravity: root.atTop
+                ? Edges.Bottom
+                : root.side
+                    ? (root.atLeft
+                        ? (Edges.Right | Edges.Bottom)
+                        : (Edges.Left | Edges.Bottom))
+                    : Edges.Top
+            anchor.adjustment: root.side
+                ? PopupAdjustment.SlideY
+                : PopupAdjustment.SlideX
+            anchor.rect.x: (root.side
+                ? (root.atLeft
+                    ? root.width - tipPopup.anchorInset
+                    : tipPopup.anchorInset)
+                : root.width / 2)
+                - ShellLayout.popupAnchorOffsetX(screen)
+            anchor.rect.y: (root.side
+                ? -tipPopup.sideAlignInset
+                : (root.atTop
+                    ? root.height - tipPopup.anchorInset
+                    : tipPopup.anchorInset))
+                - ShellLayout.popupAnchorOffsetY(screen)
+            anchor.rect.width: 1
+            anchor.rect.height: 1
+            implicitWidth: tipTextItem.implicitWidth + 28 + bleed * 2
+            implicitHeight: 30 + bleed * 2
+            mask: Region { item: tipBody }
+
+            Item {
+                id: tipBody
+                x: tipPopup.bleed
+                y: tipPopup.bleed
+                width: tipTextItem.implicitWidth + 28
+                height: 30
+
+                GlassCard {
+                    anchors.fill: parent
+                    radius: ShellLayout.retroRadius(10)
+                    fill: Theme.surface
+                }
+                Text {
+                    id: tipTextItem
+                    anchors.centerIn: parent
+                    text: root.tipText
+                    color: Theme.text
+                    font.family: Theme.fontUI
+                    font.pixelSize: 12
+                }
             }
         }
     }

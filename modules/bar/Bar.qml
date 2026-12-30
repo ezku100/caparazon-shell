@@ -146,6 +146,16 @@ PanelWindow {
     // Barra dock. Solo Marea conserva su superficie transparente.
     readonly property bool islands: ShellLayout.shellIslands
         && !bar.marea
+    // Módulos (categoría Módulos): interruptores de la barra. En Marea
+    // se respeta igual; las islas siguen a sus grupos.
+    readonly property bool modMenu: (Modules.revision, Modules.enabled("bar", "menu"))
+    readonly property bool modWorkspaces: (Modules.revision, Modules.enabled("bar", "workspaces"))
+    readonly property bool modActive: (Modules.revision, Modules.enabled("bar", "active"))
+    readonly property bool modClock: (Modules.revision, Modules.enabled("bar", "clock"))
+    readonly property bool modResources: (Modules.revision, Modules.enabled("bar", "resources"))
+    readonly property bool modTray: (Modules.revision, Modules.enabled("bar", "tray"))
+    readonly property bool modStatus: (Modules.revision, Modules.enabled("bar", "status"))
+    readonly property bool modSession: (Modules.revision, Modules.enabled("bar", "session"))
     // Aire respecto al filo cuando la pieza flota; 0 si está pegada. Sólo
     // Cápsula y Retro pueden despegarse del filo (Caparazón siempre nace
     // pegada). Marea conserva su barra transparente a todo lo ancho.
@@ -750,9 +760,18 @@ PanelWindow {
                     // activa, reloj, recursos+bandeja, sistema y sesión.
                     readonly property real islandPad: parent.width < 1100 ? 7 : 11
                     readonly property real trayX: rightCluster.x + tray.x
+                    // Sin recursos (apagados en Módulos o fundidos en
+                    // barra compacta) la isla arranca en la bandeja:
+                    // antes solo miraba la opacidad, que sigue en 1
+                    // con el módulo apagado, y quedaba el hueco
+                    // fantasma de los anillos.
+                    readonly property bool resourcesShown:
+                        bar.modResources && resourceMonitor.opacity > 0
                     readonly property real resourcesX:
-                        resourceMonitor.opacity > 0
-                            ? resourceMonitor.x : trayX
+                        resourcesShown ? resourceMonitor.x : trayX
+                    readonly property real resourcesRight:
+                        bar.modTray ? trayX + tray.width
+                            : resourceMonitor.x + resourceMonitor.width
                     readonly property var islandXs: [
                         launcher.x - islandPad,
                         workspaces.x - islandPad,
@@ -768,13 +787,15 @@ PanelWindow {
                         workspaces.width + islandPad * 2,
                         activeWindow.width + islandPad * 2,
                         centerCluster.width + islandPad * 2,
-                        trayX + tray.width - resourcesX + islandPad * 2,
+                        resourcesRight - resourcesX + islandPad * 2,
                         powerButton.x - 28 + islandPad * 2,
                         powerButton.width + islandPad * 2
                     ]
                     readonly property var islandShown: [
-                        true, true, activeWindow.visible, true, true,
-                        true, true
+                        bar.modMenu, bar.modWorkspaces,
+                        activeWindow.visible, bar.modClock,
+                        bar.modResources || bar.modTray, bar.modStatus,
+                        bar.modSession
                     ]
                     // Centro visible de la franja: los grupos se anclan a un
                     // hermano dentro de este componente (los anchors no
@@ -827,7 +848,8 @@ PanelWindow {
                         // desplazarlo.
                         LauncherButton {
                             id: launcher
-                            visible: !bar.vertical
+                            visible: !bar.vertical && bar.modMenu
+                            width: bar.modMenu ? implicitWidth : 0
                             anchors {
                             left: parent.left; leftMargin: bar.edgeMargin
                             verticalCenter: barCenterV.verticalCenter
@@ -837,7 +859,8 @@ PanelWindow {
 
                         Workspaces {
                             id: workspaces
-                            visible: !bar.vertical
+                            visible: !bar.vertical && bar.modWorkspaces
+                            width: bar.modWorkspaces ? implicitWidth : 0
                             vertical: bar.vertical
                             screenName: bar.screen ? bar.screen.name : ""
                             service: bar.workspacesService
@@ -850,7 +873,7 @@ PanelWindow {
 
                         ActiveWindow {
                             id: activeWindow
-                            visible: !bar.vertical && appId !== ""
+                            visible: !bar.vertical && bar.modActive && appId !== ""
                             vertical: bar.vertical
                             anchors {
                                 left: workspaces.right; leftMargin: bar.islands ? 32 : 20
@@ -865,7 +888,7 @@ PanelWindow {
                         // una notificación, el reloj corre y el chip aparece a su lado.
                         Row {
                             id: centerCluster
-                            visible: !bar.vertical
+                            visible: !bar.vertical && bar.modClock
                             anchors {
                                 horizontalCenter: parent.horizontalCenter
                                 verticalCenter: barCenterV.verticalCenter
@@ -902,7 +925,7 @@ PanelWindow {
                             readonly property bool ringsShown:
                                 !bar.compactBar || tray.collapsed
 
-                            visible: !bar.vertical && opacity > 0
+                            visible: !bar.vertical && bar.modResources && opacity > 0
                             opacity: ringsShown ? 1 : 0
 
                             Behavior on opacity {
@@ -950,6 +973,7 @@ PanelWindow {
 
                             Tray {
                                 id: tray
+                                visible: bar.modTray
                                 trayMenuState: bar.trayMenuState
                                 menusAbove: bar.atBottom
                             }
@@ -959,17 +983,20 @@ PanelWindow {
                                 id: statusCluster
                                 spacing: 4
 
-                                Network {}
-                                BatteryRing {}
-                                PowerProfile {}
-                                BluetoothIndicator {}
+                                Network { visible: bar.modStatus }
+                                PowerProfile { visible: bar.modStatus }
+                                BluetoothIndicator { visible: bar.modStatus }
+                                BatteryRing { shown: bar.modStatus }
                                 MicVolume {
+                                    visible: bar.modStatus
                                     onActivated: bar.openSecondMenu("audio")
                                 }
                                 Volume {
+                                    visible: bar.modStatus
                                     onActivated: bar.openSecondMenu("audio")
                                 }
                                 QuickSettingsButton {
+                                    visible: bar.modStatus
                                     onActivated: bar.openSecondMenu("rapidas")
                                 }
                                 // Aire extra en Islas: la sesión va en
@@ -981,6 +1008,7 @@ PanelWindow {
                                 }
                                 PowerButton {
                                     id: powerButton
+                                    visible: bar.modSession
                                     onActivated: bar.openPowerMenu()
                                 }
                             }
@@ -1025,12 +1053,22 @@ PanelWindow {
                         + (resourcesTopExpanded - resourcesTopCollapsed)
                             * trayV.open,
                         trayV.y - 2)
+                    // Sin recursos la isla arranca en la bandeja, sin
+                    // el hueco fantasma de los anillos; sin bandeja,
+                    // abraza solo los anillos.
+                    readonly property real resourcesIslandTop:
+                        !bar.modResources ? trayV.y
+                            : !bar.modTray ? resourceMonitorV.y
+                            : resourcesY
+                    readonly property real resourcesIslandBottom:
+                        bar.modTray ? trayBottomV
+                            : resourceMonitorV.y + resourceMonitorV.height
                     readonly property var islandYs: [
                         verticalTop.y + launcherV.y - islandPad,
                         verticalTop.y + workspacesV.y - islandPad,
                         verticalTop.y + activeWindowV.y - islandPad,
                         verticalCenterGroup.y - islandPad,
-                        resourcesY - islandPad,
+                        resourcesIslandTop - islandPad,
                         verticalStatusIcons.y - islandPad,
                         verticalStatusIcons.y + powerButtonV.y - islandPad
                     ]
@@ -1039,13 +1077,16 @@ PanelWindow {
                         workspacesV.height + islandPad * 2,
                         activeWindowV.height + islandPad * 2,
                         verticalCenterGroup.height + islandPad * 2,
-                        trayBottomV - resourcesY + islandPad * 2,
+                        resourcesIslandBottom - resourcesIslandTop
+                            + islandPad * 2,
                         powerButtonV.y - 26 + islandPad * 2,
                         powerButtonV.height + islandPad * 2
                     ]
                     readonly property var islandShown: [
-                        true, true, activeWindowV.visible, true, true,
-                        true, true
+                        bar.modMenu, bar.modWorkspaces,
+                        activeWindowV.visible, bar.modClock,
+                        bar.modResources || bar.modTray, bar.modStatus,
+                        bar.modSession
                     ]
                     Item {
                         id: barCenter
@@ -1102,6 +1143,7 @@ PanelWindow {
 
                             LauncherButton {
                                 id: launcherV
+                                visible: bar.modMenu
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openAppMenu()
@@ -1109,6 +1151,7 @@ PanelWindow {
 
                             Workspaces {
                                 id: workspacesV
+                                visible: bar.modWorkspaces
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 vertical: true
@@ -1118,6 +1161,7 @@ PanelWindow {
 
                             ActiveWindow {
                                 id: activeWindowV
+                                visible: bar.modActive && appId !== ""
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 vertical: true
@@ -1128,7 +1172,7 @@ PanelWindow {
 
                         ColumnLayout {
                             id: verticalCenterGroup
-                            visible: bar.vertical
+                            visible: bar.vertical && bar.modClock
                             width: Theme.barHeight
                             anchors {
                                 horizontalCenter: barCenter.horizontalCenter
@@ -1183,32 +1227,39 @@ PanelWindow {
                             spacing: 4
 
                             Network {
-                                Layout.fillWidth: false
-                                Layout.alignment: Qt.AlignHCenter
-                            }
-                            BatteryRing {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                             }
                             PowerProfile {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                             }
                             BluetoothIndicator {
+                                visible: bar.modStatus
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                            }
+                            BatteryRing {
+                                shown: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                             }
                             MicVolume {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openSecondMenu("audio")
                             }
                             Volume {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openSecondMenu("audio")
                             }
                             QuickSettingsButton {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openSecondMenu("rapidas")
@@ -1222,6 +1273,7 @@ PanelWindow {
                             }
                             PowerButton {
                                 id: powerButtonV
+                                visible: bar.modSession
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openPowerMenu()
@@ -1231,7 +1283,8 @@ PanelWindow {
                         Tray {
                             id: trayV
                             z: 1
-                            shown: bar.vertical
+                            visible: bar.modTray
+                            shown: bar.vertical && bar.modTray
                             vertical: true
                             barAtLeft: bar.atLeft
                             trayMenuState: bar.trayMenuState
@@ -1244,7 +1297,7 @@ PanelWindow {
 
                         ResourceMonitor {
                             id: resourceMonitorV
-                            visible: bar.vertical && opacity > 0
+                            visible: bar.vertical && bar.modResources && opacity > 0
                             vertical: true
                             barAtLeft: bar.atLeft
                             cpu: bar.cpuUsage

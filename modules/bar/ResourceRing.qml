@@ -7,7 +7,8 @@ import "../../theme"
 import "../../components"
 import "../icons"
 
-// Icono dentro de un anillo de progreso o de un círculo de fondo.
+// Icono rodeado por un anillo de progreso, sin tarjeta de fondo
+// ni shader: igual que los anillos de audio/micrófono.
 Item {
     id: root
 
@@ -17,8 +18,6 @@ Item {
     property string iconSource: ""
     property color progressColor: Theme.m3Primary
     property bool showRing: true
-    property bool filledBackground: false
-    property color backgroundColor: "transparent"
     property bool wheelEnabled: false
     property bool tipVisible: false
     // Barra abajo: el globo abre hacia arriba, con la cola hacia abajo.
@@ -47,16 +46,6 @@ Item {
 
     implicitWidth: 28
     implicitHeight: 28
-
-    // Círculo de cristal, igual que el resto de iconos de la barra.
-    GlassCard {
-        anchors.centerIn: parent
-        width: root.width - 2
-        height: root.height - 2
-        radius: width / 2
-        fill: root.filledBackground ? root.backgroundColor : Theme.chipHover
-        bevel: 5
-    }
 
     Shape {
         anchors.fill: parent
@@ -99,7 +88,7 @@ Item {
 
     IconImage {
         anchors.centerIn: parent
-        implicitSize: 14
+        implicitSize: 15
         source: root.resolvedIconSource
         layer.enabled: true
         layer.effect: MultiEffect {

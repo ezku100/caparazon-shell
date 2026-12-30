@@ -126,7 +126,8 @@ PanelWindow {
         { key: "audio", icon: "audio-volume-high", label: "Audio" },
         { key: "diseno", icon: "applications-graphics", label: "Diseño" },
         { key: "sistema", icon: "utilities-system-monitor", label: "Monitor del sistema" },
-        { key: "configs", glyph: "猫", label: "Configs de Caparazón Shell" }
+        { key: "configs", glyph: "猫", label: "Configs de Caparazón Shell" },
+        { key: "modulos", icon: "view-grid", label: "Módulos" }
     ]
 
     // Los ajustes de niri sólo existen en niri: en Plasma los controla KDE
@@ -708,6 +709,13 @@ PanelWindow {
                 Loader {
                     anchors.fill: parent
                     asynchronous: true
+                    active: root.visitedCategories["modulos"] === true
+                    visible: root.displayedCategory === "modulos"
+                    sourceComponent: modulesComponent
+                }
+                Loader {
+                    anchors.fill: parent
+                    asynchronous: true
                     active: root.visitedCategories["niri-configs"] === true
                     visible: root.displayedCategory === "niri-configs"
                     sourceComponent: niriConfigsComponent
@@ -846,6 +854,13 @@ PanelWindow {
             Component {
                 id: configComponent
                 ShellConfigPanel {
+                    anchors.fill: parent
+                }
+            }
+
+            Component {
+                id: modulesComponent
+                ModulesPanel {
                     anchors.fill: parent
                 }
             }

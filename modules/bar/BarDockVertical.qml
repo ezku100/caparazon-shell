@@ -66,9 +66,25 @@ Item {
 
     readonly property bool popupOpen: appMenu.opened || overflow.opened
         || musicVertical.controlsOpen || tray.popupOpened
-        || clockSlot.captureOpen
+        || clockSlot.captureOpen || FloatingMenus.active !== null
 
     readonly property bool islands: ShellLayout.shellIslands
+    readonly property bool modMenu: (Modules.revision, Modules.enabled("bardock", "menu"))
+    readonly property bool modWorkspaces: (Modules.revision, Modules.enabled("bardock", "workspaces"))
+    readonly property bool modClock: (Modules.revision, Modules.enabled("bardock", "clock"))
+    readonly property bool modMusic: (Modules.revision, Modules.enabled("bardock", "music"))
+    readonly property bool modApps: (Modules.revision, Modules.enabled("bardock", "apps"))
+    readonly property bool modTray: (Modules.revision, Modules.enabled("bardock", "tray"))
+    readonly property bool modStatus: (Modules.revision, Modules.enabled("bardock", "status"))
+    readonly property bool modSession: (Modules.revision, Modules.enabled("bardock", "session"))
+    readonly property var extraModules: {
+        const rev = Modules.revision;
+        const disksRev = MountedDisks.revision;
+        return ["disks", "downloads", "trash"]
+            .filter(id => Modules.enabled("bardock", id)
+                && (id !== "disks" || MountedDisks.hasDisks))
+            .sort((a, b) => Modules.rank("bardock", a) - Modules.rank("bardock", b));
+    }
     readonly property real islandPad: 6
     readonly property bool musicShown: musicVertical.visible
     readonly property var islandYs: [
@@ -79,7 +95,8 @@ Item {
         centerStrip.y - islandPad,
         bottomCluster.y + tray.y - islandPad,
         bottomCluster.y + statusIcons.y - islandPad,
-        bottomCluster.y + statusIcons.y + statusIcons.powerY - islandPad
+        bottomCluster.y + statusIcons.y + statusIcons.powerY - islandPad,
+        bottomCluster.y + extraGroup.y - islandPad
     ]
     readonly property var islandHs: [
         launcher.height + islandPad * 2,
@@ -89,11 +106,15 @@ Item {
         centerStrip.height + islandPad * 2,
         tray.height + islandPad * 2,
         statusIcons.powerY - 26 + islandPad * 2,
-        statusIcons.powerHeight + islandPad * 2
+        statusIcons.powerHeight + islandPad * 2,
+        extraGroup.height + islandPad * 2
     ]
     readonly property var islandShown: [
-        true, true, true, root.musicShown, root.centerCount > 0,
-        tray.itemCount > 0, true, true
+        root.modMenu, root.modWorkspaces, root.modClock,
+        root.musicShown && root.modMusic,
+        root.modApps && root.centerCount > 0,
+        root.modTray && tray.itemCount > 0, root.modStatus,
+        root.modSession, root.extraModules.length > 0
     ]
 
     function openContextMenu(app, anchor) {
@@ -132,10 +153,10 @@ Item {
         root.apps.launch(app, newInstance);
     }
 
-    // Islas: menú, escritorios, hora, música, apps, bandeja, sistema
-    // y sesión.
+    // Islas: menú, escritorios, hora, música, apps, bandeja, sistema,
+    // sesión y extras (descargas y papelera en la suya).
     Repeater {
-        model: root.islands ? 8 : 0
+        model: root.islands ? 9 : 0
         GlassCard {
             required property int index
             visible: root.islandShown[index]
@@ -168,6 +189,7 @@ Item {
 
         LauncherButton {
             id: launcher
+            visible: root.modMenu
             anchors.horizontalCenter: parent.horizontalCenter
             onActivated: {
                 root.closePopups();
@@ -178,6 +200,7 @@ Item {
 
         Workspaces {
             id: workspaces
+            visible: root.modWorkspaces
             anchors.horizontalCenter: parent.horizontalCenter
             vertical: true
             screenName: root.host && root.host.screen
@@ -187,6 +210,7 @@ Item {
 
         BarDockClockSlot {
             id: clockSlot
+            visible: root.modClock
             anchors.horizontalCenter: parent.horizontalCenter
             vertical: true
             // Barra dock: sólo hora para ahorrar espacio.
@@ -206,7 +230,7 @@ Item {
         BarDockMusicVertical {
             id: musicVertical
             anchors.horizontalCenter: parent.horizontalCenter
-            visible: root.musicPresent && root.plan.music !== "hidden"
+            visible: root.modMusic && root.musicPresent && root.plan.music !== "hidden"
             barAtLeft: root.atLeft
             onActivated: {
                 root.closePopups();
@@ -219,6 +243,7 @@ Item {
     // ── Centro exacto: tira de apps en columna ───────────────────────────
     BarDockAppStrip {
         id: centerStrip
+        visible: root.modApps
 
         x: Math.round(root.centerX - width / 2)
         y: Math.round(root.plan.centerOffset - height / 2)
@@ -254,8 +279,27 @@ Item {
         y: parent.height - root.endMargin - height
         spacing: root.islands ? 20 : 16
 
+        Column {
+            id: extraGroup
+            visible: root.extraModules.length > 0
+            spacing: 5
+            anchors.horizontalCenter: parent.horizontalCenter
+
+            Repeater {
+                model: root.extraModules
+                delegate: ExtraModuleButton {
+                    required property string modelData
+                    kind: modelData
+                    cellSize: 36
+                    iconSize: 22
+                    placement: root.host ? root.host.position : "left"
+                }
+            }
+        }
+
         Tray {
             id: tray
+            visible: root.modTray
             anchors.horizontalCenter: parent.horizontalCenter
             vertical: true
             barAtLeft: root.atLeft
@@ -266,6 +310,8 @@ Item {
 
         BarDockStatusIcons {
             id: statusIcons
+            showStatus: root.modStatus
+            showSession: root.modSession
             anchors.horizontalCenter: parent.horizontalCenter
             vertical: true
             separatedPower: root.islands
