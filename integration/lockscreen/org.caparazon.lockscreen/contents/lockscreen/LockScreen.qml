@@ -41,17 +41,6 @@ Item {
     property color fg: "#f4f0fa"
     property color fgDim: "#b9aed0"
     property string styleName: ""
-    // Familia visual de la tarjeta segun el estilo activo de la shell.
-    readonly property string styleFamily: {
-        const glass = ["liquid-glass","vidrio-mamba","cristal-anime",
-            "mamba-anime","neon"];
-        const opaque = ["comic","tinta-mamba","pixel","pixel-mamba",
-            "acuarela","acuarela-mamba","tela","tela-mamba","nebulosa",
-            "nebulosa-mamba","nevada","nevada-mamba","crt"];
-        if (glass.indexOf(styleName) >= 0) return "glass";
-        if (opaque.indexOf(styleName) >= 0) return "opaque";
-        return "plain";
-    }
     property string wallpaperPath: ""
 
     readonly property string homeDir: "/home/" + kscreenlocker_userName
@@ -67,6 +56,17 @@ Item {
     // sin cache, en vivo, sin rebloquear.
     property string coverSource: "cover.jpg"
     property real coverMtime: 0
+    // Fondo igual: la shell escribe wallpaper-<unico>.jpg al cambiar la
+    // imagen en Preferencias de KDE; aqui se sondea el mas nuevo.
+    property string wallpaperSource: "wallpaper.jpg"
+    property real wallpaperMtime: 0
+    // Avatar sincronizado dentro del paquete (el greeter bloquea file://
+    // fuera de el); nombre unico al cambiar la foto de cuenta.
+    property string avatarSource: ""
+    property real avatarMtime: 0
+    // Barritas de audio: niveles 0..1 ya remuestreados a 96 barras.
+    property var barLevels: []
+    property var barTargets: []
 
     P5Support.DataSource {
         id: execSource
@@ -80,20 +80,14 @@ Item {
             else if (sourceName.indexOf("lockcover") >= 0) {
                 if (out.length > 100)
                     root.coverData = "data:image/jpeg;base64," + out;
-            } else if (sourceName.indexOf("lockwall") >= 0) {
-                if (out.length > 100)
-                    root.wallpaperData = "data:image/jpeg;base64," + out;
+            } else if (sourceName.indexOf("lockbars") >= 0) {
+                root.applyBars(out);
             }
         }
         function run(cmd) {
             if (connectedSources.indexOf(cmd) < 0)
                 connectSource(cmd);
         }
-    }
-
-    function mixWhite(c, k) {
-        return Qt.rgba(c.r + (1 - c.r) * k, c.g + (1 - c.g) * k,
-            c.b + (1 - c.b) * k, 1);
     }
 
     function applyPalette(text) {
@@ -105,23 +99,27 @@ Item {
                 root.coverMtime = p.coverMtime;
                 root.coverSource = p.coverFile;
             }
-            if (p.wallpaper && p.wallpaper !== root.wallpaperPath) {
-                root.wallpaperPath = p.wallpaper;
-                execSource.run("python3 -c \"from PIL import Image;import io,base64,sys;"
-                    + "im=Image.open(sys.argv[1]).convert('RGB');im.thumbnail((960,540));"
-                    + "b=io.BytesIO();im.save(b,'JPEG',quality=70);"
-                    + "print(base64.b64encode(b.getvalue()).decode())\" '"
-                    + p.wallpaper + "' # lockwall");
+            if (p.wallpaperFile && p.wallpaperMtime
+                    && p.wallpaperMtime !== root.wallpaperMtime) {
+                root.wallpaperMtime = p.wallpaperMtime;
+                root.wallpaperSource = p.wallpaperFile;
+            }
+            if (p.avatarFile !== undefined && p.avatarMtime !== undefined
+                    && p.avatarMtime !== root.avatarMtime) {
+                root.avatarMtime = p.avatarMtime;
+                root.avatarSource = p.avatarFile;
             }
             const pal = p.palette || {};
             if (pal.surface) root.surface = pal.surface;
             if (pal.surfaceContainerHigh) root.surfaceHigh = pal.surfaceContainerHigh;
             if (pal.fgSurface) root.fg = pal.fgSurface;
             if (pal.fgSurfaceVariant) root.fgDim = pal.fgSurfaceVariant;
-            // Acento legible: el primary mamba es muy oscuro para minutos
-            // y boton; se aclara hacia blanco conservando el tono.
-            const base = pal.secondary || pal.primary;
-            if (base) root.accent = root.mixWhite(Qt.color(base), 0.38);
+            // Mismo criterio que la shell: colors-<estilo>.json ya trae
+            // primary.light (saturado) en variantes Mamba/Perla y
+            // primary.dark (pastel) en OLED y demas estilos. Se usa tal
+            // cual; aclararlo hacia blanco convertia el acento Mamba en
+            // un tono pastel tipo OLED.
+            if (pal.primary) root.accent = pal.primary;
         } catch (e) {}
     }
 
@@ -138,8 +136,12 @@ Item {
             + "import glob;"
             + "cs=[(os.path.getmtime(f),os.path.basename(f)) for f in glob.glob(d+'cover*.jpg')];"
             + "cm,cf=max(cs) if cs else (0,'cover.jpg');"
+            + "ws=[(os.path.getmtime(f),os.path.basename(f)) for f in glob.glob(d+'wallpaper*.jpg')];"
+            + "wm,wf=max(ws) if ws else (0,'wallpaper.jpg');"
+            + "av=[(os.path.getmtime(f),os.path.basename(f)) for f in glob.glob(d+'avatar-*.jpg')];"
+            + "am,af=max(av) if av else (0,'');"
             + "print(json.dumps({'style':st,'palette':pal,'coverFile':cf,'coverMtime':cm,"
-            + "'wallpaper':m.group(1).strip() if m else ''}))\" # lockpalette");
+            + "'wallpaperFile':wf,'wallpaperMtime':wm,'avatarFile':af,'avatarMtime':am}))\" # lockpalette");
     }
 
     function fetchCover(url) {
@@ -264,6 +266,46 @@ Item {
         repeat: true
         onTriggered: root.loadPalette()
     }
+    // Barritas en vivo: waves.json lo publica spectrumfeed.py a ~30 fps
+    // mientras suena musica (la shell mantiene el sampler). Aqui solo se
+    // lee el archivo chico a 10 Hz y se suaviza a ~30 fps en QML.
+    function applyBars(text) {
+        try {
+            const spec = JSON.parse(text).spec || [];
+            const bars = 96;
+            const out = [];
+            for (let i = 0; i < bars; ++i) {
+                const from = Math.floor(i * spec.length / bars);
+                const to = Math.max(from + 1, Math.floor((i + 1) * spec.length / bars));
+                let peak = 0;
+                for (let j = from; j < to && j < spec.length; ++j)
+                    peak = Math.max(peak, Number(spec[j]) || 0);
+                out.push(Math.min(1, Math.pow(peak / 255, 0.72) * 1.25));
+            }
+            root.barTargets = out;
+        } catch (e) {}
+    }
+    Timer {
+        interval: 100
+        running: root.viewVisible && root.musicPlaying
+        repeat: true
+        onTriggered: execSource.run("cat ~/.cache/caparazon/waves.json # lockbars")
+    }
+    Timer {
+        interval: 33
+        running: root.viewVisible && root.musicPlaying
+        repeat: true
+        onTriggered: {
+            const cur = root.barLevels.slice();
+            const tgt = root.barTargets;
+            for (let i = 0; i < 96; ++i) {
+                const t = i < tgt.length ? tgt[i] : 0;
+                const c = i < cur.length ? cur[i] : 0;
+                cur[i] = c + (t - c) * (t > c ? 0.55 : 0.16);
+            }
+            root.barLevels = cur;
+        }
+    }
     Component.onCompleted: {
         loadPalette();
         authenticator.startAuthenticating();
@@ -275,7 +317,7 @@ Item {
     Image {
         id: bgWallpaper
         anchors.fill: parent
-        source: "wallpaper.jpg"
+        source: root.wallpaperSource
         fillMode: Image.PreserveAspectCrop
         visible: false
     }
@@ -310,6 +352,34 @@ Item {
         anchors.fill: parent
         color: "#000000"
         opacity: 0.35
+    }
+
+    // Franja de espectro a todo lo ancho, al ras del borde inferior,
+    // detras de los elementos y delante del fondo.
+    Row {
+        id: spectrumStrip
+        anchors {
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
+        }
+        height: root.height * 0.13
+        spacing: 3
+        opacity: root.musicPlaying ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 500 } }
+        Repeater {
+            model: 96
+            delegate: Rectangle {
+                readonly property real level: index < root.barLevels.length
+                    ? root.barLevels[index] : 0
+                width: (spectrumStrip.width - 95 * spectrumStrip.spacing) / 96
+                height: 4 + level * (spectrumStrip.height - 4)
+                radius: width / 2
+                anchors.bottom: parent.bottom
+                color: root.accent
+                opacity: 0.22 + level * 0.38
+            }
+        }
     }
 
     // ── Zona izquierda: reloj / música ──────────────────────────────
@@ -435,7 +505,7 @@ Item {
                     radius: width / 2
                     color: "transparent"
                     border.width: 2
-                    border.color: "#141414"
+                    border.color: root.accent
                 }
                 Rectangle {
                     anchors.centerIn: parent
@@ -567,44 +637,18 @@ Item {
     }
 
     // ── Tarjeta de acceso ───────────────────────────────────────────
-    // Sombra dura de la familia opaca (comic/pixel/tela/...).
-    Rectangle {
-        visible: root.styleFamily === "opaque"
-        width: accessCard.width
-        height: accessCard.height
-        radius: accessCard.radius
-        color: "#000000"
-        opacity: 0.55
-        anchors {
-            right: parent.right
-            rightMargin: parent.width * 0.06 - 8
-            verticalCenter: parent.verticalCenter
-            verticalCenterOffset: 8
-        }
-    }
+    // Diseno unificado, independiente del estilo de la shell: fondo
+    // real del desbloqueo (imagen de KDE, o caratula con musica)
+    // difuminado con velo oscuro; solo el acento sigue el color del
+    // estilo activo. El avatar en circulito si es la foto de perfil.
     Rectangle {
         id: accessCard
         width: 400
         height: cardColumn.implicitHeight + 64
-        radius: root.styleFamily === "opaque" ? 18 : 36
-        color: Qt.rgba(root.surfaceHigh.r, root.surfaceHigh.g,
-            root.surfaceHigh.b,
-            root.styleFamily === "glass" ? 0.45
-            : root.styleFamily === "opaque" ? 0.97 : 0.92)
-        border.color: root.styleFamily === "plain"
-            ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.18)
-            : Qt.rgba(root.accent.r, root.accent.g, root.accent.b,
-                root.styleFamily === "opaque" ? 0.9 : 0.55)
-        border.width: root.styleFamily === "opaque" ? 3 : 1.5
-        Behavior on color { ColorAnimation { duration: 400 } }
-        // Brillo superior solo en la familia cristal.
-        Rectangle {
-            visible: root.styleFamily === "glass"
-            anchors { top: parent.top; left: parent.left; right: parent.right
-                topMargin: 1; leftMargin: 28; rightMargin: 28 }
-            height: 1
-            color: Qt.rgba(1, 1, 1, 0.35)
-        }
+        radius: 36
+        color: Qt.rgba(0.05, 0.05, 0.07, 0.88)
+        border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.35)
+        border.width: 1.5
         anchors {
             right: parent.right
             rightMargin: parent.width * 0.06
@@ -617,6 +661,51 @@ Item {
             NumberAnimation { target: shakeTranslate; property: "x"; to: 12; duration: 90 }
             NumberAnimation { target: shakeTranslate; property: "x"; to: -8; duration: 80 }
             NumberAnimation { target: shakeTranslate; property: "x"; to: 0; duration: 70 }
+        }
+        // Fondo: misma fuente que el fondo general (imagen de KDE
+        // sincronizada, o caratula en vivo con musica), ampliada y
+        // difuminada, recortada a la tarjeta.
+        Item {
+            anchors.fill: parent
+            layer.enabled: true
+            layer.effect: MultiEffect { maskEnabled: true; maskSource: cardMask }
+            Image {
+                anchors.fill: parent
+                anchors.margins: -48
+                source: root.wallpaperSource
+                fillMode: Image.PreserveAspectCrop
+                opacity: root.musicPlaying ? 0.35 : 0.9
+                Behavior on opacity { NumberAnimation { duration: 700 } }
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    blurEnabled: true; blur: 1.0; blurMax: 72
+                    saturation: 0.35
+                }
+            }
+            Image {
+                anchors.fill: parent
+                anchors.margins: -48
+                source: root.coverSource
+                fillMode: Image.PreserveAspectCrop
+                opacity: root.musicPlaying ? 0.9 : 0
+                Behavior on opacity { NumberAnimation { duration: 700 } }
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    blurEnabled: true; blur: 1.0; blurMax: 72
+                    saturation: 0.5
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: Qt.rgba(0, 0, 0, 0.5)
+            }
+        }
+        Item {
+            id: cardMask
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            Rectangle { anchors.fill: parent; radius: 36; color: "#fff" }
         }
 
         Column {
@@ -641,8 +730,7 @@ Item {
                 Image {
                     anchors.centerIn: parent
                     width: 94; height: 94
-                    source: kscreenlocker_userImage !== ""
-                        ? "file://" + kscreenlocker_userImage : ""
+                    source: root.avatarSource
                     fillMode: Image.PreserveAspectCrop
                     visible: status === Image.Ready
                     layer.enabled: true
@@ -658,7 +746,7 @@ Item {
                 }
                 Text {
                     anchors.centerIn: parent
-                    visible: kscreenlocker_userImage === ""
+                    visible: root.avatarSource === ""
                     text: kscreenlocker_userName.charAt(0).toUpperCase()
                     color: "#ffffff"
                     font.pixelSize: 44
