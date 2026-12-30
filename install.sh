@@ -586,6 +586,30 @@ bind_shortcut_key() {
             >> "$file"
     fi
     free_meta_for_caparazon "$file"
+    apply_meta_shortcut_hot
+}
+
+# Forzar Meta en caliente: escribir el archivo no basta en muchas distros,
+# porque KGlobalAccel no relee kglobalshortcutsrc hasta reiniciar la sesion
+# y el .desktop nuevo aun no esta en la cache de servicios. Se refresca la
+# cache, se registra la accion y se asigna la tecla Super (16777250) por
+# D-Bus, para que el menu responda sin cerrar sesion ni hacerlo a mano.
+apply_meta_shortcut_hot() {
+    if command -v kbuildsycoca6 >/dev/null 2>&1; then
+        kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    fi
+    if ! command -v gdbus >/dev/null 2>&1; then
+        return 0
+    fi
+    local action="['$MENU_SHORTCUT_ID.desktop','_launch','Caparazon Menu','']"
+    gdbus call --session \
+        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.doRegister \
+        "$action" >/dev/null 2>&1 || true
+    gdbus call --session \
+        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.setShortcutKeys \
+        "$action" "[([16777250,0,0,0],)]" 4 >/dev/null 2>&1 || true
 }
 
 # KGlobalAccel no dispara ninguna de las dos acciones cuando dos comparten el
@@ -814,6 +838,133 @@ remove_caparazon_theme() {
     fi
 }
 
+
+# Pantalla de bloqueo Caparazon: el greeter de Plasma 6 carga el paquete
+# shell org.kde.plasma.desktop por nombre fijo, asi que se instala una
+# copia local de ese paquete con nuestro LockScreen.qml dentro (la copia
+# del usuario manda sobre la del sistema, sin tocar /usr). Tambien va el
+# paquete look-and-feel y la configuracion del greeter. La caratula
+# cover.jpg la mantiene al dia la propia shell (LockScreenSync).
+install_lockscreen() {
+    if ! is_kde_session; then
+        return 0
+    fi
+    local src="$REPO/integration/lockscreen/org.caparazon.lockscreen"
+    local system_shell="/usr/share/plasma/shells/org.kde.plasma.desktop"
+    if [ ! -d "$src" ] || [ ! -d "$system_shell" ]; then
+        echo "Sin paquete shell de Plasma: se salta la pantalla de bloqueo"
+        return 0
+    fi
+    echo "Instalando pantalla de bloqueo Caparazon"
+    local overlay="$DATA_HOME/plasma/shells/org.kde.plasma.desktop"
+    mkdir -p "$(dirname "$overlay")"
+    rm -rf "$overlay"
+    cp -r "$system_shell" "$overlay"
+    cp "$src/contents/lockscreen/LockScreen.qml" \
+        "$overlay/contents/lockscreen/LockScreen.qml"
+    cp "$src/contents/lockscreen/Phrases.js" \
+        "$overlay/contents/lockscreen/Phrases.js"
+    if [ ! -f "$overlay/contents/lockscreen/cover.jpg" ]; then
+        cp "$src/contents/lockscreen/cover.jpg" \
+            "$overlay/contents/lockscreen/cover.jpg"
+    fi
+    if [ ! -f "$overlay/contents/lockscreen/wallpaper.jpg" ]; then
+        cp "$src/contents/lockscreen/wallpaper.jpg" \
+            "$overlay/contents/lockscreen/wallpaper.jpg"
+    fi
+    local lookandfeel="$DATA_HOME/plasma/look-and-feel/org.caparazon.lockscreen"
+    mkdir -p "$(dirname "$lookandfeel")"
+    rm -rf "$lookandfeel"
+    cp -r "$src" "$lookandfeel"
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kscreenlockerrc --group Greeter \
+            --key Theme org.caparazon.lockscreen
+        kwriteconfig6 --file kdeglobals --group KDE \
+            --key LookAndFeelPackage org.caparazon.lockscreen
+    fi
+}
+
+remove_lockscreen() {
+    rm -rf "$DATA_HOME/plasma/shells/org.kde.plasma.desktop"
+    rm -rf "$DATA_HOME/plasma/look-and-feel/org.caparazon.lockscreen"
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kscreenlockerrc --group Greeter \
+            --key Theme --delete 2>/dev/null || true
+        local current
+        current="$(kreadconfig6 --file kdeglobals --group KDE \
+            --key LookAndFeelPackage 2>/dev/null || true)"
+        if [ "$current" = "org.caparazon.lockscreen" ]; then
+            kwriteconfig6 --file kdeglobals --group KDE \
+                --key LookAndFeelPackage --delete 2>/dev/null || true
+        fi
+    fi
+}
+
+# Tema SDDM Caparazon: login con la cara del bloqueo y el estilo
+# activo de la shell. SDDM corre como usuario sddm y no lee el home,
+# asi que la shell escribe state.json/background.jpg dentro de la
+# carpeta del tema; para eso se deja con grupo del usuario y g+w.
+# Requiere sudo: sin el, se avisa y la instalacion sigue.
+install_sddm() {
+    # Plasma Login Manager (plasmalogin) es el display manager en
+    # Soplos/Debian nuevo: su greeter trae el QML incrustado en el
+    # binario (qrc:/qt/qml/org/kde/plasma/login/Main.qml) y hoy no
+    # acepta temas look-and-feel ni lockscreen personalizados. Lo que
+    # si se puede sincronizar es el fondo del greeter en
+    # /etc/plasmalogin.conf [Greeter][Wallpaper]. El tema SDDM de
+    # abajo queda como compatibilidad para distros con SDDM.
+    if systemctl is-active --quiet plasmalogin.service 2>/dev/null; then
+        echo "Plasma Login Manager detectado: su greeter no acepta temas"
+        echo "personalizados todavia; se sincroniza el fondo de bloqueo."
+        if sudo -n true 2>/dev/null && command -v kwriteconfig6 >/dev/null 2>&1; then
+            local img
+            img="$(kreadconfig6 --file kscreenlockerrc \
+                --group Greeter --group Wallpaper --group org.kde.image \
+                --group General --key Image 2>/dev/null || true)"
+            if [ -n "$img" ]; then
+                sudo kwriteconfig6 --file /etc/plasmalogin.conf \
+                    --group Greeter --group Wallpaper \
+                    --group org.kde.image --group General \
+                    --key Image "$img"
+            fi
+        else
+            echo "  (sin sudo no se toca /etc/plasmalogin.conf)"
+        fi
+        return 0
+    fi
+    local src="$REPO/integration/sddm/caparazon"
+    if [ ! -d "$src" ] || [ ! -d /usr/share/sddm/themes ]; then
+        return 0
+    fi
+    if ! sudo -n true 2>/dev/null; then
+        echo "Tema SDDM: se salta (necesita sudo). Para instalarlo:"
+        echo "  sudo cp -r $src /usr/share/sddm/themes/caparazon"
+        echo "  sudo chgrp -R \"$(id -gn)\" /usr/share/sddm/themes/caparazon"
+        echo "  sudo chmod -R g+w /usr/share/sddm/themes/caparazon"
+        echo "  printf '[Theme]\nCurrent=caparazon\n' | sudo tee /etc/sddm.conf.d/caparazon.conf"
+        return 0
+    fi
+    echo "Instalando tema SDDM Caparazon"
+    sudo rm -rf /usr/share/sddm/themes/caparazon
+    sudo cp -r "$src" /usr/share/sddm/themes/caparazon
+    sudo chgrp -R "$(id -gn)" /usr/share/sddm/themes/caparazon
+    sudo chmod -R g+w /usr/share/sddm/themes/caparazon
+    sudo mkdir -p /etc/sddm.conf.d
+    printf '[Theme]\nCurrent=caparazon\n' \
+        | sudo tee /etc/sddm.conf.d/caparazon.conf >/dev/null
+}
+
+remove_sddm() {
+    if ! sudo -n true 2>/dev/null; then
+        if [ -d /usr/share/sddm/themes/caparazon ]; then
+            echo "Tema SDDM: quitalo con sudo rm -rf /usr/share/sddm/themes/caparazon /etc/sddm.conf.d/caparazon.conf"
+        fi
+        return 0
+    fi
+    sudo rm -rf /usr/share/sddm/themes/caparazon
+    sudo rm -f /etc/sddm.conf.d/caparazon.conf
+}
+
 uninstall_theme() {
     remove_caparazon_theme
     if [ ! -f "$ACCENT_THEME_SOURCE/install.sh" ]; then
@@ -843,6 +994,8 @@ uninstall() {
     rm -f "$UPDATE_CONF"
     rm -rf "$HOME/.local/share/kwin/scripts/ezkudesktops"
     remove_shortcut
+    remove_lockscreen
+    remove_sddm
     uninstall_theme
     echo "Listo. El proceso de Quickshell sigue vivo: cierralo con"
     echo "  pkill -f 'quickshell -p $SHELL_DIR'"
@@ -896,6 +1049,8 @@ case "$COMMAND" in
         install_niri_config
         install_niri_icon_theme
         install_updater "$ACTIVE_SHELL_DIR"
+        install_lockscreen
+        install_sddm
         install_theme
         echo
         echo "Listo. Para probarla ahora mismo:"

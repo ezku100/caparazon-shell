@@ -7,3 +7,4 @@ singleton SpectrumFeed 1.0 SpectrumFeed.qml
 singleton GameMode 1.0 GameMode.qml
 singleton LocalEvents 1.0 LocalEvents.qml
 singleton SharedLevels 1.0 SharedLevels.qml
+singleton LockScreenSync 1.0 LockScreenSync.qml

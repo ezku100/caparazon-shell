@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Caparazon
+Comment=Tema SDDM de Caparazon Shell: reloj apilado, frase del dia y tarjeta de acceso con el estilo activo de la shell
+Type=X-SDDM-Theme
+Version=1.0
+Website=https://github.com/ezku100/caparazon-shell
+Screenshot=background.jpg
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=translations
+Theme-Id=caparazon
+Theme-API=2.0

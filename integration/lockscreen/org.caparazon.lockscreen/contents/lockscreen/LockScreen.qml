@@ -1,0 +1,858 @@
+/*
+    Pantalla de bloqueo de Caparazón Shell (tema look-and-feel Plasma 6).
+
+    KDE sigue verificando la contraseña (authenticator); este tema solo
+    pinta. Lee el estilo activo de ~/.config/caparazon/style.json y la
+    paleta de ~/.cache/caparazon/colors-<estilo>.json para seguir el
+    acento sin regenerar nada. Si no puede, usa colores de reserva.
+*/
+
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import QtQuick.Effects
+
+import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.workspace.components as PW
+import org.kde.plasma.private.mpris as Mpris
+import org.kde.plasma.private.sessions
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasma5support as P5Support
+
+import "Phrases.js" as Phrases
+
+Item {
+    id: root
+
+    // Propiedades mágicas que busca kscreenlocker.
+    property bool debug: false
+    property string notification: ""
+    property bool viewVisible: false
+    signal clearPassword()
+    signal notificationRepeated()
+
+    implicitWidth: 1920
+    implicitHeight: 1080
+
+    // ── Paleta dinámica ─────────────────────────────────────────────
+    property color accent: "#b04df0"
+    property color surface: "#14101c"
+    property color surfaceHigh: "#241b33"
+    property color fg: "#f4f0fa"
+    property color fgDim: "#b9aed0"
+    property string styleName: ""
+    // Familia visual de la tarjeta segun el estilo activo de la shell.
+    readonly property string styleFamily: {
+        const glass = ["liquid-glass","vidrio-mamba","cristal-anime",
+            "mamba-anime","neon"];
+        const opaque = ["comic","tinta-mamba","pixel","pixel-mamba",
+            "acuarela","acuarela-mamba","tela","tela-mamba","nebulosa",
+            "nebulosa-mamba","nevada","nevada-mamba","crt"];
+        if (glass.indexOf(styleName) >= 0) return "glass";
+        if (opaque.indexOf(styleName) >= 0) return "opaque";
+        return "plain";
+    }
+    property string wallpaperPath: ""
+
+    readonly property string homeDir: "/home/" + kscreenlocker_userName
+
+    // El greeter bloquea XMLHttpRequest e Image remota/file: todo se lee
+    // ejecutando comandos locales (DataSource executable) y las imagenes
+    // viajan como data: URI en base64.
+    property string coverData: ""
+    property string wallpaperData: ""
+    property string pendingArtUrl: ""
+    // Cover alternado: la shell escribe cover.jpg y cover2.jpg por turnos;
+    // al cambiar el archivo mas nuevo se cambia el source y QML recarga
+    // sin cache, en vivo, sin rebloquear.
+    property string coverSource: "cover.jpg"
+    property real coverMtime: 0
+
+    P5Support.DataSource {
+        id: execSource
+        engine: "executable"
+        connectedSources: []
+        onNewData: (sourceName, data) => {
+            disconnectSource(sourceName);
+            const out = (data["stdout"] || "").trim();
+            if (sourceName.indexOf("lockpalette") >= 0)
+                root.applyPalette(out);
+            else if (sourceName.indexOf("lockcover") >= 0) {
+                if (out.length > 100)
+                    root.coverData = "data:image/jpeg;base64," + out;
+            } else if (sourceName.indexOf("lockwall") >= 0) {
+                if (out.length > 100)
+                    root.wallpaperData = "data:image/jpeg;base64," + out;
+            }
+        }
+        function run(cmd) {
+            if (connectedSources.indexOf(cmd) < 0)
+                connectSource(cmd);
+        }
+    }
+
+    function mixWhite(c, k) {
+        return Qt.rgba(c.r + (1 - c.r) * k, c.g + (1 - c.g) * k,
+            c.b + (1 - c.b) * k, 1);
+    }
+
+    function applyPalette(text) {
+        try {
+            const p = JSON.parse(text);
+            root.styleName = p.style || "";
+            if (p.coverFile && p.coverMtime
+                    && p.coverMtime !== root.coverMtime) {
+                root.coverMtime = p.coverMtime;
+                root.coverSource = p.coverFile;
+            }
+            if (p.wallpaper && p.wallpaper !== root.wallpaperPath) {
+                root.wallpaperPath = p.wallpaper;
+                execSource.run("python3 -c \"from PIL import Image;import io,base64,sys;"
+                    + "im=Image.open(sys.argv[1]).convert('RGB');im.thumbnail((960,540));"
+                    + "b=io.BytesIO();im.save(b,'JPEG',quality=70);"
+                    + "print(base64.b64encode(b.getvalue()).decode())\" '"
+                    + p.wallpaper + "' # lockwall");
+            }
+            const pal = p.palette || {};
+            if (pal.surface) root.surface = pal.surface;
+            if (pal.surfaceContainerHigh) root.surfaceHigh = pal.surfaceContainerHigh;
+            if (pal.fgSurface) root.fg = pal.fgSurface;
+            if (pal.fgSurfaceVariant) root.fgDim = pal.fgSurfaceVariant;
+            // Acento legible: el primary mamba es muy oscuro para minutos
+            // y boton; se aclara hacia blanco conservando el tono.
+            const base = pal.secondary || pal.primary;
+            if (base) root.accent = root.mixWhite(Qt.color(base), 0.38);
+        } catch (e) {}
+    }
+
+    function loadPalette() {
+        execSource.run("python3 -c \"import json,os,re;"
+            + "h=os.path.expanduser('~');"
+            + "st=json.load(open(h+'/.config/caparazon/style.json')).get('style','');"
+            + "pal={};"
+            + "f=h+'/.cache/caparazon/colors-'+st+'.json';"
+            + "pal=json.load(open(f)) if os.path.exists(f) else {};"
+            + "rc=open(h+'/.config/kscreenlockerrc').read();"
+            + "m=re.search(r'^Image=(.+)$',rc,re.M);"
+            + "d=h+'/.local/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/';"
+            + "import glob;"
+            + "cs=[(os.path.getmtime(f),os.path.basename(f)) for f in glob.glob(d+'cover*.jpg')];"
+            + "cm,cf=max(cs) if cs else (0,'cover.jpg');"
+            + "print(json.dumps({'style':st,'palette':pal,'coverFile':cf,'coverMtime':cm,"
+            + "'wallpaper':m.group(1).strip() if m else ''}))\" # lockpalette");
+    }
+
+    function fetchCover(url) {
+        if (!url || url === pendingArtUrl)
+            return;
+        pendingArtUrl = url;
+        if (url.indexOf("file://") === 0) {
+            execSource.run("base64 -w0 '" + url.substring(7) + "' # lockcover");
+        } else {
+            execSource.run("curl -fsSL --max-time 8 '" + url
+                + "' | base64 -w0 # lockcover");
+        }
+    }
+    onPlayerChanged: if (player) fetchCover(player.artUrl)
+
+    // ── Reloj y frase ───────────────────────────────────────────────
+    property date now: new Date()
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: root.now = new Date()
+    }
+    readonly property string hourText: { const h = now.getHours() % 12 === 0 ? 12 : now.getHours() % 12; return (h < 10 ? "0" : "") + h; }
+    readonly property string minuteText: Qt.formatTime(now, "mm")
+    readonly property string dateText: {
+        const days = ["DOMINGO","LUNES","MARTES","MIÉRCOLES","JUEVES","VIERNES","SÁBADO"];
+        const months = ["ENE","FEB","MAR","ABR","MAY","JUN","JUL","AGO","SEP","OCT","NOV","DIC"];
+        return days[now.getDay()] + " · " + now.getDate() + " "
+            + months[now.getMonth()] + " " + now.getFullYear();
+    }
+    readonly property var phrase: Phrases.phraseFor(now)
+
+    // ── Música (MPRIS) ──────────────────────────────────────────────
+    property var player: null
+    readonly property bool musicPlaying: player !== null
+        && player.playbackStatus === Mpris.PlaybackStatus.Playing
+
+    Repeater {
+        model: Mpris.MultiplexerModel {}
+        delegate: Item {
+            visible: false
+            Component.onCompleted: root.refreshPlayer()
+            Component.onDestruction: root.refreshPlayer()
+            Connections {
+                target: model
+                function onPlaybackStatusChanged() { root.refreshPlayer(); }
+                function onTrackChanged() { root.refreshPlayer(); }
+                function onArtUrlChanged() { root.refreshPlayer(); }
+            }
+            property var m: model
+        }
+        id: players
+    }
+    function refreshPlayer() {
+        let best = null;
+        for (let i = 0; i < players.count; i++) {
+            const item = players.itemAt(i);
+            if (!item) continue;
+            const m = item.m;
+            if (m.playbackStatus === Mpris.PlaybackStatus.Playing) { best = m; break; }
+            if (!best && m.track) best = m;
+        }
+        player = best;
+        if (best) fetchCover(best.artUrl);
+    }
+
+    SessionManagement { id: sessionManagement }
+
+    // ── Autenticación ───────────────────────────────────────────────
+    property string errorText: ""
+    Connections {
+        target: authenticator
+        function onFailed(kind) {
+            if (kind !== 0) return;
+            root.errorText = "Contraseña incorrecta";
+            shake.start();
+            graceTimer.restart();
+        }
+        function onSucceeded() {
+            if (authenticator.hadPrompt)
+                Qt.quit();
+        }
+        function onInfoMessageChanged() {
+            if (authenticator.infoMessage)
+                root.notification = authenticator.infoMessage;
+        }
+        function onErrorMessageChanged() {
+            if (authenticator.errorMessage)
+                root.errorText = authenticator.errorMessage;
+        }
+        function onPromptChanged() {
+            if (authenticator.prompt)
+                root.notification = authenticator.prompt;
+        }
+        function onPromptForSecretChanged() {
+            passwordField.forceActiveFocus();
+        }
+    }
+    Timer {
+        id: graceTimer
+        interval: 1200
+        onTriggered: {
+            root.clearPassword();
+            authenticator.startAuthenticating();
+        }
+    }
+    onClearPassword: {
+        passwordField.text = "";
+        passwordField.forceActiveFocus();
+    }
+    onViewVisibleChanged: {
+        if (viewVisible) {
+            loadPalette();
+            authenticator.startAuthenticating();
+            passwordField.forceActiveFocus();
+        }
+    }
+    Timer {
+        interval: 1500
+        running: root.viewVisible
+        repeat: true
+        onTriggered: root.loadPalette()
+    }
+    Component.onCompleted: {
+        loadPalette();
+        authenticator.startAuthenticating();
+        passwordField.forceActiveFocus();
+    }
+
+    // ── Fondo: wallpaper difuminado, teñido por la carátula ─────────
+    Rectangle { anchors.fill: parent; color: root.surface }
+    Image {
+        id: bgWallpaper
+        anchors.fill: parent
+        source: "wallpaper.jpg"
+        fillMode: Image.PreserveAspectCrop
+        visible: false
+    }
+    MultiEffect {
+        anchors.fill: parent
+        source: bgWallpaper
+        blurEnabled: true
+        blur: 1.0
+        blurMax: 64
+        saturation: 0.25
+        opacity: root.musicPlaying ? 0.35 : 0.8
+        Behavior on opacity { NumberAnimation { duration: 700 } }
+    }
+    Image {
+        id: bgCover
+        anchors.fill: parent
+        source: root.coverSource
+        fillMode: Image.PreserveAspectCrop
+        visible: false
+    }
+    MultiEffect {
+        anchors.fill: parent
+        source: bgCover
+        blurEnabled: true
+        blur: 1.0
+        blurMax: 96
+        saturation: 0.45
+        opacity: root.musicPlaying ? 0.75 : 0
+        Behavior on opacity { NumberAnimation { duration: 700 } }
+    }
+    Rectangle {
+        anchors.fill: parent
+        color: "#000000"
+        opacity: 0.35
+    }
+
+    // ── Zona izquierda: reloj / música ──────────────────────────────
+    Item {
+        id: leftZone
+        anchors {
+            left: parent.left
+            leftMargin: parent.width * 0.07
+            top: parent.top
+            bottom: parent.bottom
+            right: accessCard.left
+            rightMargin: 40
+        }
+
+        // Reloj apilado gigante (sin música)
+        Column {
+            id: stackedClock
+            anchors {
+                left: parent.left
+                verticalCenter: parent.verticalCenter
+                verticalCenterOffset: -40
+            }
+            spacing: -root.height * 0.045
+            opacity: root.musicPlaying ? 0 : 1
+            scale: root.musicPlaying ? 0.92 : 1
+            Behavior on opacity { NumberAnimation { duration: 500 } }
+            Behavior on scale { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+            Text {
+                text: root.hourText
+                color: "#ffffff"
+                font.pixelSize: root.height * 0.30
+                font.weight: Font.ExtraBold
+                font.family: "Noto Sans"
+            }
+            Text {
+                text: root.minuteText
+                color: root.accent
+                font.pixelSize: root.height * 0.30
+                font.weight: Font.ExtraBold
+                font.family: "Noto Sans"
+                Behavior on color { ColorAnimation { duration: 400 } }
+            }
+        }
+
+        // Carátula con vinilo (con música)
+        Item {
+            id: coverZone
+            anchors {
+                left: parent.left
+                verticalCenter: parent.verticalCenter
+                verticalCenterOffset: -70
+            }
+            width: root.height * 0.42
+            height: width
+            opacity: root.musicPlaying ? 1 : 0
+            scale: root.musicPlaying ? 1 : 0.92
+            Behavior on opacity { NumberAnimation { duration: 500 } }
+            Behavior on scale { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+
+            // Vinilo asomando a la derecha, girando. Mismo diseno que
+            // modules/music/VinylDisc.qml: cuerpo pintado en Canvas con
+            // brillo conico asimetrico (dos destellos) para que el giro
+            // se note, surcos y etiqueta con la caratula local.
+            Item {
+                id: vinyl
+                width: coverZone.width * 0.92
+                height: width
+                x: coverZone.width * 0.38
+                anchors.verticalCenter: parent.verticalCenter
+                Canvas {
+                    anchors.fill: parent
+                    onWidthChanged: requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        const w = width, c = w / 2, r = c - 1;
+                        const full = 2 * Math.PI;
+                        ctx.fillStyle = "#141414";
+                        ctx.beginPath(); ctx.arc(c, c, r, 0, full); ctx.fill();
+                        const g = ctx.createConicalGradient(c, c, 0);
+                        g.addColorStop(0.00, "rgba(255,255,255,0)");
+                        g.addColorStop(0.05, "rgba(255,255,255,0.22)");
+                        g.addColorStop(0.13, "rgba(255,255,255,0)");
+                        g.addColorStop(0.50, "rgba(255,255,255,0)");
+                        g.addColorStop(0.55, "rgba(255,255,255,0.15)");
+                        g.addColorStop(0.63, "rgba(255,255,255,0)");
+                        g.addColorStop(1.00, "rgba(255,255,255,0)");
+                        ctx.fillStyle = g;
+                        ctx.beginPath(); ctx.arc(c, c, r, 0, full); ctx.fill();
+                        ctx.lineWidth = 1;
+                        ctx.strokeStyle = "rgba(255,255,255,0.08)";
+                        for (let k = 0; k < 6; ++k) {
+                            ctx.beginPath();
+                            ctx.arc(c, c, r * (0.94 - k * 0.075), 0, full);
+                            ctx.stroke();
+                        }
+                        ctx.strokeStyle = "#2e2e2e";
+                        ctx.beginPath(); ctx.arc(c, c, r, 0, full); ctx.stroke();
+                    }
+                }
+                Image {
+                    anchors.centerIn: parent
+                    width: vinyl.width * 0.46
+                    height: width
+                    source: root.coverSource
+                    fillMode: Image.PreserveAspectCrop
+                    layer.enabled: true
+                    layer.effect: MultiEffect { maskEnabled: true; maskSource: vinylMask }
+                }
+                Item {
+                    id: vinylMask
+                    anchors.centerIn: parent
+                    width: vinyl.width * 0.46
+                    height: width
+                    visible: false
+                    layer.enabled: true
+                    Rectangle { anchors.fill: parent; radius: width / 2; color: "#fff" }
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: vinyl.width * 0.46 + 4
+                    height: width
+                    radius: width / 2
+                    color: "transparent"
+                    border.width: 2
+                    border.color: "#141414"
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 10; height: 10; radius: 5
+                    color: root.surface
+                    border.width: 1
+                    border.color: "#141414"
+                }
+                Timer {
+                    interval: 16
+                    running: root.musicPlaying
+                    repeat: true
+                    onTriggered: vinyl.rotation = (vinyl.rotation + 0.55) % 360
+                }
+            }
+            Image {
+                id: coverArt
+                width: coverZone.width
+                height: width
+                source: root.coverSource
+                fillMode: Image.PreserveAspectCrop
+                layer.enabled: true
+                layer.effect: MultiEffect { maskEnabled: true; maskSource: coverMask }
+            }
+            Item {
+                id: coverMask
+                width: coverZone.width
+                height: width
+                visible: false
+                layer.enabled: true
+                Rectangle { anchors.fill: parent; radius: 28; color: "#fff" }
+            }
+        }
+
+        // Título/artista y controles bajo la carátula
+        Column {
+            anchors {
+                left: parent.left
+                top: coverZone.bottom
+                topMargin: 26
+            }
+            spacing: 4
+            opacity: root.musicPlaying ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 500 } }
+            Text {
+                text: root.player ? root.player.track : ""
+                color: "#ffffff"
+                font.pixelSize: 30
+                font.weight: Font.Bold
+                font.family: "Noto Sans"
+                elide: Text.ElideRight
+                width: leftZone.width * 0.8
+            }
+            Text {
+                text: root.player ? (root.player.artist || root.player.identity) : ""
+                color: root.fgDim
+                font.pixelSize: 20
+                font.family: "Noto Sans"
+                elide: Text.ElideRight
+                width: leftZone.width * 0.8
+            }
+            Row {
+                spacing: 14
+                topPadding: 10
+                Repeater {
+                    model: [
+                        { icon: "media-skip-backward", action: "prev" },
+                        { icon: "media-playback-pause", action: "playpause" },
+                        { icon: "media-skip-forward", action: "next" }
+                    ]
+                    delegate: Rectangle {
+                        width: 54; height: 54; radius: 27
+                        color: modelData.action === "playpause"
+                            ? root.accent : Qt.rgba(1,1,1,0.12)
+                        Kirigami.Icon {
+                            anchors.centerIn: parent
+                            width: 26; height: 26
+                            source: modelData.icon
+                            color: "#ffffff"
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                if (!root.player) return;
+                                if (modelData.action === "prev") root.player.container.Previous();
+                                else if (modelData.action === "next") root.player.container.Next();
+                                else root.player.container.PlayPause();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fecha y frase (sin música) / reloj horizontal (con música)
+        Column {
+            anchors {
+                left: parent.left
+                bottom: parent.bottom
+                bottomMargin: root.height * 0.09
+            }
+            spacing: 8
+            Text {
+                visible: root.musicPlaying
+                text: root.hourText + ":" + root.minuteText
+                color: "#ffffff"
+                font.pixelSize: 54
+                font.weight: Font.ExtraBold
+                font.family: "Noto Sans"
+            }
+            Text {
+                text: root.dateText
+                color: "#ffffff"
+                font.pixelSize: 21
+                font.weight: Font.Bold
+                font.family: "Noto Sans"
+                font.letterSpacing: 3
+            }
+            Text {
+                visible: !root.musicPlaying
+                text: "«" + root.phrase.quote + "» — " + root.phrase.character
+                color: root.fgDim
+                font.pixelSize: 19
+                font.family: "Noto Sans"
+                wrapMode: Text.WordWrap
+                width: leftZone.width * 0.85
+            }
+        }
+    }
+
+    // ── Tarjeta de acceso ───────────────────────────────────────────
+    // Sombra dura de la familia opaca (comic/pixel/tela/...).
+    Rectangle {
+        visible: root.styleFamily === "opaque"
+        width: accessCard.width
+        height: accessCard.height
+        radius: accessCard.radius
+        color: "#000000"
+        opacity: 0.55
+        anchors {
+            right: parent.right
+            rightMargin: parent.width * 0.06 - 8
+            verticalCenter: parent.verticalCenter
+            verticalCenterOffset: 8
+        }
+    }
+    Rectangle {
+        id: accessCard
+        width: 400
+        height: cardColumn.implicitHeight + 64
+        radius: root.styleFamily === "opaque" ? 18 : 36
+        color: Qt.rgba(root.surfaceHigh.r, root.surfaceHigh.g,
+            root.surfaceHigh.b,
+            root.styleFamily === "glass" ? 0.45
+            : root.styleFamily === "opaque" ? 0.97 : 0.92)
+        border.color: root.styleFamily === "plain"
+            ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.18)
+            : Qt.rgba(root.accent.r, root.accent.g, root.accent.b,
+                root.styleFamily === "opaque" ? 0.9 : 0.55)
+        border.width: root.styleFamily === "opaque" ? 3 : 1.5
+        Behavior on color { ColorAnimation { duration: 400 } }
+        // Brillo superior solo en la familia cristal.
+        Rectangle {
+            visible: root.styleFamily === "glass"
+            anchors { top: parent.top; left: parent.left; right: parent.right
+                topMargin: 1; leftMargin: 28; rightMargin: 28 }
+            height: 1
+            color: Qt.rgba(1, 1, 1, 0.35)
+        }
+        anchors {
+            right: parent.right
+            rightMargin: parent.width * 0.06
+            verticalCenter: parent.verticalCenter
+        }
+        transform: Translate { id: shakeTranslate }
+        SequentialAnimation {
+            id: shake
+            NumberAnimation { target: shakeTranslate; property: "x"; to: -12; duration: 50 }
+            NumberAnimation { target: shakeTranslate; property: "x"; to: 12; duration: 90 }
+            NumberAnimation { target: shakeTranslate; property: "x"; to: -8; duration: 80 }
+            NumberAnimation { target: shakeTranslate; property: "x"; to: 0; duration: 70 }
+        }
+
+        Column {
+            id: cardColumn
+            anchors {
+                left: parent.left; right: parent.right
+                top: parent.top
+                margins: 32
+            }
+            spacing: 14
+
+            Item {
+                width: 104; height: 104
+                anchors.horizontalCenter: parent.horizontalCenter
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "transparent"
+                    border.color: root.accent
+                    border.width: 3
+                }
+                Image {
+                    anchors.centerIn: parent
+                    width: 94; height: 94
+                    source: kscreenlocker_userImage !== ""
+                        ? "file://" + kscreenlocker_userImage : ""
+                    fillMode: Image.PreserveAspectCrop
+                    visible: status === Image.Ready
+                    layer.enabled: true
+                    layer.effect: MultiEffect { maskEnabled: true; maskSource: avatarMask }
+                }
+                Item {
+                    id: avatarMask
+                    anchors.centerIn: parent
+                    width: 94; height: 94
+                    visible: false
+                    layer.enabled: true
+                    Rectangle { anchors.fill: parent; radius: width / 2; color: "#fff" }
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: kscreenlocker_userImage === ""
+                    text: kscreenlocker_userName.charAt(0).toUpperCase()
+                    color: "#ffffff"
+                    font.pixelSize: 44
+                    font.weight: Font.Bold
+                    font.family: "Noto Sans"
+                }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: kscreenlocker_userName
+                color: "#ffffff"
+                font.pixelSize: 26
+                font.weight: Font.Bold
+                font.family: "Noto Sans"
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.errorText !== "" ? root.errorText
+                    : (root.notification !== "" ? root.notification
+                       : "Escribe tu contraseña")
+                color: root.errorText !== "" ? "#ff8a80" : root.fgDim
+                font.pixelSize: 15
+                font.family: "Noto Sans"
+                wrapMode: Text.WordWrap
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+            }
+
+            Row {
+                spacing: 10
+                width: parent.width
+                Rectangle {
+                    width: parent.width - 62
+                    height: 52
+                    radius: 26
+                    color: Qt.rgba(0, 0, 0, 0.45)
+                    border.color: passwordField.activeFocus
+                        ? root.accent : Qt.rgba(1,1,1,0.18)
+                    border.width: 1.5
+                    TextInput {
+                        id: passwordField
+                        anchors {
+                            fill: parent
+                            leftMargin: 20
+                            rightMargin: 16
+                        }
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: "#ffffff"
+                        font.pixelSize: 17
+                        font.family: "Noto Sans"
+                        echoMode: showPassword.checked
+                            ? TextInput.Normal : TextInput.Password
+                        passwordCharacter: "●"
+                        focus: true
+                        clip: true
+                        onAccepted: root.submit()
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: passwordField.text === ""
+                            text: "Contraseña"
+                            color: root.fgDim
+                            font.pixelSize: 17
+                            font.family: "Noto Sans"
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 52; height: 52; radius: 26
+                    color: root.accent
+                    Text {
+                        anchors.centerIn: parent
+                        text: "→"
+                        color: "#ffffff"
+                        font.pixelSize: 24
+                        font.weight: Font.Bold
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.submit()
+                    }
+                }
+            }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 10
+                // Idioma de teclado
+                Rectangle {
+                    visible: layoutSwitcher.hasMultipleKeyboardLayouts
+                    width: layoutLabel.implicitWidth + 34
+                    height: 38
+                    radius: 19
+                    color: Qt.rgba(1,1,1,0.10)
+                    PW.KeyboardLayoutSwitcher {
+                        id: layoutSwitcher
+                        anchors.fill: parent
+                        acceptedButtons: Qt.NoButton
+                    }
+                    Text {
+                        id: layoutLabel
+                        anchors.centerIn: parent
+                        text: "⌨ " + layoutSwitcher.layoutNames.shortName.toUpperCase()
+                        color: "#ffffff"
+                        font.pixelSize: 14
+                        font.family: "Noto Sans"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            layoutSwitcher.keyboardLayout.switchToNextLayout();
+                            passwordField.forceActiveFocus();
+                        }
+                    }
+                }
+                // Mostrar contraseña
+                Rectangle {
+                    width: showLabel.implicitWidth + 34
+                    height: 38
+                    radius: 19
+                    color: showPassword.checked
+                        ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.35)
+                        : Qt.rgba(1,1,1,0.10)
+                    Text {
+                        id: showLabel
+                        anchors.centerIn: parent
+                        text: "👁 Mostrar"
+                        color: "#ffffff"
+                        font.pixelSize: 14
+                        font.family: "Noto Sans"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            showPassword.checked = !showPassword.checked;
+                            passwordField.forceActiveFocus();
+                        }
+                    }
+                    Item { id: showPassword; property bool checked: false }
+                }
+            }
+        }
+    }
+
+    function submit() {
+        if (passwordField.text === "")
+            return;
+        root.errorText = "";
+        authenticator.respond(passwordField.text);
+    }
+
+    // ── Abajo a la derecha: suspender / apagar ───────────────────────
+    Row {
+        anchors {
+            right: parent.right
+            rightMargin: parent.width * 0.06
+            bottom: parent.bottom
+            bottomMargin: 36
+        }
+        spacing: 12
+        Repeater {
+            model: [
+                { icon: "system-suspend", label: "Suspender", action: "suspend" },
+                { icon: "system-switch-user", label: "Cambiar usuario", action: "switch" },
+                { icon: "system-shutdown", label: "Apagar", action: "shutdown" }
+            ]
+            delegate: Rectangle {
+                visible: modelData.action === "suspend" ? sessionManagement.canSuspend
+                    : modelData.action === "switch" ? sessionManagement.canSwitchUser
+                    : true
+                width: 52; height: 52; radius: 26
+                color: Qt.rgba(0, 0, 0, 0.40)
+                border.color: Qt.rgba(1,1,1,0.16)
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: 24; height: 24
+                    source: modelData.icon
+                    color: "#ffffff"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        if (modelData.action === "suspend") sessionManagement.suspend();
+                        else if (modelData.action === "switch") sessionManagement.switchUser();
+                        else sessionManagement.requestShutdown();
+                    }
+                }
+            }
+        }
+    }
+
+    // Capturar teclas para mantener el foco en la contraseña
+    Keys.onPressed: event => {
+        if (!passwordField.activeFocus)
+            passwordField.forceActiveFocus();
+        event.accepted = false;
+    }
+}

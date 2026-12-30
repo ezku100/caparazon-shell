@@ -43,6 +43,9 @@ ShellRoot {
     // recordatorios avisen aunque el calendario esté cerrado.
     readonly property var localEvents: LocalEvents
 
+    // Caratula de la pantalla de bloqueo al dia con la pista actual.
+    readonly property var lockScreenSync: LockScreenSync
+
     // Visualizador de audio de fondo: una ventana por monitor mientras está
     // activado en Configs > Diseño. Por defecto se crea en todos los monitores
     // (principal y secundarios); si el usuario apaga la opción de monitores
