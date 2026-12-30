@@ -142,6 +142,10 @@ PanelWindow {
     // Estilo Cápsula: rectángulo redondeado común con el dock. El modo
     // Marea conserva su barra de fondo transparente (sin cápsula visible).
     readonly property bool capsule: ShellLayout.shellCapsule && !bar.marea
+    // Islas: la cápsula se divide en capsulitas por grupos. En Marea y
+    // Barra dock se conserva la superficie única de siempre.
+    readonly property bool islands: ShellLayout.shellIslands
+        && !bar.marea && !bar.barDock
     // Aire respecto al filo cuando la pieza flota; 0 si está pegada. Sólo
     // Cápsula y Retro pueden despegarse del filo (Caparazón siempre nace
     // pegada). Marea conserva su barra transparente a todo lo ancho.
@@ -518,7 +522,7 @@ PanelWindow {
         // halo oscuro alrededor) y el Loader ni siquiera instancia el efecto.
         Loader {
             id: elevation
-            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active
+            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active && !bar.islands
             x: glass.x
             y: glass.y
             width: glass.width
@@ -563,7 +567,7 @@ PanelWindow {
         // así que en Cómic la sombra es la misma silueta Caparazón en
         // negro, desplazada hacia dentro de la pantalla.
         Shape {
-            visible: Theme.comic && !bar.marea && !GameMode.active
+            visible: Theme.comic && !bar.marea && !GameMode.active && !bar.islands
             x: glass.x + (bar.atLeft ? 3 : (bar.atRight ? -3 : 0))
             y: glass.y + (bar.vertical ? 0
                 : (bar.atBottom ? -3 : 3))
@@ -609,8 +613,9 @@ PanelWindow {
                 ? Theme.barHeight
                 : (bar.marea ? parent.width : parent.width - 2 * Theme.shadowPad)
             height: bar.vertical ? parent.height : bar.thickness
-            // El fondo de la barra desaparece en Modo Marea con fundido.
-            opacity: bar.marea ? 0 : 1
+            // El fondo de la barra desaparece en Modo Marea con fundido;
+            // en Islas lo sustituyen las capsulitas por grupos.
+            opacity: bar.marea || bar.islands ? 0 : 1
             // En Liquid Glass la propia capa pinta el cristal, sin sombra
             // exterior que asome alrededor.
             layer.enabled: (Theme.liquidGlass || Theme.comic)
@@ -741,6 +746,31 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     property alias tray: tray
+                    // Límites de cada isla: menú+escritorios, ventana
+                    // activa, reloj, recursos+bandeja y sistema.
+                    readonly property real islandPad: parent.width < 1100 ? 7 : 11
+                    readonly property real trayX: rightCluster.x + tray.x
+                    readonly property real resourcesX:
+                        resourceMonitor.opacity > 0
+                            ? resourceMonitor.x : trayX
+                    readonly property var islandXs: [
+                        launcher.x - islandPad,
+                        activeWindow.x - islandPad,
+                        centerCluster.x - islandPad,
+                        resourcesX - islandPad,
+                        rightCluster.x + statusCluster.x - islandPad
+                    ]
+                    readonly property var islandWs: [
+                        workspaces.x + workspaces.width - launcher.x
+                            + islandPad * 2,
+                        activeWindow.width + islandPad * 2,
+                        centerCluster.width + islandPad * 2,
+                        trayX + tray.width - resourcesX + islandPad * 2,
+                        statusCluster.width + islandPad * 2
+                    ]
+                    readonly property var islandShown: [
+                        true, activeWindow.visible, true, true, true
+                    ]
                     // Centro visible de la franja: los grupos se anclan a un
                     // hermano dentro de este componente (los anchors no
                     // cruzan a los hermanos del Loader).
@@ -751,6 +781,39 @@ PanelWindow {
                             : Theme.barHeight / 2
                         width: 0
                         height: 0
+                    }
+                    // Islas: capsulitas detrás de cada grupo, en el mismo
+                    // sistema de coordenadas que el contenido para que
+                    // abracen exactamente a sus elementos.
+                    Repeater {
+                        model: bar.islands ? 5 : 0
+                        GlassCard {
+                            required property int index
+                            visible: islandShown[index]
+                            radius: Theme.capsuleRadius
+                            comicStrong: true
+                            fill: Theme.comic
+                                ? Qt.darker(Theme.m3Primary, 1.9)
+                                : Theme.surface
+                            x: islandXs[index]
+                            y: barCenterV.y - bar.thickness / 2
+                            width: islandWs[index]
+                            height: bar.thickness
+                            // La isla de recursos+bandeja no lleva Behavior:
+                            // su geometría ya sigue el ancho animado de la
+                            // bandeja (260 ms); un Behavior propio se
+                            // reiniciaba cada cuadro, perseguía al
+                            // contenido con retraso y al plegar/desplegar
+                            // la isla salía empujada de lado.
+                            Behavior on x {
+                                enabled: index !== 3
+                                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+                            }
+                            Behavior on width {
+                                enabled: index !== 3
+                                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+                            }
+                        }
                     }
 
                         // ── Izquierda: escritorios + ventana activa ────────────────
@@ -780,10 +843,11 @@ PanelWindow {
                         }
 
                         ActiveWindow {
+                            id: activeWindow
                             visible: !bar.vertical && appId !== ""
                             vertical: bar.vertical
                             anchors {
-                                left: workspaces.right; leftMargin: 20
+                                left: workspaces.right; leftMargin: bar.islands ? 32 : 20
                                 verticalCenter: barCenterV.verticalCenter
                             }
                             appId: bar.activeWindowAppId
@@ -876,7 +940,7 @@ PanelWindow {
                                 verticalCenter: barCenterV.verticalCenter
                             }
                             // Misma separación monitor ↔ bandeja ↔ grupo de red.
-                            spacing: 16
+                            spacing: bar.islands ? 32 : 16
 
                             Tray {
                                 id: tray
@@ -886,6 +950,7 @@ PanelWindow {
 
                             // Iconos de estado juntos, con su ritmo interno corto.
                             Row {
+                                id: statusCluster
                                 spacing: 4
 
                                 Network {}
@@ -918,11 +983,84 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     property alias trayV: trayV
+                    readonly property real islandPad: 6
+                    // Un solo progreso (trayV.open) manda en la isla:
+                    // su borde superior interpola entre la cima de los
+                    // anillos (plegada) y la cima de la bandeja
+                    // desplegada, con el borde inferior fijo. Los
+                    // anillos ya no van anclados a la bandeja: se
+                    // quedan en su sitio desvaneciéndose mientras la
+                    // bandeja crece sobre su espacio. Antes la bandeja
+                    // los empujaba hacia el reloj y la isla los
+                    // seguía: se hacía grandota en ambos sentidos.
+                    readonly property real trayBottomV:
+                        trayV.y + trayV.height
+                    readonly property real resourcesTopCollapsed:
+                        trayBottomV - 42 - resourceMonitorV.height
+                    readonly property real resourcesTopExpanded:
+                        trayBottomV - trayV.expandedHeight
+                    // La interpolación sola no basta: si la cima de
+                    // los anillos queda por encima de la bandeja
+                    // desplegada, el borde baja mientras la bandeja
+                    // sube y por unos cuadros el contenido le gana a
+                    // la isla. El borde nunca pasa del alto real
+                    // animado de la bandeja (con 2 px de seguridad),
+                    // así la isla siempre va por delante.
+                    readonly property real resourcesY: Math.min(
+                        resourcesTopCollapsed
+                        + (resourcesTopExpanded - resourcesTopCollapsed)
+                            * trayV.open,
+                        trayV.y - 2)
+                    readonly property var islandYs: [
+                        verticalTop.y - islandPad,
+                        verticalTop.y + activeWindowV.y - islandPad,
+                        verticalCenterGroup.y - islandPad,
+                        resourcesY - islandPad,
+                        verticalStatusIcons.y - islandPad
+                    ]
+                    readonly property var islandHs: [
+                        workspacesV.y + workspacesV.height
+                            + islandPad * 2,
+                        activeWindowV.height + islandPad * 2,
+                        verticalCenterGroup.height + islandPad * 2,
+                        trayBottomV - resourcesY + islandPad * 2,
+                        verticalStatusIcons.height + islandPad * 2
+                    ]
+                    readonly property var islandShown: [
+                        true, activeWindowV.visible, true, true, true
+                    ]
                     Item {
                         id: barCenter
                         x: frame.barCenterX
                         width: 0
                         height: 0
+                    }
+                    Repeater {
+                        model: bar.islands ? 5 : 0
+                        GlassCard {
+                            required property int index
+                            visible: islandShown[index]
+                            radius: Theme.capsuleRadius
+                            comicStrong: true
+                            fill: Theme.comic
+                                ? Qt.darker(Theme.m3Primary, 1.9)
+                                : Theme.surface
+                            x: barCenter.x - Theme.barHeight / 2
+                            y: islandYs[index]
+                            width: Theme.barHeight
+                            height: islandHs[index]
+                            // Igual que en horizontal: la isla de la
+                            // bandeja sigue su alto animado sin Behavior
+                            // propio, para no perseguirla con retraso.
+                            Behavior on y {
+                                enabled: index !== 3
+                                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+                            }
+                            Behavior on height {
+                                enabled: index !== 3
+                                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+                            }
+                        }
                     }
 
                         // ── Barra vertical: tres grupos apilados ──────────────────
@@ -971,7 +1109,7 @@ PanelWindow {
                         }
 
                         ColumnLayout {
-                            id: verticalCenter
+                            id: verticalCenterGroup
                             visible: bar.vertical
                             width: Theme.barHeight
                             anchors {
@@ -1066,6 +1204,7 @@ PanelWindow {
 
                         Tray {
                             id: trayV
+                            z: 1
                             shown: bar.vertical
                             vertical: true
                             barAtLeft: bar.atLeft
@@ -1094,16 +1233,20 @@ PanelWindow {
                             // los empujaría fuera de la barra: se apartan mientras esté
                             // abierta.
                             readonly property bool ringsShown: trayV.collapsed
-                            opacity: ringsShown ? 1 : 0
-                            Behavior on opacity {
-                                NumberAnimation {
-                                    duration: Theme.durFast + 60
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
+                            // Sin Behavior propio: la opacidad sigue el
+                            // mismo reloj que el pliegue de la bandeja
+                            // (260 ms OutCubic). Con su propio fundido de
+                            // 190 ms los anillos y la isla terminaban
+                            // antes que la bandeja y se veía ghosting.
+                            opacity: 1 - trayV.open
                             onActivated: bar.openSecondMenu("sistema")
+                            // Fijos en su sitio: 16 (aire) + 26 (bandeja
+                            // plegada) + 16 (aire) sobre los iconos de
+                            // estado. Si se anclaran a la bandeja, ésta
+                            // los empujaría hacia arriba al crecer.
                             anchors {
-                                bottom: trayV.top; bottomMargin: 16
+                                bottom: verticalStatusIcons.top
+                                bottomMargin: 58
                                 horizontalCenter: barCenter.horizontalCenter
                             }
                         }

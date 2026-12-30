@@ -180,8 +180,13 @@ Item {
     // En vertical el alto es explícito y animado: la bandeja se abre hacia
     // arriba y los anillos que se apoyan en ella la acompañan en el mismo
     // plazo, sin saltos.
+    readonly property real expandedHeight:
+        trayRow.implicitHeight + capsulePad * 2
+    // En vertical el alto deriva de open: un solo progreso manda en
+    // alto, opacidades e isla. Con Behavior propio el alto perseguía
+    // al fundido y la isla se desincronizaba.
     height: root.vertical
-        ? (root.collapsed ? 26 : trayRow.implicitHeight + capsulePad * 2)
+        ? 26 + (root.expandedHeight - 26) * root.open
         : 26
     // `shown` lo usa la barra para montar la bandeja solo en la vertical;
     // el conteo de items manda igualmente.
@@ -195,13 +200,7 @@ Item {
         }
     }
 
-    Behavior on height {
-        enabled: root.vertical
-        NumberAnimation {
-            duration: root.foldDuration
-            easing.type: Easing.OutCubic
-        }
-    }
+    // Sin Behavior en vertical: el alto ya sigue a open cuadro a cuadro.
 
     // El contenido vive dentro de la cápsula para que el recorte acompañe
     // al encogimiento: los iconos se meten detrás del borde redondeado.

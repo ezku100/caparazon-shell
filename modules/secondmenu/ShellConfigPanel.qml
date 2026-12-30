@@ -71,6 +71,11 @@ Flickable {
             key: "retro",
             label: "Retro",
             shape: "retro"
+        },
+        {
+            key: "islas",
+            label: "Islas",
+            shape: "islas"
         }
     ]
 
@@ -824,7 +829,7 @@ Flickable {
 
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 3
+                    columns: 4
                     columnSpacing: 5
                     rowSpacing: 5
 
@@ -862,6 +867,7 @@ Flickable {
                                     width: 22
                                     height: 15
                                     radius: shellStyleChip.modelData.shape === "capsula"
+                                        || shellStyleChip.modelData.shape === "islas"
                                         ? 6
                                         : (shellStyleChip.modelData.shape === "retro" ? 1 : 3)
                                     color: Theme.surface

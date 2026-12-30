@@ -61,6 +61,8 @@ Item {
     // - "retro": Retro. Cápsula con las esquinas completamente cuadradas:
     //   barra, dock, menús y todas las tarjetas llevan esquinas rectas
     //   (los anillos de progreso se quedan circulares).
+    // - "islas": Islas. Cápsula dividida en capsulitas flotantes por
+    //   grupos en barra y dock; menús y submenú sin cambio.
     // Las formas se combinan con cualquier paleta de ThemeStyle.
     property string shellShape: "caparazon"
     // Filo de énfasis en barra, dock, menú y submenú (interruptor aparte).
@@ -73,8 +75,9 @@ Item {
     property string shellBorderCustomColor: ""
 
     readonly property bool shellCapsule: root.shellShape === "capsula"
-        || root.shellShape === "retro"
+        || root.shellShape === "retro" || root.shellShape === "islas"
     readonly property bool shellRetro: root.shellShape === "retro"
+    readonly property bool shellIslands: root.shellShape === "islas"
     // En Liquid Glass el filo de énfasis está prohibido: el cristal ya trae
     // su propio bisel y el trazo de color encima se ve mal. La preferencia
     // se conserva guardada, pero no se pinta ni se puede activar mientras
@@ -127,7 +130,7 @@ Item {
 
     function validShellShape(value) {
         return value === "caparazon" || value === "capsula"
-            || value === "retro";
+            || value === "retro" || value === "islas";
     }
 
     function setShellShape(value) {

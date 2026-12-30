@@ -289,6 +289,8 @@ PanelWindow {
     // Estilo Cápsula: rectángulo redondeado común con la barra. El aire
     // respecto al filo es opcional y se elige por separado para el dock.
     readonly property bool capsule: ShellLayout.shellCapsule
+    // Islas: música y apps en capsulitas separadas.
+    readonly property bool islands: ShellLayout.shellIslands
     // Distancia la elige el usuario (5, 10 o 15 px) por elemento. Sólo
     // Cápsula y Retro pueden despegarse del filo (Caparazón siempre nace
     // pegada).
@@ -668,7 +670,7 @@ PanelWindow {
         // instancia el efecto.
         Loader {
             id: elevation
-            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active
+            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active && !dock.islands
             x: glass.x
             y: glass.y
             width: glass.width
@@ -703,7 +705,7 @@ PanelWindow {
         // en negro desplazada, sin MultiEffect (encogía el shader a una
         // raya al compartir la textura).
         Shape {
-            visible: Theme.comic && !GameMode.active
+            visible: Theme.comic && !GameMode.active && !dock.islands
             x: glass.x + (dock.atLeft ? 3 : (dock.atRight ? -3 : 0))
             y: glass.y + (dock.atTop ? 3 : (dock.atBottom ? -3 : 0))
             width: glass.width
@@ -837,6 +839,7 @@ PanelWindow {
             y: contentClip.y
             width: contentClip.width
             height: contentClip.height
+            opacity: dock.islands ? 0 : 1
             antialiasing: true
             preferredRendererType: Shape.CurveRenderer
 
@@ -850,6 +853,65 @@ PanelWindow {
                 fillColor: Theme.surface
             }
 
+        }
+
+        // Islas del dock: islita de música e isla de apps con la
+        // superficie del estilo activo. Solo en esta disposición.
+        Loader {
+            anchors.fill: parent
+            active: dock.islands
+            sourceComponent: Component {
+                Item {
+                    anchors.fill: parent
+                    readonly property int pad: 8
+                    GlassCard {
+                        radius: Theme.capsuleRadius
+                        comicStrong: true
+                        fill: Theme.comic
+                            ? Qt.darker(Theme.m3Primary, 1.9)
+                            : Theme.surface
+                        x: dock.vertical
+                            ? contentClip.x
+                            : contentClip.x + dockRow.x
+                                + musicWidget.x - parent.pad
+                        y: dock.vertical
+                            ? contentClip.y + dockColumn.y
+                                + musicTile.y - parent.pad
+                            : contentClip.y
+                        width: dock.vertical
+                            ? Theme.dockHeight
+                            : musicWidget.width + parent.pad * 2
+                        height: dock.vertical
+                            ? musicTile.height + parent.pad * 2
+                            : Theme.dockHeight
+                    }
+                    GlassCard {
+                        radius: Theme.capsuleRadius
+                        comicStrong: true
+                        fill: Theme.comic
+                            ? Qt.darker(Theme.m3Primary, 1.9)
+                            : Theme.surface
+                        x: dock.vertical
+                            ? contentClip.x
+                            : contentClip.x + dockRow.x
+                                + musicWidget.x + musicWidget.width
+                                + dockRow.spacing + (dock.islands ? 14 : 0) - parent.pad
+                        y: dock.vertical
+                            ? contentClip.y + dockColumn.y
+                                + musicTile.y + musicTile.height
+                                + dockColumn.spacing + (dock.islands ? 14 : 0) - parent.pad
+                            : contentClip.y
+                        width: dock.vertical
+                            ? Theme.dockHeight
+                            : dockRow.width - musicWidget.width
+                                - dockRow.spacing - (dock.islands ? 14 : 0) + parent.pad * 2
+                        height: dock.vertical
+                            ? dockColumn.height - musicTile.height
+                                - dockColumn.spacing - (dock.islands ? 14 : 0) + parent.pad * 2
+                            : Theme.dockHeight
+                    }
+                }
+            }
         }
 
         Item {
@@ -884,6 +946,14 @@ PanelWindow {
                     orientationActive: !dock.vertical
                     y: Math.round((dockRow.height - height) / 2)
                     onActivated: dock.openMusicMenu()
+                }
+
+                // Hueco extra solo entre la islita de música y la de apps:
+                // la separación entre iconos queda como en Cápsula para
+                // que el dock no crezca en Islas.
+                Item {
+                    width: dock.islands ? 14 : 0
+                    height: 1
                 }
 
                 Repeater {
@@ -927,6 +997,11 @@ PanelWindow {
                     orientationActive: dock.vertical
                     x: Math.round((dockColumn.width - width) / 2)
                     onActivated: dock.openMusicMenu()
+                }
+
+                Item {
+                    width: 1
+                    height: dock.islands ? 14 : 0
                 }
 
                 Repeater {
