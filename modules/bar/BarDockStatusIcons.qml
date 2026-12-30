@@ -11,6 +11,12 @@ Grid {
 
     property bool vertical: false
     property bool hideInactive: false
+    // En Islas la sesión va en su capsulita: aire extra antes del botón.
+    property bool separatedPower: false
+    readonly property real powerX: powerSlot.x + powerButton.x
+    readonly property real powerY: powerSlot.y + powerButton.y
+    readonly property real powerWidth: powerButton.width
+    readonly property real powerHeight: powerButton.height
 
     signal quickSettingsRequested()
     signal audioRequested()
@@ -67,7 +73,22 @@ Grid {
         onActivated: root.quickSettingsRequested()
     }
 
-    PowerButton {
-        onActivated: root.powerRequested()
+    Item {
+        id: powerSlot
+        width: root.vertical ? 28
+            : 28 + (root.separatedPower ? 22 : 0)
+        height: root.vertical
+            ? 26 + (root.separatedPower ? 22 : 0) : 26
+
+        PowerButton {
+            id: powerButton
+            anchors.right: root.vertical ? undefined : parent.right
+            anchors.bottom: root.vertical ? parent.bottom : undefined
+            anchors.horizontalCenter: root.vertical
+                ? parent.horizontalCenter : undefined
+            anchors.verticalCenter: root.vertical
+                ? undefined : parent.verticalCenter
+            onActivated: root.powerRequested()
+        }
     }
 }

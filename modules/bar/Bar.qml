@@ -746,8 +746,8 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     property alias tray: tray
-                    // Límites de cada isla: menú+escritorios, ventana
-                    // activa, reloj, recursos+bandeja y sistema.
+                    // Límites de cada isla: menú, escritorios, ventana
+                    // activa, reloj, recursos+bandeja, sistema y sesión.
                     readonly property real islandPad: parent.width < 1100 ? 7 : 11
                     readonly property real trayX: rightCluster.x + tray.x
                     readonly property real resourcesX:
@@ -755,21 +755,26 @@ PanelWindow {
                             ? resourceMonitor.x : trayX
                     readonly property var islandXs: [
                         launcher.x - islandPad,
+                        workspaces.x - islandPad,
                         activeWindow.x - islandPad,
                         centerCluster.x - islandPad,
                         resourcesX - islandPad,
-                        rightCluster.x + statusCluster.x - islandPad
+                        rightCluster.x + statusCluster.x - islandPad,
+                        rightCluster.x + statusCluster.x + powerButton.x
+                            - islandPad
                     ]
                     readonly property var islandWs: [
-                        workspaces.x + workspaces.width - launcher.x
-                            + islandPad * 2,
+                        launcher.width + islandPad * 2,
+                        workspaces.width + islandPad * 2,
                         activeWindow.width + islandPad * 2,
                         centerCluster.width + islandPad * 2,
                         trayX + tray.width - resourcesX + islandPad * 2,
-                        statusCluster.width + islandPad * 2
+                        powerButton.x - 28 + islandPad * 2,
+                        powerButton.width + islandPad * 2
                     ]
                     readonly property var islandShown: [
-                        true, activeWindow.visible, true, true, true
+                        true, true, activeWindow.visible, true, true,
+                        true, true
                     ]
                     // Centro visible de la franja: los grupos se anclan a un
                     // hermano dentro de este componente (los anchors no
@@ -786,7 +791,7 @@ PanelWindow {
                     // sistema de coordenadas que el contenido para que
                     // abracen exactamente a sus elementos.
                     Repeater {
-                        model: bar.islands ? 5 : 0
+                        model: bar.islands ? 7 : 0
                         GlassCard {
                             required property int index
                             visible: islandShown[index]
@@ -806,11 +811,11 @@ PanelWindow {
                             // contenido con retraso y al plegar/desplegar
                             // la isla salía empujada de lado.
                             Behavior on x {
-                                enabled: index !== 3
+                                enabled: index !== 4
                                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
                             }
                             Behavior on width {
-                                enabled: index !== 3
+                                enabled: index !== 4
                                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
                             }
                         }
@@ -837,7 +842,8 @@ PanelWindow {
                             screenName: bar.screen ? bar.screen.name : ""
                             service: bar.workspacesService
                             anchors {
-                                left: launcher.right; leftMargin: 14
+                                left: launcher.right
+                                leftMargin: bar.islands ? 32 : 14
                                 verticalCenter: barCenterV.verticalCenter
                             }
                         }
@@ -966,7 +972,15 @@ PanelWindow {
                                 QuickSettingsButton {
                                     onActivated: bar.openSecondMenu("rapidas")
                                 }
+                                // Aire extra en Islas: la sesión va en
+                                // su propia capsulita.
+                                Item {
+                                    visible: bar.islands
+                                    width: 24
+                                    height: 1
+                                }
                                 PowerButton {
+                                    id: powerButton
                                     onActivated: bar.openPowerMenu()
                                 }
                             }
@@ -1012,22 +1026,26 @@ PanelWindow {
                             * trayV.open,
                         trayV.y - 2)
                     readonly property var islandYs: [
-                        verticalTop.y - islandPad,
+                        verticalTop.y + launcherV.y - islandPad,
+                        verticalTop.y + workspacesV.y - islandPad,
                         verticalTop.y + activeWindowV.y - islandPad,
                         verticalCenterGroup.y - islandPad,
                         resourcesY - islandPad,
-                        verticalStatusIcons.y - islandPad
+                        verticalStatusIcons.y - islandPad,
+                        verticalStatusIcons.y + powerButtonV.y - islandPad
                     ]
                     readonly property var islandHs: [
-                        workspacesV.y + workspacesV.height
-                            + islandPad * 2,
+                        launcherV.height + islandPad * 2,
+                        workspacesV.height + islandPad * 2,
                         activeWindowV.height + islandPad * 2,
                         verticalCenterGroup.height + islandPad * 2,
                         trayBottomV - resourcesY + islandPad * 2,
-                        verticalStatusIcons.height + islandPad * 2
+                        powerButtonV.y - 26 + islandPad * 2,
+                        powerButtonV.height + islandPad * 2
                     ]
                     readonly property var islandShown: [
-                        true, activeWindowV.visible, true, true, true
+                        true, true, activeWindowV.visible, true, true,
+                        true, true
                     ]
                     Item {
                         id: barCenter
@@ -1036,7 +1054,7 @@ PanelWindow {
                         height: 0
                     }
                     Repeater {
-                        model: bar.islands ? 5 : 0
+                        model: bar.islands ? 7 : 0
                         GlassCard {
                             required property int index
                             visible: islandShown[index]
@@ -1053,11 +1071,11 @@ PanelWindow {
                             // bandeja sigue su alto animado sin Behavior
                             // propio, para no perseguirla con retraso.
                             Behavior on y {
-                                enabled: index !== 3
+                                enabled: index !== 4
                                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
                             }
                             Behavior on height {
-                                enabled: index !== 3
+                                enabled: index !== 4
                                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
                             }
                         }
@@ -1080,7 +1098,7 @@ PanelWindow {
                                 top: parent.top; topMargin: Theme.padH + bar.edgeInset
                                 horizontalCenter: barCenter.horizontalCenter
                             }
-                            spacing: 14
+                            spacing: bar.islands ? 26 : 14
 
                             LauncherButton {
                                 id: launcherV
@@ -1195,7 +1213,15 @@ PanelWindow {
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openSecondMenu("rapidas")
                             }
+                            // Aire extra en Islas: la sesión va en su
+                            // propia capsulita.
+                            Item {
+                                visible: bar.islands
+                                Layout.preferredHeight: 18
+                                Layout.preferredWidth: 1
+                            }
                             PowerButton {
+                                id: powerButtonV
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openPowerMenu()

@@ -70,25 +70,30 @@ Item {
 
     readonly property bool islands: ShellLayout.shellIslands
     readonly property real islandPad: 6
-    readonly property real musicEnd: musicVertical.visible
-        ? musicVertical.y + musicVertical.height
-        : clockSlot.y + clockSlot.height
+    readonly property bool musicShown: musicVertical.visible
     readonly property var islandYs: [
         topCluster.y + launcher.y - islandPad,
+        topCluster.y + workspaces.y - islandPad,
         topCluster.y + clockSlot.y - islandPad,
+        topCluster.y + musicVertical.y - islandPad,
         centerStrip.y - islandPad,
         bottomCluster.y + tray.y - islandPad,
-        bottomCluster.y + statusIcons.y - islandPad
+        bottomCluster.y + statusIcons.y - islandPad,
+        bottomCluster.y + statusIcons.y + statusIcons.powerY - islandPad
     ]
     readonly property var islandHs: [
-        workspaces.y + workspaces.height - launcher.y + islandPad * 2,
-        musicEnd - clockSlot.y + islandPad * 2,
+        launcher.height + islandPad * 2,
+        workspaces.height + islandPad * 2,
+        clockSlot.height + islandPad * 2,
+        musicVertical.height + islandPad * 2,
         centerStrip.height + islandPad * 2,
         tray.height + islandPad * 2,
-        statusIcons.height + islandPad * 2
+        statusIcons.powerY - 26 + islandPad * 2,
+        statusIcons.powerHeight + islandPad * 2
     ]
     readonly property var islandShown: [
-        true, true, root.centerCount > 0, tray.itemCount > 0, true
+        true, true, true, root.musicShown, root.centerCount > 0,
+        tray.itemCount > 0, true, true
     ]
 
     function openContextMenu(app, anchor) {
@@ -127,9 +132,10 @@ Item {
         root.apps.launch(app, newInstance);
     }
 
-    // Islas: menú+escritorios, hora+música, apps, bandeja y sistema.
+    // Islas: menú, escritorios, hora, música, apps, bandeja, sistema
+    // y sesión.
     Repeater {
-        model: root.islands ? 5 : 0
+        model: root.islands ? 8 : 0
         GlassCard {
             required property int index
             visible: root.islandShown[index]
@@ -141,11 +147,11 @@ Item {
             width: Theme.barHeight
             height: root.islandHs[index]
             Behavior on y {
-                enabled: index !== 3
+                enabled: index !== 5
                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
             }
             Behavior on height {
-                enabled: index !== 3
+                enabled: index !== 5
                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
             }
         }
@@ -262,6 +268,7 @@ Item {
             id: statusIcons
             anchors.horizontalCenter: parent.horizontalCenter
             vertical: true
+            separatedPower: root.islands
             hideInactive: root.plan.hideInactiveStatus
             onQuickSettingsRequested: {
                 root.closePopups();

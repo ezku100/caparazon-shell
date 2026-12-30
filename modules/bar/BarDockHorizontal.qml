@@ -61,26 +61,34 @@ Item {
     readonly property bool popupOpen: appMenu.opened || overflow.opened
     readonly property bool islands: ShellLayout.shellIslands
     readonly property real islandPad: root.width < 1100 ? 5 : 7
-    readonly property real musicEnd: musicMini.visible
-        ? musicMini.x + musicMini.width
-        : (musicFull.visible ? musicFullClip.x + musicFullClip.width
-            : clockSlot.x + clockSlot.width)
+    readonly property bool musicShown: musicMini.visible || musicFull.visible
+    readonly property real musicStart: musicMini.visible
+        ? musicMini.x : musicFullClip.x
+    readonly property real musicWidth: musicMini.visible
+        ? musicMini.width : musicFullClip.width
     readonly property var islandXs: [
         leftCluster.x + launcher.x - islandPad,
+        leftCluster.x + workspaces.x - islandPad,
         leftCluster.x + clockSlot.x - islandPad,
+        leftCluster.x + musicStart - islandPad,
         centerStrip.x - islandPad,
         rightCluster.x + tray.x - islandPad,
-        rightCluster.x + statusIcons.x - islandPad
+        rightCluster.x + statusIcons.x - islandPad,
+        rightCluster.x + statusIcons.x + statusIcons.powerX - islandPad
     ]
     readonly property var islandWs: [
-        workspaces.x + workspaces.width - launcher.x + islandPad * 2,
-        musicEnd - clockSlot.x + islandPad * 2,
+        launcher.width + islandPad * 2,
+        workspaces.width + islandPad * 2,
+        clockSlot.width + islandPad * 2,
+        musicWidth + islandPad * 2,
         centerStrip.width + islandPad * 2,
         tray.width + islandPad * 2,
-        statusIcons.width + islandPad * 2
+        statusIcons.powerX - 26 + islandPad * 2,
+        statusIcons.powerWidth + islandPad * 2
     ]
     readonly property var islandShown: [
-        true, true, root.centerCount > 0, tray.itemCount > 0, true
+        true, true, true, root.musicShown, root.centerCount > 0,
+        tray.itemCount > 0, true, true
     ]
 
     function openContextMenu(app, anchor) {
@@ -117,9 +125,10 @@ Item {
         root.apps.launch(app, newInstance);
     }
 
-    // Islas: menú+escritorios, hora+música, apps, bandeja y sistema.
+    // Islas: menú, escritorios, hora, música, apps, bandeja, sistema
+    // y sesión.
     Repeater {
-        model: root.islands ? 5 : 0
+        model: root.islands ? 8 : 0
         GlassCard {
             required property int index
             visible: root.islandShown[index]
@@ -131,11 +140,11 @@ Item {
             width: root.islandWs[index]
             height: root.host ? root.host.thickness : Theme.barHeight
             Behavior on x {
-                enabled: index !== 3
+                enabled: index !== 5
                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
             }
             Behavior on width {
-                enabled: index !== 3
+                enabled: index !== 5
                 NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
             }
         }
@@ -278,6 +287,7 @@ Item {
             id: statusIcons
             anchors.verticalCenter: parent.verticalCenter
             vertical: false
+            separatedPower: root.islands
             hideInactive: root.plan.hideInactiveStatus
             onQuickSettingsRequested: {
                 root.closePopups();
