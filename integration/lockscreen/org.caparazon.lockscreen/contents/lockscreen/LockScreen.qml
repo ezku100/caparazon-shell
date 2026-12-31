@@ -28,6 +28,12 @@ Item {
     property bool debug: false
     property string notification: ""
     property bool viewVisible: false
+    // Plasma 6.8+: kscreenlocker escribe esto cuando el bloqueo surte
+    // efecto (inmediato al bloquear a mano; al final del periodo de
+    // gracia en los bloqueos por inactividad). El tema debe declararlo
+    // para recibirlo; en Plasma viejo se queda en false. Ver kscreenlocker
+    // !352 y plasma-desktop !3891.
+    property bool locked: false
     signal clearPassword()
     signal notificationRepeated()
 
@@ -258,14 +264,24 @@ Item {
 
     SessionManagement { id: sessionManagement }
 
+    // Igual que el tema oficial de Plasma: al suspender, limpiar la
+    // contraseña del campo.
+    Connections {
+        target: sessionManagement
+        function onAboutToSuspend() {
+            root.clearPassword();
+        }
+    }
+
     // ── Autenticación ───────────────────────────────────────────────
     property string errorText: ""
-    // En CachyOS (Plasma mas nuevo) startAuthenticating() al crear el
-    // componente puede correr antes de que el greeter este listo y el
-    // prompt de PAM nunca llega: respond() se ignora y ni Enter ni el
-    // boton desbloquean. Por eso: se arranca al hacerse visible y al
-    // primer tecleo/clic, y si se envia sin prompt activo la contrasena
-    // queda en cola y se responde en cuanto el prompt aparece.
+    // Arranques redundantes de la autenticación: en Plasma viejo el
+    // prompt de PAM a veces no llegaba y respond() se ignoraba (ni
+    // Enter ni el botón desbloqueaban). Ahora arranca en cinco sitios:
+    // viewVisible, locked (Plasma 6.8+), el primer tecleo, submit() y
+    // el latido de abajo. Si se envía la contraseña sin prompt activo
+    // queda en cola y se responde en cuanto el prompt aparece (o al
+    // limpiarse pamTimeout, en Plasma 6.8+).
     property bool promptReady: false
     property string pendingPassword: ""
     function ensureAuthenticating() {
@@ -283,8 +299,13 @@ Item {
             graceTimer.restart();
         }
         function onSucceeded() {
-            if (authenticator.hadPrompt)
-                Qt.quit();
+            // Detener primero los procesos pendientes (timeouts, etc.),
+            // igual que el tema oficial de Plasma.
+            authenticator.stopAuthenticating();
+            // PAM ya dio OK: la sesión está autenticada, salir. El viejo
+            // guard "if (hadPrompt)" dejaba la pantalla colgada en cuentas
+            // sin contraseña y en Plasma donde la propiedad no existe.
+            Qt.quit();
         }
         function onInfoMessageChanged() {
             if (authenticator.infoMessage)
@@ -325,6 +346,49 @@ Item {
             loadPalette();
             authenticator.startAuthenticating();
             passwordField.forceActiveFocus();
+        }
+    }
+    // Plasma 6.8+: kscreenlocker avisa cuando el bloqueo surte efecto.
+    // En bloqueos por inactividad esto llega al final del periodo de
+    // gracia, que es cuando PAM puede empezar de verdad; en los manuales
+    // es inmediato. En Plasma viejo la propiedad no se escribe y este
+    // manejador queda inerte.
+    onLockedChanged: {
+        if (locked)
+            authenticator.startAuthenticating();
+    }
+
+    // Latido (igual que el tema oficial de Plasma 6.8): mientras el
+    // bloqueo está visible y no hay prompt activo, re-arma la
+    // autenticación cada segundo. En CachyOS/Plasma 6.8 revive
+    // conversaciones PAM que murieron o quedaron en el aire; se pausa
+    // en cuanto hay prompt (mientras se escribe) y al desbloquear.
+    Timer {
+        id: authHeartbeat
+        interval: 1000
+        running: root.viewVisible && !root.promptReady
+            && authenticator.unlocked !== true
+        repeat: true
+        onTriggered: authenticator.startAuthenticating()
+    }
+
+    // Plasma 6.8+: si PAM está en ventana de timeout, submit() encola la
+    // contraseña; este vigilante la responde en cuanto la ventana se
+    // limpia. En Plasma viejo pamTimeout no existe (undefined) y el
+    // vigilante ni se activa — sin señal que declare y sin ruido en el
+    // journal.
+    Timer {
+        id: pamTimeoutWatcher
+        interval: 250
+        running: root.viewVisible
+            && authenticator.pamTimeout !== undefined
+        repeat: true
+        onTriggered: {
+            if (!authenticator.pamTimeout && root.pendingPassword !== "") {
+                const pw = root.pendingPassword;
+                root.pendingPassword = "";
+                authenticator.respond(pw);
+            }
         }
     }
     Timer {
@@ -375,7 +439,12 @@ Item {
     }
     Component.onCompleted: {
         loadPalette();
-        authenticator.startAuthenticating();
+        // Sin arrancar la autenticación aquí: en Plasma 6.8 el arranque
+        // en carga corre antes de que el greeter esté listo y, en
+        // bloqueos por inactividad, lanza una conversación PAM durante el
+        // periodo de gracia que no se puede cancelar (kscreenlocker !352
+        // y plasma-desktop !3891). Arrancan: viewVisible, locked, el
+        // primer tecleo, submit() y el latido.
         passwordField.forceActiveFocus();
     }
 
@@ -991,11 +1060,19 @@ Item {
             return;
         root.errorText = "";
         if (root.promptReady) {
-            authenticator.respond(passwordField.text);
+            // Plasma 6.8+: si PAM está en ventana de timeout la
+            // contraseña se encola y onPamTimeoutChanged la responde al
+            // limpiarse. En Plasma viejo pamTimeout no existe y se
+            // responde directamente, como siempre.
+            if (authenticator.pamTimeout === true) {
+                root.pendingPassword = passwordField.text;
+            } else {
+                authenticator.respond(passwordField.text);
+            }
         } else {
             // Sin prompt activo respond() se pierde (bug CachyOS):
-            // encola y arranca la autenticacion; onPromptForSecretChanged
-            // responde en cuanto PAM pida la contrasena.
+            // encola y arranca la autenticación; onPromptForSecretChanged
+            // responde en cuanto PAM pida la contraseña.
             root.pendingPassword = passwordField.text;
             authenticator.startAuthenticating();
         }
