@@ -888,8 +888,12 @@ PanelWindow {
                                 spacing: 4
 
                                 Network {}
-                                BatteryRing {}
-                                PowerProfile {}
+                                BatteryRing {
+                                    onActivated: bar.openSecondMenu("energia")
+                                }
+                                PowerProfile {
+                                    onActivated: bar.openSecondMenu("energia")
+                                }
                                 BluetoothIndicator {}
                                 MicVolume {
                                     onActivated: bar.openSecondMenu("audio")
@@ -1032,10 +1036,12 @@ PanelWindow {
                             BatteryRing {
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openSecondMenu("energia")
                             }
                             PowerProfile {
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openSecondMenu("energia")
                             }
                             BluetoothIndicator {
                                 Layout.fillWidth: false

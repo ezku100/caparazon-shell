@@ -15,6 +15,7 @@ Grid {
     signal quickSettingsRequested()
     signal audioRequested()
     signal powerRequested()
+    signal energyRequested()
 
     // Cuántos indicadores se ven con el grupo completo y cuántos quedan
     // cuando se ocultan los inactivos. El reparto de espacio usa ambos.
@@ -35,6 +36,7 @@ Grid {
 
     BatteryRing {
         id: batteryIcon
+        onActivated: root.energyRequested()
     }
 
     Network {
@@ -44,6 +46,7 @@ Grid {
 
     PowerProfile {
         id: powerProfileIcon
+        onActivated: root.energyRequested()
         visible: !root.hideInactive || powerProfileIcon.supported
     }
 

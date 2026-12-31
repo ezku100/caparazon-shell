@@ -139,6 +139,9 @@ A second panel with tabs (click on the clock or shortcut) that includes:
 - **Power**: power profile (power saver/balanced/performance) with the wheel
   over the battery chip; uses KDE Solid on Plasma and power-profiles-daemon on
   niri.
+- **Energy panel**: clicking the battery or the profile opens charge, time left,
+  health, profile, "keep awake" and, on Plasma, automatic screen locking and
+  its delay.
 - **Displays**: primary monitor, monitor settings (niri), external monitor
   brightness via DDC/CI and night light.
 - **Windows**: focus, minimize, restore, move between workspaces and window
@@ -726,6 +729,14 @@ On Plasma it uses Solid (powerdevil) and on niri `power-profiles-daemon`; it
 only cycles through the profiles the engine declares available on your
 hardware.
 
+Plasma's automatic screen locking has its own command:
+
+```bash
+caparazon-wm screen-lock                 # current status (JSON)
+caparazon-wm screen-lock --set off
+caparazon-wm screen-lock --timeout 15    # minutes
+```
+
 ### Google Calendar
 
 1. On [calendar.google.com](https://calendar.google.com/calendar/settings),
@@ -927,6 +938,7 @@ The menus also open from the terminal or scripts with `caparazon-shell-ipc`:
 
 ```bash
 caparazon-shell-ipc menu2 open configs     # Caparazón Shell Configs
+caparazon-shell-ipc menu2 open energia     # energy and battery
 caparazon-shell-ipc menu toggle            # central menu
 caparazon-shell-ipc power toggle           # session menu
 ```

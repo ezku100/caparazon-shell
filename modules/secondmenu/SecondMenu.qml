@@ -124,6 +124,7 @@ PanelWindow {
         { key: "calendario", icon: "notifications", label: "Calendario" },
         { key: "musica", icon: "audio", label: "Música" },
         { key: "audio", icon: "audio-volume-high", label: "Audio" },
+        { key: "energia", icon: "battery", label: "Energía y batería" },
         { key: "diseno", icon: "applications-graphics", label: "Diseño" },
         { key: "sistema", icon: "utilities-system-monitor", label: "Monitor del sistema" },
         { key: "configs", glyph: "猫", label: "Configs de Caparazón Shell" }
@@ -687,6 +688,13 @@ PanelWindow {
                 Loader {
                     anchors.fill: parent
                     asynchronous: true
+                    active: root.visitedCategories["energia"] === true
+                    visible: root.displayedCategory === "energia"
+                    sourceComponent: energyComponent
+                }
+                Loader {
+                    anchors.fill: parent
+                    asynchronous: true
                     active: root.visitedCategories["diseno"] === true
                     visible: root.displayedCategory === "diseno"
                     sourceComponent: designComponent
@@ -824,6 +832,15 @@ PanelWindow {
                 id: audioComponent
                 AudioPanel {
                     anchors.fill: parent
+                }
+            }
+
+            Component {
+                id: energyComponent
+                EnergyPanel {
+                    anchors.fill: parent
+                    quickState: root.quickState
+                    active: root.active && root.displayedCategory === "energia"
                 }
             }
 

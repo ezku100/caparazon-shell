@@ -16,6 +16,8 @@ Subcomandos estables (el QML sólo invoca estos):
   power-profile    perfil energético actual (JSON) y --set para aplicarlo
   brightness       brillo de la pantalla integrada o, si no la hay, del monitor
                    externo por DDC/CI (JSON) y --set para aplicarlo
+  screen-lock      bloqueo automático de Plasma (JSON); --set on|off y
+                   --timeout <minutos> para cambiarlo
   screenshot       captura de pantalla en ~/Pictures/Capturas (full|window|region)
   record           start|stop|pause|resume|status de GPU Screen Recorder
   open             abre un archivo local con la aplicación predeterminada
@@ -1902,6 +1904,124 @@ def nightlight_off() -> int:
     if state:
         _nightlight_stop_pid(state.get("pid"))
     _clear_nightlight_state()
+    return 0
+
+
+# --- bloqueo automático ---------------------------------------------------------
+
+
+# Valores de fábrica de kscreenlockersettings.kcfg: sin tocar nada, la clave no
+# está en el archivo.
+KDE_AUTOLOCK_DEFAULT: Final[str] = "true"
+KDE_LOCK_TIMEOUT_DEFAULT: Final[str] = "5"
+
+
+@dataclass(frozen=True, slots=True)
+class ScreenLockState:
+    """Bloqueo de pantalla por inactividad y sus minutos de espera."""
+
+    available: bool
+    autolock: bool
+    timeout: int
+
+    def to_json(self) -> str:
+        return json.dumps(
+            {
+                "available": self.available,
+                "autolock": self.autolock,
+                "timeout": self.timeout,
+            }
+        )
+
+
+def _screen_lock_available() -> bool:
+    return (
+        shutil.which("kreadconfig6") is not None
+        and shutil.which("kwriteconfig6") is not None
+        and detect_compositor() == "kwin"
+    )
+
+
+def _screen_lock_read(key: str, default: str) -> str:
+    probe = run(
+        [
+            "kreadconfig6",
+            "--file",
+            "kscreenlockerrc",
+            "--group",
+            "Daemon",
+            "--key",
+            key,
+            "--default",
+            default,
+        ]
+    )
+    return probe.stdout.strip() or default
+
+
+def screen_lock_state() -> ScreenLockState:
+    """Estado del bloqueo automático; fuera de Plasma no está disponible."""
+    if not _screen_lock_available():
+        return ScreenLockState(available=False, autolock=False, timeout=0)
+    try:
+        # KDE guarda los minutos como decimal.
+        minutes = round(
+            float(_screen_lock_read("Timeout", KDE_LOCK_TIMEOUT_DEFAULT))
+        )
+    except (ValueError, OverflowError):
+        minutes = int(KDE_LOCK_TIMEOUT_DEFAULT)
+    enabled = _screen_lock_read("Autolock", KDE_AUTOLOCK_DEFAULT).lower()
+    return ScreenLockState(
+        available=True,
+        # Para KDE, cero minutos también es no bloquear nunca.
+        autolock=enabled in {"true", "1", "yes", "on"} and minutes > 0,
+        timeout=minutes,
+    )
+
+
+def screen_lock_apply(key: str, value: str) -> int:
+    """Guarda una clave del bloqueador y le pide que relea su configuración."""
+    if not _screen_lock_available():
+        sys.stderr.write("screen-lock: sólo está disponible en Plasma\n")
+        return 1
+    writes = [(key, value)]
+    # Encenderlo con cero minutos no bloquearía nada.
+    if (key, value) == ("Autolock", "true") and screen_lock_state().timeout <= 0:
+        writes.append(("Timeout", KDE_LOCK_TIMEOUT_DEFAULT))
+    for name, content in writes:
+        written = run(
+            [
+                "kwriteconfig6",
+                "--file",
+                "kscreenlockerrc",
+                "--group",
+                "Daemon",
+                "--key",
+                name,
+                content,
+            ]
+        )
+        if written.returncode != 0:
+            sys.stderr.write("screen-lock: no se pudo guardar kscreenlockerrc\n")
+            return 1
+    # El bloqueador vive dentro de KWin y no vigila el archivo.
+    qdbus = qdbus_tool()
+    if (
+        qdbus is None
+        or run(
+            [
+                qdbus,
+                "org.freedesktop.ScreenSaver",
+                "/ScreenSaver",
+                "org.kde.screensaver.configure",
+            ]
+        ).returncode
+        != 0
+    ):
+        sys.stderr.write(
+            "screen-lock: guardado, pero se aplicará al reiniciar la sesión\n"
+        )
+        return 1
     return 0
 
 
@@ -5238,7 +5358,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(
             "uso: caparazon-wm {detect|active-output|primary-output|monitors|"
             "workspaces|watch-workspaces|windows|watch-windows|"
-            "window-action|workspace-switch|power-profile|brightness|nightlight|screenshot|"
+            "window-action|workspace-switch|power-profile|brightness|nightlight|screen-lock|screenshot|"
             "record|open|icon-theme|app-theme|cursor-theme|keyboard-layout|"
             "window-style|window-behavior|theme|logout} [args]\n"
         )
@@ -5336,6 +5456,21 @@ def main(argv: list[str] | None = None) -> int:
             return nightlight_off()
         sys.stderr.write(
             "uso: caparazon-wm nightlight [--level soft|medium|strong|--off]\n"
+        )
+        return 2
+    if cmd == "screen-lock":
+        if not rest:
+            print(screen_lock_state().to_json())
+            return 0
+        if len(rest) == 2 and rest[0] == "--set" and rest[1] in {"on", "off"}:
+            return screen_lock_apply("Autolock", str(rest[1] == "on").lower())
+        if len(rest) == 2 and rest[0] == "--timeout":
+            if re.fullmatch(r"[1-9][0-9]{0,3}", rest[1]) is None:
+                sys.stderr.write("screen-lock: los minutos van de 1 a 9999\n")
+                return 2
+            return screen_lock_apply("Timeout", rest[1])
+        sys.stderr.write(
+            "uso: caparazon-wm screen-lock [--set on|off | --timeout <minutos>]\n"
         )
         return 2
     if cmd == "screenshot":

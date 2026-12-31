@@ -426,6 +426,32 @@ Canvas {
             ctx.strokeRect(10.4, 2.6, 5, 5);
             ctx.strokeRect(2.6, 10.4, 5, 5);
             ctx.strokeRect(10.4, 10.4, 5, 5);
+        } else if (root.kind === "battery") {
+            ctx.strokeRect(2, 5.4, 12, 7.2);
+            ctx.fillRect(4, 7.4, 5.6, 3.2);
+            ctx.beginPath();
+            ctx.moveTo(16.2, 7.8);
+            ctx.lineTo(16.2, 10.2);
+            ctx.stroke();
+        } else if (root.kind === "power") {
+            // Rayo.
+            ctx.beginPath();
+            ctx.moveTo(10.2, 2.4);
+            ctx.lineTo(4.6, 10);
+            ctx.lineTo(8.6, 10);
+            ctx.lineTo(7.8, 15.6);
+            ctx.lineTo(13.4, 8);
+            ctx.lineTo(9.4, 8);
+            ctx.closePath();
+            ctx.stroke();
+        } else if (root.kind === "lock") {
+            ctx.strokeRect(3.6, 8, 10.8, 7.2);
+            ctx.beginPath();
+            ctx.moveTo(5.8, 8);
+            ctx.lineTo(5.8, 6);
+            ctx.arc(9, 6, 3.2, Math.PI, 0);
+            ctx.lineTo(12.2, 8);
+            ctx.stroke();
         } else if (root.kind === "off") {
             // Silencio: círculo tachado.
             ctx.beginPath();

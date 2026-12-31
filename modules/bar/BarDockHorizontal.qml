@@ -242,6 +242,11 @@ Item {
                 if (root.host)
                     root.host.openSecondMenu("audio");
             }
+            onEnergyRequested: {
+                root.closePopups();
+                if (root.host)
+                    root.host.openSecondMenu("energia");
+            }
             onPowerRequested: {
                 root.closePopups();
                 if (root.host)

@@ -9,6 +9,13 @@ import "../icons"
 ResourceRing {
     id: root
 
+    // Un clic abre el panel de energía.
+    signal activated()
+
+    TapHandler {
+        onTapped: root.activated()
+    }
+
     readonly property var device: UPower.displayDevice
     readonly property bool hasBattery: root.device
         && root.device.isLaptopBattery === true
