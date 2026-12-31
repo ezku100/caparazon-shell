@@ -23,6 +23,9 @@ ShaderEffect {
     property real outline: 2.5
     property real snow: 0.95
         property real tint: 0.18
+    // Congela la nieve: las miniaturas estáticas (StylePreview) la
+    // apagan para no repintar el shader 25 veces por segundo.
+    property bool animate: true
 
     property real uW: Math.max(1, width)
     property real uH: Math.max(1, height)
@@ -43,8 +46,9 @@ ShaderEffect {
     Timer {
         interval: 40
         repeat: true
-        // Animado solo a la vista y fuera de Modo Gaming.
-        running: root.visible && !GameMode.active
+        // Animado solo a la vista, fuera de Modo Gaming y con
+        // animate encendido (las miniaturas lo apagan).
+        running: root.animate && root.visible && !GameMode.active
         onTriggered: root.uTime += 0.04
     }
 }

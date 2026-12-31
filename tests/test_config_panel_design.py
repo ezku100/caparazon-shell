@@ -17,6 +17,7 @@ ICON = SECOND_MENU / "ConfigIcon.qml"
 TOGGLE = SECOND_MENU / "CompactToggle.qml"
 POSITION = SECOND_MENU / "PositionPicker.qml"
 SCALE = SECOND_MENU / "ScalePicker.qml"
+PREVIEW = SECOND_MENU / "StylePreview.qml"
 
 
 def test_the_proposal_is_adapted_inside_the_existing_category() -> None:
@@ -126,6 +127,32 @@ def test_the_shell_tab_uses_the_split_update_layout() -> None:
         assert f"{content}.implicitHeight + 20" in contents
 
 
+def test_the_color_cards_render_their_own_style_preview() -> None:
+    """Cada estilo de Apariencia se distingue sin leer el nombre: la
+    tarjeta pinta el shader real de su familia con los colores de su
+    propia paleta (StylePreview), no una muestra genérica."""
+    contents = PANEL.read_text(encoding="utf-8")
+    preview = PREVIEW.read_text(encoding="utf-8")
+
+    # La tarjeta usa la miniatura real con la paleta de su estilo.
+    assert "StylePreview {" in contents
+    assert "styleKey: row.modelData.key" in contents
+    assert "palette: root.previewFor(" in contents
+
+    # La miniatura viste cada familia con su ShaderEffect vivo y le
+    # inyecta los colores de la paleta del estilo (sin tocar los
+    # componentes: asignación en la instancia).
+    for surface in ("ComicSurface", "PixelSurface", "CrtSurface",
+                    "NebulaSurface", "NevadaSurface", "AcuarelaSurface",
+                    "TelaSurface", "LiquidGlass"):
+        assert surface in preview
+    for role in ("uPrimary", "uSecondary", "uTertiary", "uSurface",
+                 "fill:"):
+        assert role in preview
+    # Las paletas sin shader enseñan bloques de color con sus acentos.
+    assert "visible: !root.hasShader" in preview
+
+
 def test_the_design_category_moves_the_background_visualizer_settings() -> None:
     design = (SECOND_MENU / "DesignPanel.qml").read_text(encoding="utf-8")
     panel = PANEL.read_text(encoding="utf-8")
@@ -154,7 +181,7 @@ def test_the_new_components_are_small_and_reusable() -> None:
     # ConfigIcon creció al añadir los iconos de los cuatro estilos nuevos.
     for component, limit in ((CARD, 12_000), (ICON, 17_000),
                              (TOGGLE, 12_000), (POSITION, 12_000),
-                             (SCALE, 12_000)):
+                             (SCALE, 12_000), (PREVIEW, 12_000)):
         assert component.is_file()
         assert component.stat().st_size < limit
 

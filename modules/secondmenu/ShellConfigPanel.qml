@@ -1899,51 +1899,16 @@ Flickable {
                                 anchors.margins: 6
                                 spacing: 5
 
-                                Rectangle {
+                                // Miniatura real del estilo: el shader
+                                // de su familia con los colores de su
+                                // propia paleta (StylePreview).
+                                StylePreview {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    radius: ShellLayout.retroRadius(10)
-                                    border.width: 1
-                                    border.color: Theme.m3OutlineVariant
-                                    gradient: Gradient {
-                                        orientation: Gradient.Horizontal
-                                        GradientStop {
-                                            position: 0.0
-                                            color: root.previewFor(row.modelData.key)
-                                                .surfaceContainer
-                                        }
-                                        GradientStop {
-                                            position: 1.0
-                                            color: root.previewFor(row.modelData.key)
-                                                .surfaceContainerHigh
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        anchors {
-                                            top: parent.top
-                                            left: parent.left
-                                            margins: 6
-                                        }
-                                        width: parent.width * 0.6
-                                        height: 6
-                                        radius: ShellLayout.retroRadius(3)
-                                        color: root.previewFor(row.modelData.key)
-                                            .surfaceContainerHigh
-                                    }
-
-                                    Rectangle {
-                                        anchors {
-                                            bottom: parent.bottom
-                                            left: parent.left
-                                            margins: 6
-                                        }
-                                        width: parent.width * 0.34
-                                        height: 7
-                                        radius: ShellLayout.retroRadius(3.5)
-                                        color: root.previewFor(row.modelData.key)
-                                            .primary
-                                    }
+                                    Layout.minimumHeight: 44
+                                    styleKey: row.modelData.key
+                                    palette: root.previewFor(
+                                        row.modelData.key)
                                 }
 
                                 Text {
@@ -3986,6 +3951,10 @@ Flickable {
 
         JsonAdapter {
             id: materialAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -4006,6 +3975,10 @@ Flickable {
 
         JsonAdapter {
             id: oledAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -4026,6 +3999,10 @@ Flickable {
 
         JsonAdapter {
             id: perlaAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -4046,6 +4023,10 @@ Flickable {
 
         JsonAdapter {
             id: ghostAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -4066,6 +4047,10 @@ Flickable {
 
         JsonAdapter {
             id: mambaNegraAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -4086,6 +4071,7 @@ Flickable {
 
         JsonAdapter {
             id: liquidGlassAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4109,6 +4095,7 @@ Flickable {
 
         JsonAdapter {
             id: comicAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4132,6 +4119,7 @@ Flickable {
 
         JsonAdapter {
             id: vidrioMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4155,6 +4143,7 @@ Flickable {
 
         JsonAdapter {
             id: tintaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4178,6 +4167,7 @@ Flickable {
 
         JsonAdapter {
             id: cristalAnimeAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4201,6 +4191,7 @@ Flickable {
 
         JsonAdapter {
             id: mambaAnimeAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4224,6 +4215,7 @@ Flickable {
 
         JsonAdapter {
             id: neonAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4247,6 +4239,7 @@ Flickable {
 
         JsonAdapter {
             id: pixelAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4270,6 +4263,7 @@ Flickable {
 
         JsonAdapter {
             id: pixelMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4293,6 +4287,7 @@ Flickable {
 
         JsonAdapter {
             id: acuarelaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4316,6 +4311,7 @@ Flickable {
 
         JsonAdapter {
             id: acuarelaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4339,6 +4335,7 @@ Flickable {
 
         JsonAdapter {
             id: crtAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4362,6 +4359,7 @@ Flickable {
 
         JsonAdapter {
             id: telaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4385,6 +4383,7 @@ Flickable {
 
         JsonAdapter {
             id: nebulaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4408,6 +4407,7 @@ Flickable {
 
         JsonAdapter {
             id: nevadaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4431,6 +4431,7 @@ Flickable {
 
         JsonAdapter {
             id: telaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4454,6 +4455,7 @@ Flickable {
 
         JsonAdapter {
             id: nebulaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -4477,6 +4479,7 @@ Flickable {
 
         JsonAdapter {
             id: nevadaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
