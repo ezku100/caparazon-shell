@@ -107,7 +107,7 @@ Flickable {
             return { key: String(gap), label: String(gap) + " px" };
         })
 
-    // Aire (px) de "A todo lo ancho": 0 = de lado a lado exactamente;
+    // Aire (px) del modo Completo: 0 = de lado a lado exactamente;
     // 5/10/15/20/30 = una separación mínima del filo.
     readonly property var fullWidthGapRows: ShellLayout.fullWidthGapOptions.map(
         function (gap) {
@@ -2612,8 +2612,11 @@ Flickable {
                             Layout.minimumHeight: 4
                         }
 
-                        // Ancho y margen: interruptor, presets de ancho y
-                        // margen lateral deslizable/saltando por tramos.
+                        // Ancho y margen: tres modos de ancho —Normal,
+                        // Compacto y Completo— y, en Completo, el aire
+                        // lateral en fichas saltando por tramos. El viejo
+                        // interruptor repetía Completo/Normal y el
+                        // deslizador repetía las fichas de aire.
                         ColumnLayout {
                             visible: root.configuring !== "dock"
                                 && (ShellLayout.barPosition === "top"
@@ -2633,22 +2636,13 @@ Flickable {
                                 Layout.fillWidth: true
                                 spacing: 6
 
-                                CompactToggle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 32
-                                    label: "A todo lo ancho"
-                                    value: ShellLayout.barWidth >= 0.999
-                                    onToggled: ShellLayout.setBarFullWidth(
-                                        !(ShellLayout.barWidth >= 0.999))
-                                }
-
                                 SegmentedChoice {
                                     compact: true
-                                    Layout.preferredWidth: 236
+                                    Layout.fillWidth: true
                                     Layout.preferredHeight: 32
                                     height: 32
                                     options: [
-                                        { key: "auto", label: "Automático" },
+                                        { key: "auto", label: "Normal" },
                                         { key: "compact", label: "Compacto" },
                                         { key: "full", label: "Completo" }
                                     ]
@@ -2661,114 +2655,14 @@ Flickable {
                                 Layout.fillWidth: true
                                 spacing: 6
 
-                                // Deslizador discreto del margen lateral:
-                                // salta entre los valores reales 0..30.
-                                Item {
-                                    id: marginSlider
-
-                                    readonly property var gaps:
-                                        ShellLayout.fullWidthGapOptions
-                                    readonly property int currentIndex:
-                                        Math.max(0, gaps.indexOf(
-                                            ShellLayout.barFullWidthGap))
-
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 24
-                                    // Sigue en su sitio aunque no aplique: se
-                                    // atenúa y deja de responder al puntero.
-                                    opacity: ShellLayout.barFullWidth ? 1 : 0.4
-
-                                    function gapAt(x) {
-                                        if (width <= 0)
-                                            return 0;
-                                        const frac = Math.max(0, Math.min(1,
-                                            (x - 12) / Math.max(1, width - 24)));
-                                        return gaps[Math.round(frac
-                                            * (gaps.length - 1))];
-                                    }
-
-                                    Text {
-                                        anchors {
-                                            left: parent.left
-                                            verticalCenter: parent.verticalCenter
-                                        }
-                                        text: "↔"
-                                        color: Theme.textDim
-                                        font.family: Theme.fontUI
-                                        font.pixelSize: 12
-                                    }
-
-                                    Rectangle {
-                                        id: marginTrack
-
-                                        anchors {
-                                            left: parent.left
-                                            right: parent.right
-                                            verticalCenter: parent.verticalCenter
-                                            leftMargin: 18
-                                            rightMargin: 18
-                                        }
-                                        height: 4
-                                        radius: ShellLayout.retroRadius(2)
-                                        color: Theme.chipHover
-
-                                        Rectangle {
-                                            width: marginTrack.width
-                                                * marginSlider.currentIndex
-                                                / Math.max(1,
-                                                    marginSlider.gaps.length - 1)
-                                            height: parent.height
-                                            radius: parent.radius
-                                            color: Theme.m3Primary
-                                        }
-
-                                        Rectangle {
-                                            width: 12
-                                            height: 12
-                                            radius: ShellLayout.retroRadius(6)
-                                            y: (parent.height - height) / 2
-                                            x: (marginTrack.width - width)
-                                                * marginSlider.currentIndex
-                                                / Math.max(1,
-                                                    marginSlider.gaps.length - 1)
-                                            color: Theme.m3Primary
-                                            border.width: 1
-                                            border.color: Theme.m3OnPrimary
-                                        }
-                                    }
-
-                                    Text {
-                                        anchors {
-                                            right: parent.right
-                                            verticalCenter: parent.verticalCenter
-                                        }
-                                        text: "↔"
-                                        color: Theme.textDim
-                                        font.family: Theme.fontUI
-                                        font.pixelSize: 12
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        enabled: ShellLayout.barFullWidth
-                                        cursorShape: enabled
-                                            ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                        onPressed: (mouse) =>
-                                            ShellLayout.setBarFullWidthGap(
-                                                marginSlider.gapAt(mouse.x))
-                                        onPositionChanged: (mouse) => {
-                                            if (pressed)
-                                                ShellLayout.setBarFullWidthGap(
-                                                    marginSlider.gapAt(mouse.x));
-                                        }
-                                    }
-                                }
-
+                                // Aire lateral del modo Completo: fichas
+                                // saltando por tramos reales 0..30. Se
+                                // atenúa cuando el modo no es Completo.
                                 SegmentedChoice {
                                     compact: true
                                     available: root.configuring !== "dock"
                                         && ShellLayout.barFullWidth
-                                    Layout.preferredWidth: 236
+                                    Layout.fillWidth: true
                                     Layout.preferredHeight: 24
                                     height: 24
                                     visible: root.configuring !== "dock"

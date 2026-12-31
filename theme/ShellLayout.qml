@@ -229,17 +229,8 @@ Item {
     // guarda y lo restaura al salir.
     property real barWidth: 0.88
 
-    // "A todo lo ancho": la barra cubre el monitor entero (1.0) o vuelve a
-    // su fracción de siempre (0.88). Sólo aplica a la barra horizontal.
-    function setBarFullWidth(full) {
-        const width = full === true ? 1.0 : 0.88;
-        if (root.barWidth === width)
-            return;
-        root.barWidth = width;
-    }
-
-    // Presets de ancho de la barra que se ofrecen junto al interruptor:
-    // Automático (0.88), Compacto (0.72) y Completo (1.0, a todo lo ancho).
+    // Presets de ancho de la barra —los tres modos del panel—:
+    // Normal (0.88), Compacto (0.72) y Completo (1.0, a todo lo ancho).
     readonly property string barWidthPreset: root.barWidth >= 0.999
         ? "full"
         : (root.barWidth <= 0.80 ? "compact" : "auto")
@@ -251,7 +242,7 @@ Item {
             return;
         root.barWidth = width;
     }
-    // Aire (px) desde los bordes laterales en modo "a todo lo ancho": 0 =
+    // Aire (px) desde los bordes laterales en modo Completo: 0 =
     // de lado a lado exactamente; 5/10/15/20/30 = un margen mínimo por si
     // no se quiere a todo lo ancho exactamente. En Marea no aplica (por
     // diseño va de lado a lado y transparente).

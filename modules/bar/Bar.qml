@@ -131,8 +131,8 @@ PanelWindow {
     // Barra FLOTANTE: no abarca todo el ancho. Márgenes laterales simétricos
     // => queda centrada y pegada al borde elegido (de ahí "nace"). El ancho
     // lo da ShellLayout.effectiveBarWidth (0.88 normal; 1.0 en Modo Marea).
-    // En "A todo lo ancho" el margen es el aire elegido (0 = exactamente de
-    // lado a lado; 5/10/15 = una separación mínima del filo).
+    // En el modo Completo el margen es el aire elegido (0 = exactamente de
+    // lado a lado; 5/10/15/20/30 = una separación mínima del filo).
     readonly property int sideMargin: ShellLayout.barFullWidth
         ? ShellLayout.barFullWidthGap
         : Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)

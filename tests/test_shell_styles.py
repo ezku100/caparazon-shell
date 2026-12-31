@@ -131,18 +131,18 @@ def test_the_layout_persists_shapes_borders_and_icon_tints() -> None:
     assert "root.validShellBorderWidth(adapter.shellBorderWidth)" in layout
 
 
-def test_the_bar_full_width_toggle_switches_between_1_and_088() -> None:
-    """\"A todo lo ancho\": la barra cubre el monitor (1.0) o vuelve a su
-    fracción de siempre (0.88). El ancho ya se persiste con el resto.
-    En modo ancho se puede elegir un aire lateral de 0/5/10/15 px."""
+def test_the_bar_width_modes_and_full_width_gap() -> None:
+    """Los tres modos de ancho del panel —Normal (0.88), Compacto (0.72)
+    y Completo (1.0)—. El ancho se persiste con el resto. En Completo se
+    puede elegir un aire lateral de 0/5/10/15/20/30 px."""
     layout = contents(LAYOUT)
     bar = contents(BAR)
     panel = contents(PANEL)
 
-    assert "function setBarFullWidth(full)" in layout
-    assert "const width = full === true ? 1.0 : 0.88;" in layout
+    assert "function setBarWidthPreset(preset)" in layout
+    assert 'const width = preset === "full" ? 1.0' in layout
     assert r'\"barWidth\":' in layout
-    # Aire lateral de "A todo lo ancho": opciones, valor por defecto 0 y
+    # Aire lateral del modo Completo: opciones, valor por defecto 0 y
     # persistencia independiente. En Marea no aplica.
     assert "readonly property var fullWidthGapOptions: [0, 5, 10, 15, 20, 30]" in layout
     assert "property int barFullWidthGap: 0" in layout
@@ -158,7 +158,7 @@ def test_the_bar_full_width_toggle_switches_between_1_and_088() -> None:
     assert "readonly property int sideMargin: ShellLayout.barFullWidth" in bar
     assert "? ShellLayout.barFullWidthGap" in bar
     assert ": Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)" in bar
-    # El panel ofrece el selector 0/5/10/15 al activar "A todo lo ancho".
+    # El panel ofrece las fichas de aire 0/5/10/15/20/30 en Completo.
     assert "property var fullWidthGapRows" in panel
     assert "ShellLayout.fullWidthGapOptions.map(" in panel
     assert "&& ShellLayout.barFullWidth" in panel
@@ -276,10 +276,12 @@ def test_the_shell_card_offers_shapes_border_and_tint_chips() -> None:
     assert "property var floatingGapRows" in panel
     assert "ShellLayout.setBarFloatingGap(" in panel
     assert "ShellLayout.setDockFloatingGap(" in panel
-    # "A todo lo ancho": la barra horizontal cubre el monitor entero.
-    assert 'label: "A todo lo ancho"' in panel
-    assert "ShellLayout.setBarFullWidth(" in panel
-    assert "value: ShellLayout.barWidth >= 0.999" in panel
+    # Los tres modos de ancho de la barra: Normal, Compacto y Completo.
+    assert 'label: "Normal"' in panel
+    assert 'label: "Compacto"' in panel
+    assert 'label: "Completo"' in panel
+    assert "value: ShellLayout.barWidthPreset" in panel
+    assert "ShellLayout.setBarWidthPreset(" in panel
 
 
 def test_liquid_glass_style_replaces_bar_dock_and_cards() -> None:
