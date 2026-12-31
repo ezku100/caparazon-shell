@@ -61,7 +61,8 @@ Item {
     readonly property string downloadsDir: Quickshell.env("HOME") + "/Descargas"
 
     function defaults(surface) {
-        return root.catalog[surface].map(m => m.id);
+        const items = root.catalog[surface];
+        return items ? items.map(m => m.id) : [];
     }
 
     function order(surface) {
@@ -89,7 +90,12 @@ Item {
     }
 
     function label(surface, id) {
-        for (const m of root.catalog[surface]) {
+        // Superficie desconocida (p. ej. un parpadeo de los bindings
+        // del fantasma al soltar): sin catálogo no hay etiqueta.
+        const items = root.catalog[surface];
+        if (!items)
+            return id;
+        for (const m of items) {
             if (m.id === id)
                 return m.label;
         }
@@ -112,14 +118,18 @@ Item {
         root.save();
     }
 
-    function move(surface, id, delta) {
+    // Mueve un módulo a una posición exacta del orden (arrastrar y
+    // soltar del panel). Fuera de rango o ya en su sitio: no hace nada.
+    // Con persist=false (durante el arrastre) muta sólo en memoria:
+    // escribir en cada paso hacía que el FileView vigilante recargara
+    // el archivo a media maniobra y la lista chillara bajo el puntero.
+    function moveTo(surface, id, index, persist = true) {
         const list = root.order(surface);
         const at = list.indexOf(id);
-        const to = at + delta;
-        if (at < 0 || to < 0 || to >= list.length)
+        if (at < 0 || index < 0 || index >= list.length || at === index)
             return;
         list.splice(at, 1);
-        list.splice(to, 0, id);
+        list.splice(index, 0, id);
         const next = JSON.parse(JSON.stringify(root.state));
         if (!next[surface])
             next[surface] = { order: list, off: [] };
@@ -127,7 +137,8 @@ Item {
             next[surface].order = list;
         root.state = next;
         root.revision++;
-        root.save();
+        if (persist)
+            root.save();
     }
 
     // Posición de un módulo en el orden elegido (para reordenar grupos).
@@ -141,8 +152,11 @@ Item {
         const payload = JSON.stringify({
             state: root.state
         });
+        // Escritura atómica (tmp y renombrar): el vigilante nunca lee
+        // un archivo a medias, como en el resto de ajustes.
         writer.command = ["bash", "-c",
-            "mkdir -p \"$1\" && printf '%s' \"$2\" > \"$3\"",
+            "mkdir -p \"$1\" && printf '%s' \"$2\" > \"$3.tmp\""
+            + " && mv \"$3.tmp\" \"$3\"",
             "bash", root.configDir, payload, root.configPath];
         writer.running = true;
     }
