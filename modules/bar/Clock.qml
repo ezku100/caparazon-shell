@@ -908,11 +908,15 @@ Item {
                         : -Math.round((Theme.barHeight - optionsButton.width) / 2 + 6))
                     : Math.round(optionsButton.width / 2))
                 - ShellLayout.popupAnchorOffsetX(optionsPopup.screen)
+            // Mismo aire visible que bandeja y anillos: 6 px desde el
+            // borde real de la barra, descontando el bleed de sombra.
             anchor.rect.y: (root.vertical
                 ? Math.round(optionsButton.height / 2)
                 : (root.tipAbove
                     ? -(root.barThickness - optionsButton.height) / 2 - 6
-                    : Math.round((root.barThickness + optionsButton.height) / 2 + 6)))
+                        + optionsPopup.bleed
+                    : Math.round((root.barThickness + optionsButton.height) / 2
+                        + 6 - optionsPopup.bleed)))
                 - ShellLayout.popupAnchorOffsetY(optionsPopup.screen)
             anchor.rect.width: 1
             anchor.rect.height: 1
@@ -1146,11 +1150,15 @@ Item {
                         : -Math.round((Theme.barHeight - root.tipTarget.width) / 2 + 6))
                     : Math.round(root.tipTarget.width / 2))
                 - ShellLayout.popupAnchorOffsetX(tip.screen)
+            // Mismo aire visible que bandeja y anillos: 6 px desde el
+            // borde real de la barra, descontando el bleed de sombra.
             anchor.rect.y: (root.vertical
                 ? Math.round(root.tipTarget.height / 2)
                 : (root.tipAbove
                     ? -(root.barThickness - root.tipTarget.height) / 2 - 6
-                    : Math.round((root.barThickness + root.tipTarget.height) / 2 + 6)))
+                        + tip.bleed
+                    : Math.round((root.barThickness + root.tipTarget.height) / 2
+                        + 6 - tip.bleed)))
                 - ShellLayout.popupAnchorOffsetY(tip.screen)
             anchor.rect.width: 1
             anchor.rect.height: 1

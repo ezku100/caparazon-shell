@@ -156,7 +156,9 @@ def test_new_niri_components_are_reusable_and_token_driven() -> None:
 def test_shared_card_lets_the_content_size_the_card() -> None:
     card = (SECOND_MENU / "ConfigCard.qml").read_text(encoding="utf-8")
     assert "property int headerActionWidth: 200" in card
-    assert "implicitHeight: 14 + header.height + 8" in card
+    # Con cabecera (el caso por defecto) el alto nace de la cabecera más
+    # el contenido; sin ella, sólo del contenido.
+    assert "implicitHeight: (root.showHeader ? 14 + header.height + 8 : 14)" in card
     assert "contentLayout.implicitHeight" in card
 
 

@@ -120,7 +120,7 @@ REQUIRED_THEME_DEPENDENCIES=(matugen python3 inotifywait flock git)
 # kreadconfig6 viene de KDE Frameworks: solo se exige en sesiones Plasma.
 KDE_ONLY_THEME_DEPENDENCIES=(kreadconfig6)
 # Fedora trae quickshell y matugen anteriores a los que pide la shell.
-FEDORA_COPR="duxlabs/dux-repo"
+FEDORA_COPR="avengemedia/danklinux"
 THEME_DNF_PACKAGES="matugen python3 inotify-tools util-linux kf6-kconfig git"
 THEME_APT_PACKAGES="matugen python3 inotify-tools util-linux libkf6config-bin git"
 CALENDAR_APT_PACKAGES="python3 python3-dateutil"
@@ -128,6 +128,8 @@ NIRI_RUNTIME_APT_PACKAGES="playerctl"
 WAYWALLEN_LAYER_SHELL_RELEASES="https://github.com/waywallen/waywallen-display/releases/latest"
 MENU_SHORTCUT_ID="net.local.quickshell-2"
 MENU_SHORTCUT_KEY="Meta"
+# 1 solo si KGlobalAccel confirma en vivo que Meta es de Caparazon.
+META_SHORTCUT_VERIFIED=0
 MENU_SHORTCUT_SECTION="[services][${MENU_SHORTCUT_ID}.desktop]"
 MENU_SHORTCUT_PATTERN="^\[services\]\[${MENU_SHORTCUT_ID//./\\.}\.desktop\]$"
 
@@ -549,14 +551,24 @@ install_shortcut() {
     local desktop="$applications/$MENU_SHORTCUT_ID.desktop"
     echo "Instalando el atajo global del menu"
     mkdir -p "$applications"
+    # Ruta absoluta: el demonio de atajos puede no heredar el PATH de la
+    # sesion (pasa en KDE recien instalado sobre Mint) y el Exec pelado
+    # "quickshell" no resolveria al apretar Meta.
+    local qs_bin
+    qs_bin="$(command -v quickshell 2>/dev/null || printf 'quickshell')"
     sed -e "s|@SHELL_PATH@|$shell_path|g" \
+        -e "s|^Exec=quickshell |Exec=$qs_bin |" \
         "$REPO/integration/shortcuts/caparazon-menu.desktop.in" \
         > "$desktop"
     chmod 644 "$desktop"
-    if is_kde_session; then
-        bind_shortcut_key
-        refresh_service_cache
-    else
+    # El enlace en kglobalshortcutsrc se escribe siempre, aunque la
+    # instalacion corra desde Cinnamon u otra sesion: al entrar a Plasma
+    # el atajo ya existe. El registro en caliente solo aplica en Plasma.
+    bind_shortcut_key
+    refresh_service_cache
+    if ! is_kde_session; then
+        echo "       OJO: esta sesion no es Plasma; Meta quedo enlazado en el"
+        echo "       archivo y respondera al entrar en sesion Plasma (Wayland)."
         echo "       En niri los atajos los aporta el bloque binds de ~/.config/niri/config.kdl"
     fi
 }
@@ -572,6 +584,9 @@ refresh_service_cache() {
 }
 
 refresh_shortcut_hint() {
+    if [ "$META_SHORTCUT_VERIFIED" = "1" ]; then
+        return 0
+    fi
     if pgrep -x kwin_wayland >/dev/null 2>&1; then
         echo "       El atajo global se activa al reiniciar el compositor"
         echo "       (o al cerrar y abrir la sesion)."
@@ -579,10 +594,6 @@ refresh_shortcut_hint() {
 }
 
 bind_shortcut_key() {
-    # El atajo global de KDE solo aplica a Plasma; en niri manda el binds.
-    if ! is_kde_session; then
-        return 0
-    fi
     local file="$CONFIG_HOME/kglobalshortcutsrc"
     mkdir -p "$CONFIG_HOME"
     touch "$file"
@@ -594,6 +605,76 @@ bind_shortcut_key() {
             >> "$file"
     fi
     free_meta_for_caparazon "$file"
+    if is_kde_session; then
+        apply_meta_shortcut_hot || true
+    fi
+    return 0
+}
+
+# Forzar Meta en caliente: escribir el archivo no basta en muchas distros,
+# porque KGlobalAccel no relee kglobalshortcutsrc hasta reiniciar la sesion
+# y el .desktop nuevo aun no esta en la cache de servicios. Se refresca la
+# cache, se registra la accion y se asigna la tecla Super (16777250) por
+# D-Bus, para que el menu responda sin cerrar sesion ni hacerlo a mano.
+# Verificacion real: KGlobalAccel dice que nuestra accion tiene Meta y
+# que Meta no quedo en manos de otra accion (plasmashell).
+meta_shortcut_registered() {
+    local action="['$MENU_SHORTCUT_ID.desktop','_launch','Caparazon Menu','']"
+    local keys owner
+    keys="$(gdbus call --timeout 5 --session \
+        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.shortcutKeys \
+        "$action" 2>/dev/null)" || return 1
+    printf '%s' "$keys" | grep -q "16777250" || return 1
+    owner="$(gdbus call --timeout 5 --session \
+        --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.action \
+        16777250 2>/dev/null)" || return 1
+    printf '%s' "$owner" | grep -q "$MENU_SHORTCUT_ID"
+}
+
+apply_meta_shortcut_hot() {
+    if ! command -v gdbus >/dev/null 2>&1; then
+        echo "       AVISO: falta gdbus (paquete libglib2.0-bin en Debian/Ubuntu/Mint,"
+        echo "       glib2 en Arch/Fedora) y no se pudo registrar Meta en caliente."
+        echo "       El enlace quedo en kglobalshortcutsrc: cierra sesion, entra en"
+        echo "       sesion Plasma y Meta deberia abrir el menu."
+        return 1
+    fi
+    # En KDE recien instalado el demonio puede no estar corriendo aun.
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user start plasma-kglobalaccel.service >/dev/null 2>&1 || true
+    fi
+    local action="['$MENU_SHORTCUT_ID.desktop','_launch','Caparazon Menu','']"
+    local intento
+    for intento in 1 2 3; do
+        if command -v kbuildsycoca6 >/dev/null 2>&1; then
+            kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+        fi
+        gdbus call --timeout 5 --session \
+            --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.doRegister \
+            "$action" >/dev/null 2>&1 || true
+        gdbus call --timeout 5 --session \
+            --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.setShortcutKeys \
+            "$action" "[([16777250,0,0,0],)]" 4 >/dev/null 2>&1 || true
+        if meta_shortcut_registered; then
+            META_SHORTCUT_VERIFIED=1
+            echo "       Atajo Meta verificado en vivo con KGlobalAccel."
+            return 0
+        fi
+        sleep 1
+    done
+    echo "       AVISO: Meta quedo enlazado en los ajustes pero KGlobalAccel no"
+    echo "       confirmo el registro en caliente. Para activarlo:"
+    echo "       1. Cierra sesion y entra en sesion Plasma (Wayland), no Cinnamon."
+    echo "       2. Si sigue sin responder: Ajustes del sistema > Atajos >"
+    echo "          Caparazon Menu debe decir Meta, y el lanzador de plasmashell"
+    echo "          NO debe tener Meta (dejalo en Alt+F1); dos acciones con la"
+    echo "          misma tecla hacen que no dispare ninguna."
+    echo "       3. Prueba el comando: quickshell -p ${ACTIVE_SHELL_DIR:-$HOME/.config/quickshell/caparazon} ipc call menu toggle"
+    return 1
 }
 
 # KGlobalAccel no dispara ninguna de las dos acciones cuando dos comparten el
@@ -612,8 +693,8 @@ free_meta_for_caparazon() {
         sed -i 's|^\(activate application launcher=\)[^,]*|\1Alt+F1|' "$file"
     fi
     # Aplicarlo en caliente evita reiniciar KWin o cerrar la sesión.
-    if command -v gdbus >/dev/null 2>&1; then
-        gdbus call --session \
+    if is_kde_session && command -v gdbus >/dev/null 2>&1; then
+        gdbus call --timeout 5 --session \
             --dest org.kde.kglobalaccel --object-path /kglobalaccel \
             --method org.kde.KGlobalAccel.setShortcutKeys \
             "['plasmashell','activate application launcher','','']" \
@@ -688,10 +769,16 @@ register_caparazon_theme() {
         --descriptor "$ACCENT_THEME_DESCRIPTOR_CRT"
     "$ACCENT_THEME_BIN" register --app caparazon-shell-tela \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_TELA"
-        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEBULA"
     "$ACCENT_THEME_BIN" register --app caparazon-shell-tela-mamba \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_TELA_MAMBA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-nebula \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEBULA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-nebula-mamba \
         --descriptor "$ACCENT_THEME_DESCRIPTOR_NEBULA_MAMBA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-nevada \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEVADA"
+    "$ACCENT_THEME_BIN" register --app caparazon-shell-nevada-mamba \
+        --descriptor "$ACCENT_THEME_DESCRIPTOR_NEVADA_MAMBA"
     "$ACCENT_THEME_BIN" generate
 }
 
@@ -816,6 +903,153 @@ remove_caparazon_theme() {
     fi
 }
 
+
+# Pantalla de bloqueo Caparazon: el greeter de Plasma 6 carga el paquete
+# shell org.kde.plasma.desktop por nombre fijo, asi que se instala una
+# copia local de ese paquete con nuestro LockScreen.qml dentro (la copia
+# del usuario manda sobre la del sistema, sin tocar /usr). Tambien va el
+# paquete look-and-feel y la configuracion del greeter. La caratula
+# cover.jpg la mantiene al dia la propia shell (LockScreenSync).
+install_lockscreen() {
+    if ! is_kde_session; then
+        return 0
+    fi
+    local src="$REPO/integration/lockscreen/org.caparazon.lockscreen"
+    local system_shell="/usr/share/plasma/shells/org.kde.plasma.desktop"
+    if [ ! -d "$src" ] || [ ! -d "$system_shell" ]; then
+        echo "Sin paquete shell de Plasma: se salta la pantalla de bloqueo"
+        return 0
+    fi
+    echo "Instalando pantalla de bloqueo Caparazon"
+    local overlay="$DATA_HOME/plasma/shells/org.kde.plasma.desktop"
+    mkdir -p "$(dirname "$overlay")"
+    rm -rf "$overlay"
+    cp -r "$system_shell" "$overlay"
+    cp "$src/contents/lockscreen/LockScreen.qml" \
+        "$overlay/contents/lockscreen/LockScreen.qml"
+    cp "$src/contents/lockscreen/Phrases.js" \
+        "$overlay/contents/lockscreen/Phrases.js"
+    if [ ! -f "$overlay/contents/lockscreen/cover.jpg" ]; then
+        cp "$src/contents/lockscreen/cover.jpg" \
+            "$overlay/contents/lockscreen/cover.jpg"
+    fi
+    if [ ! -f "$overlay/contents/lockscreen/wallpaper.jpg" ]; then
+        cp "$src/contents/lockscreen/wallpaper.jpg" \
+            "$overlay/contents/lockscreen/wallpaper.jpg"
+    fi
+    local lookandfeel="$DATA_HOME/plasma/look-and-feel/org.caparazon.lockscreen"
+    mkdir -p "$(dirname "$lookandfeel")"
+    rm -rf "$lookandfeel"
+    cp -r "$src" "$lookandfeel"
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kscreenlockerrc --group Greeter \
+            --key Theme org.caparazon.lockscreen
+        kwriteconfig6 --file kdeglobals --group KDE \
+            --key LookAndFeelPackage org.caparazon.lockscreen
+    fi
+}
+
+# OSD propio: la píldora de Caparazón sustituye a la de KDE. Sin apagar
+# la de Plasma saldrían dos avisos a la vez con las teclas multimedia.
+install_osd() {
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file plasmarc --group OSD --key Enabled false
+        echo "OSD de KDE apagado: manda el de Caparazon"
+        # plasmashell puede cachear el ajuste; reiniciarlo lo aplica sin
+        # esperar al siguiente inicio de sesión.
+        if systemctl --user is-active plasma-plasmashell.service >/dev/null 2>&1; then
+            systemctl --user try-restart plasma-plasmashell.service >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+remove_osd() {
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file plasmarc --group OSD --key Enabled --delete
+    fi
+}
+
+remove_lockscreen() {
+    rm -rf "$DATA_HOME/plasma/shells/org.kde.plasma.desktop"
+    rm -rf "$DATA_HOME/plasma/look-and-feel/org.caparazon.lockscreen"
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kscreenlockerrc --group Greeter \
+            --key Theme --delete 2>/dev/null || true
+        local current
+        current="$(kreadconfig6 --file kdeglobals --group KDE \
+            --key LookAndFeelPackage 2>/dev/null || true)"
+        if [ "$current" = "org.caparazon.lockscreen" ]; then
+            kwriteconfig6 --file kdeglobals --group KDE \
+                --key LookAndFeelPackage --delete 2>/dev/null || true
+        fi
+    fi
+}
+
+# Tema SDDM Caparazon: login con la cara del bloqueo y el estilo
+# activo de la shell. SDDM corre como usuario sddm y no lee el home,
+# asi que la shell escribe state.json/background.jpg dentro de la
+# carpeta del tema; para eso se deja con grupo del usuario y g+w.
+# Requiere sudo: sin el, se avisa y la instalacion sigue.
+install_sddm() {
+    # Plasma Login Manager (plasmalogin) es el display manager en
+    # Soplos/Debian nuevo: su greeter trae el QML incrustado en el
+    # binario (qrc:/qt/qml/org/kde/plasma/login/Main.qml) y hoy no
+    # acepta temas look-and-feel ni lockscreen personalizados. Lo que
+    # si se puede sincronizar es el fondo del greeter en
+    # /etc/plasmalogin.conf [Greeter][Wallpaper]. El tema SDDM de
+    # abajo queda como compatibilidad para distros con SDDM.
+    if systemctl is-active --quiet plasmalogin.service 2>/dev/null; then
+        echo "Plasma Login Manager detectado: su greeter no acepta temas"
+        echo "personalizados todavia; se sincroniza el fondo de bloqueo."
+        if sudo -n true 2>/dev/null && command -v kwriteconfig6 >/dev/null 2>&1; then
+            local img
+            img="$(kreadconfig6 --file kscreenlockerrc \
+                --group Greeter --group Wallpaper --group org.kde.image \
+                --group General --key Image 2>/dev/null || true)"
+            if [ -n "$img" ]; then
+                sudo kwriteconfig6 --file /etc/plasmalogin.conf \
+                    --group Greeter --group Wallpaper \
+                    --group org.kde.image --group General \
+                    --key Image "$img"
+            fi
+        else
+            echo "  (sin sudo no se toca /etc/plasmalogin.conf)"
+        fi
+        return 0
+    fi
+    local src="$REPO/integration/sddm/caparazon"
+    if [ ! -d "$src" ] || [ ! -d /usr/share/sddm/themes ]; then
+        return 0
+    fi
+    if ! sudo -n true 2>/dev/null; then
+        echo "Tema SDDM: se salta (necesita sudo). Para instalarlo:"
+        echo "  sudo cp -r $src /usr/share/sddm/themes/caparazon"
+        echo "  sudo chgrp -R \"$(id -gn)\" /usr/share/sddm/themes/caparazon"
+        echo "  sudo chmod -R g+w /usr/share/sddm/themes/caparazon"
+        echo "  printf '[Theme]\nCurrent=caparazon\n' | sudo tee /etc/sddm.conf.d/caparazon.conf"
+        return 0
+    fi
+    echo "Instalando tema SDDM Caparazon"
+    sudo rm -rf /usr/share/sddm/themes/caparazon
+    sudo cp -r "$src" /usr/share/sddm/themes/caparazon
+    sudo chgrp -R "$(id -gn)" /usr/share/sddm/themes/caparazon
+    sudo chmod -R g+w /usr/share/sddm/themes/caparazon
+    sudo mkdir -p /etc/sddm.conf.d
+    printf '[Theme]\nCurrent=caparazon\n' \
+        | sudo tee /etc/sddm.conf.d/caparazon.conf >/dev/null
+}
+
+remove_sddm() {
+    if ! sudo -n true 2>/dev/null; then
+        if [ -d /usr/share/sddm/themes/caparazon ]; then
+            echo "Tema SDDM: quitalo con sudo rm -rf /usr/share/sddm/themes/caparazon /etc/sddm.conf.d/caparazon.conf"
+        fi
+        return 0
+    fi
+    sudo rm -rf /usr/share/sddm/themes/caparazon
+    sudo rm -f /etc/sddm.conf.d/caparazon.conf
+}
+
 uninstall_theme() {
     remove_caparazon_theme
     if [ ! -f "$ACCENT_THEME_SOURCE/install.sh" ]; then
@@ -845,6 +1079,9 @@ uninstall() {
     rm -f "$UPDATE_CONF"
     rm -rf "$HOME/.local/share/kwin/scripts/ezkudesktops"
     remove_shortcut
+    remove_lockscreen
+    remove_osd
+    remove_sddm
     uninstall_theme
     echo "Listo. El proceso de Quickshell sigue vivo: cierralo con"
     echo "  pkill -f 'quickshell -p $SHELL_DIR'"
@@ -898,14 +1135,20 @@ case "$COMMAND" in
         install_niri_config
         install_niri_icon_theme
         install_updater "$ACTIVE_SHELL_DIR"
+        install_lockscreen
+        install_osd
+        install_sddm
         install_theme
         echo
         echo "Listo. Para probarla ahora mismo:"
         echo "  quickshell -p $ACTIVE_SHELL_DIR"
         echo
         echo "En el siguiente inicio de sesion arrancara sola."
-        if is_kde_session; then
-            echo "Atajo global: $MENU_SHORTCUT_KEY abre el menu central."
+        if is_kde_session && [ "$META_SHORTCUT_VERIFIED" = "1" ]; then
+            echo "Atajo global: $MENU_SHORTCUT_KEY abre el menu central (verificado)."
+        elif is_kde_session; then
+            echo "Atajo global: $MENU_SHORTCUT_KEY quedo enlazado pero sin verificar"
+            echo "en caliente; cierra sesion y entra en Plasma para activarlo."
         else
             echo "Atajos: Mod+Space (menu central) y Mod+Shift+E (energia) en ~/.config/niri/config.kdl"
         fi

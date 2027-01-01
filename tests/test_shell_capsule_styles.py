@@ -3,7 +3,7 @@
 Cápsula (ShellLayout.shellShape) cambia sólo la forma de barra y dock a un
 rectángulo redondeado común; menús y tarjetas conservan su forma. El modo
 pegado/flotante aplica sólo a Cápsula y Retro: cada pieza elige por separado
-si toca el filo (Pegada) o flota con un aire elegible (5, 10 o 15 px).
+si toca el filo (Pegada) o flota con un aire elegible (5, 10, 15 o 20 px).
 Caparazón siempre nace pegada al filo. El dock conserva su alto de siempre;
 lo que se aprieta en Cápsula es el aire lateral.
 """
@@ -77,9 +77,9 @@ def test_bar_and_dock_attachment_persist_separately() -> None:
     assert "root.barAttachedToEdge = adapter.barAttachedToEdge !== false" in layout
     assert "root.dockAttachedToEdge = adapter.dockAttachedToEdge !== false" in layout
 
-    # El aire de la pieza suelta se elige por elemento (5, 10 o 15 px) y
+    # El aire de la pieza suelta se elige por elemento (5, 10, 15 o 20 px) y
     # se persiste igual que el pegado.
-    assert "readonly property var floatingGapOptions: [5, 10, 15]" in layout
+    assert "readonly property var floatingGapOptions: [5, 10, 15, 20]" in layout
     assert "property int barFloatingGap: 10" in layout
     assert "property int dockFloatingGap: 10" in layout
     assert "function validFloatingGap(value)" in layout
@@ -105,9 +105,9 @@ def test_the_panel_offers_three_shapes_and_a_separate_attachment_per_element() -
     for shape in ('shape: "caparazon"', 'shape: "capsula"', 'shape: "retro"'):
         assert shape in panel
 
-    # Fichas verticales en tres columnas: cada forma con su mini shell
-    # encima del nombre y las tres en una sola fila.
-    assert "columns: 3" in panel
+    # Las cinco formas viven en una sola fila: cada una con su vista previa
+    # grande encima del nombre.
+    assert "columns: 5" in panel
     assert "font.pixelSize: 9" in panel
     # Pegar/flotar sólo existe en Cápsula y Retro: Caparazón siempre nace
     # pegada al filo, así que el toggle vive detrás del gate de cápsula.
@@ -118,13 +118,14 @@ def test_the_panel_offers_three_shapes_and_a_separate_attachment_per_element() -
     assert "ShellLayout.setBarAttachedToEdge(!ShellLayout.barAttachedToEdge)" in panel
     assert "ShellLayout.setDockAttachedToEdge(!ShellLayout.dockAttachedToEdge)" in panel
 
-    # Al soltar la pieza del filo aparece el selector de aire (5/10/15),
-    # en la misma fila para no crecer en alto.
+    # Al soltar la pieza del filo se habilita el selector de aire (5/10/15);
+    # pegado se queda en su sitio, atenuado y sin responder, para que la fila
+    # no cambie de tamaño.
     assert "floatingGapRows" in panel
     assert "ShellLayout.floatingGapOptions" in panel
     assert "ShellLayout.setBarFloatingGap(parseInt(key, 10))" in panel
     assert "ShellLayout.setDockFloatingGap(parseInt(key, 10))" in panel
-    assert "visible: !attachRow.attached" in panel
+    assert "available: !attachRow.attached" in panel
 
 
 def test_the_capsule_changes_only_bar_and_dock_geometry() -> None:

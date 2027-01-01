@@ -198,14 +198,18 @@ PanelWindow {
     // fotograma en vez de saltar al tamaño final.
     readonly property int contentLength: dock.vertical
         ? dockColumn.implicitHeight
-        : dockRow.implicitWidth - musicWidget.implicitWidth
-            + musicWidget.width
+        : dockRow.implicitWidth - (dock.musicInstanceH
+            && dock.musicInstanceH.visible
+            ? dock.musicInstanceH.implicitWidth - dock.musicInstanceH.width
+            : 0)
 
     // En columna, el contenido sin los botones desplegados: el cristal se
     // calcula con esto para que su borde superior no se mueva al desplegar (si
     // se moviera, el puntero perdería la carátula y el despliegue parpadearía).
     readonly property int restContent: dock.vertical
-        ? dockColumn.implicitHeight - musicTile.height + musicTile.cardHeight
+        ? dockColumn.implicitHeight - (dock.musicInstanceV
+            && dock.musicInstanceV.visible
+            ? dock.musicInstanceV.height - dock.musicInstanceV.cardHeight : 0)
         : 0
     // Padding que el cristal añade al contenido a lo largo del filo:
     // Caparazón usa el clásico 2*padH+16; Cápsula acerca los extremos con
@@ -260,7 +264,7 @@ PanelWindow {
     }
 
     Connections {
-        target: musicWidget
+        target: dock.musicInstanceH
         function onHoveringChanged() {
             dock.musicAnimating = true;
             musicAnimSettle.restart();
@@ -289,6 +293,92 @@ PanelWindow {
     // Estilo Cápsula: rectángulo redondeado común con la barra. El aire
     // respecto al filo es opcional y se elige por separado para el dock.
     readonly property bool capsule: ShellLayout.shellCapsule
+    // Islas: música y apps en capsulitas separadas.
+    readonly property bool islands: ShellLayout.shellIslands
+    // Módulos del dock (categoría Módulos). Música, apps y extras forman
+    // una sola secuencia ordenada: el dock ya no tiene cabeza fija — el
+    // orden del panel se refleja en la fila de verdad.
+    readonly property bool modMusic: (Modules.revision, Modules.enabled("dock", "music"))
+    readonly property bool modApps: (Modules.revision, Modules.enabled("dock", "apps"))
+    readonly property var orderedModules: {
+        const rev = Modules.revision;
+        const disksRev = MountedDisks.revision;
+        return ["music", "apps", "disks", "downloads", "trash"]
+            .filter(id => Modules.enabled("dock", id)
+                && (id !== "disks" || MountedDisks.hasDisks))
+            .sort((a, b) => Modules.rank("dock", a) - Modules.rank("dock", b));
+    }
+
+    // Instancias vivas de la tarjeta de música (una por orientación).
+    // Viven dentro de los Loaders por módulo; los cálculos de ancho y el
+    // popup las leen desde aquí. El Loader deja la instancia en null al
+    // descargarla, así quien la lee nunca ve un Item destruido.
+    property Item musicInstanceH: null
+    property Item musicInstanceV: null
+
+    // Piezas por módulo, instanciadas por los delegados ordenados. La
+    // música y las apps son iguales en ambas orientaciones salvo el
+    // sentido del contenedor y el modo compacto de la tarjeta.
+    property Component musicCompH: Component {
+        MusicWidget {
+            visible: dock.modMusic && hasPlayer
+            orientationActive: !dock.vertical
+            onActivated: dock.openMusicMenu()
+        }
+    }
+
+    property Component musicCompV: Component {
+        MusicWidget {
+            visible: dock.modMusic && hasPlayer
+            compact: true
+            orientationActive: dock.vertical
+            onActivated: dock.openMusicMenu()
+        }
+    }
+
+    property Component appsCompH: Component {
+        Row {
+            spacing: 6
+            Repeater {
+                model: dock.modApps ? dock.dockApps : []
+                delegate: DockApp {
+                    app: modelData
+                    instanceCount: dock.countFor(modelData)
+                    focused: dock.isFocused(modelData)
+                    placement: dock.position
+                    onActivated: function(newInstance) {
+                        appMenu.close();
+                        dock.launch(modelData, newInstance);
+                    }
+                    onMenuRequested: function(anchor) {
+                        dock.openAppMenu(modelData, anchor);
+                    }
+                }
+            }
+        }
+    }
+
+    property Component appsCompV: Component {
+        Column {
+            spacing: 6
+            Repeater {
+                model: dock.modApps ? dock.dockApps : []
+                delegate: DockApp {
+                    app: modelData
+                    instanceCount: dock.countFor(modelData)
+                    focused: dock.isFocused(modelData)
+                    placement: dock.position
+                    onActivated: function(newInstance) {
+                        appMenu.close();
+                        dock.launch(modelData, newInstance);
+                    }
+                    onMenuRequested: function(anchor) {
+                        dock.openAppMenu(modelData, anchor);
+                    }
+                }
+            }
+        }
+    }
     // Distancia la elige el usuario (5, 10 o 15 px) por elemento. Sólo
     // Cápsula y Retro pueden despegarse del filo (Caparazón siempre nace
     // pegada).
@@ -306,14 +396,15 @@ PanelWindow {
     readonly property bool dockPinned: pinsAdapter.dockPinned === true
 
     // Con un menú abierto el dock no se esconde, aunque el ratón salga de él.
-    readonly property bool menuOpen: appMenu.opened || dock.trayMenuState > 0 || secondMenuState.opened
+    readonly property bool menuOpen: appMenu.opened || FloatingMenus.active !== null || secondMenuState.opened
 
     // En columna los controles ya no despliegan la tarjeta hacia abajo:
     // salen en un popup hacia el interior, con el fondo de la carátula.
     // La gracia cubre el hueco entre la tarjeta y el popup.
     readonly property bool musicPopupOpen: dock.vertical
-        && musicTile.hasPlayer
-        && (musicTile.hovering || musicPopup.hovered || musicPopupGrace.running)
+        && dock.musicInstanceV && dock.musicInstanceV.hasPlayer
+        && (dock.musicInstanceV.hovering || musicPopup.hovered
+            || musicPopupGrace.running)
 
     Timer {
         id: musicPopupGrace
@@ -322,9 +413,10 @@ PanelWindow {
     }
 
     Connections {
-        target: musicTile
+        target: dock.musicInstanceV
         function onHoveringChanged() {
-            if (musicTile.hovering || musicPopup.hovered)
+            if ((dock.musicInstanceV && dock.musicInstanceV.hovering)
+                    || musicPopup.hovered)
                 musicPopupGrace.stop();
             else if (dock.vertical)
                 musicPopupGrace.restart();
@@ -334,7 +426,8 @@ PanelWindow {
     Connections {
         target: musicPopup
         function onHoveredChanged() {
-            if (musicTile.hovering || musicPopup.hovered)
+            if ((dock.musicInstanceV && dock.musicInstanceV.hovering)
+                    || musicPopup.hovered)
                 musicPopupGrace.stop();
             else if (dock.vertical)
                 musicPopupGrace.restart();
@@ -383,7 +476,9 @@ PanelWindow {
 
     implicitWidth: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap
     implicitHeight: Theme.dockHeight + Theme.shadowPad + dock.capsuleGap
-    exclusiveZone: DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
+    visible: !GameMode.fullscreen
+    exclusiveZone: GameMode.fullscreen ? 0
+        : DockSmartHide.exclusiveZone(dock.dockPinned, dock.metrics)
     color: "transparent"
 
     mask: Region { item: hitArea }
@@ -446,6 +541,10 @@ PanelWindow {
         function onMareaSwitchingChanged() {
             dock.reveal = ShellLayout.mareaSwitching ? 0 : 1;
         }
+
+        function onDockSwitchingChanged() {
+            dock.reveal = ShellLayout.dockSwitching ? 0 : 1;
+        }
     }
 
     Component.onCompleted: {
@@ -456,7 +555,8 @@ PanelWindow {
 
     Behavior on reveal {
         NumberAnimation {
-            duration: ShellLayout.mareaSwitching ? Theme.dur : 460
+            duration: ShellLayout.mareaSwitching || ShellLayout.dockSwitching
+                ? Theme.dur : 460
             easing.type: Easing.OutCubic
         }
     }
@@ -663,7 +763,7 @@ PanelWindow {
         // instancia el efecto.
         Loader {
             id: elevation
-            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active
+            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active && !dock.islands
             x: glass.x
             y: glass.y
             width: glass.width
@@ -698,7 +798,7 @@ PanelWindow {
         // en negro desplazada, sin MultiEffect (encogía el shader a una
         // raya al compartir la textura).
         Shape {
-            visible: Theme.comic && !GameMode.active
+            visible: Theme.comic && !GameMode.active && !dock.islands
             x: glass.x + (dock.atLeft ? 3 : (dock.atRight ? -3 : 0))
             y: glass.y + (dock.atTop ? 3 : (dock.atBottom ? -3 : 0))
             width: glass.width
@@ -832,6 +932,7 @@ PanelWindow {
             y: contentClip.y
             width: contentClip.width
             height: contentClip.height
+            opacity: dock.islands ? 0 : 1
             antialiasing: true
             preferredRendererType: Shape.CurveRenderer
 
@@ -846,6 +947,11 @@ PanelWindow {
             }
 
         }
+
+        // Islas del dock: cada cápsula vive ahora dentro del delegado
+        // ordenado de su módulo (dockRow/dockColumn) — sigue al módulo
+        // a la posición que el orden le dé. El trío viejo, posicionado
+        // en absoluto, daba por hecho el orden fijo [música][apps][extras].
 
         Item {
             id: contentClip
@@ -869,33 +975,66 @@ PanelWindow {
                 // de la sombra, y centrar sobre dockWidth dejaba el margen
                 // izquierdo pegado y el derecho enorme.
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 6
+                // Islas: aire entre módulos; fuera de ellas, el paso de
+                // pieza a pieza (la música pegada a las apps, como siempre).
+                spacing: dock.islands ? 20 : 6
 
-                // Qt 6 quitó la propiedad `alignment` de las filas: los hijos
-                // se quedan arriba, pegados al borde del cristal. La fila ya
-                // no los mueve en vertical, así que se centran aquí.
-                MusicWidget {
-                    id: musicWidget
-                    orientationActive: !dock.vertical
-                    y: Math.round((dockRow.height - height) / 2)
-                    onActivated: dock.openMusicMenu()
-                }
-
+                // Un delegado por módulo en orden —música, apps o un
+                // extra—. Qt 6 no tiene `alignment` en las filas: el
+                // delegado es la unidad que se centra en la fila y, en
+                // Islas, lleva su propia cápsula, que sigue al módulo a
+                // donde lo ponga el orden.
                 Repeater {
-                    model: dock.dockApps
+                    model: dock.orderedModules
 
-                    delegate: DockApp {
+                    delegate: Item {
+                        readonly property string moduleId: modelData
+
+                        width: widgetRow.width
+                        height: widgetRow.height
                         y: Math.round((dockRow.height - height) / 2)
-                        app: modelData
-                        instanceCount: dock.countFor(modelData)
-                        focused: dock.isFocused(modelData)
-                        placement: dock.position
-                        onActivated: function(newInstance) {
-                            appMenu.close();
-                            dock.launch(modelData, newInstance);
+
+                        // Cápsula de Islas: declarada antes que las piezas
+                        // para quedar detrás; desborda a lo largo del filo
+                        // (el recorte no la corta) y abraza al módulo.
+                        GlassCard {
+                            visible: dock.islands
+                            anchors.centerIn: parent
+                            width: dock.vertical
+                                ? Theme.dockHeight : parent.width + 16
+                            height: dock.vertical
+                                ? parent.height + 16 : Theme.dockHeight
+                            radius: Theme.capsuleRadius
+                            comicStrong: true
+                            fill: Theme.comic
+                                ? Qt.darker(Theme.m3Primary, 1.9)
+                                : Theme.surface
                         }
-                        onMenuRequested: function(anchor) {
-                            dock.openAppMenu(modelData, anchor);
+
+                        Row {
+                            id: widgetRow
+
+                            Loader {
+                                active: moduleId === "music"
+                                sourceComponent: dock.musicCompH
+                                onLoaded: dock.musicInstanceH = item
+                                onStatusChanged: {
+                                    if (status === Loader.Null)
+                                        dock.musicInstanceH = null
+                                }
+                            }
+
+                            Loader {
+                                active: moduleId === "apps"
+                                sourceComponent: dock.appsCompH
+                            }
+
+                            ExtraModuleButton {
+                                visible: moduleId !== "music"
+                                    && moduleId !== "apps"
+                                kind: moduleId
+                                placement: dock.position
+                            }
                         }
                     }
                 }
@@ -912,33 +1051,62 @@ PanelWindow {
                     ? Math.round((dock.collapsedLength + 2 * dock.lengthPad
                         - dock.restContent) / 2)
                     : 0
-                spacing: 6
+                spacing: dock.islands ? 20 : 6
 
-                // En columna: carátula y mini visualizador de barritas;
-                // los controles salen en popup al pasar el puntero.
-                MusicWidget {
-                    id: musicTile
-                    compact: true
-                    orientationActive: dock.vertical
-                    x: Math.round((dockColumn.width - width) / 2)
-                    onActivated: dock.openMusicMenu()
-                }
-
+                // El mismo orden que la fila, apilado: un delegado por
+                // módulo centrado en el ancho de la columna, con su
+                // cápsula de Islas siguiendo al módulo.
                 Repeater {
-                    model: dock.dockApps
+                    model: dock.orderedModules
 
-                    delegate: DockApp {
+                    delegate: Item {
+                        readonly property string moduleId: modelData
+
+                        width: widgetCol.width
+                        height: widgetCol.height
                         x: Math.round((dockColumn.width - width) / 2)
-                        app: modelData
-                        instanceCount: dock.countFor(modelData)
-                        focused: dock.isFocused(modelData)
-                        placement: dock.position
-                        onActivated: function(newInstance) {
-                            appMenu.close();
-                            dock.launch(modelData, newInstance);
+
+                        GlassCard {
+                            visible: dock.islands
+                            anchors.centerIn: parent
+                            width: dock.vertical
+                                ? Theme.dockHeight : parent.width + 16
+                            height: dock.vertical
+                                ? parent.height + 16 : Theme.dockHeight
+                            radius: Theme.capsuleRadius
+                            comicStrong: true
+                            fill: Theme.comic
+                                ? Qt.darker(Theme.m3Primary, 1.9)
+                                : Theme.surface
                         }
-                        onMenuRequested: function(anchor) {
-                            dock.openAppMenu(modelData, anchor);
+
+                        // En columna: carátula y mini visualizador de
+                        // barritas; los controles salen en popup al pasar
+                        // el puntero.
+                        Column {
+                            id: widgetCol
+
+                            Loader {
+                                active: moduleId === "music"
+                                sourceComponent: dock.musicCompV
+                                onLoaded: dock.musicInstanceV = item
+                                onStatusChanged: {
+                                    if (status === Loader.Null)
+                                        dock.musicInstanceV = null
+                                }
+                            }
+
+                            Loader {
+                                active: moduleId === "apps"
+                                sourceComponent: dock.appsCompV
+                            }
+
+                            ExtraModuleButton {
+                                visible: moduleId !== "music"
+                                    && moduleId !== "apps"
+                                kind: moduleId
+                                placement: dock.position
+                            }
                         }
                     }
                 }
@@ -1249,12 +1417,15 @@ PanelWindow {
 
     BarDockMusicControls {
         id: musicPopup
-        anchorItem: musicTile
+        anchorItem: dock.musicInstanceV
         placement: dock.atLeft ? "left" : "right"
-        player: musicTile.player
-        coverSource: musicTile.coverSource
-        trackTitle: musicTile.trackTitle
-        trackArtist: musicTile.trackArtist
+        player: dock.musicInstanceV ? dock.musicInstanceV.player : null
+        coverSource: dock.musicInstanceV
+            ? dock.musicInstanceV.coverSource : ""
+        trackTitle: dock.musicInstanceV
+            ? dock.musicInstanceV.trackTitle : ""
+        trackArtist: dock.musicInstanceV
+            ? dock.musicInstanceV.trackArtist : ""
         opened: dock.musicPopupOpen
     }
 

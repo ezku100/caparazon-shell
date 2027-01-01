@@ -10,6 +10,7 @@ import "../icons"
 import "EmojiData.js" as EmojiData
 import "InputMode.js" as InputMode
 import "Calculator.js" as Calculator
+    import "Conversions.js" as Conversions
 import "AppMenuLogic.js" as AppMenuLogic
 
 // Menú central de aplicaciones. La tarjeta vive en una capa overlay para que
@@ -47,12 +48,17 @@ PanelWindow {
     // borde del menú o sube railWidth para hacerla más ancha.
     readonly property int railWidth: 60
     readonly property int railInset: 8
-    // Icono de la distro (PikaOS). Se usa el primer nombre que exista en el
-    // tema de iconos; si ninguno existe se queda el icono genérico.
+    // Icono de la distro. Se usa el primer nombre que exista en el tema de
+    // iconos; si ninguno existe, el rail pinta el kanji 猫 como respaldo.
     readonly property string distroIcon: root.findIcon([
+        "soplos", "distributor-logo-soplos", "emblem-soplos",
         "distributor-logo-pikaos", "distributor-logo-pika-os",
-        "pikaos", "pika-os", "pikaos-logo",
-        "distributor-logo", "start-here"
+        "pikaos", "pika-os", "pikaos-logo", "emblem-pika",
+        "distributor-logo-debian", "emblem-debian",
+        "distributor-logo-archlinux", "distributor-logo-arch",
+        "distributor-logo-fedora", "distributor-logo-opensuse",
+        "distributor-logo-kubuntu", "distributor-logo-ubuntu",
+        "distributor-logo-cachyos", "distributor-logo-bazzite"
     ])
     readonly property int contentWidth: root.cardWidth - root.railWidth - 40
     // Script que resuelve el .desktop y lo lanza. Vive en el módulo de la
@@ -116,7 +122,8 @@ PanelWindow {
     readonly property int emojiCellHeight: 52
 
     readonly property var categories: [
-        { key: "all",         icon: root.distroIcon || "applications-all",
+        { key: "all",         icon: root.distroIcon,
+          glyph: root.distroIcon === "" ? "猫" : "",
           tint: root.distroIcon === "", label: "Todas" },
         { key: "development", icon: "applications-development", label: "Desarrollo" },
         { key: "graphics",    icon: "applications-graphics",    label: "Gráficos" },
@@ -768,6 +775,8 @@ PanelWindow {
             return "Abrir";
         if (item.kind === "calc")
             return "Copiar";
+        if (item.kind === "command")
+            return "Ejecutar";
         if (item.kind === "emoji")
             return "Insertar";
         if (item.kind === "clipboard")
@@ -801,6 +810,18 @@ PanelWindow {
         const scope = info.scope !== "" ? info.scope : root.spotlightScope;
         if (!q)
             return [];
+
+        if (scope === "command") {
+            return [{
+                kind: "command",
+                section: "COMANDO",
+                title: q,
+                subtitle: "Ejecutar en terminal",
+                command: q,
+                icon: "utilities-terminal",
+                best: true
+            }];
+        }
 
         if (scope === "calculator") {
             const calc = Calculator.compute(q);
@@ -877,9 +898,40 @@ PanelWindow {
             }
         }
 
+        const smartItems = [];
+        if (scope === "all") {
+            const conv = Conversions.convert(q);
+            if (conv.ok) {
+                smartItems.push({
+                    kind: "calc",
+                    section: "CONVERSIÓN",
+                    title: conv.text,
+                    subtitle: conv.detail + " · Enter para copiar",
+                    result: conv.text,
+                    icon: "accessories-calculator",
+                    best: false
+                });
+            } else if (/^[\d(\-+][\d\s+\-*\/^%().,×÷−]*$/.test(q)
+                    && /[+\-*\/^%×÷]/.test(q)) {
+                const calc = Calculator.compute(q);
+                if (calc.ok) {
+                    smartItems.push({
+                        kind: "calc",
+                        section: "CALCULADORA",
+                        title: calc.text,
+                        subtitle: q + " = " + calc.text + " · Enter para copiar",
+                        result: calc.text,
+                        icon: "accessories-calculator",
+                        best: false
+                    });
+                }
+            }
+        }
+
         const fileItems = [];
-        if (scope === "files" && root.fileQuery === q) {
-            for (let i = 0; i < root.fileResults.length && i < 20; ++i) {
+        if ((scope === "files" || scope === "all") && root.fileQuery === q) {
+            const fileLimit = scope === "files" ? 20 : 5;
+            for (let i = 0; i < root.fileResults.length && i < fileLimit; ++i) {
                 const path = String(root.fileResults[i] || "");
                 if (!path)
                     continue;
@@ -901,15 +953,17 @@ PanelWindow {
                 kind: "action",
                 section: "ACCIONES",
                 title: "Buscar “" + q + "” en la web",
-                subtitle: "Abrir en el navegador · DuckDuckGo",
+                subtitle: "Abrir en el navegador · Google",
                 icon: "web-browser",
-                url: "https://duckduckgo.com/?q=" + encodeURIComponent(q),
+                url: "https://www.google.com/search?q=" + encodeURIComponent(q),
                 best: false
             });
         }
 
         let best = null;
-        if (appItems.length > 0)
+        if (smartItems.length > 0)
+            best = smartItems[0];
+        else if (appItems.length > 0)
             best = appItems[0];
         else if (emojiItems.length > 0)
             best = emojiItems[0];
@@ -936,6 +990,7 @@ PanelWindow {
             }
         }
 
+        appendSection(smartItems.length > 0 ? smartItems[0].section : "CALCULADORA", smartItems);
         appendSection("APLICACIONES", appItems);
         appendSection("EMOJIS", emojiItems);
         appendSection("PORTAPAPELES", clipItems);
@@ -998,7 +1053,8 @@ PanelWindow {
         const info = AppMenuLogic.parseQuery(searchInput.text);
         const scope = info.scope !== "" ? info.scope : root.spotlightScope;
         if (root.mode !== "apps" || info.text.length === 0
-                || scope !== "files" || !info.query) {
+                || (scope !== "files" && scope !== "all") || !info.query
+                || info.query.length < 3) {
             fileSearchDebounce.stop();
             root.fileResults = [];
             root.fileQuery = "";
@@ -1011,7 +1067,8 @@ PanelWindow {
         const info = AppMenuLogic.parseQuery(searchInput.text);
         const scope = info.scope !== "" ? info.scope : root.spotlightScope;
         if (root.mode !== "apps" || info.text.length === 0
-                || scope !== "files" || !info.query) {
+                || (scope !== "files" && scope !== "all") || !info.query
+                || info.query.length < 3) {
             root.fileResults = [];
             root.fileQuery = "";
             return;
@@ -1028,7 +1085,7 @@ PanelWindow {
     readonly property string fileSearchScript:
         "q=\"$1\"\n"
         + "[ -n \"$q\" ] || exit 0\n"
-        + "timeout 2 find \"$HOME\" -maxdepth 4 \\( -name '.*' -o -name node_modules \\) -prune -o -type f -iname \"*$q*\" -print 2>/dev/null | head -20\n"
+        + "timeout 2 find \"$HOME/Documentos\" \"$HOME/Descargas\" \"$HOME/Imágenes\" \"$HOME/Escritorio\" \"$HOME/Documents\" \"$HOME/Downloads\" \"$HOME/Pictures\" \"$HOME/Desktop\" -maxdepth 3 \\( -name '.*' -o -name node_modules \\) -prune -o -type f -iname \"*$q*\" -print 2>/dev/null | head -20\n"
 
     function selectCategory(key) {
         if (!root.menuState)
@@ -1854,6 +1911,7 @@ PanelWindow {
                     model: root.categories
                     delegate: RailButton {
                         icon: modelData.icon
+                        glyph: modelData.glyph || ""
                         tint: modelData.tint !== false
                         selected: root.mode === "apps"
                             && root.category === modelData.key

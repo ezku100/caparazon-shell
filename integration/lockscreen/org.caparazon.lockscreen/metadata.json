@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Ezku" }],
+        "Description": "Pantalla de bloqueo de Caparazon Shell: sigue el estilo y el acento activos",
+        "Id": "org.caparazon.lockscreen",
+        "License": "GPL-3.0",
+        "Name": "Caparazón",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

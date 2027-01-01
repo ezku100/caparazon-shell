@@ -10,12 +10,23 @@ import "modules/appmenu"
 import "modules/dock"
 import "modules/icons"
 import "modules/music"
+import "modules/osd"
 import "theme"
 
 // Caparazón — punto de entrada.
 // Una barra por pantalla (Quickshell.screens).
 ShellRoot {
     id: shellRoot
+
+    // Al cerrar un menú su ventana se destruye, pero el motor QML retiene
+    // componentes, imágenes y shaders en caché y la RAM no baja (medido:
+    // recorrer las categorías del submenú suma ~40 MB que se quedan).
+    // gc() diferido, ya destruida la ventana, la devuelve.
+    Timer {
+        id: menuGcTimer
+        interval: 600
+        onTriggered: gc()
+    }
 
     // Watcher de la ventana activa: un solo journalctl para todas las barras.
     ActiveWindowService {
@@ -32,6 +43,16 @@ ShellRoot {
     // Eventos locales: tocar el singleton lo mantiene vivo para que los
     // recordatorios avisen aunque el calendario esté cerrado.
     readonly property var localEvents: LocalEvents
+
+    // Caratula de la pantalla de bloqueo al dia con la pista actual.
+    readonly property var lockScreenSync: LockScreenSync
+
+    // OSD propio (píldora flotante): sustituye al de KDE, que el
+    // instalador apaga en plasmarc para que no haya doble aviso.
+    Osd {
+        secondMenuState: shellRoot.secondMenuState
+        appMenuState: shellRoot.appMenuState
+    }
 
     // Visualizador de audio de fondo: una ventana por monitor mientras está
     // activado en Configs > Diseño. Por defecto se crea en todos los monitores
@@ -392,6 +413,7 @@ ShellRoot {
         function finishClose() {
             closing = false;
             activeScreen = null;
+            menuGcTimer.restart();
         }
     }
 
@@ -427,6 +449,7 @@ ShellRoot {
         function finishClose() {
             closing = false;
             activeScreen = null;
+            menuGcTimer.restart();
         }
     }
 
@@ -462,6 +485,7 @@ ShellRoot {
         function finishClose() {
             closing = false;
             activeScreen = null;
+            menuGcTimer.restart();
         }
     }
 

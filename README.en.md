@@ -233,7 +233,7 @@ Reference distributions:
 | [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Tested | Tested |
 | Other Ubuntu 26.10 with Plasma 6 | Ubuntu 26.10 | Potentially compatible | Potentially compatible |
 | [CachyOS](https://cachyos.org/) (KDE edition) | Arch | In testing | Potentially compatible |
-| [Fedora KDE](https://fedoraproject.org/kde/) 45 | Fedora | In testing | Untested |
+| [Fedora KDE](https://fedoraproject.org/kde/) 45 | Fedora | Tested | Potentially compatible |
 
 - **Tested**: the shell installs and runs on that base as documented in this
   README.
@@ -349,7 +349,7 @@ community):
   (`matugen`; on Debian Testing `quickshell` is already in the official
   repositories). On PikaOS they are in its own repositories.
 - **Ubuntu 26.10 / Kubuntu 26.10**: PPA `ppa:duxlabs/dux-repo`.
-- **Fedora**: COPR `duxlabs/dux-repo` (see
+- **Fedora**: COPR `avengemedia/danklinux` (see
   [7.9](#79-prepare-the-base-fedora-kde)).
 - **CachyOS / Arch**: none needed — `quickshell` and `matugen` are in the
   official repositories (extra).
@@ -632,13 +632,13 @@ quickshell -p ~/.config/quickshell/caparazon ipc call menu toggle
 
 ### 7.9 Prepare the base: Fedora KDE
 
-**In testing**: a contributor uses it on Fedora 45 with Plasma 6. Fedora ships older versions
-of Quickshell (0.2) and Matugen (3); the shell needs Quickshell 0.3 and
-Matugen 4, which are in the Dux Labs COPR.
+Tested on Fedora 45 KDE (Plasma 6.8, Qt 6.12). Fedora's official Quickshell is
+0.2.x and does not load the shell: the `avengemedia/danklinux` COPR provides
+Quickshell 0.3+ and also matugen.
 
 ```bash
-# 1) Dux Labs COPR (provides quickshell and matugen)
-sudo dnf copr enable duxlabs/dux-repo
+# 1) COPR with Quickshell 0.3+ and matugen
+sudo dnf copr enable avengemedia/danklinux
 
 # 2) Everything Caparazón Shell needs on KDE Plasma
 sudo dnf install \

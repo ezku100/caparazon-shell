@@ -161,7 +161,25 @@ PanelWindow {
     // En horizontal ocupa todo el ancho a lo alto elegido; en vertical,
     // todo el alto a lo ancho elegido del lado elegido. Queda anclado al
     // borde para quedar detrás de barras y docks sin taparlos.
-    visible: root.enabled
+    // Sin musica la ventana se desmapea por completo: una superficie
+    // transparente mapeada puede disparar el blur de KWin sobre toda la
+    // franja en Plasma nuevo (reportado en CachyOS como blur intenso sin
+    // musica). shown se apaga tras el fundido de salida.
+    property bool shown: root.playing
+    onPlayingChanged: {
+        if (root.playing) {
+            hideTimer.stop();
+            root.shown = true;
+        } else {
+            hideTimer.restart();
+        }
+    }
+    Timer {
+        id: hideTimer
+        interval: 320
+        onTriggered: root.shown = false
+    }
+    visible: root.enabled && root.shown
     anchors {
         left: root.visualizerPosition !== "right"
         right: root.visualizerPosition !== "left"
@@ -283,7 +301,7 @@ PanelWindow {
         SwellVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "swell"
-            active: root.enabled && root.visualizerStyle === "swell"
+            active: root.enabled && root.playing && root.visualizerStyle === "swell"
             playing: root.playing
             thickness: root.swellThickness
             gain: root.gain
@@ -297,7 +315,7 @@ PanelWindow {
         SegmentsVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "segments"
-            active: root.enabled && root.visualizerStyle === "segments"
+            active: root.enabled && root.playing && root.visualizerStyle === "segments"
             playing: root.playing
             thickness: root.segmentsThickness
             rounding: root.segmentsRounding
@@ -316,7 +334,7 @@ PanelWindow {
         GlassSwellVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "glassSwell"
-            active: root.enabled && root.visualizerStyle === "glassSwell"
+            active: root.enabled && root.playing && root.visualizerStyle === "glassSwell"
             playing: root.playing
             thickness: root.glassSwellThickness
             gain: root.gain
@@ -330,7 +348,7 @@ PanelWindow {
         GlassSolidVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "glassSolid"
-            active: root.enabled && root.visualizerStyle === "glassSolid"
+            active: root.enabled && root.playing && root.visualizerStyle === "glassSolid"
             playing: root.playing
             thickness: root.glassSolidThickness
             rounding: root.glassSolidRounding
@@ -346,7 +364,7 @@ PanelWindow {
         GlassSegmentsVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "glassSegments"
-            active: root.enabled && root.visualizerStyle === "glassSegments"
+            active: root.enabled && root.playing && root.visualizerStyle === "glassSegments"
             playing: root.playing
             thickness: root.glassSegmentsThickness
             rounding: root.glassSegmentsRounding
@@ -365,7 +383,7 @@ PanelWindow {
         LedVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "led"
-            active: root.enabled && root.visualizerStyle === "led"
+            active: root.enabled && root.playing && root.visualizerStyle === "led"
             playing: root.playing
             thickness: root.ledThickness
             rounding: root.ledRounding
@@ -384,7 +402,7 @@ PanelWindow {
         SparklesVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "sparkles"
-            active: root.enabled && root.visualizerStyle === "sparkles"
+            active: root.enabled && root.playing && root.visualizerStyle === "sparkles"
             playing: root.playing
             gain: root.gain
             attack: root.attack
@@ -397,7 +415,7 @@ PanelWindow {
         AuroraVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "aurora"
-            active: root.enabled && root.visualizerStyle === "aurora"
+            active: root.enabled && root.playing && root.visualizerStyle === "aurora"
             playing: root.playing
             thickness: root.auroraThickness
             ribbons: root.auroraRibbons
@@ -413,7 +431,7 @@ PanelWindow {
         EmbersVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "embers"
-            active: root.enabled && root.visualizerStyle === "embers"
+            active: root.enabled && root.playing && root.visualizerStyle === "embers"
             playing: root.playing
             gain: root.gain
             attack: root.attack
@@ -426,7 +444,7 @@ PanelWindow {
         RainVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "rain"
-            active: root.enabled && root.visualizerStyle === "rain"
+            active: root.enabled && root.playing && root.visualizerStyle === "rain"
             playing: root.playing
             density: root.rainDensity
             speed: root.rainSpeed
@@ -441,7 +459,7 @@ PanelWindow {
         ScopeVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "scope"
-            active: root.enabled && root.visualizerStyle === "scope"
+            active: root.enabled && root.playing && root.visualizerStyle === "scope"
             playing: root.playing
             thickness: root.scopeThickness
             gain: root.gain
@@ -455,7 +473,7 @@ PanelWindow {
         LavaVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "lava"
-            active: root.enabled && root.visualizerStyle === "lava"
+            active: root.enabled && root.playing && root.visualizerStyle === "lava"
             playing: root.playing
             scale: root.lavaScale
             speed: root.lavaSpeed
@@ -470,7 +488,7 @@ PanelWindow {
         RetrowaveVisualizer {
             anchors.fill: parent
             visible: root.visualizerStyle === "retrowave"
-            active: root.enabled && root.visualizerStyle === "retrowave"
+            active: root.enabled && root.playing && root.visualizerStyle === "retrowave"
             playing: root.playing
             speed: root.retrowaveSpeed
             gain: root.gain

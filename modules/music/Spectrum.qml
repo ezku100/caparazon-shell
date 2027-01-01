@@ -114,6 +114,7 @@ Item {
         : root.mareaEffect === "bicolor" ? 4
         : root.mareaEffect === "pulso" ? 5
         : root.mareaEffect === "rompeolas" ? 6
+        : root.mareaEffect === "nieve" ? 7
         : 0
 
     // Niveles suavizados del último frame, de 0 a 1. Es `list<real>` y no

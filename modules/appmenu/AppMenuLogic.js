@@ -42,6 +42,7 @@ function idsMatch(left, right) {
 //   =  calculadora
 //   >  portapapeles
 //   /  archivos
+//   $  comando en terminal
 function parseQuery(text) {
     var raw = String(text || "");
     var trimmed = raw.replace(/^\s+/, "");
@@ -59,6 +60,8 @@ function parseQuery(text) {
             scope = "clipboard";
         else if (first === "/")
             scope = "files";
+        else if (first === "$")
+            scope = "command";
         if (scope.length > 0) {
             prefix = first;
             query = trimmed.slice(1).trim();

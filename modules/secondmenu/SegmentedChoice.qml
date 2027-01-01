@@ -15,11 +15,17 @@ Row {
     required property string value
     // Variante compacta para tarjetas densas; conserva la semántica.
     property bool compact: false
+    // Si no está disponible se queda visible, atenuado y sin responder.
+    property bool available: true
+    // Selección discreta (solo contorno y cristal claro) para tarjetas
+    // densas como las opciones de actualización de Shell.
+    property bool subtleSelection: false
 
     signal picked(string key)
 
     spacing: control.compact ? 5 : 4
     height: control.compact ? 24 : 44
+    opacity: control.available ? 1 : 0.4
 
     Repeater {
         model: control.options
@@ -46,9 +52,22 @@ Row {
             GlassCard {
                 anchors.fill: parent
                 radius: ShellLayout.retroRadius(control.compact ? 9 : 12)
-                fill: Theme.chipHover
-                active: segment.current
+                fill: segment.current && control.subtleSelection
+                    ? Theme.m3SurfaceContainerHigh : Theme.chipHover
+                active: segment.current && !control.subtleSelection
                 bevel: 5
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: ShellLayout.retroRadius(control.compact ? 9 : 12)
+                visible: control.subtleSelection
+                color: "transparent"
+                border.width: 1
+                border.color: segment.current
+                    ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.32)
+                    : Qt.rgba(Theme.textDim.r, Theme.textDim.g,
+                        Theme.textDim.b, 0.14)
             }
 
             Text {
@@ -56,7 +75,9 @@ Row {
                 width: parent.width - (control.compact ? 2 : 4)
                 horizontalAlignment: Text.AlignHCenter
                 text: segment.modelData.label
-                color: segment.current ? Theme.m3OnPrimary : Theme.text
+                color: segment.current
+                    ? (control.subtleSelection ? Theme.text : Theme.m3OnPrimary)
+                    : Theme.text
                 font.family: Theme.fontUI
                 font.pixelSize: control.compact ? 10 : 13
                 font.weight: Font.DemiBold
@@ -65,9 +86,9 @@ Row {
 
             MouseArea {
                 anchors.fill: parent
-                enabled: !segment.optionDisabled
-                cursorShape: segment.optionDisabled
-                    ? Qt.ArrowCursor : Qt.PointingHandCursor
+                enabled: control.available && !segment.optionDisabled
+                cursorShape: enabled
+                    ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: control.picked(segment.modelData.key)
             }
         }

@@ -231,7 +231,7 @@ Flickable {
         ConfigCard {
             Layout.fillWidth: true
             visible: root.powerChoices.length > 0
-            iconKind: "power"
+            iconKind: "trend"
             title: "Perfil de energía"
             subtitle: "Rendimiento frente a duración de la batería"
 

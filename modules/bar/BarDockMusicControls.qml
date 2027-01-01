@@ -19,7 +19,25 @@ PopupWindow {
     property string placement: "left"
     property var player: null
     property bool opened: false
+    // Cerrado por exclusión mutua (otro menú se abrió) o Escape: se
+    // queda oculto hasta que el hover termina y vuelve a empezar.
+    property bool dismissed: false
     property bool hovered: false
+
+    function close() {
+        root.dismissed = true;
+        FloatingMenus.deactivate(root);
+    }
+
+    onOpenedChanged: {
+        if (root.opened) {
+            root.dismissed = false;
+            FloatingMenus.activate(root);
+        } else {
+            root.dismissed = false;
+            FloatingMenus.deactivate(root);
+        }
+    }
     // Carátula y pista para el fondo difuminado y el encabezado.
     property string coverSource: ""
     property string trackTitle: ""
@@ -28,10 +46,11 @@ PopupWindow {
     readonly property bool atLeft: placement === "left"
     readonly property bool atRight: placement === "right"
     readonly property int bleed: 12
-    readonly property int gap: 8
-    readonly property int anchorInset: Math.max(0, bleed - gap)
+    readonly property int gap: 16
+    readonly property int anchorInset: bleed - gap
+    readonly property int sideAlignInset: bleed - 8
 
-    visible: opened
+    visible: opened && !dismissed
     color: "transparent"
     grabFocus: false
 
@@ -48,13 +67,19 @@ PopupWindow {
         : (root.atLeft
             ? root.anchorItem.width - root.anchorInset
             : root.anchorInset)) - ShellLayout.popupAnchorOffsetX(root.screen)
-    anchor.rect.y: (!root.anchorItem ? 0 : -root.anchorInset) - ShellLayout.popupAnchorOffsetY(root.screen)
+    anchor.rect.y: (!root.anchorItem ? 0 : -root.sideAlignInset) - ShellLayout.popupAnchorOffsetY(root.screen)
     anchor.rect.width: 1
     anchor.rect.height: 1
 
     implicitWidth: body.width + bleed * 2
     implicitHeight: body.height + bleed * 2
     mask: Region { item: body }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.visible
+        onActivated: root.close()
+    }
 
     Item {
         anchors.fill: parent

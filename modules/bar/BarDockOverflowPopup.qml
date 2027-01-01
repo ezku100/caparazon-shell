@@ -33,8 +33,9 @@ PopupWindow {
     readonly property bool side: atLeft || atRight
 
     readonly property int bleed: 12
-    readonly property int gap: 8
-    readonly property int anchorInset: Math.max(0, bleed - gap)
+    readonly property int gap: 16
+    readonly property int anchorInset: bleed - gap
+    readonly property int sideAlignInset: bleed - 8
     readonly property int maxHeight: Math.min(420, (screen ? screen.height : 1080) - 160)
     readonly property bool searchVisible: root.apps.length > 15
     property string searchText: ""
@@ -55,9 +56,15 @@ PopupWindow {
 
     function show() {
         root.searchText = "";
+        FloatingMenus.activate(root);
         opened = true;
     }
-    function close() { opened = false; }
+    function close() {
+        if (!opened)
+            return;
+        opened = false;
+        FloatingMenus.deactivate(root);
+    }
 
     visible: opened
     color: "transparent"
@@ -88,7 +95,7 @@ PopupWindow {
     anchor.rect.y: (!root.anchorItem
         ? 0
         : root.side
-            ? -root.anchorInset
+            ? -root.sideAlignInset
             : (root.atTop
                 ? root.anchorItem.height - root.anchorInset
                 : root.anchorInset)) - ShellLayout.popupAnchorOffsetY(root.screen)

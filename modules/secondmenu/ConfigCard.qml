@@ -20,6 +20,10 @@ Rectangle {
     // Si no está vacío, pinta un glifo de texto en el badge en lugar del
     // icono vectorial (mismo patrón que RailButton: kanji 猫).
     property string glyph: ""
+    // Cabecera opcional: al quitarla el contenido nace del borde superior
+    // de la tarjeta. La pestaña Shell la omite porque su propio hero
+    // (emblema, versión y estado) hace de cabecera.
+    property bool showHeader: true
     property var headerAction: null
     // Ancho de la zona de acción; las tarjetas con selector compacto la
     // estrechan para que el título no pierda sitio.
@@ -31,7 +35,7 @@ Rectangle {
 
     // La tarjeta puede dejar que el contenido decida su alto: así los
     // desplegables y la retroalimentación no recortan el bloque.
-    implicitHeight: 14 + header.height + 8
+    implicitHeight: (root.showHeader ? 14 + header.height + 8 : 14)
         + contentLayout.implicitHeight + 14
 
     radius: Theme.radius
@@ -52,9 +56,10 @@ Rectangle {
             top: parent.top
             leftMargin: 16
             rightMargin: 16
-            topMargin: 14
+            topMargin: root.showHeader ? 14 : 0
         }
-        height: headerAction ? 44 : 40
+        visible: root.showHeader
+        height: root.showHeader ? (headerAction ? 44 : 40) : 0
 
         Rectangle {
             id: badge
@@ -152,7 +157,8 @@ Rectangle {
             bottom: parent.bottom
             leftMargin: 16
             rightMargin: 16
-            topMargin: 8
+            // Sin cabecera el contenido respira igual arriba y abajo.
+            topMargin: root.showHeader ? 8 : 14
             bottomMargin: 14
         }
         spacing: root.contentSpacing

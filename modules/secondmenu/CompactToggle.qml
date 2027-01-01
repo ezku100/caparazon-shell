@@ -17,10 +17,12 @@ Rectangle {
     property string description: ""
     property bool value: false
     property bool available: true
+    // Sin cápsula propia: fila limpia dentro de una tarjeta (Shell).
+    property bool plain: false
 
     signal toggled()
 
-    implicitHeight: 28
+    implicitHeight: root.plain ? 30 : 28
     height: implicitHeight
     radius: ShellLayout.retroRadius(12)
     color: "transparent"
@@ -28,12 +30,13 @@ Rectangle {
 
     GlassCard {
         anchors.fill: parent
+        visible: !root.plain
         radius: root.radius
         fill: Theme.chip
         bevel: 4
     }
 
-    Text {
+    Column {
         anchors {
             left: parent.left
             right: track.left
@@ -41,12 +44,27 @@ Rectangle {
             leftMargin: 8
             rightMargin: 6
         }
-        text: root.label
-        color: Theme.text
-        font.family: Theme.fontUI
-        font.pixelSize: 10
-        font.weight: Font.DemiBold
-        elide: Text.ElideRight
+        spacing: 0
+
+        Text {
+            width: parent.width
+            text: root.label
+            color: Theme.text
+            font.family: Theme.fontUI
+            font.pixelSize: root.plain ? 13 : 10
+            font.weight: root.plain ? Font.Normal : Font.DemiBold
+            elide: Text.ElideRight
+        }
+
+        Text {
+            width: parent.width
+            visible: root.description !== ""
+            text: root.description
+            color: Theme.textDim
+            font.family: Theme.fontUI
+            font.pixelSize: 8
+            elide: Text.ElideRight
+        }
     }
 
     Rectangle {
@@ -55,9 +73,9 @@ Rectangle {
         anchors {
             right: parent.right
             verticalCenter: parent.verticalCenter
-            rightMargin: 6
+            rightMargin: root.plain ? 2 : 6
         }
-        width: 30
+        width: root.plain ? 32 : 30
         height: 18
         radius: ShellLayout.retroRadius(10)
         color: root.value ? Theme.m3Primary : Theme.chipHover

@@ -230,14 +230,14 @@ def test_the_expandable_block_fades_its_content_in() -> None:
 
 
 def test_every_dropdown_of_the_panel_uses_a_floating_menu() -> None:
-    """Los cinco desplegables (audio, micrófono, Bluetooth, grabación y redes)
+    """Los seis desplegables (audio, micrófono, brillo, Bluetooth, grabación y redes)
     flotan sobre el contenido en vez de empujar las tiles."""
     contents = PANEL.read_text(encoding="utf-8")
 
     floating = (REPOSITORY_ROOT / "modules" / "secondmenu"
                 / "FloatingMenu.qml").read_text(encoding="utf-8")
     assert "default property alias content: holder.data" in floating
-    assert contents.count("FloatingMenu {") == 5
+    assert contents.count("FloatingMenu {") == 6
     assert "open: root.showSinks" in contents
     assert "open: root.showSources" in contents
     assert "open: root.recordOptionsOpen" in contents

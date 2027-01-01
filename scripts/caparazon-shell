@@ -184,9 +184,9 @@ export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-kde}"
 # MultiEffect intactos) pero sin el hilo de sincronización del vsync, que
 # ahorra varios contextos y memoria en una shell con varias ventanas.
 if [ -n "${INVOCATION_ID:-}" ]; then
-    exec env MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 mesa_glthread=false QSG_RENDER_LOOP=basic \
+    exec env MALLOC_ARENA_MAX=1 MALLOC_TRIM_THRESHOLD_=65536 MALLOC_MMAP_THRESHOLD_=65536 mesa_glthread=false QSG_RENDER_LOOP=basic \
         quickshell -p "$shell_dir"
 fi
 
-exec env MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 mesa_glthread=false QSG_RENDER_LOOP=basic \
+exec env MALLOC_ARENA_MAX=1 MALLOC_TRIM_THRESHOLD_=65536 MALLOC_MMAP_THRESHOLD_=65536 mesa_glthread=false QSG_RENDER_LOOP=basic \
     quickshell -p "$shell_dir" -d

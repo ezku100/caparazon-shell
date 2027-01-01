@@ -18,10 +18,57 @@ Item {
     property bool vertical: false
 
     readonly property bool isDesktop: root.appId === "plasmashell"
+    // La ventana de la propia shell se presenta como Caparazón Shell,
+    // no como Quickshell.
+    readonly property bool isOwnShell: {
+        const id = root.appId.toLowerCase();
+        return id.indexOf("quickshell") !== -1 || id.indexOf("caparazon") !== -1;
+    }
+
+    // Juegos de Steam: la ventana se llama steam_app_<appid> y su
+    // .desktop no siempre se llama igual (BLOODSTRIKE.desktop), así
+    // que se busca por el rungameid del Exec o el icono steam_icon_.
+    readonly property string steamAppId: {
+        const m = root.appId.toLowerCase().match(/steam[_-]app[_-](\d+)/);
+        return m ? m[1] : "";
+    }
+
+    property int entriesRevision: 0
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() {
+            root.entriesRevision += 1;
+        }
+    }
+
+    readonly property var steamEntry: {
+        root.entriesRevision;
+        if (!root.steamAppId)
+            return null;
+        const byName = DesktopEntries.byId("steam_app_" + root.steamAppId + ".desktop");
+        if (byName)
+            return byName;
+        const entries = DesktopEntries.applications
+            ? DesktopEntries.applications.values : [];
+        for (let i = 0; i < entries.length; ++i) {
+            const e = entries[i];
+            if (!e)
+                continue;
+            const exec = String(e.execString || "");
+            const icon = String(e.icon || "");
+            if (exec.indexOf("rungameid/" + root.steamAppId) !== -1
+                    || icon === "steam_icon_" + root.steamAppId)
+                return e;
+        }
+        return null;
+    }
 
     readonly property var entry: {
         if (!root.appId || root.isDesktop)
             return null;
+
+        if (root.steamEntry)
+            return root.steamEntry;
 
         const id = root.appId.endsWith(".desktop")
             ? root.appId
@@ -31,13 +78,32 @@ Item {
     }
 
     readonly property string appName: {
+        if (root.isOwnShell)
+            return "猫 Caparazón Shell";
+
         if (root.isDesktop)
-            return "Desktop";
+            return "Escritorio";
 
         if (root.entry && root.entry.name)
-            return displayName(root.entry.name);
+            return root.steamAppId
+                ? steamDisplayName(root.entry.name)
+                : displayName(root.entry.name);
+
+        if (root.steamAppId)
+            return "Steam";
 
         return prettyAppId(root.appId);
+    }
+
+    // Steam pone nombres en mayúsculas (BLOODSTRIKE): se presentan
+    // con capitalización normal sin tocar nombres ya mixtos.
+    function steamDisplayName(name) {
+        if (name === name.toUpperCase() && /[A-Z]/.test(name)) {
+            return name.toLowerCase().replace(/\w/g, function(c) {
+                return c.toUpperCase();
+            });
+        }
+        return name;
     }
 
     function displayName(name) {
@@ -52,13 +118,39 @@ Item {
         return name;
     }
 
-    readonly property string iconName: root.isDesktop
-        ? "emblem-pika"
-        : (root.entry && root.entry.icon ? root.entry.icon : root.appId)
+    // Icono de la distro para el escritorio: primer nombre que exista en
+    // el tema; si ninguno existe, el circulito pinta el kanji 猫.
+    readonly property string distroIcon: root.findIcon([
+        "soplos", "distributor-logo-soplos", "emblem-soplos",
+        "distributor-logo-pikaos", "distributor-logo-pika-os",
+        "pikaos", "pika-os", "pikaos-logo", "emblem-pika",
+        "distributor-logo-debian", "emblem-debian",
+        "distributor-logo-archlinux", "distributor-logo-arch",
+        "distributor-logo-fedora", "distributor-logo-opensuse",
+        "distributor-logo-kubuntu", "distributor-logo-ubuntu",
+        "distributor-logo-cachyos", "distributor-logo-bazzite"
+    ])
+    readonly property bool showKanji: root.isOwnShell
+        || (root.isDesktop && root.distroIcon === "")
 
-    readonly property string iconSource: root.appId !== ""
-        ? IconResolver.source(root.iconName, "application-x-executable")
-        : ""
+    function findIcon(names) {
+        for (let i = 0; i < names.length; ++i) {
+            const path = IconResolver.resolved(names[i]);
+            if (path && path.length > 0)
+                return path;
+        }
+        return "";
+    }
+
+    readonly property string iconName: root.entry && root.entry.icon
+        ? root.entry.icon
+        : (root.steamAppId ? "steam_icon_" + root.steamAppId : root.appId)
+
+    readonly property string iconSource: root.isDesktop
+        ? root.distroIcon
+        : (root.appId !== ""
+            ? IconResolver.source(root.iconName, "application-x-executable")
+            : "")
 
     function prettyAppId(id) {
         if (!id)
@@ -91,8 +183,18 @@ Item {
                 bevel: 5
             }
 
+            Text {
+                anchors.centerIn: parent
+                visible: root.showKanji
+                text: "猫"
+                color: Theme.text
+                font.pixelSize: 13
+                font.weight: Font.Bold
+            }
+
             IconImage {
                 anchors.centerIn: parent
+                visible: !root.showKanji
                 implicitSize: 16
                 source: root.iconSource
                 // El tinte de la barra manda sobre la app activa.

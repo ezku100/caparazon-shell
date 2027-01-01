@@ -1533,7 +1533,7 @@ def test_cursor_theme_set_needs_a_theme(tmp_path: Path) -> None:
 
 
 def test_brightness_reads_the_first_valid_ddc_display() -> None:
-    result = _run_cli(["brightness"], fake_bin={"ddcutil": FAKE_DDCUTIL})
+    result = _run_cli(["brightness"], fake_bin={"ddcutil": FAKE_DDCUTIL, "busctl": "#!/bin/sh\nexit 1\n"})
 
     assert result.returncode == 0, result.stderr
     doc = json.loads(result.stdout)
@@ -1562,7 +1562,7 @@ def test_brightness_set_writes_and_verifies_the_value(tmp_path: Path) -> None:
     result = _run_cli(
         ["brightness", "--set", "42"],
         env_extra={"FAKE_DDC_VALUE_FILE": str(value_file)},
-        fake_bin={"ddcutil": FAKE_DDCUTIL},
+        fake_bin={"ddcutil": FAKE_DDCUTIL, "busctl": "#!/bin/sh\nexit 1\n"},
     )
 
     assert result.returncode == 0, result.stderr
@@ -1580,7 +1580,7 @@ def test_brightness_set_reports_a_monitor_that_ignores_the_write(tmp_path: Path)
             "FAKE_DDC_VALUE_FILE": str(value_file),
             "FAKE_DDC_IGNORE": "1",
         },
-        fake_bin={"ddcutil": FAKE_DDCUTIL},
+        fake_bin={"ddcutil": FAKE_DDCUTIL, "busctl": "#!/bin/sh\nexit 1\n"},
     )
 
     assert result.returncode == 1
@@ -1621,6 +1621,28 @@ esac
 while [ $# -gt 2 ]; do shift; done
 [ -n "$FAKE_LOGIND_IGNORE" ] || echo "$2" > "$CAPARAZON_BACKLIGHT_DIR/$1/brightness"
 """
+
+
+FAKE_BUSCTL_BRIGHTNESS = """#!/bin/sh
+case "$*" in
+  *DisplaysDBusNames*) echo 'as 1 "display0"' ;;
+  *get-property*) printf 'i 6000\ni 10000\ns "Panel de prueba"\n' ;;
+  *SetBrightness*) echo "ok" ;;
+esac
+"""
+
+
+def test_brightness_falls_back_to_kde_without_ddcutil() -> None:
+    result = _run_cli(
+        ["brightness"], fake_bin={"busctl": FAKE_BUSCTL_BRIGHTNESS, "ddcutil": "#!/bin/sh\nexit 1\n"}
+    )
+
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["available"] is True
+    assert doc["percent"] == 60
+    assert doc["display"] == "Panel de prueba"
+    assert doc["backend"] == "kde"
 
 
 def test_brightness_reads_the_backlight_of_the_screen_in_use(tmp_path: Path) -> None:
@@ -1685,6 +1707,38 @@ def test_brightness_set_reports_backlight_failures(tmp_path: Path) -> None:
     assert "logind" in rejected.stderr
     assert ignored.returncode == 1
     assert "ignoró" in ignored.stderr
+
+
+def test_brightness_lists_the_laptop_screen_and_the_monitor(tmp_path: Path) -> None:
+    """Sin KDE, el selector ofrece las dos y cada una va por su vía."""
+    root = _fake_backlights(tmp_path)
+    environ = {"CAPARAZON_BACKLIGHT_DIR": str(root)}
+    fake_bin = {"ddcutil": FAKE_DDCUTIL, "busctl": FAKE_BUSCTL_LOGIND}
+    doc = json.loads(
+        _run_cli(["brightness"], env_extra=environ, fake_bin=fake_bin).stdout
+    )
+    panel, monitor = doc["displays"]
+
+    assert panel["id"] == doc["id"] == "backlight:intel_backlight"
+    assert monitor["id"].startswith("ddc:")
+
+    chosen = _run_cli(
+        ["brightness", "--display", monitor["id"]],
+        env_extra=environ,
+        fake_bin=fake_bin,
+    )
+    assert json.loads(chosen.stdout)["backend"] == "ddcutil"
+
+
+def test_brightness_prefers_kde_over_the_backlight(tmp_path: Path) -> None:
+    root = _fake_backlights(tmp_path)
+    result = _run_cli(
+        ["brightness"],
+        env_extra={"CAPARAZON_BACKLIGHT_DIR": str(root)},
+        fake_bin={"busctl": FAKE_BUSCTL_BRIGHTNESS},
+    )
+
+    assert json.loads(result.stdout)["backend"] == "kde"
 
 
 # --- captura ------------------------------------------------------------------

@@ -1,12 +1,15 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../../theme"
+import "../../components"
 
 /*
   Selector compacto de borde para barra y dock.
 
-  Las cuatro flechas sustituyen a las etiquetas largas de la propuesta y
-  mantienen la dirección real del ajuste: arriba, abajo, izquierda o
-  derecha.
+  Cada opción es una ficha de cristal con su flecha y el nombre del borde
+  (arriba, abajo, izquierda o derecha): la dirección real del ajuste queda
+  clara sin ocupar más alto que una fila de controles.
 */
 
 Rectangle {
@@ -17,7 +20,7 @@ Rectangle {
 
     signal picked(string key)
 
-    implicitHeight: 30
+    implicitHeight: 36
     height: implicitHeight
     color: "transparent"
 
@@ -35,7 +38,7 @@ Rectangle {
 
     Row {
         anchors.fill: parent
-        spacing: 4
+        spacing: 5
 
         Repeater {
             model: root.options
@@ -51,25 +54,48 @@ Rectangle {
                 readonly property bool optionDisabled: modelData.disabled === true
                 readonly property bool current: modelData.key === root.value
 
-                // Las flechas reparten el ancho disponible en partes iguales.
-                width: (root.width - (root.options.length - 1) * 4)
+                width: (root.width - (root.options.length - 1) * 5)
                     / root.options.length
-                height: 30
+                height: root.height
                 radius: ShellLayout.retroRadius(10)
                 opacity: positionButton.optionDisabled ? 0.35 : 1
-                color: positionButton.current ? Theme.m3Primary : Theme.chip
+                color: "transparent"
 
-                Behavior on color {
-                    ColorAnimation { duration: Theme.durFast }
+                GlassCard {
+                    anchors.fill: parent
+                    radius: positionButton.radius
+                    fill: Theme.chipHover
+                    active: positionButton.current
+                    bevel: 4
                 }
 
-                Text {
+                Column {
                     anchors.centerIn: parent
-                    text: root.symbolFor(positionButton.modelData.key)
-                    color: positionButton.current ? Theme.m3OnPrimary : Theme.text
-                    font.family: Theme.fontUI
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    spacing: -1
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: root.symbolFor(positionButton.modelData.key)
+                        color: positionButton.current
+                            ? Theme.m3OnPrimary : Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 14
+                        font.weight: Font.DemiBold
+                    }
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: positionButton.width - 8
+                        horizontalAlignment: Text.AlignHCenter
+                        text: positionButton.modelData.label
+                        color: positionButton.current
+                            ? Theme.m3OnPrimary : Theme.text
+                        font.family: Theme.fontUI
+                        font.pixelSize: 9
+                        font.weight: positionButton.current
+                            ? Font.DemiBold : Font.Normal
+                        elide: Text.ElideRight
+                    }
                 }
 
                 MouseArea {

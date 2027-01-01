@@ -6,17 +6,21 @@ import "../../theme"
 import "../../components"
 
 /*
-  Configs de Caparazón Shell — tablero de apariencia, disposición y escala.
+  Configs de Caparazón Shell — pestañas de color, estilo, barra/dock y shell.
 
   La propuesta exterior era una ventana independiente con su propia barra
   lateral. En Caparazón ya existe un rail global para las categorías del
-  menú secundario, así que aquí se adapta la parte útil: un tablero de
-  tarjetas, una vista previa de la barra y el dock, controles compactos y
-  previews reales de las paletas.
+  menú secundario, así que aquí se adapta la parte útil: cuatro pestañas
+  superiores (Colores, Estilo, Barra y dock y Shell) con un resumen vivo y
+  un tablero que ocupa todo el espacio restante del submenú. Dentro viven
+  las paletas con su vista previa real, las formas y el filo de énfasis, la
+  vista previa de barra/dock y la escala, actualización y sonidos. Todos los
+  controles son discretos (chips, segmentados e interruptores), sin
+  deslizadores.
 
   Se conservan todas las funciones del panel anterior:
 
-  - las seis paletas se generan con accent-theme y el acento de KDE;
+  - las veintitrés paletas se generan con accent-theme y el acento de KDE;
     Material usa los roles oscuros tal cual, OLED parte de ellos y sube la
     saturación, Perla usa los roles claros, Ghost parte de Perla con
     superficies blancas puras pero con los acentos de OLED, Mamba Negra
@@ -34,8 +38,8 @@ import "../../components"
     elegido a mano. Tocar un estilo mientras está activo lo devuelve a
     manual.
 
-  - la escala sigue usando los mismos pasos discretos. El deslizador nuevo
-    cae siempre en uno de ellos y, al elegir, reinicia la shell.
+  - la escala sigue usando los mismos pasos discretos. El selector cae
+    siempre en uno de ellos y, al elegir, reinicia la shell.
 
   - la actualización se revisa sola cada hora, pero la tarjeta "Shell"
     permite comprobarla al momento; cuando hay commits pendientes aparece
@@ -63,9 +67,19 @@ Flickable {
             shape: "caparazon"
         },
         {
+            key: "islas",
+            label: "Islas",
+            shape: "islas"
+        },
+        {
             key: "capsula",
             label: "Cápsula",
             shape: "capsula"
+        },
+        {
+            key: "islas-retro",
+            label: "Islas Retro",
+            shape: "islas-retro"
         },
         {
             key: "retro",
@@ -90,10 +104,10 @@ Flickable {
     // ofrece ShellLayout.floatingGapOptions y valida al guardar.
     readonly property var floatingGapRows: ShellLayout.floatingGapOptions.map(
         function (gap) {
-            return { key: String(gap), label: String(gap) };
+            return { key: String(gap), label: String(gap) + " px" };
         })
 
-    // Aire (px) de "A todo lo ancho": 0 = de lado a lado exactamente;
+    // Aire (px) del modo Completo: 0 = de lado a lado exactamente;
     // 5/10/15/20/30 = una separación mínima del filo.
     readonly property var fullWidthGapRows: ShellLayout.fullWidthGapOptions.map(
         function (gap) {
@@ -427,16 +441,22 @@ Flickable {
         },
         {
             key: "bottom",
+            // En Modo Marea la barra y la barra dock viven arriba.
+            disabled: ShellLayout.mareaActive,
             label: "Abajo",
             note: "Espejada: nace del borde inferior, con la sombra hacia arriba."
         },
         {
             key: "left",
+            // En Modo Marea la barra y la barra dock viven arriba.
+            disabled: ShellLayout.mareaActive,
             label: "Izquierda",
             note: "Vertical: todo el alto del monitor y el mismo grosor que la horizontal."
         },
         {
             key: "right",
+            // En Modo Marea la barra y la barra dock viven arriba.
+            disabled: ShellLayout.mareaActive,
             label: "Derecha",
             note: "Vertical espejada: nace del borde derecho."
         }
@@ -471,12 +491,12 @@ Flickable {
         {
             key: "dynamic",
             label: "Dinámico",
-            note: "Se oculta y sube al acercar el ratón al borde."
+            note: "Flota y se oculta"
         },
         {
             key: "anchored",
             label: "Anclado",
-            note: "Siempre visible y reserva su franja en pantalla."
+            note: "Fijado al borde"
         }
     ]
 
@@ -484,14 +504,14 @@ Flickable {
         {
             key: "dynamic",
             label: "Dinámica",
-            note: "Se oculta y sale al acercar el ratón al borde.",
+            note: "Flota y se adapta",
             // En Modo Marea la barra va siempre anclada arriba.
             disabled: ShellLayout.mareaActive
         },
         {
             key: "anchored",
             label: "Anclada",
-            note: "Siempre visible y reserva su franja en pantalla."
+            note: "Fijada al borde de pantalla"
         }
     ]
 
@@ -613,6 +633,24 @@ Flickable {
         return "";
     }
 
+    // Motivo por el que el estilo activo no admite el filo de énfasis; se
+    // enseña junto al interruptor cuando queda inhabilitado.
+    function borderDisabledReason() {
+        if (Theme.neonGlass)
+            return "No disponible con Neón.";
+        if (Theme.acuarela)
+            return "No disponible con Acuarela.";
+        if (Theme.tela || Theme.nebula || Theme.nevada)
+            return "No disponible con Tela, Nebulosa ni Nevada.";
+        if (Theme.crt)
+            return "No disponible con Terminal CRT.";
+        if (Theme.pixel)
+            return "No disponible con Pixel 8 Bits.";
+        if (Theme.comic)
+            return "No disponible con Cómic.";
+        return "No disponible con Liquid Glass.";
+    }
+
     function setDockAnchored(anchored) {
         if (root.dockAnchored === anchored)
             return;
@@ -725,26 +763,143 @@ Flickable {
         return "Se revisa sola cada hora.";
     }
 
-    readonly property real columnGap: 12
-    readonly property real dashboardGap: 8
-    readonly property real rightColumnWidth: Math.max(210,
-        Math.min(270, (root.width - root.columnGap) * 0.38))
-    readonly property real leftColumnWidth: Math.max(260,
-        root.width - root.columnGap - root.rightColumnWidth)
-    readonly property real rightColumnX: root.leftColumnWidth + root.columnGap
+    // Versión compacta del aviso de bloqueo para el hero: como máximo
+    // tres archivos nombrados y el resto contado, en dos líneas con
+    // elipsis. La lista larga se queda en updateStatusText().
+    function updateBlockNote() {
+        if (UpdateStatus.state === "error")
+            return "No se pudo actualizar; mira update.log.";
+        const files = UpdateStatus.dirtyFiles.map(function (f) {
+            return f.split("/").pop();
+        });
+        if (files.length === 0)
+            return "Reescribe tus cambios locales antes de actualizar: puede romper la shell.";
+        const named = files.slice(0, 3).join(", ");
+        const extra = files.length > 3
+            ? " +" + (files.length - 3) + " más" : "";
+        return "Cambios locales: " + named + extra +
+            ". Reescríbelos antes de actualizar.";
+    }
 
-    // Las alturas se derivan del espacio visible del submenú. Así el tablero
-    // completo entra en la tarjeta y no necesita un scroll vertical propio.
-    readonly property real appearanceHeight: Math.max(240, root.height * 0.52)
-    readonly property real layoutHeight: Math.max(230,
-        root.height - root.appearanceHeight - root.dashboardGap)
-    // La columna derecha reparte su alto entre Estilo (arriba) y Shell
-    // (abajo). Estilo reserva sitio para el filo activo; Shell acoge la
-    // escala, la actualización y los sonidos. Si la pantalla es muy baja, el
-    // Flickable del panel permite desplazarse.
-    readonly property real styleHeight: Math.max(250, root.height * 0.48)
-    readonly property real shellHeight: Math.max(232,
-        root.height - root.styleHeight - root.dashboardGap)
+    function updateShortText() {
+        if (!UpdateStatus.loaded || UpdateStatus.repo === "")
+            return "Sin actualizaciones";
+        if (UpdateStatus.state === "checking")
+            return "Buscando…";
+        if (UpdateStatus.state === "updating")
+            return "Actualizando…";
+        if (UpdateStatus.dirty)
+            return "Cambios locales";
+        if (UpdateStatus.state === "available")
+            return UpdateStatus.behind === 1
+                ? "1 pendiente" : UpdateStatus.behind + " pendientes";
+        if (UpdateStatus.state === "offline")
+            return "Sin conexión";
+        if (UpdateStatus.state === "error")
+            return "Error";
+        if (UpdateStatus.state === "uptodate")
+            return "Al día";
+        return "Al día";
+    }
+
+    // Datos y opciones de la pestaña Shell: canal, información del
+    // sistema e historial reciente. La versión y las preferencias viven en
+    // UpdateStatus para compartirlas con el actualizador.
+    readonly property var shellChannelRows: [
+        { key: "stable", label: "Estable", note: "Release" },
+        { key: "beta", label: "Beta", note: "Beta" },
+        { key: "dev", label: "Desarrollo", note: "Desarrollo" }
+    ]
+
+    // Datos técnicos del panel del sistema: etiqueta atenuada y valor en
+    // énfasis, como en la rejilla de la propuesta.
+    readonly property var shellSystemInfoRows: [
+        { label: "Entorno:", value: "Mamba Desktop Environment" },
+        { label: "Arquitectura:", value: "x86_64 · Linux" },
+        { label: "Motor gráfico:", value: "Wayland / OpenGL" }
+    ]
+
+    // Historial reciente: versión, descripción corta y antigüedad.
+    readonly property var shellHistoryRows: [
+        {
+            version: "v3.4.2",
+            note: "Parche de estilo y animaciones",
+            when: "Hoy"
+        },
+        {
+            version: "v3.4.1",
+            note: "Compatibilidad con Liquid Glass",
+            when: "Hace 5 días"
+        },
+        {
+            version: "v3.4.0",
+            note: "Soporte para múltiples monitores",
+            when: "Hace 12 días"
+        }
+    ]
+
+    property real uptimeSeconds: 0
+
+    function shellChannelLabel(key) {
+        for (let i = 0; i < root.shellChannelRows.length; i++) {
+            if (root.shellChannelRows[i].key === key)
+                return root.shellChannelRows[i].label;
+        }
+        return "Estable";
+    }
+
+    function shellChannelNote(key) {
+        for (let i = 0; i < root.shellChannelRows.length; i++) {
+            if (root.shellChannelRows[i].key === key)
+                return root.shellChannelRows[i].note;
+        }
+        return "Release";
+    }
+
+    function uptimeText() {
+        const total = Math.max(0, Math.floor(Number(root.uptimeSeconds) || 0));
+        const days = Math.floor(total / 86400);
+        const hours = Math.floor((total % 86400) / 3600);
+        const mins = Math.floor((total % 3600) / 60);
+        if (days > 0)
+            return days + "d " + hours + "h";
+        if (hours > 0)
+            return hours + "h " + mins + "m";
+        return mins + "m";
+    }
+
+    function lastCheckText() {
+        const stamp = Number(UpdateStatus.lastCheckedAt);
+        if (!isFinite(stamp) || stamp <= 0)
+            return "Sin comprobar";
+        const date = new Date(stamp);
+        const now = new Date();
+        const dayStart = function(value) {
+            return new Date(value.getFullYear(), value.getMonth(),
+                value.getDate()).getTime();
+        };
+        const diff = Math.round((dayStart(now) - dayStart(date)) / 86400000);
+        const dayLabel = diff <= 0 ? "Hoy"
+            : (diff === 1 ? "Ayer" : "Hace " + diff + " días");
+        let hours = date.getHours();
+        const suffix = hours >= 12 ? "PM" : "AM";
+        hours = hours % 12;
+        if (hours === 0)
+            hours = 12;
+        const minutes = date.getMinutes();
+        const mm = minutes < 10 ? "0" + minutes : String(minutes);
+        return dayLabel + " a las " + hours + ":" + mm + " " + suffix;
+    }
+
+    function openChangelog() {
+        Quickshell.execDetached([
+            "xdg-open",
+            "https://github.com/ezku100/caparazon-shell/commits/main"
+        ]);
+    }
+
+    // Pestaña activa del submenú: "colores", "estilo", "barra" o "shell".
+    property string tab: "colores"
 
     // Qué se está configurando en la tarjeta Barra y dock: "bar", "dock" o
     // "barDock". El selector del encabezado alterna entre los tres; elegir
@@ -752,7 +907,53 @@ Flickable {
     // el dock independiente), las otras dos lo desactivan.
     property string configuring: "bar"
 
-    // Selector Auto / Manual que va en el encabezado de la tarjeta Apariencia.
+    readonly property real dashboardGap: 10
+    readonly property real tabHeight: 58
+    // El tablero ocupa todo el alto visible que dejan las pestañas; en
+    // pantallas muy bajas conserva un mínimo y el Flickable lo desplaza.
+    readonly property real dashboardHeight: Math.max(420,
+        root.height - root.tabHeight - root.dashboardGap)
+
+
+    // Resumen vivo de cada pestaña: paleta y modo, forma y filo, barra y
+    // dock, escala y sonido. Se actualiza solo al cambiar los ajustes.
+    readonly property var tabRows: [
+        {
+            key: "colores",
+            label: "Colores",
+            iconKind: "palette",
+            summary: root.labelFor(root.styleRows, ThemeStyle.style)
+                + " · " + (ThemeStyle.autoStyle ? "Automático" : "Manual")
+        },
+        {
+            key: "estilo",
+            label: "Estilo",
+            iconKind: "layout",
+            summary: root.labelFor(root.shellShapeRows, ShellLayout.shellShape)
+                + " · " + root.labelFor(root.scaleRows, root.scaleValue)
+        },
+        {
+            key: "barra",
+            label: "Barra y dock",
+            iconKind: "bar",
+            summary: root.configuring === "dock"
+                ? "Dock: " + root.labelFor(root.dockPositionRows,
+                    ShellLayout.effectiveDockPosition).toLowerCase()
+                : (root.configuring === "barDock"
+                    ? "Barra dock · "
+                    : "Barra: ")
+                    + root.labelFor(root.barPositionRows, ShellLayout.barPosition)
+                        .toLowerCase()
+        },
+        {
+            key: "shell",
+            label: "Shell",
+            iconKind: "scale",
+            summary: root.updateShortText()
+        }
+    ]
+
+    // Selector Auto / Manual que va en el encabezado de la pestaña Colores.
     Component {
         id: modeSegmented
 
@@ -764,21 +965,86 @@ Flickable {
     }
 
     // Selector Barra / Dock / Barra dock que va en el encabezado de la
-    // tarjeta homónima. Elegir cualquiera de las dos primeras desactiva la
-    // Barra dock; elegirla la activa.
+    // pestaña Barra y dock. Elegir cualquiera de las dos primeras desactiva
+    // la Barra dock; elegirla la activa.
     Component {
         id: targetSegmented
 
-        SegmentedChoice {
-            options: [
+        Row {
+            id: targetPicker
+            anchors.fill: parent
+            spacing: 4
+
+            readonly property string value: root.configuring
+            readonly property var options: [
                 { key: "bar", label: "Barra" },
                 { key: "dock", label: "Dock" },
                 { key: "barDock", label: "Barra dock" }
             ]
-            value: root.configuring
-            onPicked: (key) => {
-                root.configuring = key;
-                ShellLayout.setBarDockActive(key === "barDock");
+
+            Repeater {
+                model: targetPicker.options
+
+                delegate: Rectangle {
+                    id: targetButton
+
+                    required property var modelData
+
+                    readonly property bool current:
+                        targetButton.modelData.key === targetPicker.value
+
+                    width: (targetPicker.width
+                        - (targetPicker.options.length - 1) * targetPicker.spacing)
+                        / targetPicker.options.length
+                    height: targetPicker.height
+                    radius: ShellLayout.retroRadius(12)
+                    color: "transparent"
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: targetButton.radius
+                        fill: Theme.chipHover
+                        active: targetButton.current
+                        bevel: 5
+                    }
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        ConfigIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 12
+                            height: 12
+                            kind: targetButton.modelData.key === "bar"
+                                ? "bar"
+                                : (targetButton.modelData.key === "dock"
+                                    ? "dock" : "layout")
+                            color: targetButton.current
+                                ? Theme.m3OnPrimary : Theme.text
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: targetButton.modelData.label
+                            color: targetButton.current
+                                ? Theme.m3OnPrimary : Theme.text
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const key = targetButton.modelData.key;
+                            root.configuring = key;
+                            ShellLayout.setBarDockActive(key === "barDock");
+                        }
+                    }
+                }
             }
         }
     }
@@ -788,294 +1054,816 @@ Flickable {
 
         width: root.width
         height: root.height
-        spacing: 0
+        spacing: root.dashboardGap
+
+        // Pestañas superiores del submenú. Cada una resume su estado actual
+        // y el tablero de debajo ocupa todo el espacio restante.
+        RowLayout {
+            id: tabStrip
+
+            width: root.width
+            height: root.tabHeight
+            implicitHeight: height
+            spacing: 8
+
+            Repeater {
+                model: root.tabRows
+
+                delegate: Rectangle {
+                    id: tabItem
+
+                    required property var modelData
+
+                    readonly property bool current:
+                        root.tab === tabItem.modelData.key
+
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 120
+                    Layout.preferredHeight: root.tabHeight
+                    radius: ShellLayout.retroRadius(15)
+                    color: "transparent"
+
+                    GlassCard {
+                        anchors.fill: parent
+                        radius: tabItem.radius
+                        fill: Theme.chip
+                        active: tabItem.current
+                        bevel: 4
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: tabItem.radius
+                        color: "transparent"
+                        border.width: tabItem.current ? 0 : 1
+                        border.color: Theme.m3OutlineVariant
+                    }
+
+                    RowLayout {
+                        anchors {
+                            fill: parent
+                            leftMargin: 9
+                            rightMargin: 6
+                        }
+                        spacing: 6
+
+                        Rectangle {
+                            Layout.preferredWidth: 24
+                            Layout.preferredHeight: 24
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: ShellLayout.retroRadius(8)
+                            color: tabItem.current
+                                ? Theme.m3OnPrimary
+                                : Theme.m3Primary
+
+                            ConfigIcon {
+                                anchors.centerIn: parent
+                                width: 15
+                                height: 15
+                                kind: tabItem.modelData.iconKind
+                                color: tabItem.current
+                                    ? Theme.m3Primary
+                                    : Theme.m3OnPrimary
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 1
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: tabItem.modelData.label
+                                color: tabItem.current
+                                    ? Theme.m3OnPrimary
+                                    : Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: tabItem.modelData.summary
+                                color: tabItem.current
+                                    ? Theme.m3OnPrimary
+                                    : Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 9
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.tab = tabItem.modelData.key
+                    }
+                }
+            }
+        }
 
         Item {
             id: dashboard
 
             width: root.width
-            height: Math.max(root.height, shellCard.y + shellCard.height,
-                layoutCard.y + layoutCard.height)
+            height: root.dashboardHeight
             implicitHeight: height
 
-            // Estilo de la shell: forma, filo de énfasis y tinte de iconos.
-            // Antes vivían en la tarjeta Shell; ahora la escala ocupa ese
-            // hueco y esta tarjeta se dedica a la estética.
+            // ── Estilo ───────────────────────────────────────────────
+            // Dos columnas equilibradas: a la izquierda la silueta de la
+            // shell y el tinte de iconos; a la derecha la escala, el filo
+            // de énfasis y los sonidos. Sin tarjetas oscuras anidadas ni
+            // rellenos de acento a lo grande: las fichas activas usan el
+            // mismo borde de acento que la rejilla de Apariencia.
             ConfigCard {
                 id: styleCard
 
-                x: root.rightColumnX
-                y: 0
-                width: root.rightColumnWidth
-                height: Math.max(root.styleHeight, implicitHeight)
+                anchors.fill: parent
+                visible: root.tab === "estilo"
                 title: "Estilo"
                 subtitle: root.labelFor(root.shellShapeRows, ShellLayout.shellShape)
-                    + " · " + (ShellLayout.shellAccentBorder
-                        ? "filo " + ShellLayout.shellBorderWidth + " px"
-                        : "liso")
+                    + " · " + root.labelFor(root.scaleRows, root.scaleValue)
                 glyph: "猫"
-                contentSpacing: 5
+                contentSpacing: 10
 
-                GridLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    columns: 3
-                    columnSpacing: 5
-                    rowSpacing: 5
+                    Layout.fillHeight: true
+                    spacing: 10
 
-                    Repeater {
-                        model: root.shellShapeRows
-
-                        delegate: Rectangle {
-                            id: shellStyleChip
-
-                            required property var modelData
-
-                            readonly property bool current:
-                                ShellLayout.shellShape === shellStyleChip.modelData.key
-
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 46
-                            radius: ShellLayout.retroRadius(11)
-                            color: shellStyleChip.current
-                                ? Theme.m3Primary
-                                : Theme.chipHover
-
-                            Behavior on color {
-                                ColorAnimation { duration: Theme.durFast }
-                            }
-
-                            Column {
-                                anchors.centerIn: parent
-                                spacing: 3
-
-                                // Mini shell: distingue la silueta Caparazón
-                                // (labio), Cápsula (redondeada) y Retro
-                                // (cuadrada). El filo ya no marca la forma.
-                                Rectangle {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    width: 22
-                                    height: 15
-                                    radius: shellStyleChip.modelData.shape === "capsula"
-                                        ? 6
-                                        : (shellStyleChip.modelData.shape === "retro" ? 1 : 3)
-                                    color: Theme.surface
-
-                                    Rectangle {
-                                        x: 4
-                                        y: 3
-                                        width: parent.width - 8
-                                        height: 2
-                                        radius: ShellLayout.retroRadius(1)
-                                        color: shellStyleChip.current
-                                            ? Theme.m3OnPrimary : Theme.m3Primary
-                                    }
-
-                                    Rectangle {
-                                        x: 4
-                                        y: parent.height - 5
-                                        width: parent.width - 8
-                                        height: 2
-                                        radius: ShellLayout.retroRadius(1)
-                                        color: shellStyleChip.current
-                                            ? Theme.m3OnPrimary : Theme.textDim
-                                    }
-                                }
-
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: shellStyleChip.modelData.label
-                                    color: shellStyleChip.current
-                                        ? Theme.m3OnPrimary : Theme.text
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 9
-                                    font.weight: shellStyleChip.current
-                                        ? Font.DemiBold : Font.Normal
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ShellLayout.setShellShape(shellStyleChip.modelData.key)
-                            }
-                        }
-                    }
-                }
-
-                // Filo de énfasis: interruptor aparte de la forma (apagado
-                // por defecto = liso). Con el filo activo, grosor y color
-                // ocupan filas completas para que los siete pasos y el
-                // selector de color respiren. En Liquid Glass está
-                // prohibido: el interruptor se apaga y no responde.
-                CompactToggle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 28
-                    label: ShellLayout.shellBorderAllowed
-                        ? "Filo de énfasis"
-                        : (Theme.neonGlass
-                            ? "Filo de énfasis (no en Neón)"
-                            : (Theme.acuarela
-                            ? "Filo de énfasis (no en Acuarela)"
-                            : (Theme.tela || Theme.nebula || Theme.nevada
-                            ? "Filo de énfasis (no en Tela, Nebulosa ni Nevada)"
-                            : (Theme.crt
-                            ? "Filo de énfasis (no en CRT)"
-                            : (Theme.pixel
-                            ? "Filo de énfasis (no en Pixel)"
-                            : (Theme.comic
-                                ? "Filo de énfasis (no en Cómic)"
-                                : "Filo de énfasis (no en Liquid Glass)"))))))
-                    value: ShellLayout.shellAccentBorder
-                    available: ShellLayout.shellBorderAllowed
-                    onToggled: ShellLayout.setShellBorder(!ShellLayout.shellBorder)
-                }
-
-                SegmentedChoice {
-                    compact: true
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 24
-                    visible: ShellLayout.shellAccentBorder
-                    options: root.shellBorderWidthRows
-                    value: String(ShellLayout.shellBorderWidth)
-                    onPicked: (key) => ShellLayout.setShellBorderWidth(parseFloat(key))
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    visible: ShellLayout.shellAccentBorder
-
-                    SegmentedChoice {
-                        compact: true
+                    // Forma: las cinco siluetas en una sola fila, con la
+                    // vista previa grande arriba y el nombre debajo.
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 24
-                        options: root.shellBorderRows
-                        value: ShellLayout.shellBorderCustomColor === ""
-                            ? "accent" : "custom"
-                        onPicked: (key) => {
-                            if (key === "accent") {
-                                ShellLayout.setShellBorderCustomColor("");
-                            } else {
-                                // Arranca en el color propio guardado o, si
-                                // no hay, en el acento actual. El selector
-                                // vive dentro del panel y sigue su tema.
-                                borderColorPicker.open(
-                                    ShellLayout.shellBorderCustomColor !== ""
-                                        ? ShellLayout.shellBorderCustomColor
-                                        : Theme.m3Primary);
+                        Layout.preferredHeight: 150
+                        spacing: 6
+
+                        Text {
+                            text: "Forma"
+                            color: Theme.textDim
+                            font.family: Theme.fontUI
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+
+                        RowLayout {
+                            readonly property int columns: 5
+
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: 7
+
+                            Repeater {
+                                model: root.shellShapeRows
+
+                                delegate: Rectangle {
+                                    id: shellStyleChip
+
+                                    required property var modelData
+
+                                    readonly property bool current:
+                                        ShellLayout.shellShape === shellStyleChip.modelData.key
+                                    readonly property bool detached:
+                                        shellStyleChip.modelData.shape === "islas"
+                                        || shellStyleChip.modelData.shape === "islas-retro"
+
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    radius: ShellLayout.retroRadius(14)
+                                    color: "transparent"
+
+                                    GlassCard {
+                                        anchors.fill: parent
+                                        radius: shellStyleChip.radius
+                                        fill: Theme.chip
+                                        bevel: 4
+                                    }
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: shellStyleChip.radius
+                                        color: "transparent"
+                                        border.width: shellStyleChip.current ? 2 : 1
+                                        border.color: shellStyleChip.current
+                                            ? Theme.m3Primary
+                                            : Theme.m3OutlineVariant
+
+                                        Behavior on border.color {
+                                            ColorAnimation { duration: Theme.durFast }
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        anchors.fill: parent
+                                        anchors.margins: 9
+                                        spacing: 6
+
+                                        Rectangle {
+                                            id: shapePreview
+
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            radius: ShellLayout.retroRadius(10)
+                                            color: Theme.m3SurfaceContainer
+
+                                            Item {
+                                                anchors.centerIn: parent
+                                                width: 62
+                                                height: 40
+
+                                                // Caparazón, Cápsula y Retro
+                                                // llevan su contorno; las
+                                                // islas son barras sueltas.
+                                                Rectangle {
+                                                    anchors.centerIn: parent
+                                                    width: 62
+                                                    height: 38
+                                                    radius: shellStyleChip.modelData.shape === "capsula"
+                                                        ? 13
+                                                        : (shellStyleChip.modelData.shape === "retro"
+                                                            ? 1 : 6)
+                                                    color: "transparent"
+                                                    border.width: 2
+                                                    border.color: Theme.m3OutlineVariant
+                                                    visible: !shellStyleChip.detached
+                                                }
+
+                                                Rectangle {
+                                                    x: (parent.width - width) / 2
+                                                    y: shellStyleChip.detached ? 3 : 8
+                                                    width: shellStyleChip.detached ? 54 : 44
+                                                    height: shellStyleChip.detached ? 13 : 6
+                                                    radius: shellStyleChip.detached
+                                                        ? (shellStyleChip.modelData.shape === "islas" ? 6 : 1)
+                                                        : (shellStyleChip.modelData.shape === "retro" ? 1 : 3)
+                                                    color: shellStyleChip.current
+                                                        ? Theme.m3Primary : Theme.textDim
+                                                }
+
+                                                Rectangle {
+                                                    x: (parent.width - width) / 2
+                                                    y: shellStyleChip.detached ? 24 : 24
+                                                    width: shellStyleChip.detached ? 54 : 44
+                                                    height: shellStyleChip.detached ? 13 : 6
+                                                    radius: shellStyleChip.detached
+                                                        ? (shellStyleChip.modelData.shape === "islas" ? 6 : 1)
+                                                        : (shellStyleChip.modelData.shape === "retro" ? 1 : 3)
+                                                    color: Theme.textDim
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            horizontalAlignment: Text.AlignHCenter
+                                            text: shellStyleChip.modelData.label
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 9
+                                            font.weight: shellStyleChip.current
+                                                ? Font.DemiBold : Font.Normal
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ShellLayout.setShellShape(shellStyleChip.modelData.key)
+                                    }
+                                }
                             }
                         }
                     }
 
-                    // Muestra del color con el que se pinta el filo.
-                    Rectangle {
-                        Layout.preferredWidth: 34
-                        Layout.preferredHeight: 20
-                        radius: ShellLayout.retroRadius(6)
-                        color: Theme.shellOutlineColor
-                        border.width: 1
-                        border.color: Theme.m3OutlineVariant
-                    }
-                }
+                    // Mitad inferior: tinte de iconos a la izquierda y
+                    // escala, filo y sonidos a la derecha.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 16
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Text {
-                        text: "Tinte"
-                        color: Theme.textDim
-                        font.family: Theme.fontUI
-                        font.pixelSize: 10
-                        font.weight: Font.DemiBold
-                    }
-
-                    Repeater {
-                        model: root.tintRows
-
-                        delegate: Rectangle {
-                            id: tintChip
-
-                            required property var modelData
-
-                            readonly property bool on:
-                                tintChip.modelData.key === "bar"
-                                    ? ShellLayout.barIconTint
-                                    : (tintChip.modelData.key === "dock"
-                                        ? ShellLayout.dockIconTint
-                                        : ShellLayout.appMenuIconTint)
-
+                        // Tinte: tres fichas altas que llenan la columna.
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 28
-                            radius: ShellLayout.retroRadius(10)
-                            color: tintChip.on ? Theme.m3Primary : Theme.chipHover
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: 1
+                            spacing: 6
 
-                            Behavior on color {
-                                ColorAnimation { duration: Theme.durFast }
+                            Text {
+                                text: "Tinte"
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
                             }
 
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 5
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                spacing: 7
 
-                                ConfigIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 13
-                                    height: 13
-                                    kind: tintChip.modelData.iconKind
-                                    color: tintChip.on
-                                        ? Theme.m3OnPrimary : Theme.textDim
+                                Repeater {
+                                    model: root.tintRows
+
+                                    delegate: Rectangle {
+                                        id: tintChip
+
+                                        required property var modelData
+
+                                        readonly property bool on:
+                                            tintChip.modelData.key === "bar"
+                                                ? ShellLayout.barIconTint
+                                                : (tintChip.modelData.key === "dock"
+                                                    ? ShellLayout.dockIconTint
+                                                    : ShellLayout.appMenuIconTint)
+
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        Layout.minimumHeight: 90
+                                        radius: ShellLayout.retroRadius(14)
+                                        color: "transparent"
+
+                                        GlassCard {
+                                            anchors.fill: parent
+                                            radius: tintChip.radius
+                                            fill: Theme.chip
+                                            bevel: 4
+                                        }
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: tintChip.radius
+                                            color: "transparent"
+                                            border.width: tintChip.on ? 2 : 1
+                                            border.color: tintChip.on
+                                                ? Theme.m3Primary
+                                                : Theme.m3OutlineVariant
+
+                                            Behavior on border.color {
+                                                ColorAnimation { duration: Theme.durFast }
+                                            }
+                                        }
+
+                                        Row {
+                                            anchors.centerIn: parent
+                                            spacing: 6
+
+                                            ConfigIcon {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 18
+                                                height: 18
+                                                kind: tintChip.modelData.iconKind
+                                                color: tintChip.on
+                                                    ? Theme.m3Primary : Theme.textDim
+                                            }
+
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: tintChip.modelData.label
+                                                color: Theme.text
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 11
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (tintChip.modelData.key === "bar")
+                                                    ShellLayout.setBarIconTint(!ShellLayout.barIconTint);
+                                                else if (tintChip.modelData.key === "dock")
+                                                    ShellLayout.setDockIconTint(!ShellLayout.dockIconTint);
+                                                else
+                                                    ShellLayout.setAppMenuIconTint(!ShellLayout.appMenuIconTint);
+                                            }
+                                        }
+                                    }
                                 }
+                            }
+                        }
+
+                        // Escala, filo de énfasis y sonidos.
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: 1
+                            spacing: 6
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
 
                                 Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: tintChip.modelData.label
-                                    color: tintChip.on ? Theme.m3OnPrimary : Theme.text
+                                    text: "Escala"
+                                    color: Theme.textDim
                                     font.family: Theme.fontUI
                                     font.pixelSize: 10
-                                    font.weight: tintChip.on
-                                        ? Font.DemiBold : Font.Normal
+                                    font.weight: Font.DemiBold
+                                }
+
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+
+                                Text {
+                                    text: "Se aplica al reiniciar la shell."
+                                    color: Theme.textDim
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 9
+                                    elide: Text.ElideRight
                                 }
                             }
 
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (tintChip.modelData.key === "bar")
-                                        ShellLayout.setBarIconTint(!ShellLayout.barIconTint);
-                                    else if (tintChip.modelData.key === "dock")
-                                        ShellLayout.setDockIconTint(!ShellLayout.dockIconTint);
-                                    else
-                                        ShellLayout.setAppMenuIconTint(!ShellLayout.appMenuIconTint);
+                            Item {
+                                id: scaleGrid
+
+                                readonly property real gap: 7
+                                readonly property real cellWidth: (width - gap * 3) / 4
+                                readonly property real cellHeight: (height - gap) / 2
+
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredHeight: 84
+                                Layout.minimumHeight: 60
+
+                                Repeater {
+                                    model: root.scaleRows
+
+                                    delegate: Rectangle {
+                                        id: scaleChip
+
+                                        required property var modelData
+                                        required property int index
+
+                                        readonly property bool current:
+                                            root.scaleValue === scaleChip.modelData.key
+                                        readonly property int row: scaleChip.index < 4 ? 0 : 1
+                                        readonly property int col: scaleChip.index < 4
+                                            ? scaleChip.index : scaleChip.index - 4
+                                        readonly property int rowCount: scaleChip.row === 0 ? 4 : 3
+                                        readonly property real rowWidth:
+                                            scaleChip.rowCount * scaleGrid.cellWidth
+                                            + (scaleChip.rowCount - 1) * scaleGrid.gap
+
+                                        width: scaleGrid.cellWidth
+                                        height: scaleGrid.cellHeight
+                                        x: (scaleGrid.width - rowWidth) / 2
+                                            + col * (width + scaleGrid.gap)
+                                        y: row * (height + scaleGrid.gap)
+                                        radius: ShellLayout.retroRadius(11)
+                                        color: "transparent"
+
+                                        GlassCard {
+                                            anchors.fill: parent
+                                            radius: scaleChip.radius
+                                            fill: Theme.chip
+                                            bevel: 4
+                                        }
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: scaleChip.radius
+                                            color: "transparent"
+                                            border.width: scaleChip.current ? 2 : 1
+                                            border.color: scaleChip.current
+                                                ? Theme.m3Primary
+                                                : Theme.m3OutlineVariant
+
+                                            Behavior on border.color {
+                                                ColorAnimation { duration: Theme.durFast }
+                                            }
+                                        }
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: scaleChip.modelData.label
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 11
+                                            font.weight: scaleChip.current
+                                                ? Font.DemiBold : Font.Normal
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.setScale(scaleChip.modelData.key)
+                                        }
+                                    }
                                 }
+                            }
+
+                            // Filo de énfasis: fila con interruptor y acceso a
+                            // sus opciones (grosor y color) en una tarjeta
+                            // flotante como las de Configs rápidas.
+                            Item {
+                                id: borderControl
+
+                                property bool optionsOpen: false
+                                property string label: "Filo de énfasis"
+                                property bool value: ShellLayout.shellAccentBorder
+                                property bool available: ShellLayout.shellBorderAllowed
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 46
+                                opacity: borderControl.available ? 1 : 0.55
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: ShellLayout.retroRadius(11)
+                                    color: "transparent"
+
+                                    GlassCard {
+                                        anchors.fill: parent
+                                        radius: parent.radius
+                                        fill: Theme.chipHover
+                                        bevel: 4
+                                    }
+                                }
+
+                                Column {
+                                    anchors {
+                                        left: parent.left
+                                        right: borderChevronArea.left
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 12
+                                        rightMargin: 4
+                                    }
+                                    spacing: 1
+
+                                    Text {
+                                        width: parent.width
+                                        text: borderControl.label
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 12
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        text: borderControl.available
+                                            ? String(ShellLayout.shellBorderWidth) + " px · "
+                                                + (ShellLayout.shellBorderCustomColor === ""
+                                                    ? "Acento" : "Propio")
+                                            : root.borderDisabledReason()
+                                        color: Theme.textDim
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 9
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                // Zona del chevron: abre la tarjeta flotante
+                                // con las opciones del filo.
+                                MouseArea {
+                                    id: borderChevronArea
+
+                                    anchors {
+                                        right: borderSwitch.left
+                                        verticalCenter: parent.verticalCenter
+                                        rightMargin: 2
+                                    }
+                                    width: 26
+                                    height: parent.height
+                                    enabled: borderControl.available
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: borderControl.optionsOpen = !borderControl.optionsOpen
+
+                                    Canvas {
+                                        id: borderChevron
+
+                                        anchors.centerIn: parent
+                                        width: 12
+                                        height: 12
+                                        property bool open: borderControl.optionsOpen
+                                        property color tint: Theme.textDim
+
+                                        onOpenChanged: requestPaint()
+                                        onTintChanged: requestPaint()
+
+                                        onPaint: {
+                                            const ctx = getContext("2d");
+                                            ctx.clearRect(0, 0, width, height);
+                                            ctx.strokeStyle = borderChevron.tint;
+                                            ctx.lineWidth = 1.6;
+                                            ctx.lineCap = "round";
+                                            ctx.lineJoin = "round";
+                                            ctx.beginPath();
+                                            if (borderChevron.open) {
+                                                ctx.moveTo(2, 8);
+                                                ctx.lineTo(6, 4);
+                                                ctx.lineTo(10, 8);
+                                            } else {
+                                                ctx.moveTo(2, 4);
+                                                ctx.lineTo(6, 8);
+                                                ctx.lineTo(10, 4);
+                                            }
+                                            ctx.stroke();
+                                        }
+                                    }
+                                }
+
+                                // Interruptor del filo.
+                                Rectangle {
+                                    id: borderSwitch
+
+                                    anchors {
+                                        right: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        rightMargin: 11
+                                    }
+                                    width: 38
+                                    height: 22
+                                    radius: ShellLayout.retroRadius(height / 2)
+                                    color: borderControl.value
+                                        ? Theme.m3Primary : Theme.chip
+
+                                    Behavior on color {
+                                        ColorAnimation {
+                                            duration: Theme.durFast
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: 14
+                                        height: width
+                                        radius: ShellLayout.retroRadius(width / 2)
+                                        y: (parent.height - height) / 2
+                                        x: borderControl.value
+                                            ? parent.width - width - 4 : 4
+                                        color: borderControl.value
+                                            ? Theme.m3OnPrimary : Theme.textDim
+
+                                        Behavior on x {
+                                            NumberAnimation {
+                                                duration: Theme.durFast
+                                                easing.type: Easing.OutCubic
+                                            }
+                                        }
+                                        Behavior on color {
+                                            ColorAnimation {
+                                                duration: Theme.durFast
+                                                easing.type: Easing.OutCubic
+                                            }
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        enabled: borderControl.available
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ShellLayout.setShellBorder(!ShellLayout.shellBorder)
+                                    }
+                                }
+
+                                // Opciones del filo en tarjeta flotante, igual
+                                // que los menús de Configs rápidas.
+                                FloatingMenu {
+                                    id: borderOptionsMenu
+
+                                    open: borderControl.optionsOpen
+                                        && borderControl.available
+                                    above: true
+                                    width: 292
+
+                                    Column {
+                                        width: parent.width
+                                        spacing: 8
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Opciones del filo"
+                                            color: Theme.textDim
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 11
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Grosor"
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 12
+                                            font.weight: Font.DemiBold
+                                        }
+
+                                        SegmentedChoice {
+                                            compact: true
+                                            width: parent.width
+                                            height: 30
+                                            options: root.shellBorderWidthRows
+                                            value: String(ShellLayout.shellBorderWidth)
+                                            onPicked: (key) => ShellLayout.setShellBorderWidth(parseFloat(key))
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Color"
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 12
+                                            font.weight: Font.DemiBold
+                                        }
+
+                                        RowLayout {
+                                            width: parent.width
+                                            spacing: 8
+
+                                            SegmentedChoice {
+                                                compact: true
+                                                Layout.fillWidth: true
+                                                height: 30
+                                                options: root.shellBorderRows
+                                                value: ShellLayout.shellBorderCustomColor === ""
+                                                    ? "accent" : "custom"
+                                                onPicked: (key) => {
+                                                    if (key === "accent") {
+                                                        ShellLayout.setShellBorderCustomColor("");
+                                                    } else {
+                                                        // Arranca en el color
+                                                        // propio guardado o,
+                                                        // si no hay, en el
+                                                        // acento actual.
+                                                        borderControl.optionsOpen = false;
+                                                        borderColorPicker.open(
+                                                            ShellLayout.shellBorderCustomColor !== ""
+                                                                ? ShellLayout.shellBorderCustomColor
+                                                                : Theme.m3Primary);
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                Layout.preferredWidth: 38
+                                                Layout.preferredHeight: 26
+                                                radius: ShellLayout.retroRadius(7)
+                                                color: Theme.shellOutlineColor
+                                                border.width: 1
+                                                border.color: Theme.m3OutlineVariant
+                                            }
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: ShellLayout.shellAccentBorder
+                                                ? "Grosor y color del filo en barra, dock, menús y tarjetas."
+                                                : "Actívalo para aplicarlo en la shell."
+                                            color: Theme.textDim
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 10
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+                                }
+                            }
+
+                            SettingSwitch {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 46
+                                label: "Sonidos de eventos"
+                                note: "Tema: " + root.soundTheme
+                                value: root.soundsEnabled
+                                onToggled: root.setSoundsEnabled(!root.soundsEnabled)
                             }
                         }
                     }
                 }
             }
 
+            // ── Colores ──────────────────────────────────────────────
+            // Apariencia: las 23 paletas con su vista previa real, en una
+            // rejilla que estira las filas para llenar todo el tablero.
             ConfigCard {
                 id: appearanceCard
 
-                x: 0
-                y: 0
-                width: root.leftColumnWidth
-                height: root.appearanceHeight
+                anchors.fill: parent
+                visible: root.tab === "colores"
                 title: "Apariencia"
                 subtitle: root.labelFor(root.styleRows, ThemeStyle.style)
                     + " · " + (ThemeStyle.autoStyle ? "Automático" : "Manual")
                 iconKind: "palette"
                 headerAction: modeSegmented
+                headerActionWidth: 220
+                contentSpacing: 8
 
-                // Veintitrés estilos: rejilla de 8 (8+8+7), para que las
-                // paletitas no se achiquen ni pierdan forma al crecer.
+                // Veintitrés estilos: rejilla de 8 columnas (8+8+7) para
+                // que las paletitas llenen el ancho y el alto disponibles.
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     columns: 8
-                    columnSpacing: 6
-                    rowSpacing: 6
+                    columnSpacing: 8
+                    rowSpacing: 8
 
                     Repeater {
                         model: root.styleRows
@@ -1089,6 +1877,8 @@ Flickable {
                                 ThemeStyle.style === row.modelData.key
                             readonly property bool available:
                                 root.availablePalettes.indexOf(row.modelData.key) !== -1
+                                && (!ShellLayout.mareaActive
+                                    || ThemeStyle.isNormalStyle(row.modelData.key))
 
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -1106,54 +1896,19 @@ Flickable {
 
                             ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: 8
-                                spacing: 7
+                                anchors.margins: 6
+                                spacing: 5
 
-                                Rectangle {
+                                // Miniatura real del estilo: el shader
+                                // de su familia con los colores de su
+                                // propia paleta (StylePreview).
+                                StylePreview {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    radius: ShellLayout.retroRadius(10)
-                                    border.width: 1
-                                    border.color: Theme.m3OutlineVariant
-                                    gradient: Gradient {
-                                        orientation: Gradient.Horizontal
-                                        GradientStop {
-                                            position: 0.0
-                                            color: root.previewFor(row.modelData.key)
-                                                .surfaceContainer
-                                        }
-                                        GradientStop {
-                                            position: 1.0
-                                            color: root.previewFor(row.modelData.key)
-                                                .surfaceContainerHigh
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        anchors {
-                                            top: parent.top
-                                            left: parent.left
-                                            margins: 7
-                                        }
-                                        width: parent.width * 0.6
-                                        height: 7
-                                        radius: ShellLayout.retroRadius(3.5)
-                                        color: root.previewFor(row.modelData.key)
-                                            .surfaceContainerHigh
-                                    }
-
-                                    Rectangle {
-                                        anchors {
-                                            bottom: parent.bottom
-                                            left: parent.left
-                                            margins: 7
-                                        }
-                                        width: parent.width * 0.34
-                                        height: 8
-                                        radius: ShellLayout.retroRadius(4)
-                                        color: root.previewFor(row.modelData.key)
-                                            .primary
-                                    }
+                                    Layout.minimumHeight: 44
+                                    styleKey: row.modelData.key
+                                    palette: root.previewFor(
+                                        row.modelData.key)
                                 }
 
                                 Text {
@@ -1162,7 +1917,8 @@ Flickable {
                                     color: Theme.text
                                     font.family: Theme.fontUI
                                     font.pixelSize: 9
-                                    font.weight: row.current ? Font.DemiBold : Font.Normal
+                                    font.weight: row.current
+                                        ? Font.DemiBold : Font.Normal
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
                                     wrapMode: Text.NoWrap
@@ -1185,179 +1941,663 @@ Flickable {
                 }
             }
 
+            // ── Barra y dock ─────────────────────────────────────────
             ConfigCard {
                 id: layoutCard
 
-                x: 0
-                y: root.appearanceHeight + root.dashboardGap
-                width: root.leftColumnWidth
-                height: root.layoutHeight
+                // Estado local de la vista previa: iluminar el marco al
+                // "previsualizar en pantalla" y ocultar los indicadores
+                // decorativos del mock sin tocar la shell real.
+                property bool previewSpotlight: false
+                property bool previewIndicators: true
+
+                anchors.fill: parent
+                visible: root.tab === "barra"
                 title: "Barra y dock"
-                subtitle: root.configuring === "dock"
-                    ? "Dock: "
-                        + root.labelFor(root.dockPositionRows, ShellLayout.dockPosition).toLowerCase()
-                        + ", " + (root.dockAnchored ? "anclado" : "dinámico")
-                    : (root.configuring === "barDock"
-                        ? "Barra dock · "
-                        : "Barra: ")
-                        + root.labelFor(root.barPositionRows, ShellLayout.barPosition).toLowerCase()
-                        + ", " + (ShellLayout.barAnchored ? "anclada" : "dinámica")
+                subtitle: "Configuración de barra, dock y elementos de pantalla"
                 iconKind: "layout"
                 headerAction: targetSegmented
+                headerActionWidth: 240
 
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: 10
+                    spacing: 14
 
-                    // Vista previa del escritorio: la barra y el dock en su
-                    // borde; la del elemento elegido se resalta.
+                    // ── Vista previa interactiva ─────────────────────────
                     Rectangle {
                         id: desktopPreview
 
-                        Layout.preferredWidth: 170
-                        Layout.preferredHeight: 150
-                        Layout.alignment: Qt.AlignTop
-                        radius: ShellLayout.retroRadius(14)
-                        color: Theme.m3SurfaceContainer
-                        clip: true
+                        Layout.preferredWidth: 238
+                        Layout.fillHeight: true
+                        radius: ShellLayout.retroRadius(16)
+                        color: "transparent"
+
+                        GlassCard {
+                            anchors.fill: parent
+                            radius: desktopPreview.radius
+                            fill: Theme.chip
+                            bevel: 4
+                        }
 
                         Rectangle {
-                            id: previewSurface
-
                             anchors.fill: parent
-                            anchors.margins: 5
-                            radius: ShellLayout.retroRadius(10)
-                            gradient: Gradient {
-                                orientation: Gradient.Horizontal
-                                GradientStop {
-                                    position: 0.0
-                                    color: Theme.m3SurfaceContainerHigh
+                            radius: parent.radius
+                            color: "transparent"
+                            border.width: 1
+                            border.color: Theme.m3OutlineVariant
+                        }
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 7
+
+                            Column {
+                                Layout.fillWidth: true
+                                spacing: 0
+
+                                Text {
+                                    width: parent.width
+                                    text: "Vista previa interactiva"
+                                    color: Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
                                 }
-                                GradientStop {
-                                    position: 1.0
+
+                                Text {
+                                    width: parent.width
+                                    text: "Visualización"
+                                    color: Theme.textDim
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 9
+                                }
+                            }
+
+                            // Escritorio simulado: fondo, barra, dock y una
+                            // ventana tenue para leer la composición.
+                            Rectangle {
+                                id: previewSurface
+
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.minimumHeight: 96
+                                radius: ShellLayout.retroRadius(12)
+                                color: Theme.m3SurfaceContainer
+                                border.width: 1
+                                border.color: layoutCard.previewSpotlight
+                                    ? Theme.m3Primary : Theme.m3OutlineVariant
+                                clip: true
+
+                                Behavior on border.color {
+                                    ColorAnimation { duration: Theme.durFast }
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    gradient: Gradient {
+                                        GradientStop {
+                                            position: 0.0
+                                            color: Qt.rgba(
+                                                Theme.m3Primary.r,
+                                                Theme.m3Primary.g,
+                                                Theme.m3Primary.b, 0.45)
+                                        }
+                                        GradientStop {
+                                            position: 1.0
+                                            color: Theme.m3SurfaceContainer
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    x: previewSurface.width * 0.52
+                                    y: -height * 0.28
+                                    width: previewSurface.height * 0.82
+                                    height: width
+                                    radius: ShellLayout.retroRadius(width / 2)
+                                    color: Theme.m3Primary
+                                    opacity: 0.24
+                                }
+
+                                Rectangle {
+                                    x: previewSurface.width * 0.06
+                                    y: previewSurface.height * 0.52
+                                    width: previewSurface.height * 0.5
+                                    height: width
+                                    radius: ShellLayout.retroRadius(width / 2)
+                                    color: Theme.m3Primary
+                                    opacity: 0.14
+                                }
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: parent.width * 0.46
+                                    height: parent.height * 0.38
+                                    radius: ShellLayout.retroRadius(6)
+                                    color: Qt.rgba(
+                                        Theme.surface.r,
+                                        Theme.surface.g,
+                                        Theme.surface.b, 0.62)
+                                    border.width: 1
+                                    border.color: Theme.m3OutlineVariant
+
+                                    Rectangle {
+                                        x: 7
+                                        y: 7
+                                        width: parent.width - 14
+                                        height: 4
+                                        radius: ShellLayout.retroRadius(2)
+                                        color: Theme.textDim
+                                        opacity: 0.45
+                                    }
+
+                                    Rectangle {
+                                        x: 7
+                                        y: 17
+                                        width: parent.width * 0.58
+                                        height: 4
+                                        radius: ShellLayout.retroRadius(2)
+                                        color: Theme.m3Primary
+                                        opacity: 0.55
+                                    }
+                                }
+
+                                // Barra: respeta borde, ancho y aire reales.
+                                Rectangle {
+                                    id: previewBar
+
+                                    readonly property bool horizontal:
+                                        ShellLayout.barPosition === "top"
+                                        || ShellLayout.barPosition === "bottom"
+                                    readonly property real floating:
+                                        ShellLayout.shellCapsule
+                                        && !ShellLayout.barAttachedToEdge
+                                        ? Math.min(7,
+                                            ShellLayout.barFloatingGap * 0.35)
+                                        : 0
+                                    readonly property real edgePad: 7 + floating
+
+                                    width: previewBar.horizontal
+                                        ? (ShellLayout.barFullWidth
+                                            ? previewSurface.width
+                                                - 2 * (6 + Math.min(12,
+                                                    ShellLayout.barFullWidthGap * 0.35))
+                                            : previewSurface.width * 0.88)
+                                        : 14
+                                    height: previewBar.horizontal
+                                        ? (ShellLayout.barDockActive ? 19 : 15)
+                                        : Math.max(56,
+                                            previewSurface.height * 0.7)
+                                    x: ShellLayout.barPosition === "left"
+                                        ? previewBar.edgePad
+                                        : (ShellLayout.barPosition === "right"
+                                            ? previewSurface.width - width
+                                                - previewBar.edgePad
+                                            : (previewSurface.width - width) / 2)
+                                    y: ShellLayout.barPosition === "top"
+                                        ? previewBar.edgePad
+                                        : (ShellLayout.barPosition === "bottom"
+                                            ? previewSurface.height - height
+                                                - previewBar.edgePad
+                                            : (previewSurface.height - height) / 2)
+                                    radius: ShellLayout.retroRadius(6)
+                                    color: Theme.m3Primary
+                                    opacity: root.configuring !== "dock" ? 1 : 0.45
+
+                                    Behavior on opacity {
+                                        NumberAnimation { duration: Theme.durFast }
+                                    }
+
+                                    Row {
+                                        anchors.centerIn: parent
+                                        visible: layoutCard.previewIndicators
+                                            && previewBar.horizontal
+                                        spacing: 4
+
+                                        Repeater {
+                                            model: ShellLayout.barDockActive ? 5 : 4
+
+                                            delegate: Rectangle {
+                                                width: 4
+                                                height: 4
+                                                radius: ShellLayout.retroRadius(2)
+                                                color: Theme.m3OnPrimary
+                                                opacity: 0.9
+                                            }
+                                        }
+                                    }
+
+                                    Column {
+                                        anchors.centerIn: parent
+                                        visible: layoutCard.previewIndicators
+                                            && !previewBar.horizontal
+                                        spacing: 4
+
+                                        Repeater {
+                                            model: 4
+
+                                            delegate: Rectangle {
+                                                width: 4
+                                                height: 4
+                                                radius: ShellLayout.retroRadius(2)
+                                                color: Theme.m3OnPrimary
+                                                opacity: 0.9
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Dock independiente: desaparece con la
+                                // Barra dock activa.
+                                Rectangle {
+                                    id: previewDock
+
+                                    visible: !ShellLayout.barDockActive
+                                    readonly property string edge:
+                                        ShellLayout.effectiveDockPosition
+                                    readonly property bool horizontal:
+                                        previewDock.edge === "top"
+                                        || previewDock.edge === "bottom"
+                                    readonly property real floating:
+                                        ShellLayout.shellCapsule
+                                        && !ShellLayout.dockAttachedToEdge
+                                        ? Math.min(7,
+                                            ShellLayout.dockFloatingGap * 0.35)
+                                        : 0
+                                    readonly property real edgePad: 7 + floating
+
+                                    width: previewDock.horizontal
+                                        ? Math.max(58,
+                                            Math.round(previewSurface.width * 0.5))
+                                        : 16
+                                    height: previewDock.horizontal
+                                        ? 18
+                                        : Math.max(46,
+                                            Math.round(previewSurface.height * 0.5))
+                                    x: previewDock.edge === "left"
+                                        ? previewDock.edgePad
+                                        : (previewDock.edge === "right"
+                                            ? previewSurface.width - width
+                                                - previewDock.edgePad
+                                            : (previewSurface.width - width) / 2)
+                                    y: previewDock.edge === "top"
+                                        ? previewDock.edgePad
+                                        : (previewDock.edge === "bottom"
+                                            ? previewSurface.height - height
+                                                - previewDock.edgePad
+                                            : (previewSurface.height - height) / 2)
+                                    radius: ShellLayout.retroRadius(7)
                                     color: Theme.m3SurfaceContainerHighest
+                                    border.width: 1
+                                    border.color: Theme.m3OutlineVariant
+                                    opacity: root.configuring === "dock" ? 1 : 0.6
+
+                                    Behavior on opacity {
+                                        NumberAnimation { duration: Theme.durFast }
+                                    }
+
+                                    Row {
+                                        anchors.centerIn: parent
+                                        visible: layoutCard.previewIndicators
+                                            && previewDock.horizontal
+                                        spacing: 4
+
+                                        Repeater {
+                                            model: 5
+
+                                            delegate: Rectangle {
+                                                required property int index
+                                                width: 6
+                                                height: 6
+                                                radius: ShellLayout.retroRadius(2)
+                                                color: index % 2 === 0
+                                                    ? Theme.m3Primary : Theme.text
+                                            }
+                                        }
+                                    }
+
+                                    Column {
+                                        anchors.centerIn: parent
+                                        visible: layoutCard.previewIndicators
+                                            && !previewDock.horizontal
+                                        spacing: 4
+
+                                        Repeater {
+                                            model: 4
+
+                                            delegate: Rectangle {
+                                                required property int index
+                                                width: 6
+                                                height: 6
+                                                radius: ShellLayout.retroRadius(2)
+                                                color: index % 2 === 0
+                                                    ? Theme.m3Primary : Theme.text
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Acciones de la vista previa, apiladas como
+                            // píldoras de cristal.
+                            Rectangle {
+                                id: previewScreenPill
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 26
+                                radius: ShellLayout.retroRadius(12)
+                                color: "transparent"
+
+                                GlassCard {
+                                    anchors.fill: parent
+                                    radius: previewScreenPill.radius
+                                    fill: Theme.chipHover
+                                    active: layoutCard.previewSpotlight
+                                    bevel: 4
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 9
+                                    anchors.rightMargin: 9
+                                    spacing: 6
+
+                                    ConfigIcon {
+                                        Layout.preferredWidth: 12
+                                        Layout.preferredHeight: 12
+                                        kind: "monitor"
+                                        color: layoutCard.previewSpotlight
+                                            ? Theme.m3OnPrimary : Theme.textDim
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Previsualizar en pantalla"
+                                        color: layoutCard.previewSpotlight
+                                            ? Theme.m3OnPrimary : Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: layoutCard.previewSpotlight
+                                        = !layoutCard.previewSpotlight
                                 }
                             }
 
                             Rectangle {
-                                id: previewBar
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 26
+                                radius: ShellLayout.retroRadius(12)
+                                color: "transparent"
 
-                                readonly property bool horizontal:
-                                    ShellLayout.barPosition === "top"
-                                    || ShellLayout.barPosition === "bottom"
+                                GlassCard {
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    fill: Theme.chipHover
+                                    bevel: 4
+                                }
 
-                                width: previewBar.horizontal
-                                    ? previewSurface.width - 18
-                                    : 12
-                                height: previewBar.horizontal
-                                    ? 12
-                                    : previewSurface.height - 18
-                                x: ShellLayout.barPosition === "left"
-                                    ? 7
-                                    : ShellLayout.barPosition === "right"
-                                        ? previewSurface.width - width - 7
-                                        : (previewSurface.width - width) / 2
-                                y: ShellLayout.barPosition === "top"
-                                    ? 7
-                                    : ShellLayout.barPosition === "bottom"
-                                        ? previewSurface.height - height - 7
-                                        : (previewSurface.height - height) / 2
-                                radius: ShellLayout.retroRadius(4)
-                                color: Theme.m3Primary
-                                opacity: root.configuring !== "dock" ? 1 : 0.45
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 9
+                                    anchors.rightMargin: 9
+                                    spacing: 6
 
-                                Behavior on opacity {
-                                    NumberAnimation { duration: Theme.durFast }
+                                    ConfigIcon {
+                                        Layout.preferredWidth: 12
+                                        Layout.preferredHeight: 12
+                                        kind: "palette"
+                                        color: Theme.textDim
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Tema: " + root.labelFor(
+                                            root.styleRows, ThemeStyle.style)
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
                                 }
                             }
 
                             Rectangle {
-                                id: previewDock
+                                id: previewIndicatorsPill
 
-                                visible: !ShellLayout.barDockActive
-                                readonly property bool horizontal:
-                                    ShellLayout.dockPosition === "top"
-                                    || ShellLayout.dockPosition === "bottom"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 26
+                                radius: ShellLayout.retroRadius(12)
+                                color: "transparent"
 
-                                width: previewDock.horizontal ? 52 : 10
-                                height: previewDock.horizontal ? 10 : 52
-                                x: ShellLayout.dockPosition === "left"
-                                    ? 7
-                                    : ShellLayout.dockPosition === "right"
-                                        ? previewSurface.width - width - 7
-                                        : (previewSurface.width - width) / 2
-                                y: ShellLayout.dockPosition === "top"
-                                    ? 7
-                                    : ShellLayout.dockPosition === "bottom"
-                                        ? previewSurface.height - height - 7
-                                        : (previewSurface.height - height) / 2
-                                radius: ShellLayout.retroRadius(5)
-                                color: Theme.m3OnSurface
-                                opacity: root.configuring === "dock" ? 1 : 0.45
+                                GlassCard {
+                                    anchors.fill: parent
+                                    radius: previewIndicatorsPill.radius
+                                    fill: Theme.chipHover
+                                    bevel: 4
+                                }
 
-                                Behavior on opacity {
-                                    NumberAnimation { duration: Theme.durFast }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 9
+                                    anchors.rightMargin: 9
+                                    spacing: 6
+
+                                    ConfigIcon {
+                                        Layout.preferredWidth: 12
+                                        Layout.preferredHeight: 12
+                                        kind: "bars"
+                                        color: layoutCard.previewIndicators
+                                            ? Theme.m3Primary : Theme.textDim
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Mostrar indicadores"
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: layoutCard.previewIndicators
+                                        = !layoutCard.previewIndicators
                                 }
                             }
                         }
                     }
 
-                    // Controles del elemento elegido en el encabezado:
-                    // etiqueta y control en la misma fila para que todos
-                    // los ajustes quepan en el alto de la tarjeta.
+                    // ── Controles de barra y dock ───────────────────────
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 6
+                        spacing: 0
 
-                        RowLayout {
+                        // Modo: dinámica/flotante o anclada/fijada.
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 8
+                            spacing: 3
 
                             Text {
-                                Layout.preferredWidth: 46
                                 text: "Modo"
                                 color: Theme.textDim
                                 font.family: Theme.fontUI
-                                font.pixelSize: 11
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
                             }
 
-                            SegmentedChoice {
-                                Layout.fillWidth: true
-                                height: 32
-                                options: root.configuring !== "dock"
+                            Item {
+                                id: modePicker
+
+                                readonly property var options: root.configuring !== "dock"
                                     ? root.barModeRows : root.dockModeRows
-                                value: root.configuring !== "dock"
+                                readonly property string value: root.configuring !== "dock"
                                     ? (ShellLayout.effectiveBarAnchored ? "anchored" : "dynamic")
                                     : (root.dockAnchored ? "anchored" : "dynamic")
-                                onPicked: (key) => {
-                                    if (root.configuring !== "dock")
-                                        ShellLayout.setBarAnchored(key === "anchored");
-                                    else
-                                        root.setDockAnchored(key === "anchored");
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 46
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: modePicker.options
+
+                                        delegate: Rectangle {
+                                            id: modeCard
+
+                                            required property var modelData
+
+                                            readonly property bool optionDisabled:
+                                                modeCard.modelData.disabled === true
+                                            readonly property bool current:
+                                                modePicker.value === modeCard.modelData.key
+
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            radius: ShellLayout.retroRadius(11)
+                                            color: "transparent"
+                                            opacity: modeCard.optionDisabled ? 0.35 : 1
+
+                                            GlassCard {
+                                                anchors.fill: parent
+                                                radius: modeCard.radius
+                                                fill: Theme.chipHover
+                                                active: modeCard.current
+                                                bevel: 4
+                                            }
+
+                                            Rectangle {
+                                                anchors.fill: parent
+                                                radius: modeCard.radius
+                                                color: "transparent"
+                                                visible: !modeCard.current
+                                                border.width: 1
+                                                border.color: Theme.m3OutlineVariant
+                                            }
+
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 8
+                                                anchors.rightMargin: 8
+                                                spacing: 7
+
+                                                Rectangle {
+                                                    Layout.preferredWidth: 26
+                                                    Layout.preferredHeight: 26
+                                                    radius: ShellLayout.retroRadius(8)
+                                                    color: modeCard.current
+                                                        ? Qt.rgba(
+                                                            Theme.m3OnPrimary.r,
+                                                            Theme.m3OnPrimary.g,
+                                                            Theme.m3OnPrimary.b, 0.18)
+                                                        : Theme.chip
+
+                                                    ConfigIcon {
+                                                        anchors.centerIn: parent
+                                                        width: 14
+                                                        height: 14
+                                                        kind: root.configuring !== "dock"
+                                                            ? "bar" : "dock"
+                                                        color: modeCard.current
+                                                            ? Theme.m3OnPrimary
+                                                            : Theme.m3Primary
+                                                    }
+                                                }
+
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 0
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        text: modeCard.modelData.label
+                                                        color: modeCard.current
+                                                            ? Theme.m3OnPrimary
+                                                            : Theme.text
+                                                        font.family: Theme.fontUI
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        elide: Text.ElideRight
+                                                    }
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        text: modeCard.modelData.note
+                                                        color: modeCard.current
+                                                            ? Qt.rgba(
+                                                                Theme.m3OnPrimary.r,
+                                                                Theme.m3OnPrimary.g,
+                                                                Theme.m3OnPrimary.b, 0.78)
+                                                            : Theme.textDim
+                                                        font.family: Theme.fontUI
+                                                        font.pixelSize: 9
+                                                        elide: Text.ElideRight
+                                                    }
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: !modeCard.optionDisabled
+                                                cursorShape: modeCard.optionDisabled
+                                                    ? Qt.ArrowCursor
+                                                    : Qt.PointingHandCursor
+                                                onClicked: {
+                                                    const key = modeCard.modelData.key;
+                                                    if (root.configuring !== "dock")
+                                                        ShellLayout.setBarAnchored(key === "anchored");
+                                                    else
+                                                        root.setDockAnchored(key === "anchored");
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
 
-                        RowLayout {
+                        Item {
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 4
+                        }
+
+                        // Posición: cuatro fichas con su flecha y nombre.
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 8
+                            spacing: 3
 
                             Text {
-                                Layout.preferredWidth: 46
                                 text: "Posición"
                                 color: Theme.textDim
                                 font.family: Theme.fontUI
-                                font.pixelSize: 11
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
                             }
 
                             PositionPicker {
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 36
+                                height: 36
                                 options: root.configuring !== "dock"
                                     ? root.barPositionRows : root.dockPositionRows
                                 value: root.configuring !== "dock"
-                                    ? ShellLayout.barPosition : ShellLayout.effectiveDockPosition
+                                    ? ShellLayout.barPosition
+                                    : ShellLayout.effectiveDockPosition
                                 onPicked: (key) => {
                                     if (root.configuring !== "dock")
                                         ShellLayout.setBarPosition(key);
@@ -1367,122 +2607,163 @@ Flickable {
                             }
                         }
 
-                        // "A todo lo ancho": la barra horizontal cubre el
-                        // monitor entero en vez de su fracción. Sólo aplica
-                        // a la barra en los bordes superior o inferior. Al
-                        // activarlo se elige el aire lateral (0/5/10/15/
-                        // 20/30 px) en su propia fila, a todo el ancho del
-                        // bloque, por si no se quiere de lado a lado.
-                        CompactToggle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 28
+                        Item {
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 4
+                        }
+
+                        // Ancho y margen: tres modos de ancho —Normal,
+                        // Compacto y Completo— y, en Completo, el aire
+                        // lateral en fichas saltando por tramos. El viejo
+                        // interruptor repetía Completo/Normal y el
+                        // deslizador repetía las fichas de aire.
+                        ColumnLayout {
                             visible: root.configuring !== "dock"
                                 && (ShellLayout.barPosition === "top"
                                     || ShellLayout.barPosition === "bottom")
-                            label: "A todo lo ancho"
-                            value: ShellLayout.barWidth >= 0.999
-                            onToggled: ShellLayout.setBarFullWidth(
-                                !(ShellLayout.barWidth >= 0.999))
-                        }
-
-                        SegmentedChoice {
-                            compact: true
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 24
-                            visible: root.configuring !== "dock"
-                                && (ShellLayout.barPosition === "top"
-                                    || ShellLayout.barPosition === "bottom")
-                                && ShellLayout.barFullWidth
-                            options: root.fullWidthGapRows
-                            value: String(ShellLayout.barFullWidthGap)
-                            onPicked: (key) => ShellLayout.setBarFullWidthGap(
-                                parseInt(key, 10))
+                            spacing: 4
+
+                            Text {
+                                text: "Ancho y Margen"
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                SegmentedChoice {
+                                    compact: true
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 32
+                                    height: 32
+                                    options: [
+                                        { key: "auto", label: "Normal" },
+                                        { key: "compact", label: "Compacto" },
+                                        { key: "full", label: "Completo" }
+                                    ]
+                                    value: ShellLayout.barWidthPreset
+                                    onPicked: (key) => ShellLayout.setBarWidthPreset(key)
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                // Aire lateral del modo Completo: fichas
+                                // saltando por tramos reales 0..30. Se
+                                // atenúa cuando el modo no es Completo.
+                                SegmentedChoice {
+                                    compact: true
+                                    available: root.configuring !== "dock"
+                                        && ShellLayout.barFullWidth
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 24
+                                    height: 24
+                                    visible: root.configuring !== "dock"
+                                    options: root.fullWidthGapRows
+                                    value: String(ShellLayout.barFullWidthGap)
+                                    onPicked: (key) => ShellLayout.setBarFullWidthGap(
+                                        parseInt(key, 10))
+                                }
+                            }
                         }
 
-                        // Cada pieza decide si se pega al filo o flota
-                        // respecto a él, y con cuánto aire (5, 10 o 15 px).
-                        // Sólo Cápsula y Retro pueden despegarse: Caparazón
-                        // siempre nace pegada al filo. El selector de aire
-                        // comparte fila con el toggle y sólo aparece al
-                        // soltar la pieza del filo: la columna de controles
-                        // es estrecha y no debe crecer en alto.
-                        RowLayout {
+                        Item {
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 4
+                        }
+
+                        // Borde y separación: pegado al filo o aire elegible.
+                        ColumnLayout {
                             id: attachRow
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 28
-                            spacing: 6
-                            visible: ShellLayout.shellCapsule
 
                             readonly property bool attached: root.configuring !== "dock"
                                 ? ShellLayout.barAttachedToEdge
                                 : ShellLayout.dockAttachedToEdge
 
-                            CompactToggle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 28
-                                label: attachRow.attached ? "Pegada al borde" : "Pegada"
-                                value: attachRow.attached
-                                onToggled: {
-                                    if (root.configuring !== "dock")
-                                        ShellLayout.setBarAttachedToEdge(!ShellLayout.barAttachedToEdge);
-                                    else
-                                        ShellLayout.setDockAttachedToEdge(!ShellLayout.dockAttachedToEdge);
-                                }
-                            }
-
-                            SegmentedChoice {
-                                compact: true
-                                Layout.preferredWidth: 84
-                                Layout.preferredHeight: 24
-                                visible: !attachRow.attached
-                                options: root.floatingGapRows
-                                value: String(root.configuring !== "dock"
-                                    ? ShellLayout.barFloatingGap
-                                    : ShellLayout.dockFloatingGap)
-                                onPicked: (key) => {
-                                    if (root.configuring !== "dock")
-                                        ShellLayout.setBarFloatingGap(parseInt(key, 10));
-                                    else
-                                        ShellLayout.setDockFloatingGap(parseInt(key, 10));
-                                }
-                            }
-                        }
-
-                        // Aviso de las restricciones del Modo Marea mientras
-                        // está activo: la barra va anclada arriba y el
-                        // dock no puede ir arriba.
-                        Text {
-                            visible: ShellLayout.mareaActive
-                            text: root.configuring !== "dock"
-                                ? "En Modo Marea la barra va anclada arriba: la opción Dinámica está desactivada hasta desactivar el modo."
-                                : "En Modo Marea el dock no puede ir arriba: ese borde es de la barra."
-                            color: Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 10
-                            wrapMode: Text.WordWrap
+                            visible: ShellLayout.shellCapsule
                             Layout.fillWidth: true
-                        }
-
-                        // Máximo de apps en la tira de la Barra dock:
-                        // automático (las que quepan, encogiendo iconos
-                        // antes de esconder) o un tope fijo.
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            visible: root.configuring === "barDock"
+                            spacing: 3
 
                             Text {
-                                Layout.preferredWidth: 46
+                                text: "Borde y Separación"
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                CompactToggle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 32
+                                    label: attachRow.attached ? "Pegada al borde" : "Pegada"
+                                    value: attachRow.attached
+                                    onToggled: {
+                                        if (root.configuring !== "dock")
+                                            ShellLayout.setBarAttachedToEdge(!ShellLayout.barAttachedToEdge);
+                                        else
+                                            ShellLayout.setDockAttachedToEdge(!ShellLayout.dockAttachedToEdge);
+                                    }
+                                }
+
+                                SegmentedChoice {
+                                    compact: true
+                                    available: !attachRow.attached
+                                    Layout.preferredWidth: 188
+                                    Layout.preferredHeight: 32
+                                    height: 32
+                                    options: root.floatingGapRows
+                                    value: String(root.configuring !== "dock"
+                                        ? ShellLayout.barFloatingGap
+                                        : ShellLayout.dockFloatingGap)
+                                    onPicked: (key) => {
+                                        if (root.configuring !== "dock")
+                                            ShellLayout.setBarFloatingGap(parseInt(key, 10));
+                                        else
+                                            ShellLayout.setDockFloatingGap(parseInt(key, 10));
+                                    }
+                                }
+                            }
+                        }
+
+                        // Apps de la Barra dock: una fila compacta extra que
+                        // sólo aparece cuando ese modo está activo.
+                        RowLayout {
+                            visible: root.configuring === "barDock"
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 24
+                            spacing: 6
+
+                            ConfigIcon {
+                                Layout.preferredWidth: 12
+                                Layout.preferredHeight: 12
+                                kind: "apps"
+                                color: Theme.textDim
+                            }
+
+                            Text {
                                 text: "Apps"
                                 color: Theme.textDim
                                 font.family: Theme.fontUI
-                                font.pixelSize: 11
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
                             }
 
                             SegmentedChoice {
                                 compact: true
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 24
+                                height: 24
                                 options: [
                                     { key: "0", label: "Auto" },
                                     { key: "8", label: "8" },
@@ -1497,43 +2778,64 @@ Flickable {
                             }
                         }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
+                        Item {
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 4
+                        }
 
-                            CompactToggle {
-                                Layout.fillWidth: true
-                                label: "Principal"
-                                description: root.configuring !== "dock"
-                                    ? "Barra en el monitor principal"
-                                    : "Dock en el monitor principal"
-                                value: root.configuring !== "dock"
-                                    ? ShellLayout.barOnPrimary : ShellLayout.dockOnPrimary
-                                available: root.configuring !== "dock"
-                                    ? (!ShellLayout.barOnPrimary
-                                        || ShellLayout.barPrimaryCanTurnOff)
-                                    : true
-                                onToggled: {
-                                    if (root.configuring !== "dock")
-                                        ShellLayout.setBarOnPrimary(!ShellLayout.barOnPrimary);
-                                    else
-                                        ShellLayout.setDockOnPrimary(!ShellLayout.dockOnPrimary);
-                                }
+                        // Monitores y visibilidad.
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 3
+
+                            Text {
+                                text: "Monitores y Visibilidad"
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
                             }
 
-                            CompactToggle {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                label: "Secund."
-                                description: root.configuring !== "dock"
-                                    ? "Barra en monitores secundarios"
-                                    : "Dock en monitores secundarios"
-                                value: root.configuring !== "dock"
-                                    ? ShellLayout.barOnSecondary : ShellLayout.dockOnSecondary
-                                onToggled: {
-                                    if (root.configuring !== "dock")
-                                        ShellLayout.setBarOnSecondary(!ShellLayout.barOnSecondary);
-                                    else
-                                        ShellLayout.setDockOnSecondary(!ShellLayout.dockOnSecondary);
+                                spacing: 6
+
+                                CompactToggle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 42
+                                    label: "Monitor Principal"
+                                    description: root.configuring !== "dock"
+                                        ? "Barra en el monitor principal"
+                                        : "Dock en el monitor principal"
+                                    value: root.configuring !== "dock"
+                                        ? ShellLayout.barOnPrimary : ShellLayout.dockOnPrimary
+                                    available: root.configuring !== "dock"
+                                        ? (!ShellLayout.barOnPrimary
+                                            || ShellLayout.barPrimaryCanTurnOff)
+                                        : true
+                                    onToggled: {
+                                        if (root.configuring !== "dock")
+                                            ShellLayout.setBarOnPrimary(!ShellLayout.barOnPrimary);
+                                        else
+                                            ShellLayout.setDockOnPrimary(!ShellLayout.dockOnPrimary);
+                                    }
+                                }
+
+                                CompactToggle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 42
+                                    label: "Monitores Secundarios"
+                                    description: root.configuring !== "dock"
+                                        ? "Barra en monitores secundarios"
+                                        : "Dock en monitores secundarios"
+                                    value: root.configuring !== "dock"
+                                        ? ShellLayout.barOnSecondary : ShellLayout.dockOnSecondary
+                                    onToggled: {
+                                        if (root.configuring !== "dock")
+                                            ShellLayout.setBarOnSecondary(!ShellLayout.barOnSecondary);
+                                        else
+                                            ShellLayout.setDockOnSecondary(!ShellLayout.dockOnSecondary);
+                                    }
                                 }
                             }
                         }
@@ -1541,202 +2843,884 @@ Flickable {
                 }
             }
 
+            // ── Shell ────────────────────────────────────────────────
+            // Rediseño en dos columnas (40/60): a la izquierda el estado
+            // principal —emblema con anillo de progreso y glow, metadatos
+            // de la versión y las acciones—; a la derecha la información
+            // del sistema, el historial reciente y las opciones de
+            // actualización. El anillo cuenta el estado de un vistazo:
+            // completo y verde al día, ámbar con algo pendiente, rojo con
+            // un problema y girando mientras comprueba.
             ConfigCard {
                 id: shellCard
 
-                x: root.rightColumnX
-                y: styleCard.y + styleCard.height + root.dashboardGap
-                width: root.rightColumnWidth
-                height: Math.max(root.shellHeight, implicitHeight)
-                title: "Shell"
-                subtitle: root.labelFor(root.scaleRows, root.scaleValue)
-                    + " · " + (root.soundsEnabled ? "sonidos" : "sin sonidos")
-                iconKind: "scale"
-                contentSpacing: 6
+                anchors.fill: parent
+                visible: root.tab === "shell"
+                // Sin cabecera: el hero de la izquierda (emblema, versión,
+                // canal y estado) ya hace ese papel y la ficha gana ~60 px
+                // de alto para que los tres paneles quepan completos.
+                showHeader: false
+                contentSpacing: 10
 
-                readonly property bool upToDate:
-                    UpdateStatus.loaded && UpdateStatus.repo !== ""
-                    && UpdateStatus.state === "uptodate"
                 readonly property bool hasProblem:
                     UpdateStatus.dirty || UpdateStatus.state === "error"
                 readonly property bool canCheck: UpdateStatus.loaded
                     && UpdateStatus.repo !== ""
                     && !UpdateStatus.dirty
                     && UpdateStatus.state !== "updating"
-
-                // Escala global: botones discretos en lugar de deslizador;
-                // la shell sólo admite pasos conocidos. La cuadrícula
-                // reparte el ancho de la tarjeta.
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 4
-                    columnSpacing: 6
-                    rowSpacing: 6
-
-                    Repeater {
-                        model: root.scaleRows
-
-                        delegate: Rectangle {
-                            id: scaleChip
-
-                            required property var modelData
-
-                            readonly property bool current:
-                                root.scaleValue === scaleChip.modelData.key
-
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 28
-                            radius: ShellLayout.retroRadius(12)
-                            color: scaleChip.current
-                                ? Theme.m3Primary
-                                : Theme.chipHover
-
-                            Behavior on color {
-                                ColorAnimation { duration: Theme.durFast }
-                            }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: scaleChip.modelData.label
-                                color: scaleChip.current
-                                    ? Theme.m3OnPrimary
-                                    : Theme.text
-                                font.family: Theme.fontUI
-                                font.pixelSize: 11
-                                font.weight: scaleChip.current
-                                    ? Font.DemiBold
-                                    : Font.Normal
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.setScale(scaleChip.modelData.key)
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "Se aplica al reiniciar la shell."
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideRight
-                }
+                readonly property bool pendingUpdate:
+                    UpdateStatus.pending && !UpdateStatus.dirty
+                readonly property bool busy:
+                    UpdateStatus.state === "updating"
+                    || UpdateStatus.state === "checking"
+                // Colores de estado: verde al día, ámbar con algo pendiente
+                // o sin conexión y rojo con un problema que resolver. Se
+                // adaptan a la superficie clara o oscura para mantener el
+                // contraste.
+                readonly property color okColor: Theme.lightSurface
+                    ? "#3E7D46" : "#8FCF8A"
+                readonly property color warnColor: Theme.lightSurface
+                    ? "#8A6414" : "#E6B45C"
+                // Anillo y chip comparten la misma semántica de color.
+                readonly property color statusColor:
+                    shellCard.hasProblem ? Theme.m3Error
+                        : (UpdateStatus.state === "offline"
+                            || shellCard.pendingUpdate
+                            ? shellCard.warnColor
+                            : (shellCard.busy ? Theme.m3Primary
+                                : shellCard.okColor))
+                // Fracción del círculo que dibuja el anillo: el círculo
+                // completo indica que no falta nada; las tres cuartas
+                // partes dejan un hueco para la actualización pendiente y
+                // el cuarto que gira es el efecto de progreso.
+                readonly property real ringSweep:
+                    shellCard.busy ? 0.25
+                        : (UpdateStatus.state === "offline"
+                            || shellCard.pendingUpdate ? 0.75 : 1.0)
+                readonly property string actionButtonLabel:
+                    shellCard.pendingUpdate
+                        ? "Actualizar ahora"
+                        : UpdateStatus.state === "updating"
+                            ? "Actualizando…"
+                            : UpdateStatus.state === "checking"
+                                ? "Buscando…"
+                                : "Buscar actualizaciones"
+                readonly property string statusChipText:
+                    shellCard.hasProblem
+                        ? (UpdateStatus.dirty
+                            ? "Cambios locales" : "Revisar actualización")
+                        : (UpdateStatus.state === "offline"
+                            ? "Sin conexión"
+                            : (UpdateStatus.state === "updating"
+                                ? "Actualizando…"
+                                : (shellCard.busy ? "Comprobando…"
+                                    : "Sistema actualizado")))
 
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: 10
+                    spacing: 14
 
-                    // Indicador de estado: al día, problema o revisando.
+                    // ── Columna izquierda: estado principal (40%) ─────
                     Rectangle {
-                        width: 26
-                        height: 26
-                        radius: ShellLayout.retroRadius(13)
-                        color: shellCard.upToDate
-                            ? Theme.m3Primary
-                            : shellCard.hasProblem
-                                ? Theme.m3ErrorContainer
-                                : Theme.chipHover
+                        id: shellHero
 
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.durFast }
-                        }
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: Math.max(270,
+                            Math.round((shellCard.width - 32) * 0.40))
+                        radius: ShellLayout.retroRadius(16)
+                        color: "transparent"
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: shellCard.upToDate
-                                ? "✓"
-                                : shellCard.hasProblem
-                                    ? "!"
-                                    : "…"
-                            color: shellCard.upToDate
-                                ? Theme.m3OnPrimary
-                                : shellCard.hasProblem
-                                    ? Theme.m3OnErrorContainer
-                                    : Theme.textDim
-                            font.family: Theme.fontUI
-                            font.pixelSize: 13
-                            font.weight: Font.DemiBold
-                        }
-                    }
+                        readonly property real emblemSize:
+                            Math.max(140, Math.min(212, height * 0.33))
 
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.updateStatusText()
-                        color: UpdateStatus.state === "error"
-                            ? Theme.m3Error
-                            : Theme.text
-                        font.family: Theme.fontUI
-                        font.pixelSize: 11
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideRight
-                        verticalAlignment: Text.AlignVCenter
-                    }
-
-                    Rectangle {
-                        id: updateButton
-
-                        Layout.preferredWidth: updateLabel.implicitWidth + 24
-                        height: 32
-                        radius: ShellLayout.retroRadius(11)
-                        color: UpdateStatus.pending && !UpdateStatus.dirty
-                            ? Theme.m3Primary
-                            : Theme.chipHover
-                        opacity: shellCard.canCheck ? 1 : 0.6
-
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.durFast }
-                        }
-
-                        Text {
-                            id: updateLabel
-
-                            anchors.centerIn: parent
-                            text: UpdateStatus.pending && !UpdateStatus.dirty
-                                ? "Actualizar ahora"
-                                : UpdateStatus.state === "updating"
-                                    ? "Actualizando…"
-                                    : UpdateStatus.state === "checking"
-                                        ? "Buscando…"
-                                        : "Buscar"
-                            color: UpdateStatus.pending && !UpdateStatus.dirty
-                                ? Theme.m3OnPrimary
-                                : Theme.text
-                            font.family: Theme.fontUI
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-
-                        MouseArea {
+                        GlassCard {
                             anchors.fill: parent
-                            enabled: shellCard.canCheck
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (UpdateStatus.pending && !UpdateStatus.dirty)
-                                    UpdateStatus.startUpdate();
-                                else
-                                    UpdateStatus.refresh();
+                            radius: shellHero.radius
+                            fill: Theme.chip
+                            bevel: 5
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: shellHero.radius
+                            color: "transparent"
+                            border.width: 1
+                            border.color: Theme.m3OutlineVariant
+                        }
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            // Aire ceñido: con el alto real del submenú la
+                            // pila completa (emblema, metadatos y botones)
+                            // debe caber con holgura sin que nada se salga
+                            // de la ficha.
+                            spacing: 6
+
+                            // Hero visual: el isotipo 猫 dentro de un anillo
+                            // de progreso con glow. El anillo completo dice
+                            // de inmediato que el sistema está al día; el
+                            // hueco reserva la actualización pendiente y el
+                            // cuarto que gira es la comprobación en curso.
+                            Item {
+                                id: shellEmblem
+
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: shellHero.emblemSize
+                                Layout.preferredHeight: shellHero.emblemSize
+                                // Piso del emblema: si el submenú es bajo,
+                                // el anillo se encoge antes que el texto y
+                                // los botones siempre caben.
+                                Layout.minimumHeight: 110
+
+                                Canvas {
+                                    id: emblemRing
+                                    anchors.fill: parent
+                                    property color accent: shellCard.statusColor
+                                    property color base: Theme.m3OutlineVariant
+                                    property real sweep: shellCard.ringSweep
+                                    onAccentChanged: requestPaint()
+                                    onBaseChanged: requestPaint()
+                                    onSweepChanged: requestPaint()
+                                    onWidthChanged: requestPaint()
+                                    onHeightChanged: requestPaint()
+                                    onPaint: {
+                                        const ctx = getContext("2d");
+                                        ctx.clearRect(0, 0, width, height);
+                                        const cx = width / 2;
+                                        const cy = height / 2;
+                                        const ringRadius =
+                                            Math.min(width, height) / 2 - 8;
+                                        ctx.lineCap = "round";
+                                        // Pista base del anillo.
+                                        ctx.strokeStyle = base;
+                                        ctx.lineWidth = 6;
+                                        ctx.beginPath();
+                                        ctx.arc(cx, cy, ringRadius,
+                                            0, Math.PI * 2);
+                                        ctx.stroke();
+                                        // Arco de progreso con su glow.
+                                        ctx.shadowColor = Qt.rgba(
+                                            accent.r, accent.g, accent.b, 0.85);
+                                        ctx.shadowBlur = 16;
+                                        ctx.strokeStyle = accent;
+                                        ctx.lineWidth = 6;
+                                        ctx.beginPath();
+                                        const start = -Math.PI / 2;
+                                        ctx.arc(cx, cy, ringRadius, start,
+                                            start + Math.PI * 2 * sweep);
+                                        ctx.stroke();
+                                        // Anillo decorativo interior, sin
+                                        // sombra para no doblar el brillo.
+                                        ctx.shadowBlur = 0;
+                                        ctx.shadowColor = "transparent";
+                                        ctx.strokeStyle = Qt.rgba(
+                                            accent.r, accent.g, accent.b, 0.30);
+                                        ctx.lineWidth = 2;
+                                        ctx.beginPath();
+                                        ctx.arc(cx, cy, ringRadius - 14,
+                                            0, Math.PI * 2);
+                                        ctx.stroke();
+                                    }
+
+                                    // Mientras comprueba, el cuarto de arco
+                                    // gira: el anillo es un indicador de
+                                    // progreso indeterminado. Al terminar
+                                    // vuelve a cero para que el hueco del
+                                    // arco pendiente quede siempre en el
+                                    // mismo sitio.
+                                    RotationAnimator on rotation {
+                                        from: 0
+                                        to: 360
+                                        duration: 1100
+                                        loops: Animation.Infinite
+                                        running: shellCard.busy
+                                        onRunningChanged:
+                                            if (!running) emblemRing.rotation = 0
+                                    }
+                                }
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: parent.width * 0.69
+                                    height: width
+                                    radius: ShellLayout.retroRadius(width / 2)
+                                    color: Theme.m3SurfaceContainer
+                                    border.width: 2
+                                    border.color: Qt.rgba(
+                                        shellCard.statusColor.r,
+                                        shellCard.statusColor.g,
+                                        shellCard.statusColor.b, 0.75)
+
+                                    Behavior on border.color {
+                                        ColorAnimation {
+                                            duration: Theme.durFast
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "猫"
+                                        color: shellCard.statusColor
+                                        font.family: Theme.fontJP
+                                        font.pixelSize: Math.round(
+                                            parent.width * 0.60)
+                                        font.weight: Font.DemiBold
+
+                                        Behavior on color {
+                                            ColorAnimation {
+                                                duration: Theme.durFast
+                                                easing.type: Easing.OutCubic
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 10
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Caparazón Shell v"
+                                    + UpdateStatus.shellVersion
+                                color: Theme.text
+                                font.family: Theme.fontUI
+                                font.pixelSize: 19
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            // Canal y marca de tiempo ceden su sitio al aviso
+                            // de bloqueo cuando hay un problema que resolver;
+                            // el canal también vive en las opciones de la
+                            // derecha.
+                            Text {
+                                Layout.fillWidth: true
+                                visible: !shellCard.hasProblem
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Canal: "
+                                    + root.shellChannelLabel(UpdateStatus.channel)
+                                    + " (" + root.shellChannelNote(
+                                        UpdateStatus.channel) + ")"
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+
+                            // Chip de estado: verde "Sistema actualizado",
+                            // ámbar con pendiente o sin conexión y rojo con
+                            // un problema que resolver.
+                            Rectangle {
+                                id: statusChip
+
+                                Layout.alignment: Qt.AlignHCenter
+                                implicitWidth: statusChipRow.implicitWidth + 20
+                                implicitHeight: 24
+                                radius: ShellLayout.retroRadius(12)
+                                color: Qt.rgba(shellCard.statusColor.r,
+                                    shellCard.statusColor.g,
+                                    shellCard.statusColor.b, 0.16)
+                                border.width: 1
+                                border.color: Qt.rgba(
+                                    shellCard.statusColor.r,
+                                    shellCard.statusColor.g,
+                                    shellCard.statusColor.b, 0.45)
+
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Behavior on border.color {
+                                    ColorAnimation {
+                                        duration: Theme.durFast
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+
+                                Row {
+                                    id: statusChipRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+
+                                    ConfigIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 12
+                                        height: 12
+                                        kind: shellCard.hasProblem
+                                            ? "off"
+                                            : (shellCard.busy
+                                                ? "sync" : "check")
+                                        color: shellCard.statusColor
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: shellCard.statusChipText
+                                        color: shellCard.statusColor
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 10
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: !shellCard.hasProblem
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Última comprobación: "
+                                    + root.lastCheckText()
+                                color: Theme.textDim
+                                font.family: Theme.fontUI
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+
+                            // Cuando algo bloquea la actualización se enseña
+                            // un aviso compacto (dos líneas como máximo) con
+                            // los archivos que estorban; la lista larga vive
+                            // en updateStatusText().
+                            Text {
+                                Layout.fillWidth: true
+                                visible: shellCard.hasProblem
+                                horizontalAlignment: Text.AlignHCenter
+                                text: root.updateBlockNote()
+                                color: shellCard.statusColor
+                                font.family: Theme.fontUI
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                            }
+
+                            Item {
+                                Layout.fillHeight: true
+                                Layout.preferredHeight: 12
+                                Layout.minimumHeight: 8
+                            }
+
+                            // Botón principal: buscar o aplicar la
+                            // actualización pendiente.
+                            Rectangle {
+                                id: updateButton
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 44
+                                Layout.minimumHeight: 44
+                                radius: ShellLayout.retroRadius(13)
+                                color: "transparent"
+                                opacity: shellCard.canCheck ? 1 : 0.7
+
+                                GlassCard {
+                                    anchors.fill: parent
+                                    radius: updateButton.radius
+                                    // Destacado con el acento: el relleno
+                                    // se refuerza al pasar el ratón y se
+                                    // pinta completo cuando hay una
+                                    // actualización que aplicar.
+                                    fill: shellCard.pendingUpdate
+                                        ? Theme.m3Primary
+                                        : Qt.rgba(Theme.m3Primary.r,
+                                            Theme.m3Primary.g,
+                                            Theme.m3Primary.b,
+                                            updateMouse.containsMouse
+                                                ? 0.26 : 0.14)
+                                    active: shellCard.pendingUpdate
+                                    bevel: 5
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: updateButton.radius
+                                    color: "transparent"
+                                    border.width: shellCard.pendingUpdate ? 0 : 1
+                                    border.color: Qt.rgba(Theme.m3Primary.r,
+                                        Theme.m3Primary.g,
+                                        Theme.m3Primary.b,
+                                        updateMouse.containsMouse ? 0.95 : 0.75)
+                                }
+
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: 8
+
+                                    ConfigIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 15
+                                        height: 15
+                                        kind: "sync"
+                                        color: shellCard.pendingUpdate
+                                            ? Theme.m3OnPrimary : Theme.text
+
+                                        RotationAnimator on rotation {
+                                            from: 0
+                                            to: 360
+                                            duration: 900
+                                            loops: Animation.Infinite
+                                            running: shellCard.busy
+                                        }
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: shellCard.actionButtonLabel
+                                        color: shellCard.pendingUpdate
+                                            ? Theme.m3OnPrimary : Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 14
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: updateMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: shellCard.canCheck
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (UpdateStatus.pending
+                                                && !UpdateStatus.dirty)
+                                            UpdateStatus.startUpdate();
+                                        else
+                                            UpdateStatus.refresh();
+                                    }
+                                }
+                            }
+
+                            // Registro de cambios: abre el historial de
+                            // commits de la shell en el navegador.
+                            Rectangle {
+                                id: changelogButton
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 36
+                                Layout.minimumHeight: 36
+                                radius: ShellLayout.retroRadius(12)
+                                color: "transparent"
+
+                                GlassCard {
+                                    anchors.fill: parent
+                                    radius: changelogButton.radius
+                                    fill: Theme.chip
+                                    hovered: changelogMouse.containsMouse
+                                    bevel: 5
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: changelogButton.radius
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: Theme.m3OutlineVariant
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Registro de cambios"
+                                    color: Theme.text
+                                    font.family: Theme.fontUI
+                                    font.pixelSize: 12
+                                    font.weight: Font.DemiBold
+                                }
+
+                                MouseArea {
+                                    id: changelogMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.openChangelog()
+                                }
                             }
                         }
                     }
-                }
 
-                // Sonidos de la shell: el interruptor vive junto a la
-                // tarjeta de actualización; la nota enseña el tema activo.
-                SettingSwitch {
-                    Layout.fillWidth: true
-                    compact: true
-                    label: "Sonidos de eventos"
-                    note: "Tema: " + root.soundTheme
-                    value: root.soundsEnabled
-                    onToggled: root.setSoundsEnabled(!root.soundsEnabled)
+                    // ── Columna derecha: información y controles (60%) ──
+                    // Los paneles miden lo que su contenido necesita; si el
+                    // submenú es más bajo que la pila, la columna se
+                    // desplaza en vez de desbordar las tarjetas.
+                    Flickable {
+                        id: shellRightScroll
+
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        contentWidth: width
+                        contentHeight: shellRightColumn.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        interactive: contentHeight > height
+                        flickableDirection: Flickable.VerticalFlick
+
+                        ColumnLayout {
+                            id: shellRightColumn
+                            width: shellRightScroll.width
+                            spacing: 6
+
+                            // Información del sistema
+                            Rectangle {
+                                id: systemInfoCard
+
+                                Layout.fillWidth: true
+                                // Alto según el contenido: la tarjeta nunca
+                                // recorta sus datos, sea cual sea el alto del
+                                // submenú.
+                                Layout.preferredHeight:
+                                    systemInfoContent.implicitHeight + 20
+                                Layout.minimumHeight: Layout.preferredHeight
+                                radius: ShellLayout.retroRadius(15)
+                                color: "transparent"
+
+                                GlassCard {
+                                    anchors.fill: parent
+                                    radius: systemInfoCard.radius
+                                    fill: Theme.chip
+                                    bevel: 5
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: systemInfoCard.radius
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: Theme.m3OutlineVariant
+                                }
+
+                                ColumnLayout {
+                                    id: systemInfoContent
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    spacing: 4
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Información del sistema"
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 14
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    // Datos técnicos: etiqueta atenuada y valor
+                                    // en énfasis, como la rejilla de la propuesta.
+                                    Repeater {
+                                        model: root.shellSystemInfoRows
+
+                                        delegate: RowLayout {
+                                            id: systemInfoRow
+                                            required property var modelData
+
+                                            Layout.fillWidth: true
+                                            spacing: 6
+
+                                            Text {
+                                                text: systemInfoRow.modelData.label
+                                                color: Theme.textDim
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 12
+                                            }
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: systemInfoRow.modelData.value
+                                                color: Theme.text
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 12
+                                                font.weight: Font.DemiBold
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Rectangle {
+                                            implicitWidth: performanceRow.implicitWidth + 18
+                                            implicitHeight: 22
+                                            radius: ShellLayout.retroRadius(8)
+                                            color: Theme.chipHover
+                                            border.width: 1
+                                            border.color: Theme.m3OutlineVariant
+
+                                            Row {
+                                                id: performanceRow
+                                                anchors.centerIn: parent
+                                                spacing: 5
+
+                                                ConfigIcon {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: 13
+                                                    height: 13
+                                                    kind: "trend"
+                                                    color: Theme.textDim
+                                                }
+
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: "Rendimiento: Óptimo"
+                                                    color: Theme.textDim
+                                                    font.family: Theme.fontUI
+                                                    font.pixelSize: 11
+                                                }
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            implicitWidth: uptimeRow.implicitWidth + 18
+                                            implicitHeight: 22
+                                            radius: ShellLayout.retroRadius(8)
+                                            color: Theme.chipHover
+                                            border.width: 1
+                                            border.color: Theme.m3OutlineVariant
+
+                                            Row {
+                                                id: uptimeRow
+                                                anchors.centerIn: parent
+                                                spacing: 5
+
+                                                ConfigIcon {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: 13
+                                                    height: 13
+                                                    kind: "clock"
+                                                    color: Theme.textDim
+                                                }
+
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: "Uptime: " + root.uptimeText()
+                                                    color: Theme.textDim
+                                                    font.family: Theme.fontUI
+                                                    font.pixelSize: 11
+                                                }
+                                            }
+                                        }
+
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                }
+                            }
+
+                            // Historial reciente
+                            Rectangle {
+                                id: historyCard
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight:
+                                    historyContent.implicitHeight + 20
+                                Layout.minimumHeight: Layout.preferredHeight
+                                radius: ShellLayout.retroRadius(15)
+                                color: "transparent"
+
+                                GlassCard {
+                                    anchors.fill: parent
+                                    radius: historyCard.radius
+                                    fill: Theme.chip
+                                    bevel: 5
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: historyCard.radius
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: Theme.m3OutlineVariant
+                                }
+
+                                ColumnLayout {
+                                    id: historyContent
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    spacing: 4
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Historial reciente"
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 14
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    Repeater {
+                                        model: root.shellHistoryRows
+
+                                        delegate: RowLayout {
+                                            id: historyRow
+                                            required property var modelData
+                                            required property int index
+
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 23
+                                            spacing: 8
+
+                                            Item {
+                                                Layout.preferredWidth: 18
+                                                Layout.preferredHeight: 23
+
+                                                Rectangle {
+                                                    visible: historyRow.index
+                                                        < root.shellHistoryRows.length - 1
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    y: 22
+                                                    width: 2
+                                                    height: 10
+                                                    color: Qt.rgba(Theme.m3Primary.r,
+                                                        Theme.m3Primary.g,
+                                                        Theme.m3Primary.b, 0.45)
+                                                }
+
+                                                Rectangle {
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    y: 4
+                                                    width: 18
+                                                    height: 18
+                                                    radius: ShellLayout.retroRadius(9)
+                                                    color: Theme.m3Primary
+
+                                                    ConfigIcon {
+                                                        anchors.centerIn: parent
+                                                        width: 13
+                                                        height: 13
+                                                        kind: "tick"
+                                                        color: Theme.m3OnPrimary
+                                                    }
+                                                }
+                                            }
+
+                                            // Versión en el acento, descripción
+                                            // corta y antigüedad atenuada.
+                                            Text {
+                                                text: historyRow.modelData.version
+                                                color: Theme.m3Primary
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 12
+                                                font.weight: Font.DemiBold
+                                            }
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: "· "
+                                                    + historyRow.modelData.note
+                                                color: Theme.text
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 12
+                                                elide: Text.ElideRight
+                                            }
+
+                                            Text {
+                                                text: historyRow.modelData.when
+                                                color: Theme.textDim
+                                                font.family: Theme.fontUI
+                                                font.pixelSize: 11
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Opciones de actualización
+                            Rectangle {
+                                id: updateOptionsCard
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight:
+                                    optionsContent.implicitHeight + 20
+                                Layout.minimumHeight: Layout.preferredHeight
+                                radius: ShellLayout.retroRadius(15)
+                                color: "transparent"
+
+                                GlassCard {
+                                    anchors.fill: parent
+                                    radius: updateOptionsCard.radius
+                                    fill: Theme.chip
+                                    bevel: 5
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: updateOptionsCard.radius
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: Theme.m3OutlineVariant
+                                }
+
+                                ColumnLayout {
+                                    id: optionsContent
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    spacing: 5
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Opciones de actualización"
+                                        color: Theme.text
+                                        font.family: Theme.fontUI
+                                        font.pixelSize: 14
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    // Primero los interruptores interactivos y
+                                    // después el selector segmentado del canal.
+                                    CompactToggle {
+                                        Layout.fillWidth: true
+                                        plain: true
+                                        label: "Buscar actualizaciones automáticamente"
+                                        value: UpdateStatus.autoCheck
+                                        onToggled: UpdateStatus.setAutoCheck(
+                                            !UpdateStatus.autoCheck)
+                                    }
+
+                                    CompactToggle {
+                                        Layout.fillWidth: true
+                                        plain: true
+                                        label: "Descarga en segundo plano"
+                                        value: UpdateStatus.backgroundDownload
+                                        onToggled: UpdateStatus.setBackgroundDownload(
+                                            !UpdateStatus.backgroundDownload)
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 26
+                                        spacing: 8
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: "Canal de actualizaciones"
+                                            color: Theme.text
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 13
+                                            font.weight: Font.Normal
+                                            elide: Text.ElideRight
+                                        }
+
+                                        SegmentedChoice {
+                                            compact: true
+                                            subtleSelection: true
+                                            Layout.preferredWidth: 204
+                                            Layout.preferredHeight: 26
+                                            options: root.shellChannelRows
+                                            value: UpdateStatus.channel
+                                            onPicked: (key) => UpdateStatus.setChannel(key)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1825,6 +3809,28 @@ Flickable {
         ]
     }
 
+    // Uptime del sistema para la tarjeta Shell: /proc/uptime se relee una
+    // vez por minuto, suficiente para el chip informativo.
+    Process {
+        id: uptimeProbe
+        command: ["cat", "/proc/uptime"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parsed = parseFloat(text.trim().split(/\s+/)[0]);
+                if (!isNaN(parsed))
+                    root.uptimeSeconds = parsed;
+            }
+        }
+    }
+
+    Timer {
+        interval: 60000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: if (!uptimeProbe.running) uptimeProbe.running = true
+    }
+
     FileView {
         id: materialFile
         preload: false
@@ -1839,6 +3845,10 @@ Flickable {
 
         JsonAdapter {
             id: materialAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -1859,6 +3869,10 @@ Flickable {
 
         JsonAdapter {
             id: oledAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -1879,6 +3893,10 @@ Flickable {
 
         JsonAdapter {
             id: perlaAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -1899,6 +3917,10 @@ Flickable {
 
         JsonAdapter {
             id: ghostAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -1919,6 +3941,10 @@ Flickable {
 
         JsonAdapter {
             id: mambaNegraAdapter
+            property string surface: "#141218"
+            property string secondary: "#ccc2dc"
+            property string tertiary: "#efb8c8"
+            property string outline: "#938f99"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
             property string primary: "#d0bcff"
@@ -1939,6 +3965,7 @@ Flickable {
 
         JsonAdapter {
             id: liquidGlassAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -1962,6 +3989,7 @@ Flickable {
 
         JsonAdapter {
             id: comicAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -1985,6 +4013,7 @@ Flickable {
 
         JsonAdapter {
             id: vidrioMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2008,6 +4037,7 @@ Flickable {
 
         JsonAdapter {
             id: tintaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2031,6 +4061,7 @@ Flickable {
 
         JsonAdapter {
             id: cristalAnimeAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2054,6 +4085,7 @@ Flickable {
 
         JsonAdapter {
             id: mambaAnimeAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2077,6 +4109,7 @@ Flickable {
 
         JsonAdapter {
             id: neonAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2100,6 +4133,7 @@ Flickable {
 
         JsonAdapter {
             id: pixelAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2123,6 +4157,7 @@ Flickable {
 
         JsonAdapter {
             id: pixelMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2146,6 +4181,7 @@ Flickable {
 
         JsonAdapter {
             id: acuarelaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2169,6 +4205,7 @@ Flickable {
 
         JsonAdapter {
             id: acuarelaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2192,6 +4229,7 @@ Flickable {
 
         JsonAdapter {
             id: crtAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2215,6 +4253,7 @@ Flickable {
 
         JsonAdapter {
             id: telaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2238,6 +4277,7 @@ Flickable {
 
         JsonAdapter {
             id: nebulaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2261,6 +4301,7 @@ Flickable {
 
         JsonAdapter {
             id: nevadaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2284,6 +4325,7 @@ Flickable {
 
         JsonAdapter {
             id: telaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2307,6 +4349,7 @@ Flickable {
 
         JsonAdapter {
             id: nebulaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"
@@ -2330,6 +4373,7 @@ Flickable {
 
         JsonAdapter {
             id: nevadaMambaAdapter
+            property string outline: "#938f99"
             property string surface: "#141218"
             property string surfaceContainer: "#211f26"
             property string surfaceContainerHigh: "#2b2930"

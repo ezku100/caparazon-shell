@@ -123,10 +123,22 @@ function push() {
             var all = windowList();
             for (var f = 0; f < all.length; f++) {
                 var w = all[f];
-                if (w && w.normalWindow && !w.deleted && w.fullScreen) {
-                    fullscreen = true;
-                    break;
-                }
+                if (!w || w.deleted || w.desktopWindow || w.dock) { continue; }
+                if (w.fullScreen) { fullscreen = true; break; }
+                // Borderless: sin bandera fullScreen, pero la ventana activa
+                // cubre entero su monitor (una maximizada no: respeta la
+                // franja reservada por la barra anclada).
+                try {
+                    var g = w.frameGeometry;
+                    var og = w.output && w.output.geometry;
+                    if (workspace.activeWindow === w && g && og
+                            && g.x <= og.x && g.y <= og.y
+                            && g.x + g.width >= og.x + og.width
+                            && g.y + g.height >= og.y + og.height) {
+                        fullscreen = true;
+                        break;
+                    }
+                } catch (eGeo) {}
             }
         } catch (eFs) {}
         callDBus("org.ezku.Desktops", "/Desktops", "org.ezku.Desktops",
@@ -199,6 +211,13 @@ function watchClient(c) {
     try {
         if (c.fullScreenChanged && c.fullScreenChanged.connect) {
             c.fullScreenChanged.connect(push);
+        }
+    } catch (e) {}
+    try {
+        if (c.frameGeometryChanged && c.frameGeometryChanged.connect) {
+            c.frameGeometryChanged.connect(function () {
+                try { if (workspace.activeWindow === c) { push(); } } catch (e) {}
+            });
         }
     } catch (e) {}
     try {

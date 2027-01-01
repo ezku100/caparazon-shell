@@ -216,8 +216,9 @@ def test_panel_offers_the_update_action() -> None:
 def test_panel_offers_a_manual_check() -> None:
     contents = PANEL.read_text(encoding="utf-8")
 
-    # El botón es contextual: buscar, buscando, actualizando o aplicar.
-    assert ': "Buscar"' in contents
+    # El botón es contextual: buscar actualizaciones, buscando, actualizando
+    # o aplicar la pendiente.
+    assert '"Buscar actualizaciones"' in contents
     assert '"Actualizando…"' in contents
     assert '"Buscando…"' in contents
     assert '"Actualizar ahora"' in contents

@@ -1,25 +1,14 @@
 import QtQuick
 
-/*
-  Icono vectorial compacto para el rediseño de Configs.
-
-  La propuesta exterior usaba Canvas; aquí se conserva ese lenguaje, pero
-  todos los símbolos se dibujan sobre una retícula de 18×18 para mantener
-  el mismo grosor a los 16, 18 o 34 px de los badges.
-*/
-
+// Icono vectorial compacto (retícula 18×18) para Configs.
 Canvas {
     id: root
-
     property string kind: ""
     property color color: "#ffffff"
-
     implicitWidth: 18
     implicitHeight: 18
-
     onKindChanged: requestPaint()
     onColorChanged: requestPaint()
-
     onPaint: {
         const ctx = getContext("2d");
         ctx.clearRect(0, 0, width, height);
@@ -30,7 +19,6 @@ Canvas {
         ctx.lineWidth = 1.7;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-
         if (root.kind === "palette") {
             ctx.beginPath();
             ctx.arc(9, 9, 6.8, 0.25, Math.PI * 1.82);
@@ -43,28 +31,21 @@ Canvas {
         } else if (root.kind === "layout") {
             ctx.strokeRect(2.4, 3, 13.2, 10.4);
             ctx.beginPath();
-            ctx.moveTo(2.4, 6.4);
-            ctx.lineTo(15.6, 6.4);
-            ctx.moveTo(6.2, 15.4);
-            ctx.lineTo(11.8, 15.4);
+            ctx.moveTo(2.4, 6.4); ctx.lineTo(15.6, 6.4);
+            ctx.moveTo(6.2, 15.4); ctx.lineTo(11.8, 15.4);
             ctx.stroke();
         } else if (root.kind === "scale") {
             ctx.beginPath();
-            ctx.moveTo(3, 7.3);
-            ctx.lineTo(3, 3);
+            ctx.moveTo(3, 7.3); ctx.lineTo(3, 3);
             ctx.lineTo(7.3, 3);
-            ctx.moveTo(3, 3);
-            ctx.lineTo(7.4, 7.4);
-            ctx.moveTo(15, 10.7);
-            ctx.lineTo(15, 15);
+            ctx.moveTo(3, 3); ctx.lineTo(7.4, 7.4);
+            ctx.moveTo(15, 10.7); ctx.lineTo(15, 15);
             ctx.lineTo(10.7, 15);
-            ctx.moveTo(15, 15);
-            ctx.lineTo(10.6, 10.6);
+            ctx.moveTo(15, 15); ctx.lineTo(10.6, 10.6);
             ctx.stroke();
         } else if (root.kind === "music") {
             ctx.beginPath();
-            ctx.moveTo(6.2, 13.2);
-            ctx.lineTo(6.2, 4.1);
+            ctx.moveTo(6.2, 13.2); ctx.lineTo(6.2, 4.1);
             ctx.lineTo(13.8, 2.7);
             ctx.lineTo(13.8, 11.7);
             ctx.stroke();
@@ -86,53 +67,42 @@ Canvas {
             ctx.arc(11.7, 8.8, 2.2, 0, Math.PI * 2);
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(5.2, 12.3);
-            ctx.lineTo(12.8, 12.3);
+            ctx.moveTo(5.2, 12.3); ctx.lineTo(12.8, 12.3);
             ctx.stroke();
         } else if (root.kind === "sync") {
             ctx.beginPath();
             ctx.arc(9, 9, 6.3, 0.35, Math.PI * 1.08);
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(12.7, 4.5);
-            ctx.lineTo(13.4, 8.1);
+            ctx.moveTo(12.7, 4.5); ctx.lineTo(13.4, 8.1);
             ctx.lineTo(9.8, 8.4);
             ctx.stroke();
         } else if (root.kind === "monitor") {
             ctx.strokeRect(2.2, 3, 13.6, 8.8);
             ctx.beginPath();
-            ctx.moveTo(9, 11.8);
-            ctx.lineTo(9, 14.4);
-            ctx.moveTo(6.4, 14.6);
-            ctx.lineTo(11.6, 14.6);
+            ctx.moveTo(9, 11.8); ctx.lineTo(9, 14.4);
+            ctx.moveTo(6.4, 14.6); ctx.lineTo(11.6, 14.6);
             ctx.stroke();
         } else if (root.kind === "keyboard") {
             ctx.strokeRect(1.8, 4.4, 14.4, 9.2);
             ctx.beginPath();
-            ctx.moveTo(4.6, 7.2);
-            ctx.lineTo(5.4, 7.2);
-            ctx.moveTo(8.2, 7.2);
-            ctx.lineTo(9, 7.2);
-            ctx.moveTo(11.8, 7.2);
-            ctx.lineTo(12.6, 7.2);
-            ctx.moveTo(4.4, 10.4);
-            ctx.lineTo(13.6, 10.4);
+            ctx.moveTo(4.6, 7.2); ctx.lineTo(5.4, 7.2);
+            ctx.moveTo(8.2, 7.2); ctx.lineTo(9, 7.2);
+            ctx.moveTo(11.8, 7.2); ctx.lineTo(12.6, 7.2);
+            ctx.moveTo(4.4, 10.4); ctx.lineTo(13.6, 10.4);
             ctx.stroke();
         } else if (root.kind === "window") {
             ctx.strokeRect(2.4, 4.4, 9.4, 9.4);
             ctx.beginPath();
-            ctx.moveTo(6.2, 4.4);
-            ctx.lineTo(6.2, 2.4);
+            ctx.moveTo(6.2, 4.4); ctx.lineTo(6.2, 2.4);
             ctx.lineTo(15.6, 2.4);
             ctx.lineTo(15.6, 11.8);
             ctx.lineTo(13.6, 11.8);
             ctx.stroke();
         } else if (root.kind === "behavior") {
             ctx.beginPath();
-            ctx.moveTo(2.4, 5.6);
-            ctx.lineTo(15.6, 5.6);
-            ctx.moveTo(2.4, 12.4);
-            ctx.lineTo(15.6, 12.4);
+            ctx.moveTo(2.4, 5.6); ctx.lineTo(15.6, 5.6);
+            ctx.moveTo(2.4, 12.4); ctx.lineTo(15.6, 12.4);
             ctx.stroke();
             ctx.beginPath();
             ctx.arc(6.4, 5.6, 2, 0, Math.PI * 2);
@@ -145,8 +115,7 @@ Canvas {
             for (let i = 0; i < bars.length; ++i) {
                 const x = 4 + i * 3.3;
                 ctx.beginPath();
-                ctx.moveTo(x, 15.2);
-                ctx.lineTo(x, 15.2 - bars[i]);
+                ctx.moveTo(x, 15.2); ctx.lineTo(x, 15.2 - bars[i]);
                 ctx.stroke();
             }
         } else if (root.kind === "waves") {
@@ -184,8 +153,7 @@ Canvas {
         } else if (root.kind === "swell") {
             // Oleaje: silueta de ola rellena.
             ctx.beginPath();
-            ctx.moveTo(2, 15.4);
-            ctx.lineTo(2, 10.2);
+            ctx.moveTo(2, 15.4); ctx.lineTo(2, 10.2);
             ctx.bezierCurveTo(4.6, 5.2, 6.8, 12.6, 9.2, 8.2);
             ctx.bezierCurveTo(11.6, 4.6, 13.6, 11.8, 16, 7.0);
             ctx.lineTo(16, 15.4);
@@ -204,8 +172,7 @@ Canvas {
                 ctx.strokeRect(x, 15.4 - h, 1.9, h);
                 ctx.globalAlpha = 0.7;
                 ctx.beginPath();
-                ctx.moveTo(x + 0.55, 15.4 - h + 0.8);
-                ctx.lineTo(x + 0.55, 14.6);
+                ctx.moveTo(x + 0.55, 15.4 - h + 0.8); ctx.lineTo(x + 0.55, 14.6);
                 ctx.stroke();
                 ctx.globalAlpha = 1;
             }
@@ -224,8 +191,7 @@ Canvas {
                     ctx.strokeRect(x, y, 2.6, 2.4);
                     ctx.globalAlpha = 0.7;
                     ctx.beginPath();
-                    ctx.moveTo(x + 0.6, y + 0.5);
-                    ctx.lineTo(x + 2.0, y + 0.5);
+                    ctx.moveTo(x + 0.6, y + 0.5); ctx.lineTo(x + 2.0, y + 0.5);
                     ctx.stroke();
                     ctx.globalAlpha = 1;
                 }
@@ -234,8 +200,7 @@ Canvas {
             // Oleaje Cristal: la ola rellena de cristal translúcido, con
             // doble filo (cresta y cáustica interior).
             ctx.beginPath();
-            ctx.moveTo(2, 15.4);
-            ctx.lineTo(2, 10.2);
+            ctx.moveTo(2, 15.4); ctx.lineTo(2, 10.2);
             ctx.bezierCurveTo(4.6, 5.2, 6.8, 12.6, 9.2, 8.2);
             ctx.bezierCurveTo(11.6, 4.6, 13.6, 11.8, 16, 7.0);
             ctx.lineTo(16, 15.4);
@@ -254,8 +219,7 @@ Canvas {
         } else if (root.kind === "sparkles") {
             // Destellos: una estrella de cuatro puntas con dos motas.
             ctx.beginPath();
-            ctx.moveTo(8, 2.6);
-            ctx.lineTo(9.35, 7.4);
+            ctx.moveTo(8, 2.6); ctx.lineTo(9.35, 7.4);
             ctx.lineTo(14.2, 8.75);
             ctx.lineTo(9.35, 10.1);
             ctx.lineTo(8, 14.9);
@@ -276,8 +240,7 @@ Canvas {
                 for (let s = 0; s < 3; ++s) {
                     const y = 13.2 - s * 4.4;
                     ctx.beginPath();
-                    ctx.moveTo(x, y);
-                    ctx.lineTo(x, y - 2.2);
+                    ctx.moveTo(x, y); ctx.lineTo(x, y - 2.2);
                     if (s < cols[c])
                         ctx.stroke();
                     else {
@@ -333,8 +296,7 @@ Canvas {
                 const y = drops[i][1];
                 const len = drops[i][2];
                 ctx.beginPath();
-                ctx.moveTo(x, y);
-                ctx.lineTo(x, y + len);
+                ctx.moveTo(x, y); ctx.lineTo(x, y + len);
                 ctx.stroke();
             }
         } else if (root.kind === "scope") {
@@ -342,10 +304,8 @@ Canvas {
             ctx.globalAlpha = 0.35;
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.moveTo(3, 9);
-            ctx.lineTo(15, 9);
-            ctx.moveTo(9, 3);
-            ctx.lineTo(9, 15);
+            ctx.moveTo(3, 9); ctx.lineTo(15, 9);
+            ctx.moveTo(9, 3); ctx.lineTo(9, 15);
             ctx.stroke();
             ctx.globalAlpha = 1;
             ctx.lineWidth = 1.8;
@@ -377,23 +337,16 @@ Canvas {
             ctx.arc(9, 8.4, 4.0, Math.PI, 0);
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(5.2, 7.2);
-            ctx.lineTo(12.8, 7.2);
-            ctx.moveTo(5.6, 5.2);
-            ctx.lineTo(12.4, 5.2);
-            ctx.moveTo(2.2, 10.4);
-            ctx.lineTo(15.8, 10.4);
+            ctx.moveTo(5.2, 7.2); ctx.lineTo(12.8, 7.2);
+            ctx.moveTo(5.6, 5.2); ctx.lineTo(12.4, 5.2);
+            ctx.moveTo(2.2, 10.4); ctx.lineTo(15.8, 10.4);
             ctx.stroke();
             ctx.globalAlpha = 0.55;
             ctx.beginPath();
-            ctx.moveTo(7.4, 10.4);
-            ctx.lineTo(3.0, 15.4);
-            ctx.moveTo(10.6, 10.4);
-            ctx.lineTo(15.0, 15.4);
-            ctx.moveTo(9, 10.4);
-            ctx.lineTo(9, 15.4);
-            ctx.moveTo(3.4, 12.4);
-            ctx.lineTo(14.6, 12.4);
+            ctx.moveTo(7.4, 10.4); ctx.lineTo(3.0, 15.4);
+            ctx.moveTo(10.6, 10.4); ctx.lineTo(15.0, 15.4);
+            ctx.moveTo(9, 10.4); ctx.lineTo(9, 15.4);
+            ctx.moveTo(3.4, 12.4); ctx.lineTo(14.6, 12.4);
             ctx.stroke();
             ctx.globalAlpha = 1;
         } else if (root.kind === "bar") {
@@ -405,8 +358,7 @@ Canvas {
             ctx.arc(12.6, 5.7, 1.1, 0, Math.PI * 2);
             ctx.fill();
             ctx.beginPath();
-            ctx.moveTo(2.6, 13.8);
-            ctx.lineTo(15.4, 13.8);
+            ctx.moveTo(2.6, 13.8); ctx.lineTo(15.4, 13.8);
             ctx.stroke();
         } else if (root.kind === "dock") {
             // Dock: fila de apps y su línea base.
@@ -416,8 +368,7 @@ Canvas {
             ctx.arc(13.4, 8.6, 1.7, 0, Math.PI * 2);
             ctx.fill();
             ctx.beginPath();
-            ctx.moveTo(2.6, 13.4);
-            ctx.lineTo(15.4, 13.4);
+            ctx.moveTo(2.6, 13.4); ctx.lineTo(15.4, 13.4);
             ctx.stroke();
         } else if (root.kind === "apps") {
             // Menú de apps: cuadrícula de cuatro iconos.
@@ -427,44 +378,35 @@ Canvas {
             ctx.strokeRect(2.6, 10.4, 5, 5);
             ctx.strokeRect(10.4, 10.4, 5, 5);
         } else if (root.kind === "battery") {
-            ctx.strokeRect(2, 5.4, 12, 7.2);
-            ctx.fillRect(4, 7.4, 5.6, 3.2);
-            ctx.beginPath();
-            ctx.moveTo(16.2, 7.8);
-            ctx.lineTo(16.2, 10.2);
-            ctx.stroke();
-        } else if (root.kind === "power") {
-            // Rayo.
-            ctx.beginPath();
-            ctx.moveTo(10.2, 2.4);
-            ctx.lineTo(4.6, 10);
-            ctx.lineTo(8.6, 10);
-            ctx.lineTo(7.8, 15.6);
-            ctx.lineTo(13.4, 8);
-            ctx.lineTo(9.4, 8);
-            ctx.closePath();
-            ctx.stroke();
+            ctx.strokeRect(2, 5.4, 12, 7.2); ctx.fillRect(4, 7.4, 5.6, 3.2);
+            ctx.fillRect(15.4, 7.6, 1.6, 2.8);
         } else if (root.kind === "lock") {
             ctx.strokeRect(3.6, 8, 10.8, 7.2);
+            ctx.beginPath(); ctx.arc(9, 7, 3.2, Math.PI, 0); ctx.stroke();
+        } else if (root.kind === "check" || root.kind === "clock") {
+            ctx.beginPath(); ctx.arc(9, 9, 6.4, 0, Math.PI * 2); ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(5.8, 8);
-            ctx.lineTo(5.8, 6);
-            ctx.arc(9, 6, 3.2, Math.PI, 0);
-            ctx.lineTo(12.2, 8);
+            if (root.kind === "check")
+                ctx.moveTo(5.7, 9.1), ctx.lineTo(8.1, 11.5), ctx.lineTo(12.4, 6.6);
+            else
+                ctx.moveTo(9, 5.5), ctx.lineTo(9, 9.3), ctx.lineTo(12, 10.9);
             ctx.stroke();
+        } else if (root.kind === "tick") {
+            ctx.beginPath(); ctx.moveTo(4.6, 9.1); ctx.lineTo(7.8, 12.3); ctx.lineTo(13.4, 5.9); ctx.stroke();
+        } else if (root.kind === "trend") {
+            ctx.beginPath(); ctx.moveTo(2.8, 12.1); ctx.lineTo(6.8, 8.2); ctx.lineTo(9.8, 10.4); ctx.lineTo(15.2, 5.4); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(11.4, 5.3); ctx.lineTo(15.3, 5.3); ctx.lineTo(15.3, 9.2); ctx.stroke();
         } else if (root.kind === "off") {
             // Silencio: círculo tachado.
             ctx.beginPath();
             ctx.arc(9, 9, 6.2, 0, Math.PI * 2);
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(4.9, 4.9);
-            ctx.lineTo(13.1, 13.1);
+            ctx.moveTo(4.9, 4.9); ctx.lineTo(13.1, 13.1);
             ctx.stroke();
         } else {
             ctx.strokeRect(2.5, 2.5, 13, 13);
         }
-
         ctx.restore();
     }
 }

@@ -131,8 +131,8 @@ PanelWindow {
     // Barra FLOTANTE: no abarca todo el ancho. Márgenes laterales simétricos
     // => queda centrada y pegada al borde elegido (de ahí "nace"). El ancho
     // lo da ShellLayout.effectiveBarWidth (0.88 normal; 1.0 en Modo Marea).
-    // En "A todo lo ancho" el margen es el aire elegido (0 = exactamente de
-    // lado a lado; 5/10/15 = una separación mínima del filo).
+    // En el modo Completo el margen es el aire elegido (0 = exactamente de
+    // lado a lado; 5/10/15/20/30 = una separación mínima del filo).
     readonly property int sideMargin: ShellLayout.barFullWidth
         ? ShellLayout.barFullWidthGap
         : Math.round(((screen ? screen.width : 1920) * (1 - ShellLayout.effectiveBarWidth)) / 2)
@@ -142,6 +142,20 @@ PanelWindow {
     // Estilo Cápsula: rectángulo redondeado común con el dock. El modo
     // Marea conserva su barra de fondo transparente (sin cápsula visible).
     readonly property bool capsule: ShellLayout.shellCapsule && !bar.marea
+    // Islas: la cápsula se divide en capsulitas por grupos, también en
+    // Barra dock. Solo Marea conserva su superficie transparente.
+    readonly property bool islands: ShellLayout.shellIslands
+        && !bar.marea
+    // Módulos (categoría Módulos): interruptores de la barra. En Marea
+    // se respeta igual; las islas siguen a sus grupos.
+    readonly property bool modMenu: (Modules.revision, Modules.enabled("bar", "menu"))
+    readonly property bool modWorkspaces: (Modules.revision, Modules.enabled("bar", "workspaces"))
+    readonly property bool modActive: (Modules.revision, Modules.enabled("bar", "active"))
+    readonly property bool modClock: (Modules.revision, Modules.enabled("bar", "clock"))
+    readonly property bool modResources: (Modules.revision, Modules.enabled("bar", "resources"))
+    readonly property bool modTray: (Modules.revision, Modules.enabled("bar", "tray"))
+    readonly property bool modStatus: (Modules.revision, Modules.enabled("bar", "status"))
+    readonly property bool modSession: (Modules.revision, Modules.enabled("bar", "session"))
     // Aire respecto al filo cuando la pieza flota; 0 si está pegada. Sólo
     // Cápsula y Retro pueden despegarse del filo (Caparazón siempre nace
     // pegada). Marea conserva su barra transparente a todo lo ancho.
@@ -180,8 +194,10 @@ PanelWindow {
     readonly property string smartState:
         BarSmartHide.stateFor(bar.anchored, bar.pointerOnBar)
     readonly property bool wantsReveal:
-        bar.shown && (bar.anchored || bar.smartState === "revealed")
+        bar.shown && !GameMode.fullscreen
+            && (bar.anchored || bar.smartState === "revealed")
             && !ShellLayout.mareaSwitching
+            && !ShellLayout.barSwitching
 
     readonly property bool atBottom: bar.position === "bottom"
     readonly property bool atLeft: bar.position === "left"
@@ -220,7 +236,7 @@ PanelWindow {
     // Acabado SÓLIDO tipo Material 3 (sin blur ni borde): superficie opaca.
     // El alto incluye el aire inferior de la sombra; exclusiveZone reserva
     // sólo la franja de la barra para el resto de ventanas.
-    visible: bar.shown
+    visible: bar.shown && !GameMode.fullscreen
     // Horizontal: 40 px de alto más el aire de la sombra. Vertical: 40 px de
     // ancho (mismo grosor) y todo el alto del monitor.
     implicitWidth: bar.vertical
@@ -235,7 +251,7 @@ PanelWindow {
             : bar.thickness + Theme.shadowPad + bar.capsuleGap)
     // Dinámica y oculta no reserva franja: las ventanas llegan al borde.
     // Con la cápsula flotante anclada se reserva también su aire.
-    exclusiveZone: bar.shown
+    exclusiveZone: bar.shown && !GameMode.fullscreen
         ? BarSmartHide.exclusiveZone(bar.anchored, bar.thickness)
             + (bar.anchored ? bar.capsuleGap : 0)
         : 0
@@ -517,7 +533,7 @@ PanelWindow {
         // halo oscuro alrededor) y el Loader ni siquiera instancia el efecto.
         Loader {
             id: elevation
-            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active
+            active: !Theme.liquidGlass && !Theme.comic && !GameMode.active && !bar.islands
             x: glass.x
             y: glass.y
             width: glass.width
@@ -562,7 +578,7 @@ PanelWindow {
         // así que en Cómic la sombra es la misma silueta Caparazón en
         // negro, desplazada hacia dentro de la pantalla.
         Shape {
-            visible: Theme.comic && !bar.marea && !GameMode.active
+            visible: Theme.comic && !bar.marea && !GameMode.active && !bar.islands
             x: glass.x + (bar.atLeft ? 3 : (bar.atRight ? -3 : 0))
             y: glass.y + (bar.vertical ? 0
                 : (bar.atBottom ? -3 : 3))
@@ -608,8 +624,9 @@ PanelWindow {
                 ? Theme.barHeight
                 : (bar.marea ? parent.width : parent.width - 2 * Theme.shadowPad)
             height: bar.vertical ? parent.height : bar.thickness
-            // El fondo de la barra desaparece en Modo Marea con fundido.
-            opacity: bar.marea ? 0 : 1
+            // El fondo de la barra desaparece en Modo Marea con fundido;
+            // en Islas lo sustituyen las capsulitas por grupos.
+            opacity: bar.marea || bar.islands ? 0 : 1
             // En Liquid Glass la propia capa pinta el cristal, sin sombra
             // exterior que asome alrededor.
             layer.enabled: (Theme.liquidGlass || Theme.comic)
@@ -740,6 +757,47 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     property alias tray: tray
+                    // Límites de cada isla: menú, escritorios, ventana
+                    // activa, reloj, recursos+bandeja, sistema y sesión.
+                    readonly property real islandPad: parent.width < 1100 ? 7 : 11
+                    readonly property real trayX: rightCluster.x + tray.x
+                    // Sin recursos (apagados en Módulos o fundidos en
+                    // barra compacta) la isla arranca en la bandeja:
+                    // antes solo miraba la opacidad, que sigue en 1
+                    // con el módulo apagado, y quedaba el hueco
+                    // fantasma de los anillos.
+                    readonly property bool resourcesShown:
+                        bar.modResources && resourceMonitor.opacity > 0
+                    readonly property real resourcesX:
+                        resourcesShown ? resourceMonitor.x : trayX
+                    readonly property real resourcesRight:
+                        bar.modTray ? trayX + tray.width
+                            : resourceMonitor.x + resourceMonitor.width
+                    readonly property var islandXs: [
+                        launcher.x - islandPad,
+                        workspaces.x - islandPad,
+                        activeWindow.x - islandPad,
+                        centerCluster.x - islandPad,
+                        resourcesX - islandPad,
+                        rightCluster.x + statusCluster.x - islandPad,
+                        rightCluster.x + statusCluster.x + powerButton.x
+                            - islandPad
+                    ]
+                    readonly property var islandWs: [
+                        launcher.width + islandPad * 2,
+                        workspaces.width + islandPad * 2,
+                        activeWindow.width + islandPad * 2,
+                        centerCluster.width + islandPad * 2,
+                        resourcesRight - resourcesX + islandPad * 2,
+                        powerButton.x - 28 + islandPad * 2,
+                        powerButton.width + islandPad * 2
+                    ]
+                    readonly property var islandShown: [
+                        bar.modMenu, bar.modWorkspaces,
+                        activeWindow.visible, bar.modClock,
+                        bar.modResources || bar.modTray, bar.modStatus,
+                        bar.modSession
+                    ]
                     // Centro visible de la franja: los grupos se anclan a un
                     // hermano dentro de este componente (los anchors no
                     // cruzan a los hermanos del Loader).
@@ -751,6 +809,39 @@ PanelWindow {
                         width: 0
                         height: 0
                     }
+                    // Islas: capsulitas detrás de cada grupo, en el mismo
+                    // sistema de coordenadas que el contenido para que
+                    // abracen exactamente a sus elementos.
+                    Repeater {
+                        model: bar.islands ? 7 : 0
+                        GlassCard {
+                            required property int index
+                            visible: islandShown[index]
+                            radius: Theme.capsuleRadius
+                            comicStrong: true
+                            fill: Theme.comic
+                                ? Qt.darker(Theme.m3Primary, 1.9)
+                                : Theme.surface
+                            x: islandXs[index]
+                            y: barCenterV.y - bar.thickness / 2
+                            width: islandWs[index]
+                            height: bar.thickness
+                            // La isla de recursos+bandeja no lleva Behavior:
+                            // su geometría ya sigue el ancho animado de la
+                            // bandeja (260 ms); un Behavior propio se
+                            // reiniciaba cada cuadro, perseguía al
+                            // contenido con retraso y al plegar/desplegar
+                            // la isla salía empujada de lado.
+                            Behavior on x {
+                                enabled: index !== 4
+                                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+                            }
+                            Behavior on width {
+                                enabled: index !== 4
+                                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+                            }
+                        }
+                    }
 
                         // ── Izquierda: escritorios + ventana activa ────────────────
                         // Módulos independientes: el selector queda anclado a la
@@ -758,7 +849,8 @@ PanelWindow {
                         // desplazarlo.
                         LauncherButton {
                             id: launcher
-                            visible: !bar.vertical
+                            visible: !bar.vertical && bar.modMenu
+                            width: bar.modMenu ? implicitWidth : 0
                             anchors {
                             left: parent.left; leftMargin: bar.edgeMargin
                             verticalCenter: barCenterV.verticalCenter
@@ -768,21 +860,24 @@ PanelWindow {
 
                         Workspaces {
                             id: workspaces
-                            visible: !bar.vertical
+                            visible: !bar.vertical && bar.modWorkspaces
+                            width: bar.modWorkspaces ? implicitWidth : 0
                             vertical: bar.vertical
                             screenName: bar.screen ? bar.screen.name : ""
                             service: bar.workspacesService
                             anchors {
-                                left: launcher.right; leftMargin: 14
+                                left: launcher.right
+                                leftMargin: bar.islands ? 32 : 14
                                 verticalCenter: barCenterV.verticalCenter
                             }
                         }
 
                         ActiveWindow {
-                            visible: !bar.vertical && appId !== ""
+                            id: activeWindow
+                            visible: !bar.vertical && bar.modActive && appId !== ""
                             vertical: bar.vertical
                             anchors {
-                                left: workspaces.right; leftMargin: 20
+                                left: workspaces.right; leftMargin: bar.islands ? 32 : 20
                                 verticalCenter: barCenterV.verticalCenter
                             }
                             appId: bar.activeWindowAppId
@@ -794,7 +889,7 @@ PanelWindow {
                         // una notificación, el reloj corre y el chip aparece a su lado.
                         Row {
                             id: centerCluster
-                            visible: !bar.vertical
+                            visible: !bar.vertical && bar.modClock
                             anchors {
                                 horizontalCenter: parent.horizontalCenter
                                 verticalCenter: barCenterV.verticalCenter
@@ -831,7 +926,7 @@ PanelWindow {
                             readonly property bool ringsShown:
                                 !bar.compactBar || tray.collapsed
 
-                            visible: !bar.vertical && opacity > 0
+                            visible: !bar.vertical && bar.modResources && opacity > 0
                             opacity: ringsShown ? 1 : 0
 
                             Behavior on opacity {
@@ -875,36 +970,52 @@ PanelWindow {
                                 verticalCenter: barCenterV.verticalCenter
                             }
                             // Misma separación monitor ↔ bandeja ↔ grupo de red.
-                            spacing: 16
+                            spacing: bar.islands ? 32 : 16
 
                             Tray {
                                 id: tray
+                                visible: bar.modTray
                                 trayMenuState: bar.trayMenuState
                                 menusAbove: bar.atBottom
                             }
 
                             // Iconos de estado juntos, con su ritmo interno corto.
                             Row {
+                                id: statusCluster
                                 spacing: 4
 
-                                Network {}
-                                BatteryRing {
-                                    onActivated: bar.openSecondMenu("energia")
-                                }
+                                Network { visible: bar.modStatus }
                                 PowerProfile {
+                                    visible: bar.modStatus
                                     onActivated: bar.openSecondMenu("energia")
                                 }
-                                BluetoothIndicator {}
+                                BluetoothIndicator { visible: bar.modStatus }
+                                BatteryRing {
+                                    shown: bar.modStatus
+                                    onActivated: bar.openSecondMenu("energia")
+                                }
                                 MicVolume {
+                                    visible: bar.modStatus
                                     onActivated: bar.openSecondMenu("audio")
                                 }
                                 Volume {
+                                    visible: bar.modStatus
                                     onActivated: bar.openSecondMenu("audio")
                                 }
                                 QuickSettingsButton {
+                                    visible: bar.modStatus
                                     onActivated: bar.openSecondMenu("rapidas")
                                 }
+                                // Aire extra en Islas: la sesión va en
+                                // su propia capsulita.
+                                Item {
+                                    visible: bar.islands
+                                    width: 24
+                                    height: 1
+                                }
                                 PowerButton {
+                                    id: powerButton
+                                    visible: bar.modSession
                                     onActivated: bar.openPowerMenu()
                                 }
                             }
@@ -921,11 +1032,101 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     property alias trayV: trayV
+                    readonly property real islandPad: 6
+                    // Un solo progreso (trayV.open) manda en la isla:
+                    // su borde superior interpola entre la cima de los
+                    // anillos (plegada) y la cima de la bandeja
+                    // desplegada, con el borde inferior fijo. Los
+                    // anillos ya no van anclados a la bandeja: se
+                    // quedan en su sitio desvaneciéndose mientras la
+                    // bandeja crece sobre su espacio. Antes la bandeja
+                    // los empujaba hacia el reloj y la isla los
+                    // seguía: se hacía grandota en ambos sentidos.
+                    readonly property real trayBottomV:
+                        trayV.y + trayV.height
+                    readonly property real resourcesTopCollapsed:
+                        trayBottomV - 42 - resourceMonitorV.height
+                    readonly property real resourcesTopExpanded:
+                        trayBottomV - trayV.expandedHeight
+                    // La interpolación sola no basta: si la cima de
+                    // los anillos queda por encima de la bandeja
+                    // desplegada, el borde baja mientras la bandeja
+                    // sube y por unos cuadros el contenido le gana a
+                    // la isla. El borde nunca pasa del alto real
+                    // animado de la bandeja (con 2 px de seguridad),
+                    // así la isla siempre va por delante.
+                    readonly property real resourcesY: Math.min(
+                        resourcesTopCollapsed
+                        + (resourcesTopExpanded - resourcesTopCollapsed)
+                            * trayV.open,
+                        trayV.y - 2)
+                    // Sin recursos la isla arranca en la bandeja, sin
+                    // el hueco fantasma de los anillos; sin bandeja,
+                    // abraza solo los anillos.
+                    readonly property real resourcesIslandTop:
+                        !bar.modResources ? trayV.y
+                            : !bar.modTray ? resourceMonitorV.y
+                            : resourcesY
+                    readonly property real resourcesIslandBottom:
+                        bar.modTray ? trayBottomV
+                            : resourceMonitorV.y + resourceMonitorV.height
+                    readonly property var islandYs: [
+                        verticalTop.y + launcherV.y - islandPad,
+                        verticalTop.y + workspacesV.y - islandPad,
+                        verticalTop.y + activeWindowV.y - islandPad,
+                        verticalCenterGroup.y - islandPad,
+                        resourcesIslandTop - islandPad,
+                        verticalStatusIcons.y - islandPad,
+                        verticalStatusIcons.y + powerButtonV.y - islandPad
+                    ]
+                    readonly property var islandHs: [
+                        launcherV.height + islandPad * 2,
+                        workspacesV.height + islandPad * 2,
+                        activeWindowV.height + islandPad * 2,
+                        verticalCenterGroup.height + islandPad * 2,
+                        resourcesIslandBottom - resourcesIslandTop
+                            + islandPad * 2,
+                        powerButtonV.y - 26 + islandPad * 2,
+                        powerButtonV.height + islandPad * 2
+                    ]
+                    readonly property var islandShown: [
+                        bar.modMenu, bar.modWorkspaces,
+                        activeWindowV.visible, bar.modClock,
+                        bar.modResources || bar.modTray, bar.modStatus,
+                        bar.modSession
+                    ]
                     Item {
                         id: barCenter
                         x: frame.barCenterX
                         width: 0
                         height: 0
+                    }
+                    Repeater {
+                        model: bar.islands ? 7 : 0
+                        GlassCard {
+                            required property int index
+                            visible: islandShown[index]
+                            radius: Theme.capsuleRadius
+                            comicStrong: true
+                            fill: Theme.comic
+                                ? Qt.darker(Theme.m3Primary, 1.9)
+                                : Theme.surface
+                            x: barCenter.x - Theme.barHeight / 2
+                            y: islandYs[index]
+                            width: Theme.barHeight
+                            height: islandHs[index]
+                            // Igual que en horizontal: la isla de la
+                            // bandeja sigue su alto animado sin Behavior
+                            // propio, para no perseguirla con retraso.
+                            Behavior on y {
+                                enabled: index !== 4
+                                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+                            }
+                            Behavior on height {
+                                enabled: index !== 4
+                                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+                            }
+                        }
                     }
 
                         // ── Barra vertical: tres grupos apilados ──────────────────
@@ -945,10 +1146,11 @@ PanelWindow {
                                 top: parent.top; topMargin: Theme.padH + bar.edgeInset
                                 horizontalCenter: barCenter.horizontalCenter
                             }
-                            spacing: 14
+                            spacing: bar.islands ? 26 : 14
 
                             LauncherButton {
                                 id: launcherV
+                                visible: bar.modMenu
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openAppMenu()
@@ -956,6 +1158,7 @@ PanelWindow {
 
                             Workspaces {
                                 id: workspacesV
+                                visible: bar.modWorkspaces
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 vertical: true
@@ -965,6 +1168,7 @@ PanelWindow {
 
                             ActiveWindow {
                                 id: activeWindowV
+                                visible: bar.modActive && appId !== ""
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 vertical: true
@@ -974,8 +1178,8 @@ PanelWindow {
                         }
 
                         ColumnLayout {
-                            id: verticalCenter
-                            visible: bar.vertical
+                            id: verticalCenterGroup
+                            visible: bar.vertical && bar.modClock
                             width: Theme.barHeight
                             anchors {
                                 horizontalCenter: barCenter.horizontalCenter
@@ -1030,39 +1234,55 @@ PanelWindow {
                             spacing: 4
 
                             Network {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
-                            }
-                            BatteryRing {
-                                Layout.fillWidth: false
-                                Layout.alignment: Qt.AlignHCenter
-                                onActivated: bar.openSecondMenu("energia")
                             }
                             PowerProfile {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openSecondMenu("energia")
                             }
                             BluetoothIndicator {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                             }
+                            BatteryRing {
+                                shown: bar.modStatus
+                                Layout.fillWidth: false
+                                Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openSecondMenu("energia")
+                            }
                             MicVolume {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openSecondMenu("audio")
                             }
                             Volume {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openSecondMenu("audio")
                             }
                             QuickSettingsButton {
+                                visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openSecondMenu("rapidas")
                             }
+                            // Aire extra en Islas: la sesión va en su
+                            // propia capsulita.
+                            Item {
+                                visible: bar.islands
+                                Layout.preferredHeight: 18
+                                Layout.preferredWidth: 1
+                            }
                             PowerButton {
+                                id: powerButtonV
+                                visible: bar.modSession
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
                                 onActivated: bar.openPowerMenu()
@@ -1071,7 +1291,9 @@ PanelWindow {
 
                         Tray {
                             id: trayV
-                            shown: bar.vertical
+                            z: 1
+                            visible: bar.modTray
+                            shown: bar.vertical && bar.modTray
                             vertical: true
                             barAtLeft: bar.atLeft
                             trayMenuState: bar.trayMenuState
@@ -1084,7 +1306,7 @@ PanelWindow {
 
                         ResourceMonitor {
                             id: resourceMonitorV
-                            visible: bar.vertical && opacity > 0
+                            visible: bar.vertical && bar.modResources && opacity > 0
                             vertical: true
                             barAtLeft: bar.atLeft
                             cpu: bar.cpuUsage
@@ -1099,16 +1321,20 @@ PanelWindow {
                             // los empujaría fuera de la barra: se apartan mientras esté
                             // abierta.
                             readonly property bool ringsShown: trayV.collapsed
-                            opacity: ringsShown ? 1 : 0
-                            Behavior on opacity {
-                                NumberAnimation {
-                                    duration: Theme.durFast + 60
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
+                            // Sin Behavior propio: la opacidad sigue el
+                            // mismo reloj que el pliegue de la bandeja
+                            // (260 ms OutCubic). Con su propio fundido de
+                            // 190 ms los anillos y la isla terminaban
+                            // antes que la bandeja y se veía ghosting.
+                            opacity: 1 - trayV.open
                             onActivated: bar.openSecondMenu("sistema")
+                            // Fijos en su sitio: 16 (aire) + 26 (bandeja
+                            // plegada) + 16 (aire) sobre los iconos de
+                            // estado. Si se anclaran a la bandeja, ésta
+                            // los empujaría hacia arriba al crecer.
                             anchors {
-                                bottom: trayV.top; bottomMargin: 16
+                                bottom: verticalStatusIcons.top
+                                bottomMargin: 58
                                 horizontalCenter: barCenter.horizontalCenter
                             }
                         }

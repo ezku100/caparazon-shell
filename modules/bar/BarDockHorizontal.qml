@@ -36,7 +36,7 @@ Item {
         workspaces: workspaces.implicitWidth,
         clockFull: clockSlot.plannerFullWidth,
         clockCompact: clockSlot.plannerCompactWidth,
-        hasTrack: root.musicPresent,
+        hasTrack: root.musicPresent && root.modMusic,
         musicFull: 256,
         musicMini: 64,
         trayCount: tray.itemCount,
@@ -59,6 +59,59 @@ Item {
         root.centerCount, Math.max(0, root.plan.visibleApps))
 
     readonly property bool popupOpen: appMenu.opened || overflow.opened
+        || FloatingMenus.active !== null
+    readonly property bool islands: ShellLayout.shellIslands
+    readonly property bool modMenu: (Modules.revision, Modules.enabled("bardock", "menu"))
+    readonly property bool modWorkspaces: (Modules.revision, Modules.enabled("bardock", "workspaces"))
+    readonly property bool modClock: (Modules.revision, Modules.enabled("bardock", "clock"))
+    readonly property bool modMusic: (Modules.revision, Modules.enabled("bardock", "music"))
+    readonly property bool modApps: (Modules.revision, Modules.enabled("bardock", "apps"))
+    readonly property bool modTray: (Modules.revision, Modules.enabled("bardock", "tray"))
+    readonly property bool modStatus: (Modules.revision, Modules.enabled("bardock", "status"))
+    readonly property bool modSession: (Modules.revision, Modules.enabled("bardock", "session"))
+    readonly property var extraModules: {
+        const rev = Modules.revision;
+        const disksRev = MountedDisks.revision;
+        return ["disks", "downloads", "trash"]
+            .filter(id => Modules.enabled("bardock", id)
+                && (id !== "disks" || MountedDisks.hasDisks))
+            .sort((a, b) => Modules.rank("bardock", a) - Modules.rank("bardock", b));
+    }
+    readonly property real islandPad: root.width < 1100 ? 5 : 7
+    readonly property bool musicShown: musicMini.visible || musicFull.visible
+    readonly property real musicStart: musicMini.visible
+        ? musicMini.x : musicFullClip.x
+    readonly property real musicWidth: musicMini.visible
+        ? musicMini.width : musicFullClip.width
+    readonly property var islandXs: [
+        leftCluster.x + launcher.x - islandPad,
+        leftCluster.x + workspaces.x - islandPad,
+        leftCluster.x + clockSlot.x - islandPad - 6,
+        leftCluster.x + musicStart - islandPad,
+        centerStrip.x - islandPad,
+        rightCluster.x + tray.x - islandPad,
+        rightCluster.x + statusIcons.x - islandPad,
+        rightCluster.x + statusIcons.x + statusIcons.powerX - islandPad,
+        rightCluster.x + extraGroup.x - islandPad
+    ]
+    readonly property var islandWs: [
+        launcher.width + islandPad * 2,
+        workspaces.width + islandPad * 2,
+        clockSlot.width + islandPad * 2 + 12,
+        musicWidth + islandPad * 2,
+        centerStrip.width + islandPad * 2,
+        tray.width + islandPad * 2,
+        statusIcons.powerX - 26 + islandPad * 2,
+        statusIcons.powerWidth + islandPad * 2,
+        extraGroup.width + islandPad * 2
+    ]
+    readonly property var islandShown: [
+        root.modMenu, root.modWorkspaces, root.modClock,
+        root.musicShown && root.modMusic,
+        root.modApps && root.centerCount > 0,
+        root.modTray && tray.itemCount > 0, root.modStatus,
+        root.modSession, root.extraModules.length > 0
+    ]
 
     function openContextMenu(app, anchor) {
         if (!app || !anchor || !root.apps)
@@ -94,16 +147,42 @@ Item {
         root.apps.launch(app, newInstance);
     }
 
+    // Islas: menú, escritorios, hora, música, apps, bandeja, sistema,
+    // sesión y extras (descargas y papelera en la suya).
+    Repeater {
+        model: root.islands ? 9 : 0
+        GlassCard {
+            required property int index
+            visible: root.islandShown[index]
+            radius: Theme.capsuleRadius
+            comicStrong: true
+            fill: Theme.comic ? Qt.darker(Theme.m3Primary, 1.9) : Theme.surface
+            x: root.islandXs[index]
+            y: root.centerY - (root.host ? root.host.thickness : Theme.barHeight) / 2
+            width: root.islandWs[index]
+            height: root.host ? root.host.thickness : Theme.barHeight
+            Behavior on x {
+                enabled: index !== 5 && index !== 3
+                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            }
+            Behavior on width {
+                enabled: index !== 5 && index !== 3
+                NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic }
+            }
+        }
+    }
+
     // ── Izquierda: lanzador, escritorios, reloj/aviso y música ───────────
     Row {
         id: leftCluster
 
         x: root.edgeMargin
         y: Math.round(root.centerY - height / 2)
-        spacing: 14
+        spacing: root.islands ? 26 : 14
 
         LauncherButton {
             id: launcher
+            visible: root.modMenu
             anchors.verticalCenter: parent.verticalCenter
             onActivated: {
                 root.closePopups();
@@ -114,6 +193,7 @@ Item {
 
         Workspaces {
             id: workspaces
+            visible: root.modWorkspaces
             anchors.verticalCenter: parent.verticalCenter
             vertical: false
             screenName: root.host && root.host.screen
@@ -123,6 +203,7 @@ Item {
 
         BarDockClockSlot {
             id: clockSlot
+            visible: root.modClock
             anchors.verticalCenter: parent.verticalCenter
             // Barra dock: sólo hora para ahorrar espacio; la fecha vive en el
             // menú secundario (clic en el reloj).
@@ -151,6 +232,9 @@ Item {
             height: Theme.barHeight
             width: musicFull.implicitWidth
             clip: true
+            // Si el plan elige música mini u oculta, este recorte no debe
+            // seguir reservando el ancho de la tarjeta completa en la fila.
+            visible: root.plan.music === "complete" && musicFull.hasPlayer
 
             MusicWidget {
                 id: musicFull
@@ -185,6 +269,7 @@ Item {
     // ── Centro: tira de apps anclada al centro geométrico de la barra ────
     BarDockAppStrip {
         id: centerStrip
+        visible: root.modApps
 
         x: Math.round(root.plan.centerOffset - width / 2)
         y: Math.round(root.centerY - height / 2)
@@ -216,10 +301,32 @@ Item {
 
         x: parent.width - root.edgeMargin - width
         y: Math.round(root.centerY - height / 2)
-        spacing: 16
+        spacing: root.islands ? 22 : 16
+
+        // Extras agrupados: en Islas van en su capsulita, con la
+        // misma separación entre iconos que la tira de apps. Sin
+        // extras el grupo desaparece sin dejar hueco.
+        Row {
+            id: extraGroup
+            visible: root.extraModules.length > 0
+            spacing: 5
+            anchors.verticalCenter: parent.verticalCenter
+
+            Repeater {
+                model: root.extraModules
+                delegate: ExtraModuleButton {
+                    required property string modelData
+                    kind: modelData
+                    cellSize: 36
+                    iconSize: 22
+                    placement: root.host ? root.host.position : "top"
+                }
+            }
+        }
 
         Tray {
             id: tray
+            visible: root.modTray
             anchors.verticalCenter: parent.verticalCenter
             trayMenuState: root.host ? root.host.trayMenuState : null
             menusAbove: root.atBottom
@@ -229,8 +336,11 @@ Item {
 
         BarDockStatusIcons {
             id: statusIcons
+            showStatus: root.modStatus
+            showSession: root.modSession
             anchors.verticalCenter: parent.verticalCenter
             vertical: false
+            separatedPower: root.islands
             hideInactive: root.plan.hideInactiveStatus
             onQuickSettingsRequested: {
                 root.closePopups();

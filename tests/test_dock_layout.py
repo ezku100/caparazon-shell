@@ -1,17 +1,18 @@
 """El contenido del dock tiene que dejar aire con el borde del cristal.
 
-La fila del dock ocupa todo el alto del cristal (52 px) y dentro caben tres
-tipos de pieza: la tarjeta de música (42 px), el icono de cada app (44 px) y
-el botón de pin (52 px, el que marca el alto de la fila).
+La fila del dock ocupa todo el alto del cristal (52 px) y dentro caben los
+módulos en el orden elegido en Configs: la tarjeta de música, el grupo de
+apps y los extras (discos, descargas, papelera), cada uno en su delegado.
 
 Qt 6 quitó la propiedad `alignment` de las filas, así que una `Row` deja a
 sus hijos pegados arriba: la tarjeta de música se pegaba al borde superior y
 parecía recortada, y el contador de ventanas, que se dibuja sobre la esquina
 de su icono, se salía del cristal y lo partían por la mitad.
 
-La fila no mueve a sus hijos en vertical, así que cada pieza se centra
-calculando su `y`. Aquí se comprueba el contrato con los números que
-declaran los propios QML: nada llega al borde del cristal.
+La fila no mueve a sus hijos en vertical, así que cada delegado se centra
+calculando su `y` (y su `x` en la columna). Aquí se comprueba el contrato
+con los números que declaran los propios QML: nada llega al borde del
+cristal.
 """
 
 from __future__ import annotations
@@ -46,18 +47,18 @@ def dock_row() -> str:
     return contents[start:end]
 
 
-def music_widget() -> str:
-    """El bloque de la tarjeta de música dentro de la fila."""
-    row = dock_row()
-    start = row.index("MusicWidget {")
-    end = row.index("\n                }", start)
-    return row[start:end]
+def dock_column() -> str:
+    """El bloque de la columna del dock, con sus hijos dentro."""
+    contents = qml(DOCK)
+    start = contents.index("id: dockColumn")
+    end = contents.index("\n            }", start)
+    return contents[start:end]
 
 
-def delegate() -> str:
-    """El bloque de la delegación que dibuja cada icono de app."""
+def row_delegate() -> str:
+    """El delegado que centra cada módulo ordenado dentro de la fila."""
     row = dock_row()
-    start = row.index("delegate: DockApp {")
+    start = row.index("delegate: Item {")
     end = row.index("\n                    }", start)
     return row[start:end]
 
@@ -103,9 +104,11 @@ def test_the_dock_row_has_no_alignment_property() -> None:
 
 
 def test_the_dock_row_centers_its_items() -> None:
-    """La tarjeta de música y los iconos se centran en la fila."""
-    assert CENTERING in music_widget()
-    assert CENTERING in delegate()
+    """El delegado ordenado centra cada módulo (música, apps o extra)
+    en la fila; el de la columna hace lo mismo a lo ancho del dock. Qt 6
+    no trae alignment: el centrado va en el y/x del delegado."""
+    assert CENTERING in row_delegate()
+    assert "x: Math.round((dockColumn.width - width) / 2)" in dock_column()
 
 
 def test_the_music_card_keeps_its_distance_from_the_top_edge() -> None:

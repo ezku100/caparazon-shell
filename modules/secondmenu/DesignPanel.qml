@@ -188,7 +188,8 @@ Flickable {
         { key: "halo", label: "Cresta con halo" },
         { key: "bicolor", label: "Marea bicolor" },
         { key: "pulso", label: "Pulso de golpe" },
-        { key: "rompeolas", label: "Rompeolas" }
+        { key: "rompeolas", label: "Rompeolas" },
+        { key: "nieve", label: "Nieve" }
     ]
 
     function labelFor(rows, key) {
