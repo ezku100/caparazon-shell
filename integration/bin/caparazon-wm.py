@@ -14,7 +14,10 @@ Subcomandos estables (el QML sólo invoca estos):
   window-action    ciclo del dock: enfoca / minimiza / restaura
   workspace-switch cambia al escritorio N (1-based)
   power-profile    perfil energético actual (JSON) y --set para aplicarlo
-  brightness       brillo actual (JSON) y --set; DDC/CI o servicio KDE
+  brightness       brillo actual (JSON) y --set; servicio KDE o, sin él, panel
+                   del portátil (logind) y monitores DDC/CI
+  screen-lock      bloqueo automático de Plasma (JSON); --set on|off y
+                   --timeout <minutos> para cambiarlo
   screenshot       captura de pantalla en ~/Pictures/Capturas (full|window|region)
   record           start|stop|pause|resume|status de GPU Screen Recorder
   open             abre un archivo local con la aplicación predeterminada
@@ -886,6 +889,15 @@ def window_action(active: str, candidates: list[str]) -> int:
 # --- sesión ------------------------------------------------------------------
 
 
+def qdbus_tool() -> str | None:
+    """Ruta del qdbus de Qt 6, o None si no está.
+
+    El nombre depende de la distro: `qdbus6` en Debian y Arch, `qdbus-qt6`
+    en Fedora. Si están los dos, manda `qdbus6`.
+    """
+    return shutil.which("qdbus6") or shutil.which("qdbus-qt6")
+
+
 def workspace_switch(index: int) -> int:
     """Cambia al escritorio N (1-based, como el pos+1 del pager)."""
     if index < 1:
@@ -895,7 +907,7 @@ def workspace_switch(index: int) -> int:
         if not niri:
             return 1
         return run([niri, "msg", "action", "focus-workspace", str(index)]).returncode
-    qdbus = shutil.which("qdbus6")
+    qdbus = qdbus_tool()
     if not qdbus:
         return 1
     return run(
@@ -915,7 +927,7 @@ def logout() -> int:
         if not niri:
             return 1
         return run([niri, "msg", "action", "quit"]).returncode
-    qdbus = shutil.which("qdbus6")
+    qdbus = qdbus_tool()
     if not qdbus:
         return 1
     return run(
@@ -1022,14 +1034,14 @@ class SolidPowerProfile:
     INTERFACE = "org.kde.Solid.PowerManagement.Actions.PowerProfile"
 
     def available(self) -> bool:
-        return shutil.which("qdbus6") is not None
+        return qdbus_tool() is not None
 
     def _call(
         self,
         method: str,
         *args: str,
     ) -> subprocess.CompletedProcess[str] | None:
-        tool = shutil.which("qdbus6")
+        tool = qdbus_tool()
         if tool is None:
             return None
         return run(
@@ -1162,7 +1174,7 @@ class BrightnessDisplay:
 
 @dataclass(frozen=True, slots=True)
 class BrightnessState:
-    """Estado del brillo DDC/CI del primer monitor válido."""
+    """Estado del brillo de la pantalla integrada o del monitor externo."""
 
     available: bool
     value: int | None
@@ -1193,6 +1205,7 @@ class BrightnessState:
 def _brightness_unavailable(
     error: str,
     display: str = "",
+    backend: str = "ddcutil",
 ) -> BrightnessState:
     return BrightnessState(
         available=False,
@@ -1200,7 +1213,7 @@ def _brightness_unavailable(
         max_value=None,
         percent=None,
         display=display,
-        backend="ddcutil",
+        backend=backend,
         error=error,
     )
 
@@ -1277,6 +1290,115 @@ def _ddc_read_brightness(
     return int(match.group(1)), int(match.group(2))
 
 
+@dataclass(frozen=True)
+class Backlight:
+    """Retroiluminación de la pantalla integrada, publicada por el kernel."""
+
+    path: Path
+    connector: str
+
+    def read(self) -> tuple[int, int] | None:
+        try:
+            value = int((self.path / "brightness").read_text(encoding="ascii"))
+            maximum = int((self.path / "max_brightness").read_text(encoding="ascii"))
+        except (OSError, ValueError):
+            return None
+        return (value, maximum) if maximum > 0 else None
+
+
+def _active_backlight() -> Backlight | None:
+    """La retroiluminación cuya pantalla está conectada y encendida.
+
+    En un portátil con dos gráficas hay una por cada una, y sólo la que cuelga
+    del conector en uso cambia algo. Con la tapa cerrada no hay ninguna activa
+    y el brillo pasa al monitor externo.
+    """
+    root = Path(os.environ.get("CAPARAZON_BACKLIGHT_DIR") or "/sys/class/backlight")
+    # Algunos drivers cuelgan la retroiluminación de la tarjeta y no del
+    # conector: no se sabe a qué pantalla va, así que es el segundo plato.
+    unbound: Backlight | None = None
+    try:
+        entries = sorted(root.iterdir())
+    except OSError:
+        return None
+    for entry in entries:
+        connector = (entry / "device").resolve()
+        backlight = Backlight(path=entry, connector=connector.name)
+        if backlight.read() is None:
+            continue
+        try:
+            status = (connector / "status").read_text(encoding="ascii").strip()
+            enabled = (connector / "enabled").read_text(encoding="ascii").strip()
+        except OSError:
+            unbound = unbound or replace(backlight, connector=entry.name)
+            continue
+        if status == "connected" and enabled == "enabled":
+            return backlight
+    return unbound
+
+
+def _backlight_state(backlight: Backlight) -> BrightnessState:
+    values = backlight.read()
+    if values is None:
+        return _brightness_unavailable(
+            "no se pudo leer el brillo de la pantalla",
+            backlight.connector,
+            backend="backlight",
+        )
+    value, max_value = values
+    return BrightnessState(
+        available=True,
+        value=value,
+        max_value=max_value,
+        percent=round(value * 100 / max_value),
+        display=backlight.connector,
+        backend="backlight",
+        error=None,
+        display_id=f"backlight:{backlight.path.name}",
+    )
+
+
+def _backlight_apply(backlight: Backlight, percent: int) -> int:
+    """Escribe por logind, que deja al usuario de la sesión sin ser root."""
+    state = _backlight_state(backlight)
+    if state.max_value is None:
+        sys.stderr.write(f"brightness: {state.error}\n")
+        return 1
+    busctl = shutil.which("busctl")
+    if busctl is None:
+        sys.stderr.write("brightness: busctl no está instalado\n")
+        return 1
+    # El 0 apaga del todo algunos paneles y dejaría al usuario a oscuras.
+    raw = max(1, round(percent * state.max_value / 100))
+    applied = run(
+        [
+            busctl,
+            "call",
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1/session/auto",
+            "org.freedesktop.login1.Session",
+            "SetBrightness",
+            "ssu",
+            "backlight",
+            backlight.path.name,
+            str(raw),
+        ],
+    )
+    if applied.returncode != 0:
+        detail = applied.stderr.strip() or "logind rechazó el cambio"
+        sys.stderr.write(f"brightness: {detail}\n")
+        return 1
+    after = _backlight_state(backlight)
+    if after.value != raw:
+        sys.stderr.write(
+            "brightness: la pantalla ignoró el cambio "
+            f"(leído {after.value}, esperado {raw})\n",
+        )
+        return 1
+    print(brightness_state(after.display_id).to_json())
+    return 0
+
+
 def _kde_brightness_states() -> list[BrightnessState]:
     """Brillo vía el servicio de KDE (org.kde.ScreenBrightness).
 
@@ -1329,17 +1451,26 @@ def _kde_brightness_states() -> list[BrightnessState]:
 
 
 def _brightness_displays() -> list[BrightnessState]:
-    """Pantallas con brillo controlable: KDE si expone, si no DDC/CI."""
+    """Pantallas con brillo controlable.
+
+    Si KDE las expone, mandan las suyas, que ya incluyen el panel integrado.
+    Sin KDE (niri) son el panel del portátil y los monitores DDC/CI.
+    """
     kde = _kde_brightness_states()
     if kde:
         return kde
+    states: list[BrightnessState] = []
+    backlight = _active_backlight()
+    if backlight is not None:
+        panel = _backlight_state(backlight)
+        if panel.available:
+            states.append(panel)
     tool = shutil.which("ddcutil")
     if tool is None:
-        return []
+        return states
     probe = run([tool, "detect"])
     if probe.returncode != 0:
-        return []
-    states: list[BrightnessState] = []
+        return states
     for display in _ddc_displays(probe.stdout):
         values = _ddc_read_brightness(tool, display)
         if values is None:
@@ -1398,6 +1529,12 @@ def brightness_apply(percent_text: str, display_id: str = "") -> int:
 
     if state.backend == "kde":
         return _kde_brightness_apply(percent, state)
+    if state.backend == "backlight":
+        backlight = _active_backlight()
+        if backlight is None:
+            sys.stderr.write("brightness: la pantalla integrada ya no está activa\n")
+            return 1
+        return _backlight_apply(backlight, percent)
 
     tool = shutil.which("ddcutil")
     if tool is None:
@@ -1888,6 +2025,124 @@ def nightlight_off() -> int:
     if state:
         _nightlight_stop_pid(state.get("pid"))
     _clear_nightlight_state()
+    return 0
+
+
+# --- bloqueo automático ---------------------------------------------------------
+
+
+# Valores de fábrica de kscreenlockersettings.kcfg: sin tocar nada, la clave no
+# está en el archivo.
+KDE_AUTOLOCK_DEFAULT: Final[str] = "true"
+KDE_LOCK_TIMEOUT_DEFAULT: Final[str] = "5"
+
+
+@dataclass(frozen=True, slots=True)
+class ScreenLockState:
+    """Bloqueo de pantalla por inactividad y sus minutos de espera."""
+
+    available: bool
+    autolock: bool
+    timeout: int
+
+    def to_json(self) -> str:
+        return json.dumps(
+            {
+                "available": self.available,
+                "autolock": self.autolock,
+                "timeout": self.timeout,
+            }
+        )
+
+
+def _screen_lock_available() -> bool:
+    return (
+        shutil.which("kreadconfig6") is not None
+        and shutil.which("kwriteconfig6") is not None
+        and detect_compositor() == "kwin"
+    )
+
+
+def _screen_lock_read(key: str, default: str) -> str:
+    probe = run(
+        [
+            "kreadconfig6",
+            "--file",
+            "kscreenlockerrc",
+            "--group",
+            "Daemon",
+            "--key",
+            key,
+            "--default",
+            default,
+        ]
+    )
+    return probe.stdout.strip() or default
+
+
+def screen_lock_state() -> ScreenLockState:
+    """Estado del bloqueo automático; fuera de Plasma no está disponible."""
+    if not _screen_lock_available():
+        return ScreenLockState(available=False, autolock=False, timeout=0)
+    try:
+        # KDE guarda los minutos como decimal.
+        minutes = round(
+            float(_screen_lock_read("Timeout", KDE_LOCK_TIMEOUT_DEFAULT))
+        )
+    except (ValueError, OverflowError):
+        minutes = int(KDE_LOCK_TIMEOUT_DEFAULT)
+    enabled = _screen_lock_read("Autolock", KDE_AUTOLOCK_DEFAULT).lower()
+    return ScreenLockState(
+        available=True,
+        # Para KDE, cero minutos también es no bloquear nunca.
+        autolock=enabled in {"true", "1", "yes", "on"} and minutes > 0,
+        timeout=minutes,
+    )
+
+
+def screen_lock_apply(key: str, value: str) -> int:
+    """Guarda una clave del bloqueador y le pide que relea su configuración."""
+    if not _screen_lock_available():
+        sys.stderr.write("screen-lock: sólo está disponible en Plasma\n")
+        return 1
+    writes = [(key, value)]
+    # Encenderlo con cero minutos no bloquearía nada.
+    if (key, value) == ("Autolock", "true") and screen_lock_state().timeout <= 0:
+        writes.append(("Timeout", KDE_LOCK_TIMEOUT_DEFAULT))
+    for name, content in writes:
+        written = run(
+            [
+                "kwriteconfig6",
+                "--file",
+                "kscreenlockerrc",
+                "--group",
+                "Daemon",
+                "--key",
+                name,
+                content,
+            ]
+        )
+        if written.returncode != 0:
+            sys.stderr.write("screen-lock: no se pudo guardar kscreenlockerrc\n")
+            return 1
+    # El bloqueador vive dentro de KWin y no vigila el archivo.
+    qdbus = qdbus_tool()
+    if (
+        qdbus is None
+        or run(
+            [
+                qdbus,
+                "org.freedesktop.ScreenSaver",
+                "/ScreenSaver",
+                "org.kde.screensaver.configure",
+            ]
+        ).returncode
+        != 0
+    ):
+        sys.stderr.write(
+            "screen-lock: guardado, pero se aplicará al reiniciar la sesión\n"
+        )
+        return 1
     return 0
 
 
@@ -5224,7 +5479,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(
             "uso: caparazon-wm {detect|active-output|primary-output|monitors|"
             "workspaces|watch-workspaces|windows|watch-windows|"
-            "window-action|workspace-switch|power-profile|brightness|nightlight|screenshot|"
+            "window-action|workspace-switch|power-profile|brightness|nightlight|screen-lock|screenshot|"
             "record|open|icon-theme|app-theme|cursor-theme|keyboard-layout|"
             "window-style|window-behavior|theme|logout} [args]\n"
         )
@@ -5330,6 +5585,21 @@ def main(argv: list[str] | None = None) -> int:
             return nightlight_off()
         sys.stderr.write(
             "uso: caparazon-wm nightlight [--level soft|medium|strong|--off]\n"
+        )
+        return 2
+    if cmd == "screen-lock":
+        if not rest:
+            print(screen_lock_state().to_json())
+            return 0
+        if len(rest) == 2 and rest[0] == "--set" and rest[1] in {"on", "off"}:
+            return screen_lock_apply("Autolock", str(rest[1] == "on").lower())
+        if len(rest) == 2 and rest[0] == "--timeout":
+            if re.fullmatch(r"[1-9][0-9]{0,3}", rest[1]) is None:
+                sys.stderr.write("screen-lock: los minutos van de 1 a 9999\n")
+                return 2
+            return screen_lock_apply("Timeout", rest[1])
+        sys.stderr.write(
+            "uso: caparazon-wm screen-lock [--set on|off | --timeout <minutos>]\n"
         )
         return 2
     if cmd == "screenshot":

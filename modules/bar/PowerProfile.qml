@@ -13,6 +13,13 @@ import "../../components"
 Item {
     id: root
 
+    // Un clic abre el panel de energía.
+    signal activated()
+
+    TapHandler {
+        onTapped: root.activated()
+    }
+
     property string profile: ""
     property string displayProfile: ""
     property var choices: []

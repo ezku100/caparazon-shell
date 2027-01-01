@@ -18,6 +18,13 @@ ResourceRing {
     // en escritorio se pintaría un anillo vacío al 0 %.
     property bool shown: true
 
+    // Un clic abre el panel de energía.
+    signal activated()
+
+    TapHandler {
+        onTapped: root.activated()
+    }
+
     readonly property var device: UPower.displayDevice
     readonly property bool hasBattery: root.device
         && root.device.isLaptopBattery === true

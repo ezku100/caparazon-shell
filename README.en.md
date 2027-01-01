@@ -139,6 +139,9 @@ A second panel with tabs (click on the clock or shortcut) that includes:
 - **Power**: power profile (power saver/balanced/performance) with the wheel
   over the battery chip; uses KDE Solid on Plasma and power-profiles-daemon on
   niri.
+- **Energy panel**: clicking the battery or the profile opens charge, time left,
+  health, profile, "keep awake" and, on Plasma, automatic screen locking and
+  its delay.
 - **Displays**: primary monitor, monitor settings (niri), external monitor
   brightness via DDC/CI and night light.
 - **Windows**: focus, minimize, restore, move between workspaces and window
@@ -230,6 +233,7 @@ Reference distributions:
 | [Kubuntu 26.10](https://kubuntu.org/) | Ubuntu 26.10 | Tested | Tested |
 | Other Ubuntu 26.10 with Plasma 6 | Ubuntu 26.10 | Potentially compatible | Potentially compatible |
 | [CachyOS](https://cachyos.org/) (KDE edition) | Arch | In testing | Potentially compatible |
+| [Fedora KDE](https://fedoraproject.org/kde/) 45 | Fedora | Tested | Potentially compatible |
 
 - **Tested**: the shell installs and runs on that base as documented in this
   README.
@@ -345,6 +349,8 @@ community):
   (`matugen`; on Debian Testing `quickshell` is already in the official
   repositories). On PikaOS they are in its own repositories.
 - **Ubuntu 26.10 / Kubuntu 26.10**: PPA `ppa:duxlabs/dux-repo`.
+- **Fedora**: COPR `avengemedia/danklinux` (see
+  [7.9](#79-prepare-the-base-fedora-kde)).
 - **CachyOS / Arch**: none needed — `quickshell` and `matugen` are in the
   official repositories (extra).
 
@@ -624,6 +630,41 @@ quickshell -p ~/.config/quickshell/caparazon ipc call menu toggle
   [functional dependencies](#functional-dependencies) table; each row says
   which tool enables which feature.
 
+### 7.9 Prepare the base: Fedora KDE
+
+Tested on Fedora 45 KDE (Plasma 6.8, Qt 6.12). Fedora's official Quickshell is
+0.2.x and does not load the shell: the `avengemedia/danklinux` COPR provides
+Quickshell 0.3+ and also matugen.
+
+```bash
+# 1) COPR with Quickshell 0.3+ and matugen
+sudo dnf copr enable avengemedia/danklinux
+
+# 2) Everything Caparazón Shell needs on KDE Plasma
+sudo dnf install \
+  quickshell matugen qt6-qtdeclarative \
+  dbus-tools glib2 wl-clipboard \
+  python3 python3-dateutil python3-gobject \
+  inotify-tools util-linux git curl \
+  xdg-utils xdg-user-dirs procps-ng \
+  kf6-kconfig kf6-kservice libkscreen qt6-qttools \
+  ddcutil cava mpv flatpak \
+  google-noto-sans-fonts google-noto-serif-fonts google-noto-sans-cjk-vf-fonts
+
+# 3) Screen recorder (Flatpak)
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install -y flathub com.dec05eba.gpu_screen_recorder
+```
+
+Then continue with [7.6](#76-install-caparazón-shell).
+
+Notes:
+
+- Matugen 4 changes its output compared to version 3: if you have scripts of
+  your own that use it, check them before upgrading.
+- On Fedora `qdbus6` is called `qdbus-qt6` (package `qt6-qttools`); the shell
+  recognizes both names.
+
 ## 8. Customization and configuration
 
 Almost everything is adjusted from the shell itself, in **Caparazón Shell
@@ -687,6 +728,14 @@ caparazon-wm power-profile --set balanced
 On Plasma it uses Solid (powerdevil) and on niri `power-profiles-daemon`; it
 only cycles through the profiles the engine declares available on your
 hardware.
+
+Plasma's automatic screen locking has its own command:
+
+```bash
+caparazon-wm screen-lock                 # current status (JSON)
+caparazon-wm screen-lock --set off
+caparazon-wm screen-lock --timeout 15    # minutes
+```
 
 ### Google Calendar
 
@@ -889,6 +938,7 @@ The menus also open from the terminal or scripts with `caparazon-shell-ipc`:
 
 ```bash
 caparazon-shell-ipc menu2 open configs     # Caparazón Shell Configs
+caparazon-shell-ipc menu2 open energia     # energy and battery
 caparazon-shell-ipc menu toggle            # central menu
 caparazon-shell-ipc power toggle           # session menu
 ```
@@ -940,7 +990,7 @@ caparazon-wm primary-output    # primary monitor
 caparazon-wm window-action …   # dock click: focus / minimize / restore
 caparazon-wm monitors          # output status; --apply persists changes
 caparazon-wm power-profile     # power profile
-caparazon-wm brightness        # external monitor DDC/CI brightness
+caparazon-wm brightness        # laptop or external monitor (DDC/CI) brightness
 caparazon-wm nightlight        # night light
 caparazon-wm screenshot        # screenshot (native niri / spectacle)
 caparazon-wm record            # recording with GPU Screen Recorder (Flatpak)

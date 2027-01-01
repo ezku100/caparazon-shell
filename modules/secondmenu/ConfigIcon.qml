@@ -377,6 +377,12 @@ Canvas {
             ctx.strokeRect(10.4, 2.6, 5, 5);
             ctx.strokeRect(2.6, 10.4, 5, 5);
             ctx.strokeRect(10.4, 10.4, 5, 5);
+        } else if (root.kind === "battery") {
+            ctx.strokeRect(2, 5.4, 12, 7.2); ctx.fillRect(4, 7.4, 5.6, 3.2);
+            ctx.fillRect(15.4, 7.6, 1.6, 2.8);
+        } else if (root.kind === "lock") {
+            ctx.strokeRect(3.6, 8, 10.8, 7.2);
+            ctx.beginPath(); ctx.arc(9, 7, 3.2, Math.PI, 0); ctx.stroke();
         } else if (root.kind === "check" || root.kind === "clock") {
             ctx.beginPath(); ctx.arc(9, 9, 6.4, 0, Math.PI * 2); ctx.stroke();
             ctx.beginPath();

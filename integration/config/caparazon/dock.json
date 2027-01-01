@@ -50,12 +50,10 @@
         },
         {
             "command": [
-                "env",
-                "DESKTOPINTEGRATION=1",
-                "/home/ezku/AppImages/limusic.appimage"
+                "limusic-app"
             ],
             "entryId": "limusic.desktop",
-            "icon": "/home/ezku/AppImages/.icons/limusic",
+            "icon": "limusic-app",
             "key": "pinned:limusic",
             "matches": [
                 "limusic",
@@ -63,9 +61,7 @@
             ],
             "name": "limusic",
             "newCommand": [
-                "env",
-                "DESKTOPINTEGRATION=1",
-                "/home/ezku/AppImages/limusic.appimage"
+                "limusic-app"
             ],
             "pinned": true
         },

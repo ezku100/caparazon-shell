@@ -985,9 +985,15 @@ PanelWindow {
                                 spacing: 4
 
                                 Network { visible: bar.modStatus }
-                                PowerProfile { visible: bar.modStatus }
+                                PowerProfile {
+                                    visible: bar.modStatus
+                                    onActivated: bar.openSecondMenu("energia")
+                                }
                                 BluetoothIndicator { visible: bar.modStatus }
-                                BatteryRing { shown: bar.modStatus }
+                                BatteryRing {
+                                    shown: bar.modStatus
+                                    onActivated: bar.openSecondMenu("energia")
+                                }
                                 MicVolume {
                                     visible: bar.modStatus
                                     onActivated: bar.openSecondMenu("audio")
@@ -1236,6 +1242,7 @@ PanelWindow {
                                 visible: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openSecondMenu("energia")
                             }
                             BluetoothIndicator {
                                 visible: bar.modStatus
@@ -1246,6 +1253,7 @@ PanelWindow {
                                 shown: bar.modStatus
                                 Layout.fillWidth: false
                                 Layout.alignment: Qt.AlignHCenter
+                                onActivated: bar.openSecondMenu("energia")
                             }
                             MicVolume {
                                 visible: bar.modStatus
